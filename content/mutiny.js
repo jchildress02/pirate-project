@@ -21,8 +21,10 @@
     FIRE_AT_DEPARTURE: 4,
     FIRE_AT_SEASON_END: 5,
 
-    // ---- The roll: DR = 1 + Pressure − Dread bonus, 1 to 5 (Year 1) ----
-    DR_MAX: 5,
+    // ---- The roll: DR = 1 + Pressure − Dread bonus (+1 for an officer
+    // ringleader), capped at 3 (S31 R5, B5; was 5). DEFAULT: the
+    // ringleader's +1 counts inside the cap.
+    DR_MAX: 3,
     RINGLEADER_DR: 1,            // an officer ringleader (§25.14)
     LOYAL_EDGE_MAX: 2,           // +1 a loyal officer, at most +2
 

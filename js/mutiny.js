@@ -174,8 +174,8 @@
   // DR = 1 + Pressure − the Dread bonus, 1 to 5 in Year 1; an officer
   // ringleader +1 on top (DEFAULT: after the clamp).
   function dr(state) {
-    var base = clamp(1 + (state.crew.pressure || 0) - PC.meters.dreadBonus(state), 1, D().DR_MAX);
-    return base + (rlOf(state) ? D().RINGLEADER_DR : 0);
+    var base = 1 + (state.crew.pressure || 0) - PC.meters.dreadBonus(state) + (rlOf(state) ? D().RINGLEADER_DR : 0);
+    return clamp(base, 1, D().DR_MAX); // capped at 3 (S31 R5)
   }
   function loyalExtra(state) {
     var n = Math.min(D().LOYAL_EDGE_MAX, loyal(state).length);

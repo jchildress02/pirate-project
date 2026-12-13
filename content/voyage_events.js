@@ -240,21 +240,23 @@
   ];
 
   // ---- The Hurricane at Sea (VE-W02): approved, unwritten. Its mechanics
-  // are §44.7's (foundering); its words are PLACEHOLDERS (PH11).
+  // are §44.7's (foundering); its words are PLACEHOLDERS (PH11). DRs from
+  // the rebalance (S31 R1, B1): Take in sail 2 / Foul 3, Run before it
+  // 3 / Foul 4, She's Breaking Up 2 with no small-ship +1.
   var hurricane = { id: "ve_w02_hurricane", reg: "VE-W02", name: "Hurricane at Sea", group: "M", cat: "weather", storm: true, hurricane: true, status: "approved",
     setup: "PLACEHOLDER (VE-W02, the author's Major event): The sky turns green, then black. By nightfall the sea is a mountain range, and every man aboard knows this is no ordinary storm.",
     choices: [
-      { label: "PLACEHOLDER: Take in sail and ride it out.", check: { type: "Ride Out Storm", dr: 3, foulDr: 4 }, approval: ["Order"], founder: true,
+      { label: "PLACEHOLDER: Take in sail and ride it out.", check: { type: "Ride Out Storm", dr: 2, foulDr: 3 }, approval: ["Order"], founder: true,
         clean: { text: "PLACEHOLDER: She comes through it, battered and half-drowned.", fx: [{ prov: -1 }] },
         partial: { text: "PLACEHOLDER: She comes through, but the sea takes its toll.", fx: [{ prov: -1 }, { hullOrMorale: true }] },
         setback: { text: "PLACEHOLDER: A sea stoves in her side. She's breaking up.", fx: [{ prov: -1 }, { breakingUp: true }] } },
-      { label: "PLACEHOLDER: Run before it.", shows: { minAp: 2 }, check: { type: "Ride Out Storm", dr: 4, foulDr: 5 }, approval: ["Risk", "Glory"], founder: true,
+      { label: "PLACEHOLDER: Run before it.", shows: { minAp: 2 }, check: { type: "Ride Out Storm", dr: 3, foulDr: 4 }, approval: ["Risk", "Glory"], founder: true,
         clean: { text: "PLACEHOLDER: She flies before the hurricane and outruns the worst of it.", fx: [{ apRefund: 1 }, { hullPct: -0.05 }, { prov: -1 }] },
         partial: { text: "PLACEHOLDER: You outrun it, but she groans the whole way.", fx: [{ apRefund: 1 }, { hullPct: -0.10 }, { prov: -1 }] },
         setback: { text: "PLACEHOLDER: The hurricane catches her. She's breaking up.", fx: [{ prov: -1 }, { breakingUp: true }] } },
     ] };
   var BU = function (label, type, appr) {
-    return { label: label, check: { type: type, dr: 3, smallShip: 1 }, approval: appr, founderSecond: true,
+    return { label: label, check: { type: type, dr: 2 }, approval: appr, founderSecond: true,
       clean: { text: "PLACEHOLDER: She holds together. By dawn the wind has dropped, and she's still afloat.", fx: [{ hullPct: -0.10 }] },
       partial: { text: "PLACEHOLDER: She holds, just. Half the crew are at the pumps until land is sighted.", fx: [{ hullPct: -0.20 }, { morale: -5 }] },
       setback: { text: "PLACEHOLDER: The last of her strength gives out.", fx: [] } };

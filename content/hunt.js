@@ -58,16 +58,28 @@
     AVALON_HUNTER_PER_ADMIRALTY_PORT: 0.02,
     FRISIAN_HUNTER_POSTURE: { Hunter: 2, Opportunist: 1, Distracted: 0.5 },
     FRISIAN_HUNTER_NORTH: 0.5,
-    GRUDGE: { Sicily: { per: 2, chance: 0.03, cap: 0.30 }, France: { per: 1, spain: 0.5, chance: 0.02, cap: 0.20 } },
+    GRUDGE: { Sicily: { per: 2, chance: 0.03, cap: 0.30 }, France: { per: 1, spain: 0.5, chance: 0.02, cap: 0.10 } },
     HUNTERS: {
       Avalon: { types: { "Royal Sloop": 45, "Frigate": 30, "Brig": 25 }, rating: 3, gunnery: 2 },
       Frisia: { types: { "Frigate": 45, "Royal Sloop": 35, "Brigantine": 20 }, rating: 3, gunnery: 2 },
       Sicily: { types: { "Frigate": 70, "Brig": 30 }, rating: 4, gunnery: 3, pair: 0.30 },
       France: { types: { "Brigantine": 40, "Brig": 30, "Frigate": 30 }, rating: 3, gunnery: 2 },
     },
+    // Year 1 hunters: no Frigates (S31 R3, B3; the tables are the ruled
+    // default, the Frigate's weight dropped and the rest kept in proportion).
+    // Only the classes differ; rating, gunnery and pairing come from HUNTERS.
+    // The full tables return from Spring 1755. Hunters only: navy ships
+    // attacking first at Heat 50+ keep their usual classes.
+    HUNTERS_Y1: {
+      until: 1755,
+      Avalon: { "Royal Sloop": 64, "Brig": 36 },
+      Frisia: { "Royal Sloop": 64, "Brigantine": 36 },
+      Sicily: { "Brig": 100 },
+      France: { "Brigantine": 57, "Brig": 43 },
+    },
 
     // ---- Step 2: density ----
-    DENSITY: { base: 75, min: 45, max: 90, season: { Spring: 10, Summer: 5, Hurricane: -15, Winter: -10 } },
+    DENSITY: { base: 65, min: 45, max: 90, season: { Spring: 10, Summer: 5, Hurricane: -15, Winter: -10 } },
 
     // ---- Step 3: shape (Trade only; pirates never) ----
     SHAPE: { 1: { convoy: 0.03, escort: 0.03 }, 2: { convoy: 0.04, escort: 0.05 }, 3: { convoy: 0.05, escort: 0.07 }, springBonus: 0.03 },
@@ -206,7 +218,7 @@
     REPAIR_AT_SEA: { clean: 0.40, partial: 0.20 },
     REPAIR_AT_SEA_CARPENTER: { clean: 0.50, partial: 0.25 },
     VOLUNTEERS: { Trade: [3, "Green"], Hybrid: [4, "Able"], Pirate: [6, "Seasoned"] },
-    PRIZE_MORALE: { small: 5, big: 10, cap: 10 },
+    PRIZE_MORALE: { small: 5, big: 10, cap: 10 }, // cap: a season, not a hunt (S31 R11, B9)
     FLEE_MORALE: -15,
     PRIZE_SHIP_CAP: 3,
     // Prize Taker's four rungs (3-24 of the build 0.9 pins): a higher rung
@@ -222,7 +234,7 @@
     PRIZE_TAKER_AT: 10, DUELIST_AT: 3,
     EXECUTE_DREAD: 3,
     // Standing and Heat per prize (§28.3, §28.6), as the simulator: [Heat, Standing]
-    UNCOVERED: { "own merchant": [6, -2], "own navy": [12, -10], "ally merchant": [2, -1], "ally navy": [2, -1] },
+    UNCOVERED: { "own merchant": [3, -2], "own navy": [8, -10], "ally merchant": [1, -1], "ally navy": [1, -1] }, // S31 R2 (B2)
     HUNTER_TAKEN_HEAT: 10,
     SIDES: { Avalon: { Avalon: "own", Burgundy: "ally", Sweden: "ally" }, Frisia: { Frisia: "own", Ireland: "ally" } },
     CAPTIVE_REWARD: 20, // DEFAULT: crew gold a head, freed at a free port (§20.9 gives no figure)

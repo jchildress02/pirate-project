@@ -39,7 +39,8 @@
     dueWaivedBy: "twopenny",   // at Friend or better he waives a shortfall
     yardMax: 2,                // the yard tops out at level 2 (§17.2)
     provisionerCap: 5000,
-    fence: { npc: "bobby", cap: 2000, opensWith: "ocr_underworld_done" },
+    fence: { npc: "bobby", cap: 3000, // S31 R8 (B8)
+      opensWith: "ocr_underworld_done" },
     blurb: "A ragged pirate haven that's seen better days. A few ramshackle huts, a splintered dock, and a warehouse without a roof are all that's left of the town. On the bright side, the rum is cheap, and nobody asks too many questions.",
 
     // Persistent Minor slots (§15.1), named from the master pool (§36.1).

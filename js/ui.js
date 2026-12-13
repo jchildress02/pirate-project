@@ -11,7 +11,7 @@
 
   var state = null;
   var root = null;
-  var BUILD = "Build 0.10 · Milestone 9";
+  var BUILD = "Build 0.11";
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -2639,7 +2639,7 @@
     html += '<div class="h4">Her crew (' + p.crew + ")</div>" +
       radio("h-crew", "release", "Release them", null, null, true) +
       radio("h-crew", "recruit", "Recruit the willing", p.volunteers ? p.volunteers + " " + p.volTier + " hands want to sign on" : null, p.volunteers ? null : "Nobody wants to", false) +
-      radio("h-crew", "execute", "Execute them", "No Heat, Dread +3" + (p.execute.legal ? "" : ". " + p.execute.why), null, false);
+      radio("h-crew", "execute", "Execute them", "Half the Heat, Dread +3" + (p.execute.legal ? "" : ". " + p.execute.why), null, false);
     // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
     if (p.captainFate) html += '<div class="h4">Her captain, ' + esc(p.captainFate.name || "") + "</div>" + '<p class="small" style="margin:0 0 4px">' + inline(p.captainFate.setup) + "</p>" +
       p.captainFate.options.map(function (o, i) { return radio("h-capt", o.id, o.label, o.note, null, i === 0); }).join("");

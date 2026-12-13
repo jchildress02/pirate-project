@@ -127,7 +127,7 @@
 
   // ---- This season's record --------------------------------------------------
   // offense[faction]: Heat gained with it (an executed crew's prize gains
-  // none, so it is no offense, §28.12). black: pirate Standing lost. deed:
+  // half the Heat since the rebalance, S31 R6, so it is an offense too). black: pirate Standing lost. deed:
   // a fear deed (any Dread gained).
   function seasonRec(state) {
     var st = stamp(state), m = state.meterSeason;
