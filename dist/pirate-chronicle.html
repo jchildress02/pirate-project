@@ -1805,7 +1805,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 20;
+  var SAVE_VERSION = 21;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -2134,6 +2134,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       // season, so the crew keeps this season's tally.
       if (data.crew) data.crew.prizeMorale = data.crew.prizeMorale || { stamp: null, n: 0 };
       data.saveVersion = 20;
+    }
+    if (data.saveVersion === 20) {
+      // Build 0.11, C1 (3-30, D2): merchants, fences and craftsmen count
+      // seasons toward their next rung, from the rung they're on now.
+      // Every count starts again; nobody loses a rung.
+      Object.keys(data.npcs || {}).forEach(function (id) { var d = data.npcs[id]; if (d && typeof d === "object") { d.rungTicks = 0; d.tickStamp = null; } });
+      data.saveVersion = 21;
     }
     return data;
   }
@@ -2516,6 +2523,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     throw new Error("Couldn't find a free name for " + spec.id);
   }
 
+  // A node's own name pool for the people generated there (2-27: Norfolk
+  // draws from the Avalon pool only); "master" elsewhere.
+  function nodePool(node) {
+    var nd = node && PC.data.nodes && PC.data.nodes[node];
+    return (nd && nd.namePool) || "master";
+  }
+
   // A persistent Minor in a node slot (§15.1): the world seed plus the slot
   // ID plus a replacement counter. Locked once drawn.
   function fillSlot(state, slot) {
@@ -2525,7 +2539,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (state.generated[slot.id]) return state.generated[slot.id];
     var d = (state.npcs[slot.id] = state.npcs[slot.id] || {});
     var rec = generate(state, {
-      id: slot.id, role: slot.role, pool: slot.pool || "master", node: slot.node,
+      id: slot.id, role: slot.role, pool: slot.pool || nodePool(slot.node), node: slot.node,
       key: state.world.seed + "|slot|" + slot.id + "|" + (d.replacements || 0), persistent: true,
     });
     rec.slot = slot.key;
@@ -2628,6 +2642,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
 
   PC.npcs = {
+    nodePool: nodePool,
     RUNGS: RUNGS, RUNG_VALUE: RUNG_VALUE,
     rungName: rungName,
     weighted: weighted,
@@ -2770,8 +2785,31 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return t ? state.money.crew / t : 0;
   }
 
-  // Paying off a healthy hand: half a share, minimum 50 (§24.7).
-  function payOffEach(state) { return Math.max(50, Math.round(oneShare(state) / 2)); }
+  // Rename a ship from the Fleet tab (Playtest Pins 0.10, 3-23): the
+  // flagship, a fleet or a prize ship; free; in port or at sea, never in a
+  // battle. No leading "the" (the game adds its own); up to 30 characters.
+  var NAME_MAX = 30;
+  function cleanShipName(name) {
+    var n = String(name || "").replace(/\s+/g, " ").trim().replace(/^the(\s+|$)/i, "").trim();
+    return n.slice(0, NAME_MAX).trim();
+  }
+  function renameShip(state, id, name) {
+    var g = state.minigame;
+    if (g && g.kind === "hunt" && g.phase === "battle") throw new Error("Not during a battle.");
+    var n = cleanShipName(name);
+    if (!n) throw new Error("Give her a name.");
+    var taken = [state.ship.name].concat((state.fleet || []).map(function (f) { return f.name; }));
+    var f = id === "flagship" ? null : (state.fleet || []).filter(function (x) { return x.id === id; })[0];
+    if (id !== "flagship" && !f) throw new Error("No such ship.");
+    var old = f ? (f.name || f.cls) : state.ship.name;
+    if (n.toLowerCase() !== String(old).toLowerCase() && taken.some(function (t) { return t && t.toLowerCase() === n.toLowerCase(); })) throw new Error("Another of your ships has that name.");
+    if (f) f.name = n; else state.ship.name = n;
+    PC.state.addLog(state, "Renamed the " + old + " the " + n + ".");
+    return { old: old, name: n };
+  }
+
+  // A flat sum per hand paid off (Playtest Pins 0.10, 3-26; §24).
+  function payOffEach(state) { return PC.data.economy.PAYOFF_EACH || 50; }
 
   // ---- The hold (§20.6, §22.6, §22.7) ------------------------------------
   // A provisions lot and a unit of goods each take a slot; treasure packs
@@ -3110,6 +3148,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     totalShares: totalShares,
     oneShare: oneShare,
     payOffEach: payOffEach,
+    renameShip: renameShip, cleanShipName: cleanShipName, NAME_MAX: NAME_MAX,
     treasureUnits: treasureUnits,
     goodsUnits: goodsUnits,
     slotsUsed: slotsUsed,
@@ -3478,9 +3517,33 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return { refuse: false, line: L.greet[String(sl)] || L.greet["0"] };
   }
 
+  // Merchants, fences and craftsmen (Playtest Pins 0.10, 3-30; §15.6,
+  // §20.10): one tick for a season with a deal (a fence), 500+ gold traded
+  // (a merchant) or a commission (a craftsman), however many lines that
+  // season; 4 / 8 / 15 ticks to the next rung, counted from the current
+  // rung (D2). Below Neutral, 4 a rung (a default).
+  function seasonalRole(state, who) {
+    var r = (PC.npcs.get(state, who) || {}).role || "";
+    return r === "Merchant" || r === "Craftsman" || /Fence/.test(r);
+  }
+  function ticksToNext(rung) { var T = E().LADDER_TICKS; return rung >= 3 ? null : rung <= 0 ? T[0] : T[rung]; }
+  function seasonalTick(state, who) {
+    var d = (state.npcs[who] = state.npcs[who] || {});
+    var st = PC.state.stamp(state);
+    if (d.tickStamp === st) return false;
+    d.tickStamp = st;
+    var rung = PC.npcs.rung(state, who), need = ticksToNext(rung);
+    if (need == null) return false;
+    d.rungTicks = (d.rungTicks || 0) + 1;
+    if (d.rungTicks >= need) { d.rungTicks = 0; d.movedStamp = st; PC.npcs.moveRung(state, who, 1); return true; }
+    return false;
+  }
+
   // Passive ladder moves (§15.6): +1 rung every 3 visits (or commissions),
-  // at most one passive rung a season.
+  // at most one passive rung a season. Merchants, fences and craftsmen
+  // tick once a season instead (3-30, above).
   function ladderTick(state, who, kind) {
+    if (seasonalRole(state, who)) return seasonalTick(state, who);
     var d = (state.npcs[who] = state.npcs[who] || {});
     var st = PC.state.stamp(state);
     if (kind === "visit") {
@@ -4039,6 +4102,16 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return { capBefore: cap, capAfter: after, used: used, loses: f.cargo || 0, over: over, plan: PC.crew.jettisonPlan(state, over) };
   }
 
+  // What a hull sale will do, for the confirm before it (3-26): run on a
+  // copy of the save so the berths are counted without her.
+  function hullSalePreview(state, fid) {
+    var copy = JSON.parse(JSON.stringify(state));
+    var r = sellHull(copy, fid);
+    if (!r.gold) return null;
+    var cost = r.paid * r.payEach;
+    return { home: r.home, paid: r.paid, each: r.payEach, cost: cost, sale: r.gold, net: r.gold - cost };
+  }
+
   function sellHull(state, fid) {
     var f = (state.fleet || []).filter(function (x) { return x.id === fid; })[0];
     if (!f) throw new Error("No such ship.");
@@ -4135,7 +4208,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var o = null;
     if (l.wasFleet) {
       o = (state.officers || []).filter(function (x) { return x.id === l.officer && !x.gone && (x.aboard || "flagship") === "flagship"; })[0]
-        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship" && !x.mentor; })[0];
+        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship"; })[0]; // the mentor too (3-21)
     }
     if (o) {
       f.kind = "fleet"; f.officer = o.id; o.aboard = f.id;
@@ -4453,13 +4526,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         c.tiers.Green += left;
         c.count += back; lines.push(L.recovered.replace(/\[number\]/i, back));
       }
-      // The share is worked out before the wounded are cleared, so the
-      // maimed stay in the divisor (Playtest Pins 0.10, 1-2).
-      var share0 = PC.crew.oneShare(state);
       c.wounded = 0; c.woundedTiers = {};
       if (maimed) {
-        var comp = PC.crew.articleOption(state, "compensation");
-        var each = Math.max(comp.min, Math.round(share0 * comp.shares));
+        // A flat sum per maimed hand (2-16, §24.9).
+        var each = PC.crew.articleOption(state, "compensation").amount;
         var cost = each * maimed;
         // Crew gold first, then the purse (B45); only if both fall short
         // is it a breach of the Articles.
@@ -4601,6 +4671,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     signingCost: signingCost,
     recruit: recruit,
     payOff: payOff,
+    ticksToNext: ticksToNext,
+    hullSalePreview: hullSalePreview,
     portFee: portFee,
     payPortFee: payPortFee,
     arrive: arrive,
@@ -5283,6 +5355,14 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var wl = PC.wanted ? PC.wanted.journalLine(state) : wm.steps.assigned;
       out.push(f.a_wanted_man_done && !f.turnin_unfinished ? entry("a_wanted_man", "done", wl || wm.doneLine) : entry("a_wanted_man", "open", wl));
     }
+    // The Battle of Ocracoke (2-26): its own entry once the Admiral has
+    // asked, for a yes or for "I'll need to think about it" (undecided).
+    var bo = S.battle_of_ocracoke;
+    if (bo && f.a_wanted_man_done && !f.turnin_unfinished && (f.ocracoke_invited || f.ocracoke_undecided)) {
+      var be = entry("battle_of_ocracoke", "open", f.ocracoke_invited ? bo.steps.invited : bo.steps.undecided);
+      if (!f.ocracoke_invited) { be.summary = bo.undecidedNote; be.undecided = true; }
+      out.push(be);
+    }
     var rr = S.restless;
     if (rr && PC.officers) {
       var aboard = PC.officers.aboard ? PC.officers.aboard(state).some(function (o) { return o.id === "davey"; }) : false;
@@ -5487,8 +5567,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
 
   function dismissPay(state) {
-    var comp = PC.crew.articleOption(state, "compensation");
-    return Math.max(comp.min, Math.round(PC.crew.oneShare(state) * comp.shares));
+    // The Compensation Article's flat sum, from crew gold only (§25.10; 2-16).
+    return PC.crew.articleOption(state, "compensation").amount;
   }
 
   // Dismiss an officer, paid by the Compensation Article (§25.10). A
@@ -5692,7 +5772,68 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return r;
   }
 
+  // ---- Fleet captaincy: The Commission (§25.11; Playtest Pins 0.10, 3-15, 3-21) ----
+  // Any officer aboard the flagship can be given a fleet ship, the mentor
+  // too (3-21). She needs a free slot under the fleet cap; 0 AP; never in a
+  // battle. The promoted officer gains a rung; Ambitious or Proud officers
+  // passed over (the others on the flagship) lose one. Promoting the
+  // Quartermaster opens the post (the Acting Quartermaster holds it, §25.9).
+  function traitsOf(o) { return [o.voice, o.secondary, o.third, o.unique].filter(Boolean); }
+  function freeCaptains(state) {
+    return aboard(state).filter(function (o) { return (o.aboard || "flagship") === "flagship"; });
+  }
+  function commissionLine(o, f) {
+    var name = (o.first + " " + (o.last || "")).trim(), ship = f.name || f.cls;
+    var said = (L().commission || {})[o.voice] || "PLACEHOLDER: \"I'll bring her home, Captain.\"";
+    return "You hand " + name + " the " + ship + "'s papers. " + said;
+  }
+  // Applies the promotion to a ship already in the fleet (kind becomes fleet).
+  function commission(state, f, o) {
+    var top = PC.npcs.RUNG_VALUE.Confidant, low = PC.npcs.RUNG_VALUE.Enemy;
+    var passed = freeCaptains(state).filter(function (x) { return x !== o && traitsOf(x).some(function (t) { return t === "Ambitious" || t === "Proud"; }); });
+    o.aboard = f.id;
+    f.kind = "fleet"; f.officer = o.id;
+    o.rung = Math.min(top, (o.rung || 0) + 1);
+    passed.forEach(function (x) { x.rung = Math.max(low, (x.rung || 0) - 1); });
+    if (o.quartermaster) { o.quartermaster = false; vacate(state); }
+    else ensureQuartermaster(state);
+    PC.state.addLog(state, (o.first + " " + (o.last || "")).trim() + " takes command of the " + (f.name || f.cls) + ".");
+    return { line: commissionLine(o, f), officer: o, passed: passed.map(function (x) { return (x.first + " " + (x.last || "")).trim(); }) };
+  }
+  function inBattle(state) { var g = state.minigame; return !!(g && g.kind === "hunt" && g.phase === "battle"); }
+  // Can this prize ship be made a fleet ship now (from the Fleet tab)?
+  function canCommission(state, fid) {
+    var f = (state.fleet || []).filter(function (x) { return x.id === fid && !x.out; })[0];
+    if (!f) return { ok: false, why: "No such ship" };
+    if (f.kind !== "prize") return { ok: false, why: "She's already a fleet ship" };
+    if (inBattle(state)) return { ok: false, why: "Not during a battle" };
+    var cap = PC.hunt.fleetCap(state), fleets = (state.fleet || []).filter(function (x) { return x.kind === "fleet" && !x.out; }).length;
+    if (fleets >= cap) return { ok: false, why: "Your fleet is at its cap (" + cap + " ship" + (cap === 1 ? "" : "s") + ")" };
+    var offs = freeCaptains(state);
+    if (!offs.length) return { ok: false, why: "Needs an officer aboard your flagship to captain her" };
+    var short = Math.max(0, (f.crewMin || 0) - (f.crew || 0));
+    if (short > state.crew.count - (state.ship.crewMin || 5)) return { ok: false, why: "Not enough hands to crew her (" + f.crewMin + ")" };
+    return { ok: true, officers: offs, ship: f };
+  }
+  function makeFleetShip(state, fid, officerId) {
+    var c = canCommission(state, fid);
+    if (!c.ok) throw new Error(c.why);
+    var o = c.officers.filter(function (x) { return x.id === officerId; })[0] || c.officers[0];
+    var f = c.ship;
+    // Her minimum hands, from the flagship greenest first (she normally has them already).
+    var short = Math.max(0, (f.crewMin || 0) - (f.crew || 0));
+    if (short) {
+      f.crewTiers = f.crewTiers || {};
+      PC.data.economy.TIER_ORDER.forEach(function (t) {
+        var k = Math.min(short, state.crew.tiers[t] || 0);
+        if (k) { PC.crew.removeHands(state, t, k); f.crewTiers[t] = (f.crewTiers[t] || 0) + k; f.crew = (f.crew || 0) + k; short -= k; }
+      });
+    }
+    return commission(state, f, o);
+  }
+
   PC.officers = {
+    commission: commission, canCommission: canCommission, makeFleetShip: makeFleetShip,
     ensureQuartermaster: ensureQuartermaster,
     vacate: vacate,
     votePending: votePending,
@@ -6001,17 +6142,34 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (s.rumorsAsked) return { line: L.outOfRumors, rumors: [], again: true };
     s.rumorsAsked = true;
     var weights = PC.node.nodeData(node).rumorWeights;
-    var n = Math.max(1, 1 + sl) + (PC.holdings ? PC.holdings.rumorBonus(state, node) : 0); // a tavern share's free rumor (§27.5)
     var key = [state.world.seed, stamp(state), node, "keeper-rumor"].join("|");
-    var out = [];
-    for (var i = 0; i < n; i++) { var r = drawOne(state, weights, key + "|" + i, "tavern keeper", null, { mix: keeperMix(state) }); if (r) out.push(r); }
+    // Each rumor carries where it came from (Playtest Pins 0.10, 2-21):
+    // the usual one, the keeper's Service Level ("Horace, as a friend"),
+    // a tavern share's free rumor (§27.5), a clean Tavern Talk.
+    var kFirst = PC.npcs.get(state, who).first;
+    var vias = ["the usual"];
+    for (var j = 0; j < Math.max(0, sl); j++) vias.push(kFirst + ", as a friend");
+    var bonus = PC.holdings ? PC.holdings.rumorBonus(state, node) : 0;
+    for (j = 0; j < bonus; j++) vias.push("your tavern share");
+    // The Tavern Talk is rolled first: a setback costs one rumor, but the
+    // keeper always shares at least one (2-21).
     var chk = talkCheck(state);
     var res = PC.checks.resolve(state, chk, key + "|talk", { conditions: ["Harbor"] });
+    var lost = res.outcome === "setback" && vias.length > 1 ? 1 : 0;
+    if (lost) vias.pop();
+    var out = [];
+    for (var i = 0; i < vias.length; i++) {
+      var r = drawOne(state, weights, key + "|" + i, "tavern keeper", null, { mix: keeperMix(state) });
+      if (r) { r.via = vias[i]; r.source = "tavern keeper, " + vias[i]; out.push(r); }
+    }
     var extra = null;
-    if (res.outcome === "clean") extra = drawOne(state, weights, key + "|talk-extra", "tavern keeper", null, { mix: keeperMix(state) });
+    if (res.outcome === "clean") {
+      extra = drawOne(state, weights, key + "|talk-extra", "tavern keeper", null, { mix: keeperMix(state) });
+      if (extra) { extra.via = "a clean Tavern Talk"; extra.source = "tavern keeper, a clean Tavern Talk"; }
+    }
     PC.node.tavernActionDone(state);
     return { line: L.askRumors, rumors: out, talk: { outcome: res.outcome, dice: res.dice, edge: res.assessment.edge, dr: chk.dr }, extra: extra,
-      extraLine: extra ? L.talkClean : null, out: L.outOfRumors };
+      extraLine: extra ? L.talkClean : null, out: L.outOfRumors, lost: lost };
   }
 
   // ---- Gather Intelligence (§30.4, §30.6) -----------------------------------------
@@ -7444,7 +7602,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var t = D().traits[trait] || {};
     var range = D().TOLERANCE[pool.role];
     var tol = Math.max(1, range[0] + Math.floor(r() * (range[1] - range[0] + 1)) + (t.tolerance || 0));
-    var rec = PC.npcs.generate(state, { id: "drinker", role: pool.role, pool: "master", node: null, key: key, gender: "m" }); // minigame opponents are men (§15.1)
+    var rec = PC.npcs.generate(state, { id: "drinker", role: pool.role, pool: PC.npcs.nodePool(node), node: null, key: key, gender: "m" }); // minigame opponents are men (§15.1)
     return { name: rec.full, role: pool.role, trait: trait, tolerance: tol, tolMax: tol,
       // Proud, Reckless and Wild call for the strong stuff once, on a seeded round (2 or 3).
       strongRound: t.strongOnce ? 2 + Math.floor(r() * 2) : null };
@@ -7863,7 +8021,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     state.minigames.diceSessions = (state.minigames.diceSessions || 0) + 1;
     var node = PC.node.here(state);
     var key = [state.world.seed, PC.state.stamp(state), node, "gambler", state.minigames.diceSessions].join("|");
-    var rec = PC.npcs.generate(state, { id: "gambler", role: D().pools[node].role, pool: "master", node: null, key: key, gender: "m" });
+    var rec = PC.npcs.generate(state, { id: "gambler", role: D().pools[node].role, pool: PC.npcs.nodePool(node), node: null, key: key, gender: "m" });
     var game = {
       kind: "dice", key: "dice|" + node + "|" + state.minigames.diceSessions, node: node,
       opp: { name: rec.full, traits: rec.traits || [] },
@@ -10279,7 +10437,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var prizes = fleet(state).filter(function (f) { return f.kind === "prize"; }).length;
     var fleets = fleet(state).filter(function (f) { return f.kind === "fleet"; }).length;
     var spare = state.crew.count - (state.ship.crewMin || 5);
-    var freeOfficers = (state.officers || []).filter(function (o) { return !o.gone && (o.aboard || "flagship") === "flagship" && !o.mentor; });
+    // The mentor can captain a fleet ship too (3-21, §25.11).
+    var freeOfficers = (state.officers || []).filter(function (o) { return !o.gone && (o.aboard || "flagship") === "flagship"; });
     var out = [];
     var lockPrize = e.hull <= 0 ? "She's sinking" : prizes >= H().PRIZE_SHIP_CAP ? "At most " + H().PRIZE_SHIP_CAP + " prize ships" : spare < e.crewMin ? "Not enough hands for a prize crew (" + e.crewMin + ")" : null;
     out.push({ id: "prize", label: "Keep her as a prize ship", note: "Moves " + e.crewMin + " hands across. She never fights, but her hold joins yours and her Speed (" + e.speed + ") counts for the fleet.", lock: lockPrize });
@@ -10321,6 +10480,27 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return e.refusedDemand ? { ok: true, legal: true } : { ok: true, legal: false, why: "She didn't refuse a demanded surrender: this breaks your Articles" };
   }
 
+  // Extra recruits (volunteers, freed captives) go to this battle's new
+  // ships first, in the order they were taken: a prize ship up to her
+  // minimum, a fleet ship up to her full complement; the rest to the
+  // flagship's berths (Playtest Pins 0.10, 3-22).
+  function placeRecruits(state, game, tier, n) {
+    var out = { total: 0, ships: [], flagship: 0 };
+    ((game.after && game.after.newShips) || []).forEach(function (id) {
+      var f = fleet(state).filter(function (x) { return x.id === id && !x.out; })[0];
+      if (!f || n <= 0) return;
+      var room = (f.kind === "fleet" ? f.crewMax : f.crewMin) - (f.crew || 0);
+      var k = Math.min(n, Math.max(0, room));
+      if (!k) return;
+      f.crew = (f.crew || 0) + k;
+      f.crewTiers = f.crewTiers || {}; f.crewTiers[tier] = (f.crewTiers[tier] || 0) + k;
+      n -= k; out.total += k; out.ships.push({ id: id, name: f.name || f.cls, n: k });
+    });
+    var b = Math.min(n, PC.crew.berths(state));
+    if (b > 0) { PC.crew.addHands(state, tier, b); out.total += b; out.flagship = b; }
+    return out;
+  }
+
   // Settle one captured ship. ch: { hull, officer?, crew: release|recruit|
   // execute, captives: free|recruit|leave }.
   function settlePrize(state, game, ch) {
@@ -10342,11 +10522,6 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       chips.push(mchip("standing", "standing:pirates", 1, "Pirates Standing {+n}", "pirates"));
       if (!ex.legal) { PC.crew.addMorale(state, -20); state.crew.pressure = (state.crew.pressure || 0) + 2; chips.push(Object.assign(mchip("morale", "morale", -20, "Crew morale {+n}"), { why: "for breaking the Articles" })); chips.push(mchip("pressure", "pressure", 2, "Pressure {+n}: you broke the Articles", "bad")); }
       M().say(state, game, "PLACEHOLDER: Her crew go over the side. Nobody will report this one.");
-    } else if (crewChoice === "recruit" && cur.volunteers) {
-      var room = PC.crew.berths(state);
-      var n = Math.min(cur.volunteers, room);
-      if (n) { PC.crew.addHands(state, cur.volTier, n); chips.push(mchip("officer", "vol:" + cur.volTier, n, "{n} " + cur.volTier + " volunteers sign on", "good", "1 " + cur.volTier + " volunteer signs on")); }
-      else chips.push({ icon: "cond", text: "No berths for her volunteers" });
     }
     // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
     if (e.wanted && PC.wanted) PC.wanted.settleCaptain(state, e, ch.captain).forEach(function (c) { chips.push(c); });
@@ -10366,10 +10541,21 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     } else if (ch.hull === "prize" || ch.hull === "fleet") {
       shipRec = toFleet(state, e, ch.hull, ch.officer);
       chips.push({ icon: "ship", text: (ch.hull === "prize" ? "Prize ship: " : "Fleet ship: ") + (e.name || e.cls) });
+      if (shipRec.commission) { M().say(state, game, shipRec.commission); delete shipRec.commission; }
     } else if (ch.hull === "flagship") {
       swapFlagship(state, e);
       chips.push({ icon: "ship", text: "New flagship: " + e.cls + (e.name ? " " + e.name : "") });
     } else if (ch.hull === "scuttle") chips.push({ icon: "ship", text: "Scuttled" });
+    // The ships taken in this battle, in the order they were taken (3-22).
+    if (shipRec && (shipRec.kind === "prize" || shipRec.kind === "fleet")) (game.after.newShips = game.after.newShips || []).push(shipRec.id);
+    // Her volunteers sign on after the hull is settled, so they can crew her (3-22).
+    if (crewChoice === "recruit" && cur.volunteers) {
+      var pv = placeRecruits(state, game, cur.volTier, cur.volunteers);
+      if (pv.total) {
+        chips.push(mchip("officer", "vol:" + cur.volTier, pv.total, "{n} " + cur.volTier + " volunteers sign on", "good", "1 " + cur.volTier + " volunteer signs on"));
+        pv.ships.forEach(function (x) { chips.push({ icon: "officer", text: plural(x.n, "hand") + " to the " + x.name }); });
+      } else chips.push({ icon: "cond", text: "No berths for her volunteers" });
+    }
     // The ship's chest (§22.6): coin, always clean, by the Chest Article.
     var pot = state.articles && state.articles.terms.chest === "captains_chest" ? "purse" : "crew";
     state.money[pot] += loot.chest;
@@ -10387,9 +10573,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var cc = ch.captives || "free";
       if (cc === "free") { state.captives = (state.captives || 0) + loot.captives; chips.push(mchip("dgood", "captives", loot.captives, "{n} captives aboard, to be freed at a free port", null, "1 captive aboard, to be freed at a free port")); }
       else if (cc === "recruit") {
-        var k = Math.min(Math.ceil(loot.captives / 2), PC.crew.berths(state));
-        if (k) PC.crew.addHands(state, "Green", k);
+        var pc = placeRecruits(state, game, "Green", Math.ceil(loot.captives / 2));
+        var k = pc.total;
         state.captives = (state.captives || 0) + (loot.captives - k);
+        pc.ships.forEach(function (x) { chips.push({ icon: "officer", text: plural(x.n, "hand") + " to the " + x.name }); });
         // "3 captives freed: 2 join as Green hands, 1 waits for a free port" (3-18).
         var rest = loot.captives - k;
         chips.push({ icon: "morale", text: plural(loot.captives, "captive") + " freed: " + k + (k === 1 ? " joins" : " join") + " as Green " + (k === 1 ? "hand" : "hands") + (rest ? ", " + rest + (rest === 1 ? " waits" : " wait") + " for a free port" : "") });
@@ -10517,18 +10704,17 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var rec = { id: e.id, kind: kind, cls: e.cls, name: e.name, flag: e.flag, role: e.role, size: e.size, hull: Math.max(1, e.hull), hullMax: e.hullMax,
       guns: e.guns, gunsMax: e.gunsMax, crew: e.crewMin, crewMin: e.crewMin, crewMax: e.crewMax, cargo: e.cargo, speed: e.speed,
       handling: e.handling, rating: 3, dirty: !PC.letters.legitimate(state, e.flag), crewTiers: tiers, wounded: 0 };
+    var o = null;
     if (kind === "fleet") {
-      var o = (state.officers || []).filter(function (x) { return x.id === officerId && !x.gone; })[0]
-        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship" && !x.mentor; })[0];
+      o = (state.officers || []).filter(function (x) { return x.id === officerId && !x.gone && (x.aboard || "flagship") === "flagship"; })[0]
+        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship"; })[0];
       if (!o) throw new Error("Needs an officer to captain her.");
-      o.aboard = rec.id;
-      rec.officer = o.id;
-      // A fleet command vacates the Quartermaster's post (§25.9): the
-      // Acting Quartermaster holds the seat until the next vote (A4).
-      if (o.quartermaster) { o.quartermaster = false; PC.officers.vacate(state); }
-      else PC.officers.ensureQuartermaster(state);
+      rec.kind = "prize";
     }
     fleet(state).push(rec);
+    // The Commission (§25.11): her papers, +1 rung; the Quartermaster's
+    // post opens if he takes her (§25.9).
+    if (o) rec.commission = PC.officers.commission(state, rec, o).line;
     return rec;
   }
 
@@ -15616,7 +15802,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function journalLine(state) {
     var J = W().journal, F = f(state);
     if (F.turnin_unfinished) return J.unfinished;
-    if (F.a_wanted_man_done) return F.ocracoke_invited ? J.invited : F.ocracoke_declined ? J.declined : null;
+    // A yes or an undecided answer moves on to the Battle of Ocracoke's own
+    // entry (2-26), so A Wanted Man closes with its done line.
+    if (F.a_wanted_man_done) return F.ocracoke_invited || F.ocracoke_undecided ? null : F.ocracoke_declined ? J.declined : null;
     if (F.wanted_spared) return J.spared;
     if (F.wanted_alive || F.wanted_dead || F.wanted_sunk) return J.taken;
     return rec(state).rumorFresh ? J.rumor : J.assigned;
@@ -17596,6 +17784,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     PROVISIONS_SELL_SHARE: 0.5, // the provisioner buys lots back at half his price (ruled November 18, R7)
     SIGNING: { Green: 15, Able: 30, Seasoned: 45, Veteran: 75 }, // §24.7
     TIER_ORDER: ["Green", "Able", "Seasoned", "Veteran"],
+    // Hands paid off when there is no berth for them: a flat sum each (3-26).
+    PAYOFF_EACH: 50,
+    // Seasons with a deal, a commission or 500+ gold traded that a merchant,
+    // fence or craftsman needs to move up from each rung: Neutral to
+    // Friendly 4, Friendly to Friend 8, Friend to Confidant 15 (3-30, D2).
+    LADDER_TICKS: { 0: 4, 1: 8, 2: 15 },
     REPAIR_PER_HP: 8,         // Size 1 (§21.6)
     GUN: 100,                 // a gun (§21.6)
     UPGRADE: { 2: 1500, 3: 4000, 4: 8000, 5: 8000 }, // §20.4 (levels 4-5 "from about 8,000")
@@ -17786,9 +17980,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         { id: "officers_mess", label: "Officers' Mess", text: "Officers 2 shares, fleet captains 2.5", greed: 1, approval: ["Plunder"], officer: 2, fleet: 2.5 },
       ] },
       { id: "compensation", name: "Compensation", options: [
-        { id: "standard", label: "Standard", text: "1.5 shares, at least 75 gold, for the maimed and for a dismissed officer", greed: 0, approval: [], shares: 1.5, min: 75 },
-        { id: "stingy", label: "Stingy", text: "1 share, at least 50 gold", greed: 1, approval: ["Plunder"], shares: 1, min: 50 },
-        { id: "open_handed", label: "Open-Handed", text: "2.5 shares, at least 125 gold", greed: -1, approval: ["Generosity", "Mercy"], shares: 2.5, min: 125 },
+        // Flat sums (Playtest Pins 0.10, 2-16; §24.9, §25.10, §26.3).
+        { id: "standard", label: "Standard", text: "200 gold to each maimed hand and to a dismissed officer", greed: 0, approval: [], amount: 200 },
+        { id: "stingy", label: "Stingy", text: "100 gold each", greed: 1, approval: ["Plunder"], amount: 100 },
+        { id: "open_handed", label: "Open-Handed", text: "350 gold each", greed: -1, approval: ["Generosity", "Mercy"], amount: 350 },
       ] },
       { id: "quarter", name: "Quarter", noGreed: true, options: [
         { id: "quarter_asked", label: "Quarter Asked", text: "Only crews who refuse a demanded surrender may be executed", greed: null, approval: ["Honor"] },
@@ -21152,6 +21347,18 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       steps: { assigned: "Bring in Freddy Fearless, dead or alive. He was last seen near Ocracoke." },
       doneLine: "Freddy Fearless is dealt with, and the Admiral has paid.", // PLACEHOLDER: the done line
     },
+    // The Battle of Ocracoke's journal entry (Playtest Pins 0.10, 2-26): from
+    // A Wanted Man's close, for a yes or an "I'll need to think about it".
+    // The setpiece itself is Milestone 10.
+    battle_of_ocracoke: {
+      name: "The Battle of Ocracoke",
+      steps: {
+        invited: "Return to the Admiralty House in Norfolk during Hurricane season to join the attack on Ocracoke.",
+        // PLACEHOLDER: for the author's approval.
+        undecided: "PLACEHOLDER: The Admiral asked you to join the attack on Ocracoke. You said you'd think about it. If you decide to join, return to the Admiralty House in Norfolk during Hurricane season.",
+      },
+      undecidedNote: "Undecided",
+    },
     dying_wish: {
       name: "A Dying Pirate's Wish",
       scenes: "ocr_dpw_",
@@ -22307,6 +22514,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     freePort: false,
     portFeeBase: 75,               // × Size × the Avalon band; halved with a letter (M8)
     feeTakerName: "Rupert Snodgrass",
+    namePool: "avalon",            // generated NPCs here are Avalonian (Playtest Pins 0.10, 2-27)
     layUpSlots: 2,                 // two ships at anchor here (§22.7)
     yardMax: 4,                    // the best yard in Avalon (§17.4.1)
     yardGate: { level: 4, standing: 20, faction: "avalon" }, // level 4 at Avalon 20+
@@ -24514,7 +24722,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     choices: [
       C("Of course. It would be an honor.", ["Honor"], R("\"You continue to surprise me, Captain. I assure you that you'll be well compensated for your trouble.\"", [{ flag: "ocracoke_invited" }], "nor_wm_close", ON)),
       C("Only if there's gold behind it.", ["Plunder"], R("\"I admire your focus. Yes, you will be well compensated.\"", [{ flag: "ocracoke_invited" }], "nor_wm_close", ON)),
-      C("I'll need to think about it.", ["Caution"], R("\"I understand. It's a lot to ask of a privateer, and not exactly what you signed up for.\"", [{ flag: "ocracoke_declined" }], "nor_wm_close", ON)),
+      C("I'll need to think about it.", ["Caution"], R("\"I understand. It's a lot to ask of a privateer, and not exactly what you signed up for.\"", [{ flag: "ocracoke_declined" }, { flag: "ocracoke_undecided" }], "nor_wm_close", ON)),
       C("Find somebody else.", ["Defiance"], R("\"I understand,\" he says, disappointed. The Commodore, however, looks relieved.", [{ flag: "ocracoke_declined" }], "nor_wm_close", ON)),
     ],
   });
@@ -26822,7 +27030,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var each = PC.crew.payOffEach(state);
     var have = PC.data.economy.TIER_ORDER.filter(function (t) { return state.crew.tiers[t]; });
     if (have.length) {
-      html += '<details class="svc" style="margin-top:16px"><summary class="sc" style="cursor:pointer;color:#5e4528">Put hands ashore</summary><p class="small">Each leaves with half a share: ' + each + " crew gold. No hard feelings.</p>" +
+      html += '<details class="svc" style="margin-top:16px"><summary class="sc" style="cursor:pointer;color:#5e4528">Put hands ashore</summary><p class="small">Each leaves with ' + each + " crew gold. No hard feelings.</p>" +
         '<table class="grid">' + have.map(function (t) {
           return "<tr><td>" + t + "</td><td>" + state.crew.tiers[t] + ' aboard</td><td><div class="buyrow">' + qstep("q-off-" + t, 1, state.crew.tiers[t]) +
             '<button class="secondary" data-act="payoff" data-tier="' + t + '" data-for="q-off-' + t + '">Put ashore</button></div></td></tr>';
@@ -28030,6 +28238,14 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // The Fleet view (A2-A3 of the M5 playtest): every ship you hold, her
   // captain, the hands aboard and what she adds to the pooled hold. Hands
   // move between the flagship and fleet ships, free, outside a battle.
+  // Rename a ship (3-23): free, in port or at sea, never in a battle.
+  function renameRow(id, name) {
+    var lk = shipLock(false);
+    return '<details class="rename" style="margin-top:4px"><summary class="small" style="cursor:pointer;color:#5e4528">Rename her</summary><div class="buyrow" style="margin:4px 0">' +
+      '<input type="text" id="rn-' + esc(id) + '" maxlength="' + PC.crew.NAME_MAX + '" value="' + esc(name) + '" style="font:inherit;padding:4px 6px;max-width:240px">' +
+      '<button class="secondary" data-act="renameship" data-ship="' + esc(id) + '"' + lockAttr(lk) + '>Rename</button></div><p class="note" style="margin:0">No "the": the log adds its own.</p></details>';
+  }
+
   function fleetTab() {
     var fl = (state.fleet || []).filter(function (f) { return !f.out; });
     var cap = PC.crew.holdCapacity(state);
@@ -28041,7 +28257,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     html += '<div class="fleetship">' + shipArtHtml(sh.type) + '<div class="pmain"><b><i>' + esc(sh.name) + '</i></b> <span class="note">' + esc(sh.type) + " · your flagship</span>" +
       '<p class="small" style="margin:2px 0">Crew ' + c.count + " of " + sh.crewMax + " (at least " + (sh.crewMin || 5) + ")" + (c.wounded ? " · " + c.wounded + " wounded" : "") +
       " · hull " + Math.round(sh.hull) + "/" + sh.hullMax + " · " + sh.guns + " guns · hold " + sh.cargo + "</p>" +
-      (offsOn("flagship").length ? '<p class="small" style="margin:0">Officers aboard: ' + offsOn("flagship").map(function (o) { return esc(o.first + " " + (o.last || "")) + (o.quartermaster ? " (Quartermaster)" : ""); }).join(", ") + "</p>" : "") + "</div></div>";
+      (offsOn("flagship").length ? '<p class="small" style="margin:0">Officers aboard: ' + offsOn("flagship").map(function (o) { return esc(o.first + " " + (o.last || "")) + (o.quartermaster ? " (Quartermaster)" : ""); }).join(", ") + "</p>" : "") + renameRow("flagship", sh.name) + "</div></div>";
     if (!fl.length) return html + '<p class="note">No other ships yet. After a battle you can keep a captured ship as a prize ship (her hold joins yours) or a fleet ship (an officer captains her and she fights beside you).</p>';
     fl.forEach(function (f) {
       var capt = f.officer ? (state.officers || []).filter(function (o) { return o.id === f.officer && !o.gone; })[0] : null;
@@ -28055,7 +28271,16 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
           '<div class="buyrow" style="margin:4px 0">' +
           (back.ok ? qstep("q-mv-back-" + f.id, Math.min(back.max, 1), back.max, 1, true) + '<button class="secondary" data-act="movehands" data-from="' + esc(f.id) + '" data-to="flagship" data-for="q-mv-back-' + esc(f.id) + '">Bring hands to the flagship</button>' : '<span class="note">Bring hands to the flagship: ' + esc(back.why) + "</span>") +
           "</div>" + '<p class="note" style="margin:4px 0 0">Free, outside a battle. The greenest hands move first.</p>';
-      } else html += '<p class="note" style="margin:2px 0 0">A prize ship keeps exactly her minimum crew until she\'s sold.</p>';
+      } else {
+        html += '<p class="note" style="margin:2px 0 0">A prize ship keeps exactly her minimum crew until she\'s sold.</p>';
+        // Make her a fleet ship (3-15): an officer from the flagship captains her.
+        var cc = PC.officers.canCommission(state, f.id), lk = shipLock(false);
+        html += '<div class="buyrow" style="margin:6px 0 0">' + (cc.ok && !lk ? '<select id="fc-' + esc(f.id) + '">' + cc.officers.map(function (o) {
+          return '<option value="' + esc(o.id) + '">' + esc((o.first + " " + (o.last || "")).trim() + " (" + o.type + (o.mentor ? ", your mentor" : "") + (o.quartermaster ? ", Quartermaster" : "") + ")") + "</option>"; }).join("") + "</select>" +
+          '<button class="secondary" data-act="makefleet" data-ship="' + esc(f.id) + '">Make her a fleet ship</button>' : '<span class="note">Make her a fleet ship: ' + esc(lk || cc.why) + "</span>") + "</div>" +
+          (cc.ok && !lk ? '<p class="note" style="margin:2px 0 0">Free. Her captain gains a rung; his flagship slot opens.</p>' : "");
+      }
+      html += renameRow(f.id, f.name || "");
       html += "</div></div>";
     });
     return html;
@@ -28643,8 +28868,16 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var id = who("shipwright");
       // A sale that leaves cargo with no room forces a jettison: warn first (A9, G7).
       var hh = N().hullSaleHold(state, el.dataset.ship);
-      if (hh && hh.over && confirmFirst(el, "Throw cargo over the side?", "Selling her takes " + hh.loses + " slots out of your hold. What's left won't fit, so this goes over the side:\n\n" +
-        hh.plan.map(function (x) { return x.n + " " + (x.what === "provisions" ? "provisions lots" : x.what) + (x.dirty ? " (dirty)" : ""); }).join(", ") + "\n\nSell what you can first, or keep her.", "Sell her anyway")) return;
+      // Every hull sale confirms first, with her hands and the net (3-26).
+      var pv = N().hullSalePreview(state, el.dataset.ship);
+      if (pv) {
+        var txt = (pv.home ? "Her " + plural(pv.home, "hand") + " come" + (pv.home === 1 ? "s" : "") + " home" : "None of her hands can come home") +
+          (pv.paid ? "; " + pv.paid + " can't be berthed and " + (pv.paid === 1 ? "is" : "are") + " paid off (" + gold(pv.cost) + " gold)." : ".") +
+          " Sale: " + gold(pv.sale) + ". Net: " + gold(pv.net) + ".";
+        if (hh && hh.over) txt += "\n\nSelling her also takes " + hh.loses + " slots out of your hold. What's left won't fit, so this goes over the side:\n\n" +
+          hh.plan.map(function (x) { return x.n + " " + (x.what === "provisions" ? "provisions lots" : x.what) + (x.dirty ? " (dirty)" : ""); }).join(", ") + "\n\nSell what you can first, or keep her.";
+        if (confirmFirst(el, "Sell her?", txt, hh && hh.over ? "Sell her anyway" : "Sell her")) return;
+      }
       var r = N().sellHull(state, el.dataset.ship);
       say(id, firstName(id), r.line, null, null, r.gold ? { chips: [goldChip(r.gold), r.home ? textChip("officer", plural(r.home, "hand") + " back aboard") : null, r.paid ? textChip("officer", plural(r.paid, "hand") + " paid off: no berths" + (r.paidFromPurse ? " (" + gold(r.paidFromPurse) + " from your purse)" : "")) : null]
           .concat((r.jettisoned || []).map(function (x) { return textChip("cond", x.n + " " + x.what + " over the side", "bad"); })) } : null);
@@ -28689,6 +28922,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       say(id, firstName(id), greet, null, heard, { ask: L.askRumors, heardNote: heard.length ? "Added to your Rumors." : null,
         outcome: r.talk.outcome, rollType: "Tavern Talk",
         chips: [heard.length ? { icon: "rumor", text: plural(heard.length, "rumor") + " heard" } : null,
+          textChip("rumor", r.lost ? "One rumor fewer: the Tavern Talk went badly" : null, "bad"),
           state.settings.showDice ? { icon: "ap", text: "Dice " + r.talk.dice.join(" + ") + ", edge " + r.talk.edge } : null] });
     },
     // The keeper's other questions (§41.5): information only, no action.
@@ -28880,6 +29114,18 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     },
     "jetconfirm": function () { var j = jettisonOk; jettisonOk = null; state.location.popup = null; if (j) PC.crew.jettison(state, j.what, j.n, j.dirty); },
     "jetcancel": function () { jettisonOk = null; state.location.popup = null; },
+    "renameship": function (el) {
+      var box = document.getElementById("rn-" + el.dataset.ship);
+      var r = PC.crew.renameShip(state, el.dataset.ship, box ? box.value : "");
+      toast("She's the " + r.name + " now");
+    },
+    "makefleet": function (el) {
+      var sel = document.getElementById("fc-" + el.dataset.ship);
+      var r = PC.officers.makeFleetShip(state, el.dataset.ship, sel ? sel.value : null);
+      say("ship:fleet", null, r.line, null, null, { chips: [textChip("ship", "Fleet ship: " + (function (f) { return f ? f.name || f.cls : ""; })((state.fleet || []).filter(function (x) { return x.id === el.dataset.ship; })[0])),
+        textChip("officer", (r.officer.first + " " + (r.officer.last || "")).trim() + " +1 rung"),
+        r.passed.length ? textChip("officer", r.passed.join(", ") + " −1 rung: passed over", "bad") : null] });
+    },
     "movehands": function (el) {
       var r = PC.crew.moveHands(state, el.dataset.from, el.dataset.to, qty(el));
       var f = (state.fleet || []).filter(function (x) { return x.id === (el.dataset.to === "flagship" ? el.dataset.from : el.dataset.to); })[0];

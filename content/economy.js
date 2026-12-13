@@ -26,6 +26,10 @@
     TIER_ORDER: ["Green", "Able", "Seasoned", "Veteran"],
     // Hands paid off when there is no berth for them: a flat sum each (3-26).
     PAYOFF_EACH: 50,
+    // Seasons with a deal, a commission or 500+ gold traded that a merchant,
+    // fence or craftsman needs to move up from each rung: Neutral to
+    // Friendly 4, Friendly to Friend 8, Friend to Confidant 15 (3-30, D2).
+    LADDER_TICKS: { 0: 4, 1: 8, 2: 15 },
     REPAIR_PER_HP: 8,         // Size 1 (§21.6)
     GUN: 100,                 // a gun (§21.6)
     UPGRADE: { 2: 1500, 3: 4000, 4: 8000, 5: 8000 }, // §20.4 (levels 4-5 "from about 8,000")

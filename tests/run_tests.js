@@ -4990,11 +4990,11 @@ test("B9: prize morale is capped at +10 a season across hunts", function () {
   eq(PC.hunt.seasonPrizeMorale(s).n, 0, "a new season starts again");
 });
 
-test("save 19 loads as 20 with this season's prize morale empty", function () {
+test("save 19 loads (now as 21) with this season's prize morale empty", function () {
   var s = huntReady("rb10");
   var data = JSON.parse(PC.state.serialize(s)); data.saveVersion = 19; delete data.crew.prizeMorale;
   var t = PC.state.deserialize(JSON.stringify(data));
-  eq(t.saveVersion, 20); eq(t.crew.prizeMorale.n, 0);
+  eq(t.saveVersion, PC.state.SAVE_VERSION); eq(t.crew.prizeMorale.n, 0);
 });
 
 
@@ -5092,6 +5092,23 @@ test("3-23: renaming a ship: no 'the', 30 characters, not in a battle", function
   eq(r.name, "Sea Wolf"); eq(s.ship.name, "Sea Wolf");
   eq(PC.crew.cleanShipName("x".repeat(40)).length, 30);
   var threw = false; try { PC.crew.renameShip(s, "flagship", "the "); } catch (e) { threw = true; } ok(threw, "an empty name refused");
+});
+
+test("3-30: a merchant ticks once a season, 4 / 8 / 15 seasons a rung; the keeper keeps his pace", function () {
+  var s = atNorfolk("c330");
+  var who = PC.node.slotNpc("norfolk", "provisioner");
+  PC.npcs.fillSlot(s, PC.data.nodes.norfolk.slots.filter(function (x) { return x.id === who; })[0]);
+  var r0 = PC.npcs.rung(s, who);
+  eq(r0, 0, "starts Neutral");
+  var ups = [];
+  for (var season = 0; season < 30 && PC.npcs.rung(s, who) < 3; season++) {
+    s.time.season = season % 4; s.time.year = 1754 + Math.floor(season / 4);
+    PC.node.ladderTick(s, who, "visit"); PC.node.ladderTick(s, who, "visit"); // twice in a season counts once
+    if (PC.npcs.rung(s, who) > ups.length) ups.push(season + 1);
+  }
+  eq(ups.join(","), "4,12,27", "rungs after 4, 4+8 and 4+8+15 seasons");
+  var data = JSON.parse(PC.state.serialize(s)); data.saveVersion = 20; data.npcs[who].rungTicks = 7;
+  eq(PC.state.deserialize(JSON.stringify(data)).npcs[who].rungTicks, 0, "save 21 resets the counts");
 });
 
 test("1-3: Liar's Dice knows which raises are legal", function () {

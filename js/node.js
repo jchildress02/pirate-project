@@ -206,9 +206,33 @@
     return { refuse: false, line: L.greet[String(sl)] || L.greet["0"] };
   }
 
+  // Merchants, fences and craftsmen (Playtest Pins 0.10, 3-30; §15.6,
+  // §20.10): one tick for a season with a deal (a fence), 500+ gold traded
+  // (a merchant) or a commission (a craftsman), however many lines that
+  // season; 4 / 8 / 15 ticks to the next rung, counted from the current
+  // rung (D2). Below Neutral, 4 a rung (a default).
+  function seasonalRole(state, who) {
+    var r = (PC.npcs.get(state, who) || {}).role || "";
+    return r === "Merchant" || r === "Craftsman" || /Fence/.test(r);
+  }
+  function ticksToNext(rung) { var T = E().LADDER_TICKS; return rung >= 3 ? null : rung <= 0 ? T[0] : T[rung]; }
+  function seasonalTick(state, who) {
+    var d = (state.npcs[who] = state.npcs[who] || {});
+    var st = PC.state.stamp(state);
+    if (d.tickStamp === st) return false;
+    d.tickStamp = st;
+    var rung = PC.npcs.rung(state, who), need = ticksToNext(rung);
+    if (need == null) return false;
+    d.rungTicks = (d.rungTicks || 0) + 1;
+    if (d.rungTicks >= need) { d.rungTicks = 0; d.movedStamp = st; PC.npcs.moveRung(state, who, 1); return true; }
+    return false;
+  }
+
   // Passive ladder moves (§15.6): +1 rung every 3 visits (or commissions),
-  // at most one passive rung a season.
+  // at most one passive rung a season. Merchants, fences and craftsmen
+  // tick once a season instead (3-30, above).
   function ladderTick(state, who, kind) {
+    if (seasonalRole(state, who)) return seasonalTick(state, who);
     var d = (state.npcs[who] = state.npcs[who] || {});
     var st = PC.state.stamp(state);
     if (kind === "visit") {
@@ -1336,6 +1360,7 @@
     signingCost: signingCost,
     recruit: recruit,
     payOff: payOff,
+    ticksToNext: ticksToNext,
     hullSalePreview: hullSalePreview,
     portFee: portFee,
     payPortFee: payPortFee,
