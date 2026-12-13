@@ -4977,5 +4977,61 @@ test("save 19 loads as 20 with this season's prize morale empty", function () {
   eq(t.saveVersion, 20); eq(t.crew.prizeMorale.n, 0);
 });
 
+
+// ---- Build 0.11, PR A: the bugs (Playtest Pins 0.10) ------------------------
+
+test("1-1: the Admiralty scenes don't carry a reply into the next step's setup", function () {
+  var bad = [], seen = 0;
+  Object.keys(PC.data.scenes || {}).forEach(function (id) {
+    if (!/^(nor_lounge|nor_key|sp1_key|nor_board)/.test(id)) return;
+    seen++;
+    JSON.stringify(PC.data.scenes[id]).replace(/"carry":true/g, function () { bad.push(id); return ""; });
+  });
+  ok(seen >= 10, "the Admiralty scenes are loaded (" + seen + ")");
+  eq(bad.length, 0, "carry in: " + bad.join(", "));
+});
+
+test("1-2: the maimed stay in the share's divisor at the arrival", function () {
+  var s = atNorfolk("bf12");
+  s.money.crew = 3000; s.crew.wounded = 5; s.crew.woundedTiers = { Green: 5 };
+  var withThem = PC.crew.oneShare(s);
+  var crew0 = s.money.crew;
+  forcedDraw(0.99, function () { PC.node.arrive(s, "norfolk", { fromHunt: true }); });
+  var comp = PC.crew.articleOption(s, "compensation");
+  var each = Math.max(comp.min, Math.round(withThem * comp.shares));
+  ok(crew0 - s.money.crew >= each * 5 - 1, "paid on the share with the maimed counted");
+});
+
+test("1-3: Liar's Dice knows which raises are legal", function () {
+  var g = { myN: 5, hisN: 5, bid: { q: 3, f: 4 } };
+  ok(!PC.liarsdice.valid(g, 3, 2), "a lower face at the same number is illegal");
+  ok(PC.liarsdice.valid(g, 3, 5), "a higher face is legal");
+  ok(PC.liarsdice.valid(g, 4, 1), "more dice, any face");
+});
+
+test("2-17: the hiring box says why Norfolk's pool is closed", function () {
+  var s = atNorfolk("bf217");
+  s.meters.standing.avalon = -2;
+  var why = PC.node.poolReason(s);
+  ok(/No one will sign with you: Avalon Standing −2 \(needs 0\)/.test(why), why);
+  s.meters.standing.avalon = 5;
+  eq(PC.node.poolReason(s), null);
+});
+
+test("2-28: the issuer's cut tally starts again with each visit", function () {
+  var s = atNorfolk("bf228");
+  s.location.cuts = { provisioner: 12 };
+  PC.node.enter(s, "merchant", { quiet: true });
+  eq(JSON.stringify(s.location.cuts), "{}");
+});
+
+test("3-25: a ship striking at the outset raises the banner", function () {
+  var s = huntReady("bf325");
+  var bq = aShip(s, "Barque", "Trade", "Avalon");
+  var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
+  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  ok(g.winBanner && g.winBanner.how === "struck", "the banner is set");
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

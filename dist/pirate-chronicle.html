@@ -334,6 +334,7 @@ textarea.note-box { width: 100%; font: inherit; font-size: 18px; padding: 8px 10
 .faces { display: flex; gap: 6px; flex-wrap: wrap; }
 .faces button { padding: 3px; border: 1px solid var(--rule); background: rgba(255,251,238,.6); border-radius: 4px; line-height: 0; }
 .faces button.on { box-shadow: 0 0 0 2px var(--oxblood); background: rgba(201,159,69,.25); }
+.faces button:disabled { opacity: .3; cursor: not-allowed; }
 .susp { display: inline-flex; gap: 4px; vertical-align: middle; }
 .susp i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--bad); display: inline-block; }
 .susp i.on { background: var(--bad); }
@@ -763,6 +764,12 @@ html, body { overflow-anchor: none; }
 .stamp { border: 1.5px solid currentColor; padding: 0 6px; border-radius: 2px; }
 .stamp.s-deceased, .stamp.s-expired { color: var(--bad, #8f2a1c); }
 .stamp.s-collected { color: var(--good, #2f5a2a); }
+
+/* 3-13 (Playtest Pins 0.10): result badges and chips wrap rather than clip
+   (Gather Intelligence's "Partial · Gather Intelligence" on a phone). */
+.badge { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
+.effects { flex-wrap: wrap; }
+.fx { max-width: 100%; box-sizing: border-box; white-space: normal; }
 </style>
 </head>
 <body>
@@ -3503,6 +3510,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     state.location.visit = (state.location.visit || 0) + 1;
     state.location.apAtEnter = state.ap.left; // port events come due by the AP spent here (§44.3)
     state.location.sales = {}; // this visit's sales by buyer (R6)
+    state.location.cuts = {};  // and the issuer's cut on them (Playtest Pins 0.10, 2-28)
     var id = here(state);
     // The persistent Minors count as met once the captain walks into their
     // place; one met just now says a first-meeting line if he has one.
@@ -4166,6 +4174,23 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return !!(g && (state.meters.standing[g.faction] || 0) < g.min);
   }
 
+  // Why the pool is closed or thin, in the player's words (Playtest Pins
+  // 0.10, 2-17): a node's Standing gate, then Hostile or Wary Standing.
+  function poolReason(state) {
+    var id = here(state), nd = nodeData(id), g = nd.crewGate;
+    var fac = function (f) { return f.charAt(0).toUpperCase() + f.slice(1); };
+    var sign = function (v) { return v < 0 ? "−" + Math.abs(v) : String(v); };
+    if (g && (state.meters.standing[g.faction] || 0) < g.min) {
+      return "No one will sign with you: " + fac(g.faction) + " Standing " + sign(state.meters.standing[g.faction] || 0) + " (needs " + g.min + ")";
+    }
+    if (nd.faction === "avalon" || nd.faction === "frisia") {
+      var v = state.meters.standing[nd.faction] || 0, b = standingBand(state, nd.faction).name;
+      if (b === "Hostile" || b === "Enemy") return "No one will sign with you: " + fac(nd.faction) + " Standing " + sign(v) + " (" + b + ")";
+      if (b === "Wary") return "Half the usual hands will talk to you: " + fac(nd.faction) + " Standing " + sign(v) + " (Wary)";
+    }
+    return null;
+  }
+
   function poolAvailable(state) {
     var s = season(state);
     if (poolClosed(state)) return { Green: 0, Able: 0, Seasoned: 0, Veteran: 0 };
@@ -4395,10 +4420,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         c.tiers.Green += left;
         c.count += back; lines.push(L.recovered.replace(/\[number\]/i, back));
       }
+      // The share is worked out before the wounded are cleared, so the
+      // maimed stay in the divisor (Playtest Pins 0.10, 1-2).
+      var share0 = PC.crew.oneShare(state);
       c.wounded = 0; c.woundedTiers = {};
       if (maimed) {
         var comp = PC.crew.articleOption(state, "compensation");
-        var each = Math.max(comp.min, Math.round(PC.crew.oneShare(state) * comp.shares));
+        var each = Math.max(comp.min, Math.round(share0 * comp.shares));
         var cost = each * maimed;
         // Crew gold first, then the purse (B45); only if both fall short
         // is it a breach of the Articles.
@@ -4536,6 +4564,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     gunPrice: gunPrice,
     buyGuns: buyGuns,
     poolAvailable: poolAvailable,
+    poolReason: poolReason,
     signingCost: signingCost,
     recruit: recruit,
     payOff: payOff,
@@ -8873,6 +8902,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       // A clean surrender from an armed ship is a fear deed (§28.8).
       if (fightingEnemies(b).some(function (x) { return (ship(state, b, x.id).guns || 0) > 0; })) fearDeed(state, game, "she struck without a fight");
       fightingEnemies(b).forEach(function (x) { x.out = "struck"; x.noFight = true; });
+      // "She strikes her colors!" on every strike, the outset (and a show of
+      // force) included (Playtest Pins 0.10, 3-25).
+      if (!game.winBanner) game.winBanner = { at: Math.max(0, game.log.length - 1), how: "struck" };
       return endBattle(state, game);
     }
     say(state, game, L().noStrike);
@@ -9471,7 +9503,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       else { say(state, game, L().duel.setback); woundCaptain(state, game); bd.enemyNext += 1; }
     } else if (id === "demand") {
       // A clean demand shows only the surrender line (B40 of the M5 playtest).
-      say(state, game, L().demand[p.outcome]);
+      // Said even when it repeats the last line, so the Intimidate tag
+      // always has its sentence (Playtest Pins 0.10, 3-11).
+      M().say(state, game, L().demand[p.outcome]);
       if (p.outcome === "clean") { e.demanded = true; fearDeed(state, game, "they struck at your word"); knockOut(state, game, b, e, "struck", true); return afterBoardingOut(state, game); }
       e.refusedDemand = true; // the Quarter Asked Article's test (§22.7)
       if (p.outcome === "partial") shake(e, 1);
@@ -23621,7 +23655,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return Object.assign({ label: label, approval: approval, check: check, outcomes: { clean: clean, partial: partial, setback: setback } }, more || {});
   }
   function C(label, approval, result, more) { return Object.assign({ label: label, approval: approval, result: result }, more || {}); }
-  var ON = function (to) { return { carry: true }; };
+  // No carry here (Playtest Pins 0.10, 1-1): carry opens the next step with
+  // the reply *as* its setup, which swallowed Key's lines. The reply shows in
+  // its result box above the next step's full setup instead. The inspection
+  // scenes keep carry for the inspector's "Double." beats.
+  var ON = function (to) { return {}; };
 
   // ---- 1. The lounge (beat 3) -----------------------------------------------------
 
@@ -25953,6 +25991,27 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function val(id) { var el = document.getElementById(id); return el ? Math.max(0, Math.floor(Number(el.value)) || 0) : 0; }
   function refreshTotals() {
     liveTotals.forEach(function (t) { var el = document.getElementById(t.id); if (el) el.innerHTML = t.fn(); });
+    syncBidFaces();
+  }
+
+  // Liar's Dice (Playtest Pins 0.10, 1-3): faces that would be an illegal
+  // raise at the chosen quantity are greyed out; if the picked face becomes
+  // illegal, the lowest legal one is picked; with none legal, Bid is off.
+  function syncBidFaces() {
+    var qBox = document.getElementById("bid-q"), fBox = document.getElementById("bid-f");
+    var g = state && state.minigame && state.minigame.round;
+    if (!qBox || !fBox || !g || !PC.liarsdice) return;
+    var q = Math.floor(Number(qBox.value)) || 0, cur = Number(fBox.value), first = 0;
+    document.querySelectorAll("[data-face]").forEach(function (b) {
+      var ok = PC.liarsdice.valid(g, q, Number(b.dataset.face));
+      b.disabled = !ok;
+      if (ok && !first) first = Number(b.dataset.face);
+    });
+    if (!PC.liarsdice.valid(g, q, cur) && first) cur = first;
+    fBox.value = cur;
+    document.querySelectorAll("[data-face]").forEach(function (b) { b.classList.toggle("on", Number(b.dataset.face) === cur); });
+    var bidBtn = document.querySelector('[data-act="mgbid"]');
+    if (bidBtn) bidBtn.disabled = !PC.liarsdice.valid(g, q, cur);
   }
 
   function npcName(id) {
@@ -26505,10 +26564,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var per = N().repairPerHp(state);
       html += '<div class="svc"><h4>Repairs</h4>';
       if (missing > 0) {
-        var fix = Math.max(1, Math.min(missing, afford(per)));
+        // Christoph's free repair (Playtest Pins 0.10, 1-4): the price says so.
+        var freeRep = !!state.flags.nor_free_repair && N().here(state) === "norfolk";
+        var priceOf = function (n) { return freeRep ? "free (Christoph)" : gold(N().repairCost(state, n)) + " gold"; };
+        var fix = freeRep ? missing : Math.max(1, Math.min(missing, afford(per)));
         html += '<div class="buyrow">' + qstep("q-repair", fix, fix) + '<button class="secondary" data-act="repair" data-for="q-repair">Repair</button> ' +
-          totalSlot(function () { var n = val("q-repair"); return n + " points · " + gold(N().repairCost(state, n)) + " gold" + (N().repairTakesAP(state, n) ? " · 1 action" : ""); }) + "</div>" +
-          '<div class="actions" style="margin-top:8px"><button class="secondary" data-act="repair" data-all="1"' + (N().repairTakesAP(state, missing) ? ' data-cost-ap="1"' : "") + ">Repair all · " + gold(N().repairCost(state, missing)) + " gold" + (N().repairTakesAP(state, missing) ? " · 1 action" : "") + "</button></div>" +
+          totalSlot(function () { var n = val("q-repair"); return n + " points · " + priceOf(n) + (N().repairTakesAP(state, n) ? " · 1 action" : ""); }) + "</div>" +
+          '<div class="actions" style="margin-top:8px"><button class="secondary" data-act="repair" data-all="1"' + (N().repairTakesAP(state, missing) ? ' data-cost-ap="1"' : "") + ">Repair all · " + priceOf(missing) + (N().repairTakesAP(state, missing) ? " · 1 action" : "") + "</button></div>" +
           (state.flags.nor_free_repair && N().here(state) === "norfolk" ? '<p class="note">Christoph owes you one repair: your next one here is free.</p>' : "") +
           '<p class="note">' + gold(per) + " gold a point. A repair of " + Math.ceil(0.25 * sh.hullMax) + " points or more takes an action." + (sh.rigging === "frayed" ? " Any repair fixes the frayed rigging." : "") + "</p>";
       } else html += '<p class="note">Nothing to fix.</p>';
@@ -26576,7 +26638,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       .concat((state.fleet || []).filter(function (f) { return !f.out; }).map(function (f) { return esc(f.name || f.cls) + ": crew " + (f.crew || 0) + " / max " + (f.crewMax || f.crew || 0) + " (minimum " + (f.crewMin || 0) + ")"; })).join(" · ") +
       " · <b>Room for " + berths + " more</b>.</p>";
     var tiers = PC.data.economy.TIER_ORDER.filter(function (t) { return avail[t] || (N().season(state).pool[t]); });
-    if (!tiers.length) html += '<p class="note">Nobody is looking for a berth.</p>';
+    var why = N().poolReason(state); // 2-17: say why the pool is closed or thin
+    if (why) html += '<p class="note">' + esc(why) + "</p>";
+    if (!tiers.length) { if (!why) html += '<p class="note">Nobody is looking for a berth.</p>'; }
     else {
       // Max fills only what the berths and crew gold leave after the other
       // tiers' numbers, so nobody is left on the docks (B34).
@@ -26963,6 +27027,19 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var strikeEnd = function (r) { return r.outcome === "clean" && /^(Strike roll|Call on her to strike)/.test(r.label || ""); };
     var byAt = {};
     rs.forEach(function (r) { (byAt[r.logAt] = byAt[r.logAt] || []).push(r); });
+    // 3-11 (Playtest Pins 0.10): the player's own roll's tag goes first on its
+    // line, before a strike roll it led to; and a roll of the player's that
+    // wrote no line sits beside the last line in the box, not alone.
+    Object.keys(byAt).forEach(function (k) { byAt[k].sort(function (a, b) { return (b.mine ? 1 : 0) - (a.mine ? 1 : 0); }); });
+    var lastLineAt = -1;
+    for (var j = from; j <= lines.length; j++) {
+      var hasText = j < lines.length && lines[j];
+      if (hasText) lastLineAt = j;
+      else if (byAt[j] && lastLineAt >= 0) {
+        var orphans = byAt[j].filter(function (r) { return r.mine; });
+        if (orphans.length) { byAt[lastLineAt] = (byAt[lastLineAt] || []).concat(orphans); byAt[j] = byAt[j].filter(function (r) { return !r.mine; }); }
+      }
+    }
     var out = wb ? '<div class="winbanner">' + esc(PC.data.huntLines.winBanner[wb.how] || "She's yours!") + "</div>" : "";
     for (var i = from; i <= lines.length; i++) {
       var here = byAt[i] || [], line = i < lines.length ? lines[i] : null;
@@ -27779,7 +27856,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         meta: "No action · once a season, only when the crew is Sullen or Mutinous. Clean: Pressure −2, Discipline +1 for the season, Dread up. Partial: Pressure −1, morale −5. Setback: morale −5.", lock: shipLock(false) || (ex.ok ? null : ex.why) }),
     ]);
     var giveMax = state.money.purse;
-    html += '<div class="svc"><h4>Give to the crew</h4>' + sayFor("ship:give") + '<p class="small">Move gold from your purse into crew gold: +1 morale for every " + PC.data.economy.GIFT_GOLD_PER_MORALE + " gold a head (at most +10 a gift, +15 a season).</p>' +
+    html += '<div class="svc"><h4>Give to the crew</h4>' + sayFor("ship:give") + '<p class="small">Move gold from your purse into crew gold: +1 morale for every ' + PC.data.economy.GIFT_GOLD_PER_MORALE + ' gold a head (at most +10 a gift, +15 a season).</p>' +
       // The purse beside the stepper (B33).
       (giveMax > 0 ? '<div class="buyrow"><span class="small">Your purse: <b>' + gold(state.money.purse) + "</b></span>" + qstep("q-give", Math.min(giveMax, c.count * 5 * 2), giveMax) + '<button class="secondary" data-act="give" data-for="q-give"' + lockAttr(shipLock(false)) + '>Give</button> ' +
         totalSlot(function () { var n = val("q-give"); return gold(n) + " gold · morale +" + (n > 0 ? PC.crew.giftMorale(state, n) : 0); }) + "</div>" : '<p class="note">Your purse is empty.</p>') + "</div>";
@@ -29636,10 +29713,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // Liar's Dice faces (§41.6).
     root.querySelectorAll("[data-face]").forEach(function (b) {
       b.addEventListener("click", function () {
+        if (b.disabled) return;
         document.getElementById("bid-f").value = b.dataset.face;
         root.querySelectorAll("[data-face]").forEach(function (x) { x.classList.toggle("on", x === b); });
+        syncBidFaces();
       });
     });
+    syncBidFaces();
     // Action costs preview on the pips (§41.1).
     if (state) {
       root.querySelectorAll("[data-cost-ap]").forEach(function (el) {

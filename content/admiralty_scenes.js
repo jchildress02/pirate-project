@@ -26,7 +26,11 @@
     return Object.assign({ label: label, approval: approval, check: check, outcomes: { clean: clean, partial: partial, setback: setback } }, more || {});
   }
   function C(label, approval, result, more) { return Object.assign({ label: label, approval: approval, result: result }, more || {}); }
-  var ON = function (to) { return { carry: true }; };
+  // No carry here (Playtest Pins 0.10, 1-1): carry opens the next step with
+  // the reply *as* its setup, which swallowed Key's lines. The reply shows in
+  // its result box above the next step's full setup instead. The inspection
+  // scenes keep carry for the inspector's "Double." beats.
+  var ON = function (to) { return {}; };
 
   // ---- 1. The lounge (beat 3) -----------------------------------------------------
 

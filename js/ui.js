@@ -1045,6 +1045,27 @@
   function val(id) { var el = document.getElementById(id); return el ? Math.max(0, Math.floor(Number(el.value)) || 0) : 0; }
   function refreshTotals() {
     liveTotals.forEach(function (t) { var el = document.getElementById(t.id); if (el) el.innerHTML = t.fn(); });
+    syncBidFaces();
+  }
+
+  // Liar's Dice (Playtest Pins 0.10, 1-3): faces that would be an illegal
+  // raise at the chosen quantity are greyed out; if the picked face becomes
+  // illegal, the lowest legal one is picked; with none legal, Bid is off.
+  function syncBidFaces() {
+    var qBox = document.getElementById("bid-q"), fBox = document.getElementById("bid-f");
+    var g = state && state.minigame && state.minigame.round;
+    if (!qBox || !fBox || !g || !PC.liarsdice) return;
+    var q = Math.floor(Number(qBox.value)) || 0, cur = Number(fBox.value), first = 0;
+    document.querySelectorAll("[data-face]").forEach(function (b) {
+      var ok = PC.liarsdice.valid(g, q, Number(b.dataset.face));
+      b.disabled = !ok;
+      if (ok && !first) first = Number(b.dataset.face);
+    });
+    if (!PC.liarsdice.valid(g, q, cur) && first) cur = first;
+    fBox.value = cur;
+    document.querySelectorAll("[data-face]").forEach(function (b) { b.classList.toggle("on", Number(b.dataset.face) === cur); });
+    var bidBtn = document.querySelector('[data-act="mgbid"]');
+    if (bidBtn) bidBtn.disabled = !PC.liarsdice.valid(g, q, cur);
   }
 
   function npcName(id) {
@@ -1597,10 +1618,13 @@
       var per = N().repairPerHp(state);
       html += '<div class="svc"><h4>Repairs</h4>';
       if (missing > 0) {
-        var fix = Math.max(1, Math.min(missing, afford(per)));
+        // Christoph's free repair (Playtest Pins 0.10, 1-4): the price says so.
+        var freeRep = !!state.flags.nor_free_repair && N().here(state) === "norfolk";
+        var priceOf = function (n) { return freeRep ? "free (Christoph)" : gold(N().repairCost(state, n)) + " gold"; };
+        var fix = freeRep ? missing : Math.max(1, Math.min(missing, afford(per)));
         html += '<div class="buyrow">' + qstep("q-repair", fix, fix) + '<button class="secondary" data-act="repair" data-for="q-repair">Repair</button> ' +
-          totalSlot(function () { var n = val("q-repair"); return n + " points · " + gold(N().repairCost(state, n)) + " gold" + (N().repairTakesAP(state, n) ? " · 1 action" : ""); }) + "</div>" +
-          '<div class="actions" style="margin-top:8px"><button class="secondary" data-act="repair" data-all="1"' + (N().repairTakesAP(state, missing) ? ' data-cost-ap="1"' : "") + ">Repair all · " + gold(N().repairCost(state, missing)) + " gold" + (N().repairTakesAP(state, missing) ? " · 1 action" : "") + "</button></div>" +
+          totalSlot(function () { var n = val("q-repair"); return n + " points · " + priceOf(n) + (N().repairTakesAP(state, n) ? " · 1 action" : ""); }) + "</div>" +
+          '<div class="actions" style="margin-top:8px"><button class="secondary" data-act="repair" data-all="1"' + (N().repairTakesAP(state, missing) ? ' data-cost-ap="1"' : "") + ">Repair all · " + priceOf(missing) + (N().repairTakesAP(state, missing) ? " · 1 action" : "") + "</button></div>" +
           (state.flags.nor_free_repair && N().here(state) === "norfolk" ? '<p class="note">Christoph owes you one repair: your next one here is free.</p>' : "") +
           '<p class="note">' + gold(per) + " gold a point. A repair of " + Math.ceil(0.25 * sh.hullMax) + " points or more takes an action." + (sh.rigging === "frayed" ? " Any repair fixes the frayed rigging." : "") + "</p>";
       } else html += '<p class="note">Nothing to fix.</p>';
@@ -1668,7 +1692,9 @@
       .concat((state.fleet || []).filter(function (f) { return !f.out; }).map(function (f) { return esc(f.name || f.cls) + ": crew " + (f.crew || 0) + " / max " + (f.crewMax || f.crew || 0) + " (minimum " + (f.crewMin || 0) + ")"; })).join(" · ") +
       " · <b>Room for " + berths + " more</b>.</p>";
     var tiers = PC.data.economy.TIER_ORDER.filter(function (t) { return avail[t] || (N().season(state).pool[t]); });
-    if (!tiers.length) html += '<p class="note">Nobody is looking for a berth.</p>';
+    var why = N().poolReason(state); // 2-17: say why the pool is closed or thin
+    if (why) html += '<p class="note">' + esc(why) + "</p>";
+    if (!tiers.length) { if (!why) html += '<p class="note">Nobody is looking for a berth.</p>'; }
     else {
       // Max fills only what the berths and crew gold leave after the other
       // tiers' numbers, so nobody is left on the docks (B34).
@@ -2055,6 +2081,19 @@
     var strikeEnd = function (r) { return r.outcome === "clean" && /^(Strike roll|Call on her to strike)/.test(r.label || ""); };
     var byAt = {};
     rs.forEach(function (r) { (byAt[r.logAt] = byAt[r.logAt] || []).push(r); });
+    // 3-11 (Playtest Pins 0.10): the player's own roll's tag goes first on its
+    // line, before a strike roll it led to; and a roll of the player's that
+    // wrote no line sits beside the last line in the box, not alone.
+    Object.keys(byAt).forEach(function (k) { byAt[k].sort(function (a, b) { return (b.mine ? 1 : 0) - (a.mine ? 1 : 0); }); });
+    var lastLineAt = -1;
+    for (var j = from; j <= lines.length; j++) {
+      var hasText = j < lines.length && lines[j];
+      if (hasText) lastLineAt = j;
+      else if (byAt[j] && lastLineAt >= 0) {
+        var orphans = byAt[j].filter(function (r) { return r.mine; });
+        if (orphans.length) { byAt[lastLineAt] = (byAt[lastLineAt] || []).concat(orphans); byAt[j] = byAt[j].filter(function (r) { return !r.mine; }); }
+      }
+    }
     var out = wb ? '<div class="winbanner">' + esc(PC.data.huntLines.winBanner[wb.how] || "She's yours!") + "</div>" : "";
     for (var i = from; i <= lines.length; i++) {
       var here = byAt[i] || [], line = i < lines.length ? lines[i] : null;
@@ -2871,7 +2910,7 @@
         meta: "No action · once a season, only when the crew is Sullen or Mutinous. Clean: Pressure −2, Discipline +1 for the season, Dread up. Partial: Pressure −1, morale −5. Setback: morale −5.", lock: shipLock(false) || (ex.ok ? null : ex.why) }),
     ]);
     var giveMax = state.money.purse;
-    html += '<div class="svc"><h4>Give to the crew</h4>' + sayFor("ship:give") + '<p class="small">Move gold from your purse into crew gold: +1 morale for every " + PC.data.economy.GIFT_GOLD_PER_MORALE + " gold a head (at most +10 a gift, +15 a season).</p>' +
+    html += '<div class="svc"><h4>Give to the crew</h4>' + sayFor("ship:give") + '<p class="small">Move gold from your purse into crew gold: +1 morale for every ' + PC.data.economy.GIFT_GOLD_PER_MORALE + ' gold a head (at most +10 a gift, +15 a season).</p>' +
       // The purse beside the stepper (B33).
       (giveMax > 0 ? '<div class="buyrow"><span class="small">Your purse: <b>' + gold(state.money.purse) + "</b></span>" + qstep("q-give", Math.min(giveMax, c.count * 5 * 2), giveMax) + '<button class="secondary" data-act="give" data-for="q-give"' + lockAttr(shipLock(false)) + '>Give</button> ' +
         totalSlot(function () { var n = val("q-give"); return gold(n) + " gold · morale +" + (n > 0 ? PC.crew.giftMorale(state, n) : 0); }) + "</div>" : '<p class="note">Your purse is empty.</p>') + "</div>";
@@ -4728,10 +4767,13 @@
     // Liar's Dice faces (§41.6).
     root.querySelectorAll("[data-face]").forEach(function (b) {
       b.addEventListener("click", function () {
+        if (b.disabled) return;
         document.getElementById("bid-f").value = b.dataset.face;
         root.querySelectorAll("[data-face]").forEach(function (x) { x.classList.toggle("on", x === b); });
+        syncBidFaces();
       });
     });
+    syncBidFaces();
     // Action costs preview on the pips (§41.1).
     if (state) {
       root.querySelectorAll("[data-cost-ap]").forEach(function (el) {
