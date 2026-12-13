@@ -360,6 +360,9 @@
     // add up into the summary (A10).
     game.after = { chips: chips, battleChips: battleChips, battleSeen: false, queue: captured.map(function (e) { return e.id; }), current: null, repairDone: hpLost <= 0, treatDone: false, hpLost: hpLost, taken: [] };
     game.phase = "after";
+    // Repairs at sea are automatic after every battle (Playtest Pins 0.10,
+    // 2-13): rolled on their own, the result a chip on the report.
+    if (hpLost > 0 && !game.gameOver) autoRepair(state, game);
     // Fleet ships lost in the fight leave the fleet.
     state.fleet = fleet(state).filter(function (f) { return !f.out; });
   }
@@ -378,6 +381,19 @@
     if (!a || a.repairDone) throw new Error("Not the moment for that.");
     if (a.hpLost <= 0) { a.repairDone = true; return null; }
     return M().roll(state, game, repairCheck(state), "repair", {}, []);
+  }
+
+  function autoRepair(state, game) {
+    var a = game.after;
+    var r = PC.checks.resolve(state, repairCheck(state), M().key(state, game, "repair"), { conditions: [] });
+    var share = repairShares(state)[r.outcome] || 0;
+    var hp = share ? Math.max(1, Math.round(a.hpLost * share)) : 0;
+    if (hp) state.ship.hull = Math.min(state.ship.hullMax, state.ship.hull + hp);
+    a.repairDone = true;
+    M().noteRoll(game, { label: "Repair & Refit", outcome: r.outcome, dice: r.dice, edge: r.assessment.edge,
+      effect: hp ? "hull +" + hp : "no repairs" });
+    M().say(state, game, L().repair[r.outcome] + (hp ? " (+" + hp + " hull)" : ""));
+    a.battleChips.push({ icon: "hull", text: hp ? "Repaired at sea (" + r.outcome + "): hull +" + hp : "No repairs at sea (setback)", ink: hp ? "good" : null });
   }
 
   function settleRepair(state, game, p) {

@@ -194,11 +194,18 @@
   function hit(state, game, b, attId, tgtId, heavy, shot) {
     var a = ship(state, b, attId), t = ship(state, b, tgtId);
     if (!a || !t || a.guns <= 0) return 0;
-    var dmg = (heavy ? H().HEAVY : H().LIGHT) * manned(a) * (H().SHOT_MULT[shot] || 1);
+    // A Storm halves every gun hit and its crew losses, both ways (§42.4;
+    // R2, ruled December 4; D4: the Rearguard appendix's scope).
+    var storm = b.condition === "Storm" ? (H().STORM_DMG || 0.5) : 1;
+    var dmg = (heavy ? H().HEAVY : H().LIGHT) * manned(a) * (H().SHOT_MULT[shot] || 1) * storm;
     setHull(state, b, tgtId, t.hull - dmg);
     var cl = (heavy ? H().CREW_HIT.heavy : H().CREW_HIT.light) * (shot === "grape" ? (H().GRAPE_MULT || 2) : 1);
-    var lost = prnd(state, game, t.crew * cl);
-    if (shot === "grape" && H().GRAPE_BY_GUNS) lost = prnd(state, game, manned(a) * (heavy ? H().GRAPE_BY_GUNS.heavy : H().GRAPE_BY_GUNS.light));
+    var want = t.crew * cl;
+    if (shot === "grape" && H().GRAPE_BY_GUNS) want = manned(a) * (heavy ? H().GRAPE_BY_GUNS.heavy : H().GRAPE_BY_GUNS.light);
+    // Each grapeshot hit's casualties spread around the figure, ×0.5 to ×1.5
+    // (§21.11; Playtest Pins 0.10, 3-14; default).
+    if (shot === "grape" && H().GRAPE_SPREAD) { var sp = H().GRAPE_SPREAD; want *= sp[0] + (sp[1] - sp[0]) * M().rand(state, game, "grapespread")(); }
+    var lost = prnd(state, game, want * storm);
     if (shot === "grape") lost = Math.max(1, lost);
     loseCrew(state, game, b, tgtId, lost);
     if (heavy) {
@@ -457,8 +464,20 @@
     // Norfolk Scene Records §3): Freddy never runs; Gauthier tries to.
     var nm = fightingEnemies(b).filter(function (x) { return x.noStrikePre; })[0];
     if (nm) return nm.triesToRun ? enemyFleePre(state, game) : startRound(state, game);
-    b.step = prizeRung(state) >= 1 ? "showOfForce" : "strikePre";
-    if (b.step === "strikePre") return strikePre(state, game, 0);
+    // The show of force is automatic once Prize Taker is earned (Playtest
+    // Pins 0.10, 3-28): rolled before the strike roll, shown as a chip.
+    b.step = "strikePre";
+    if (prizeRung(state) >= 1) return strikePre(state, game, autoShow(state, game));
+    return strikePre(state, game, 0);
+  }
+
+  function autoShow(state, game) {
+    var b = game.battle;
+    var res = Math.max.apply(null, fightingEnemies(b).map(effResolve));
+    var r = PC.checks.resolve(state, { type: "Intimidate", dr: clamp(res, 0, 8) }, M().key(state, game, "show"), { conditions: [] });
+    var bonus = r.outcome === "clean" || (r.outcome === "partial" && prizeRung(state) >= 2) ? 1 : 0;
+    M().noteRoll(game, { label: "A show of force", outcome: r.outcome, dice: r.dice, edge: r.assessment.edge, effect: bonus ? "+1 on the strike roll" : "no harm done" });
+    return bonus;
   }
 
   function lead(b) { return enemyRec(b, b.pairs.flagship); }
@@ -468,7 +487,10 @@
     var resolve = Math.max.apply(null, fightingEnemies(b).map(effResolve));
     // Scourge of the Coast and up: +1 on every pre-battle strike roll (3-24);
     // No Quarter: +1 (§26.8).
-    var extra = (prizeRung(state) >= 3 ? 1 : 0) + (noQuarterOn(state, b) ? 1 : 0);
+    // Pirates and pirate hunters strike far less readily: -2, and No
+    // Quarter's +1 doesn't move them (§21.10, §26.8; Playtest Pins 0.10, 3-20; D7).
+    var hard = fightingEnemies(b).some(function (x) { return x.hunter || x.flag === "Pirate"; });
+    var extra = (prizeRung(state) >= 3 ? 1 : 0) + (noQuarterOn(state, b) && !hard ? 1 : 0) + (hard ? (H().OUTSET_PIRATE_HUNTER || -2) : 0);
     // A bounty target's strike-colors roll at the outset is at -1 (§17.4.8).
     extra += Math.min(0, Math.min.apply(null, fightingEnemies(b).map(function (x) { return x.strikePre || 0; })));
     var r = rawRoll(state, game, "strikePre", dreadBonus(state) + fleetCA(state, b) + bonus + extra - resolve);
@@ -498,6 +520,10 @@
     var foes = fightingEnemies(b);
     if (foes.some(function (e) { return e.hunter || e.escort || e.neverRuns; })) return startRound(state, game);
     if (b.condition === "Fog") return startRound(state, game); // a ship met in fog gets no pre-battle flee roll (§42.4)
+    // Warships stand and fight (Playtest Pins 0.10, 2-33; D3): a navy or
+    // privateer warship runs before the battle only when she's plainly
+    // outclassed (your whole fleet at Strongly favorable or better).
+    if (foes.every(function (e) { return e.role === "War"; }) && fleetCA(state, b) < H().WAR_STAND.fleePreMinCA) { say(state, game, L().stays); return startRound(state, game); }
     var theirSpeed = Math.min.apply(null, foes.map(function (e) { return ship(state, b, e.id).speed; }));
     var p = fleeChance(theirSpeed - fleetSpeed(state, b), fleetCA(state, b));
     if (!chance(state, game, "fleePre", p)) { say(state, game, L().stays); return startRound(state, game); }
@@ -556,9 +582,9 @@
       if (kind === "flee") out.push({ label: "Fog (breaking off)", value: 1 });
     }
     if (c === "Storm") {
-      // Storm is -2 on the Exchange for both sides: in one opposed roll the
-      // two cancel, unless a Navigator at level 4 takes only -1 (DEFAULT).
-      if (kind === "exchange" && nav4(state)) out.push({ label: "Storm (your Navigator)", value: 1 });
+      // A Storm halves every gun hit instead (R2; D4, in hit()); the old
+      // Exchange modifier and its Navigator exception are gone. Firearms
+      // stay -1, the Navigator's level 4 taking it at 0.
       if (kind === "firearms") out.push({ label: "Storm (firearms)", value: nav4(state) ? 0 : -1 });
     }
     return out.filter(function (x) { return x.value; });
@@ -716,7 +742,13 @@
     if (e.neverRuns) { row.board = true; return row; } // Freddy never runs (§3)
     if (e.hunter) { row.board = adv >= 1 || myLost >= 0.5; row.flee = !row.board && hl >= 0.75; }
     else if (e.flag === "Pirate") { row.board = adv >= 0; row.flee = !row.board && hl >= 0.5 && s.speed >= fleetSpeed(state, b); }
-    else if (e.role === "War") { row.board = adv >= 1 && myLost >= 0.25; if (!row.board && hl >= 0.75) { row.flee = true; row.strike = 0.25; } }
+    else if (e.role === "War") {
+      // She breaks off once the fight turns: hull or crew lost half (2-33, D3; was hull 75%).
+      var wl = Math.max(hl, crewLost(s));
+      row.board = adv >= 1 && myLost >= 0.25;
+      if (!row.board && wl >= H().WAR_STAND.breakOff) row.flee = true;
+      if (!row.board && hl >= 0.75) row.strike = 0.25;
+    }
     else if (e.role === "Hybrid") { row.strike = lost >= 0.75 ? 0.5 : lost >= 0.5 ? 0.25 : 0; row.flee = lost >= 0.5; }
     else { row.strike = lost >= 0.75 ? 0.75 : lost >= 0.5 ? 0.5 : lost >= 0.25 ? 0.25 : 0; row.flee = lost >= 0.25; }
     if (row.strike && !e.hunter && e.flag !== "Pirate") {
@@ -741,8 +773,7 @@
     if (e.guns <= 0) { if (strikeRoll(state, game, b, e, pairCA(state, b, "flagship", e.id), "disarmed")) return afterEnemyOut(state, game); }
     if (what === "strike") { say(state, game, L().youStrike); return flagshipLost(state, game, "struck"); }
     if (what === "flee") {
-      PC.crew.addMorale(state, H().FLEE_MORALE);
-      say(state, game, L().flee);
+      say(state, game, L().flee); // the morale cost lands only if she gets away (2-12)
       if (b.openRange) { b.openRange = false; return escape(state, game, "clean"); }
       b.chase = { mode: "flee", then: "round" };
       b.step = "chase";
@@ -848,6 +879,7 @@
     });
     b.over = "fled";
     b.step = "over";
+    PC.crew.addMorale(state, H().FLEE_MORALE); // she got away: now it costs morale (§24.2; 2-12)
     fightingEnemies(b).forEach(function (e) { e.out = e.out || "left"; });
   }
 
@@ -856,7 +888,8 @@
     var b = game.battle;
     if (b.step !== "hunterChoice") throw new Error("Not the moment for that.");
     if (what === "fight") return startRound(state, game);
-    PC.crew.addMorale(state, H().FLEE_MORALE); // fleeing costs morale (§24.2)
+    // Fleeing costs morale only once the escape succeeds (§24.2; Playtest
+    // Pins 0.10, 2-12): escape() charges it.
     b.chase = { mode: "flee", then: "round" };
     b.step = "chase";
   }
