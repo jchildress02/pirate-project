@@ -380,7 +380,68 @@
     return r;
   }
 
+  // ---- Fleet captaincy: The Commission (§25.11; Playtest Pins 0.10, 3-15, 3-21) ----
+  // Any officer aboard the flagship can be given a fleet ship, the mentor
+  // too (3-21). She needs a free slot under the fleet cap; 0 AP; never in a
+  // battle. The promoted officer gains a rung; Ambitious or Proud officers
+  // passed over (the others on the flagship) lose one. Promoting the
+  // Quartermaster opens the post (the Acting Quartermaster holds it, §25.9).
+  function traitsOf(o) { return [o.voice, o.secondary, o.third, o.unique].filter(Boolean); }
+  function freeCaptains(state) {
+    return aboard(state).filter(function (o) { return (o.aboard || "flagship") === "flagship"; });
+  }
+  function commissionLine(o, f) {
+    var name = (o.first + " " + (o.last || "")).trim(), ship = f.name || f.cls;
+    var said = (L().commission || {})[o.voice] || "PLACEHOLDER: \"I'll bring her home, Captain.\"";
+    return "You hand " + name + " the " + ship + "'s papers. " + said;
+  }
+  // Applies the promotion to a ship already in the fleet (kind becomes fleet).
+  function commission(state, f, o) {
+    var top = PC.npcs.RUNG_VALUE.Confidant, low = PC.npcs.RUNG_VALUE.Enemy;
+    var passed = freeCaptains(state).filter(function (x) { return x !== o && traitsOf(x).some(function (t) { return t === "Ambitious" || t === "Proud"; }); });
+    o.aboard = f.id;
+    f.kind = "fleet"; f.officer = o.id;
+    o.rung = Math.min(top, (o.rung || 0) + 1);
+    passed.forEach(function (x) { x.rung = Math.max(low, (x.rung || 0) - 1); });
+    if (o.quartermaster) { o.quartermaster = false; vacate(state); }
+    else ensureQuartermaster(state);
+    PC.state.addLog(state, (o.first + " " + (o.last || "")).trim() + " takes command of the " + (f.name || f.cls) + ".");
+    return { line: commissionLine(o, f), officer: o, passed: passed.map(function (x) { return (x.first + " " + (x.last || "")).trim(); }) };
+  }
+  function inBattle(state) { var g = state.minigame; return !!(g && g.kind === "hunt" && g.phase === "battle"); }
+  // Can this prize ship be made a fleet ship now (from the Fleet tab)?
+  function canCommission(state, fid) {
+    var f = (state.fleet || []).filter(function (x) { return x.id === fid && !x.out; })[0];
+    if (!f) return { ok: false, why: "No such ship" };
+    if (f.kind !== "prize") return { ok: false, why: "She's already a fleet ship" };
+    if (inBattle(state)) return { ok: false, why: "Not during a battle" };
+    var cap = PC.hunt.fleetCap(state), fleets = (state.fleet || []).filter(function (x) { return x.kind === "fleet" && !x.out; }).length;
+    if (fleets >= cap) return { ok: false, why: "Your fleet is at its cap (" + cap + " ship" + (cap === 1 ? "" : "s") + ")" };
+    var offs = freeCaptains(state);
+    if (!offs.length) return { ok: false, why: "Needs an officer aboard your flagship to captain her" };
+    var short = Math.max(0, (f.crewMin || 0) - (f.crew || 0));
+    if (short > state.crew.count - (state.ship.crewMin || 5)) return { ok: false, why: "Not enough hands to crew her (" + f.crewMin + ")" };
+    return { ok: true, officers: offs, ship: f };
+  }
+  function makeFleetShip(state, fid, officerId) {
+    var c = canCommission(state, fid);
+    if (!c.ok) throw new Error(c.why);
+    var o = c.officers.filter(function (x) { return x.id === officerId; })[0] || c.officers[0];
+    var f = c.ship;
+    // Her minimum hands, from the flagship greenest first (she normally has them already).
+    var short = Math.max(0, (f.crewMin || 0) - (f.crew || 0));
+    if (short) {
+      f.crewTiers = f.crewTiers || {};
+      PC.data.economy.TIER_ORDER.forEach(function (t) {
+        var k = Math.min(short, state.crew.tiers[t] || 0);
+        if (k) { PC.crew.removeHands(state, t, k); f.crewTiers[t] = (f.crewTiers[t] || 0) + k; f.crew = (f.crew || 0) + k; short -= k; }
+      });
+    }
+    return commission(state, f, o);
+  }
+
   PC.officers = {
+    commission: commission, canCommission: canCommission, makeFleetShip: makeFleetShip,
     ensureQuartermaster: ensureQuartermaster,
     vacate: vacate,
     votePending: votePending,

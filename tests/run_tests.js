@@ -5052,6 +5052,48 @@ test("2-27: Norfolk's generated people come from the Avalon pool", function () {
   eq(PC.npcs.nodePool("ocracoke"), "master");
 });
 
+test("3-15, 3-21: a prize ship made a fleet ship from the Fleet tab; the mentor can take her; +1 rung", function () {
+  var s = huntReady("c315");
+  var bq = aShip(s, "Sloop", "Trade", "Avalon");
+  var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
+  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  PC.hunt.settlePrize(s, g, { hull: "prize", crew: "release", captives: "free" });
+  var f = s.fleet.filter(function (x) { return x.kind === "prize"; })[0];
+  ok(f, "a prize ship");
+  var m = PC.officers.generate(s, "ocracoke", "t|c315", "off_c315"); m.mentor = true; m.aboard = "flagship"; s.officers.push(m);
+  var c = PC.officers.canCommission(s, f.id);
+  ok(c.ok && c.officers.indexOf(m) >= 0, c.why || "the mentor is offered");
+  m.quartermaster = true;
+  var r0 = m.rung || 0;
+  var r = PC.officers.makeFleetShip(s, f.id, m.id);
+  eq(f.kind, "fleet"); eq(f.officer, m.id); eq(m.aboard, f.id); eq(m.rung, Math.min(3, r0 + 1));
+  ok(!m.quartermaster, "the mentor passes the Quartermaster's post");
+  ok(/papers/.test(r.line), r.line);
+  ok(!PC.officers.canCommission(s, f.id).ok, "she's a fleet ship now");
+});
+
+test("3-22: her volunteers crew the new fleet ship first, then the flagship", function () {
+  var s = huntReady("c322");
+  var o = PC.officers.generate(s, "ocracoke", "t|c322", "off_c322"); o.aboard = "flagship"; s.officers.push(o);
+  var bq = aShip(s, "Sloop", "Trade", "Avalon");
+  var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
+  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  var pr = PC.hunt.currentPrize(s, g); pr.volunteers = 6; pr.volTier = "Able";
+  var flag0 = s.crew.count;
+  PC.hunt.settlePrize(s, g, { hull: "fleet", officer: o.id, crew: "recruit", captives: "free" });
+  var f = s.fleet.filter(function (x) { return x.kind === "fleet"; })[0];
+  ok(f.crew > f.crewMin, "volunteers went to her: " + f.crew + " of " + f.crewMax);
+  eq(f.crew + s.crew.count, flag0 + 6, "every volunteer placed");
+});
+
+test("3-23: renaming a ship: no 'the', 30 characters, not in a battle", function () {
+  var s = huntReady("c323");
+  var r = PC.crew.renameShip(s, "flagship", "  The   Sea Wolf ");
+  eq(r.name, "Sea Wolf"); eq(s.ship.name, "Sea Wolf");
+  eq(PC.crew.cleanShipName("x".repeat(40)).length, 30);
+  var threw = false; try { PC.crew.renameShip(s, "flagship", "the "); } catch (e) { threw = true; } ok(threw, "an empty name refused");
+});
+
 test("1-3: Liar's Dice knows which raises are legal", function () {
   var g = { myN: 5, hisN: 5, bid: { q: 3, f: 4 } };
   ok(!PC.liarsdice.valid(g, 3, 2), "a lower face at the same number is illegal");

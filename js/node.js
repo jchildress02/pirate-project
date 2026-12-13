@@ -873,7 +873,7 @@
     var o = null;
     if (l.wasFleet) {
       o = (state.officers || []).filter(function (x) { return x.id === l.officer && !x.gone && (x.aboard || "flagship") === "flagship"; })[0]
-        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship" && !x.mentor; })[0];
+        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship"; })[0]; // the mentor too (3-21)
     }
     if (o) {
       f.kind = "fleet"; f.officer = o.id; o.aboard = f.id;

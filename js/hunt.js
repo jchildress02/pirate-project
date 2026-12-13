@@ -474,7 +474,8 @@
     var prizes = fleet(state).filter(function (f) { return f.kind === "prize"; }).length;
     var fleets = fleet(state).filter(function (f) { return f.kind === "fleet"; }).length;
     var spare = state.crew.count - (state.ship.crewMin || 5);
-    var freeOfficers = (state.officers || []).filter(function (o) { return !o.gone && (o.aboard || "flagship") === "flagship" && !o.mentor; });
+    // The mentor can captain a fleet ship too (3-21, §25.11).
+    var freeOfficers = (state.officers || []).filter(function (o) { return !o.gone && (o.aboard || "flagship") === "flagship"; });
     var out = [];
     var lockPrize = e.hull <= 0 ? "She's sinking" : prizes >= H().PRIZE_SHIP_CAP ? "At most " + H().PRIZE_SHIP_CAP + " prize ships" : spare < e.crewMin ? "Not enough hands for a prize crew (" + e.crewMin + ")" : null;
     out.push({ id: "prize", label: "Keep her as a prize ship", note: "Moves " + e.crewMin + " hands across. She never fights, but her hold joins yours and her Speed (" + e.speed + ") counts for the fleet.", lock: lockPrize });
@@ -516,6 +517,27 @@
     return e.refusedDemand ? { ok: true, legal: true } : { ok: true, legal: false, why: "She didn't refuse a demanded surrender: this breaks your Articles" };
   }
 
+  // Extra recruits (volunteers, freed captives) go to this battle's new
+  // ships first, in the order they were taken: a prize ship up to her
+  // minimum, a fleet ship up to her full complement; the rest to the
+  // flagship's berths (Playtest Pins 0.10, 3-22).
+  function placeRecruits(state, game, tier, n) {
+    var out = { total: 0, ships: [], flagship: 0 };
+    ((game.after && game.after.newShips) || []).forEach(function (id) {
+      var f = fleet(state).filter(function (x) { return x.id === id && !x.out; })[0];
+      if (!f || n <= 0) return;
+      var room = (f.kind === "fleet" ? f.crewMax : f.crewMin) - (f.crew || 0);
+      var k = Math.min(n, Math.max(0, room));
+      if (!k) return;
+      f.crew = (f.crew || 0) + k;
+      f.crewTiers = f.crewTiers || {}; f.crewTiers[tier] = (f.crewTiers[tier] || 0) + k;
+      n -= k; out.total += k; out.ships.push({ id: id, name: f.name || f.cls, n: k });
+    });
+    var b = Math.min(n, PC.crew.berths(state));
+    if (b > 0) { PC.crew.addHands(state, tier, b); out.total += b; out.flagship = b; }
+    return out;
+  }
+
   // Settle one captured ship. ch: { hull, officer?, crew: release|recruit|
   // execute, captives: free|recruit|leave }.
   function settlePrize(state, game, ch) {
@@ -537,11 +559,6 @@
       chips.push(mchip("standing", "standing:pirates", 1, "Pirates Standing {+n}", "pirates"));
       if (!ex.legal) { PC.crew.addMorale(state, -20); state.crew.pressure = (state.crew.pressure || 0) + 2; chips.push(Object.assign(mchip("morale", "morale", -20, "Crew morale {+n}"), { why: "for breaking the Articles" })); chips.push(mchip("pressure", "pressure", 2, "Pressure {+n}: you broke the Articles", "bad")); }
       M().say(state, game, "PLACEHOLDER: Her crew go over the side. Nobody will report this one.");
-    } else if (crewChoice === "recruit" && cur.volunteers) {
-      var room = PC.crew.berths(state);
-      var n = Math.min(cur.volunteers, room);
-      if (n) { PC.crew.addHands(state, cur.volTier, n); chips.push(mchip("officer", "vol:" + cur.volTier, n, "{n} " + cur.volTier + " volunteers sign on", "good", "1 " + cur.volTier + " volunteer signs on")); }
-      else chips.push({ icon: "cond", text: "No berths for her volunteers" });
     }
     // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
     if (e.wanted && PC.wanted) PC.wanted.settleCaptain(state, e, ch.captain).forEach(function (c) { chips.push(c); });
@@ -561,10 +578,21 @@
     } else if (ch.hull === "prize" || ch.hull === "fleet") {
       shipRec = toFleet(state, e, ch.hull, ch.officer);
       chips.push({ icon: "ship", text: (ch.hull === "prize" ? "Prize ship: " : "Fleet ship: ") + (e.name || e.cls) });
+      if (shipRec.commission) { M().say(state, game, shipRec.commission); delete shipRec.commission; }
     } else if (ch.hull === "flagship") {
       swapFlagship(state, e);
       chips.push({ icon: "ship", text: "New flagship: " + e.cls + (e.name ? " " + e.name : "") });
     } else if (ch.hull === "scuttle") chips.push({ icon: "ship", text: "Scuttled" });
+    // The ships taken in this battle, in the order they were taken (3-22).
+    if (shipRec && (shipRec.kind === "prize" || shipRec.kind === "fleet")) (game.after.newShips = game.after.newShips || []).push(shipRec.id);
+    // Her volunteers sign on after the hull is settled, so they can crew her (3-22).
+    if (crewChoice === "recruit" && cur.volunteers) {
+      var pv = placeRecruits(state, game, cur.volTier, cur.volunteers);
+      if (pv.total) {
+        chips.push(mchip("officer", "vol:" + cur.volTier, pv.total, "{n} " + cur.volTier + " volunteers sign on", "good", "1 " + cur.volTier + " volunteer signs on"));
+        pv.ships.forEach(function (x) { chips.push({ icon: "officer", text: plural(x.n, "hand") + " to the " + x.name }); });
+      } else chips.push({ icon: "cond", text: "No berths for her volunteers" });
+    }
     // The ship's chest (§22.6): coin, always clean, by the Chest Article.
     var pot = state.articles && state.articles.terms.chest === "captains_chest" ? "purse" : "crew";
     state.money[pot] += loot.chest;
@@ -582,9 +610,10 @@
       var cc = ch.captives || "free";
       if (cc === "free") { state.captives = (state.captives || 0) + loot.captives; chips.push(mchip("dgood", "captives", loot.captives, "{n} captives aboard, to be freed at a free port", null, "1 captive aboard, to be freed at a free port")); }
       else if (cc === "recruit") {
-        var k = Math.min(Math.ceil(loot.captives / 2), PC.crew.berths(state));
-        if (k) PC.crew.addHands(state, "Green", k);
+        var pc = placeRecruits(state, game, "Green", Math.ceil(loot.captives / 2));
+        var k = pc.total;
         state.captives = (state.captives || 0) + (loot.captives - k);
+        pc.ships.forEach(function (x) { chips.push({ icon: "officer", text: plural(x.n, "hand") + " to the " + x.name }); });
         // "3 captives freed: 2 join as Green hands, 1 waits for a free port" (3-18).
         var rest = loot.captives - k;
         chips.push({ icon: "morale", text: plural(loot.captives, "captive") + " freed: " + k + (k === 1 ? " joins" : " join") + " as Green " + (k === 1 ? "hand" : "hands") + (rest ? ", " + rest + (rest === 1 ? " waits" : " wait") + " for a free port" : "") });
@@ -712,18 +741,17 @@
     var rec = { id: e.id, kind: kind, cls: e.cls, name: e.name, flag: e.flag, role: e.role, size: e.size, hull: Math.max(1, e.hull), hullMax: e.hullMax,
       guns: e.guns, gunsMax: e.gunsMax, crew: e.crewMin, crewMin: e.crewMin, crewMax: e.crewMax, cargo: e.cargo, speed: e.speed,
       handling: e.handling, rating: 3, dirty: !PC.letters.legitimate(state, e.flag), crewTiers: tiers, wounded: 0 };
+    var o = null;
     if (kind === "fleet") {
-      var o = (state.officers || []).filter(function (x) { return x.id === officerId && !x.gone; })[0]
-        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship" && !x.mentor; })[0];
+      o = (state.officers || []).filter(function (x) { return x.id === officerId && !x.gone && (x.aboard || "flagship") === "flagship"; })[0]
+        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship"; })[0];
       if (!o) throw new Error("Needs an officer to captain her.");
-      o.aboard = rec.id;
-      rec.officer = o.id;
-      // A fleet command vacates the Quartermaster's post (§25.9): the
-      // Acting Quartermaster holds the seat until the next vote (A4).
-      if (o.quartermaster) { o.quartermaster = false; PC.officers.vacate(state); }
-      else PC.officers.ensureQuartermaster(state);
+      rec.kind = "prize";
     }
     fleet(state).push(rec);
+    // The Commission (§25.11): her papers, +1 rung; the Quartermaster's
+    // post opens if he takes her (§25.9).
+    if (o) rec.commission = PC.officers.commission(state, rec, o).line;
     return rec;
   }
 
