@@ -2275,12 +2275,12 @@
           },
           "outcomes": {
             "clean": {
-              "text": "\"You seem like a reasonable man. I'll tell you, in the interest of friendship.\"",
+              "text": "\"You seem like a reasonable {captain.man}. I'll tell you, in the interest of friendship.\"",
               "effects": [],
               "exit": "ocr_oap_lead"
             },
             "partial": {
-              "text": "\"You seem like a reasonable man. All it will take is a few coins.\"",
+              "text": "\"You seem like a reasonable {captain.man}. All it will take is a few coins.\"",
               "effects": [
                 {
                   "flag": "oap_haggled"

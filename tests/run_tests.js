@@ -685,10 +685,11 @@ test("Minor traits come from the role pool and never pair exclusives", function 
   }
 });
 
-test("titles by role: merchants get the pool's honorific, officers a rank (§36.2)", function () {
+test("titles by role: no honorifics (2-3), officers keep a rank (§36.2)", function () {
   var s = fresh();
   var m = PC.npcs.generate(s, { id: "m", role: "Merchant", pool: "frisian", key: "title|m", gender: "m" });
-  eq(m.title, "Mynheer");
+  eq(m.title, "", "honorifics are cut");
+  ok(!/Mynheer/.test(PC.npcs.menuName({ first: "Jan", last: "Vos", title: "Mynheer" })), "an old save's honorific isn't shown");
   var o = PC.npcs.generate(s, { id: "o", role: "Colonial Officer", pool: "avalon", key: "title|o" });
   ok(["Lieutenant", "Captain", "Major"].indexOf(o.title) >= 0);
   var k = PC.npcs.generate(s, { id: "k", role: "Tavern Keeper", pool: "avalon", key: "title|k" });
@@ -5031,6 +5032,55 @@ test("3-25: a ship striking at the outset raises the banner", function () {
   var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
   withDice([6, 6], function () { PC.hunt.engage(s, g); });
   ok(g.winBanner && g.winBanner.how === "struck", "the banner is set");
+});
+
+
+// ---- Build 0.11, PR A: text and tokens (Playtest Pins 0.10) ------------------
+
+test("2-1: a woman mentor's voice reads 'Already her voice'", function () {
+  var d = PC.creator.blankDraft();
+  d.mentor.portraitSet = PC.data.creator.PORTRAIT_SETS.filter(function (p) { return p.gender === "f"; })[0].id;
+  d.mentor.voice = "Kindly";
+  eq(PC.creator.secondaryBlocked(d, "Kindly"), "Already her voice");
+  d.mentor.portraitSet = "flinty";
+  eq(PC.creator.secondaryBlocked(d, "Kindly"), "Already his voice");
+});
+
+test("2-2 and 3-4: the one-armed pirate's token and the naming line's 'the'", function () {
+  var src = require("fs").readFileSync(__dirname + "/../content/ocracoke_scenes.js", "utf8");
+  ok(!/reasonable man\./.test(src) && /reasonable \{captain\.man\}/.test(src));
+  var pro = require("fs").readFileSync(__dirname + "/../content/prologue.js", "utf8");
+  ok(/You name her the <i>\{ship\}<\/i>\./.test(pro), "the naming line adds 'the'");
+  ok(!/West Africa/.test(pro) && /more dangerous and remote hunting grounds\./.test(pro), "3-1");
+  ok(/Ten years ago, the governors/.test(pro) && /a cunning archpirate named Amber Jack/.test(pro), "3-2");
+  ok(/experienced officer the colonists call/.test(pro), "3-3");
+});
+
+test("2-4: the keeper's pointer to the one-armed pirate goes once he's been talked to", function () {
+  var s = opened("t24");
+  s.captain.loss = "A";
+  var has = function () { return PC.node.keeperQuestions(s).some(function (q) { return q.id === "loss_lead"; }); };
+  ok(has(), "shown before");
+  s.seen.ocr_oap = true;
+  ok(!has(), "gone after the scene");
+});
+
+test("2-10: a voyage event's purse cost shows on its result", function () {
+  var e = PC.voyageEvents.byId("ve_s13_fishing_boat");
+  ok(e && e.choices[0].cost.purse === 20);
+});
+
+test("2-31: tobacco gets its own stores line; drinks keep the toast", function () {
+  ok(/PLACEHOLDER/.test(PC.data.storesLines.Tobacco));
+  eq(PC.data.storesLines.drink, "The crew drink to your health.");
+});
+
+test("3-6: the favor actions end with a period", function () {
+  var bad = [];
+  Object.keys(PC.data.scenes).filter(function (id) { return /^fav_/.test(id); }).forEach(function (id) {
+    PC.data.scenes[id].choices.forEach(function (c) { if (/^\*.*[^.!?]\*$/.test(c.label)) bad.push(id + ": " + c.label); });
+  });
+  eq(bad.length, 0, bad.join("; "));
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

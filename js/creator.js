@@ -194,7 +194,8 @@
   function secondaryBlocked(draft, id) {
     var v = draft.mentor.voice;
     if (!v) return null;
-    if (id === v) return "Already his voice";
+    // The mentor's pronoun, from the mentor's portrait set (Playtest Pins 0.10, 2-1).
+    if (id === v) return "Already " + (draft.mentor.portraitSet && setById(draft.mentor.portraitSet) && setById(draft.mentor.portraitSet).gender === "f" ? "her" : "his") + " voice";
     if (isFriction(v, id)) return "Clashes with " + v;
     return null;
   }

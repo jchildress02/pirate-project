@@ -177,7 +177,8 @@
   function alliesBlock() {
     var S = PC.data.hunt.SIDES, row = function (fac, name) {
       var allies = Object.keys(S[fac]).filter(function (k) { return S[fac][k] === "ally"; });
-      return "<li><b>" + name + "</b>" + (allies.length ? " and its allies " + allies.join(" and ") : "") + ": taking their ships costs " + name + " Standing and Heat.</li>";
+      // "Frisia and its ally Ireland"; "allies" only for two or more (2-18).
+      return "<li><b>" + name + "</b>" + (allies.length ? " and its all" + (allies.length > 1 ? "ies " : "y ") + allies.join(" and ") : "") + ": taking their ships costs " + name + " Standing and Heat.</li>";
     };
     return '<div class="h4">Who\'s allied with whom</div><ul class="small" style="padding-left:1.1em;margin:4px 0 10px">' + row("Avalon", "Avalon") + row("Frisia", "Frisia") +
       "<li><b>France and Spain</b> keep a grudge; <b>Sicily</b> sends hunters. Pirates are fair game for anyone.</li></ul>";
@@ -1424,13 +1425,16 @@
       var gain = (ap === 2 ? 15 : 10) + (N().nodeData(id).freePort ? 5 : 0);
       return opt({ act: "lodging", attrs: 'data-ap="' + ap + '"', label: (ap === 2 ? "Long Shore Leave " : "Shore Leave ") + apText(ap), ap: ap,
         meta: gold(N().lodgingCost(state, ap)) + " crew gold · morale +" + gain, lock: c.ok ? null : c.why });
-    })) + (first ? "" : holdingsBlock("keeper")) + "</div>";
+    })) + "</div>";
     if (first) {
       html += '<p class="note" style="max-width:680px">This is your first visit to the Tavern. Ask ' + esc(PC.npcs.get(state, keeper).first) + " for rumors" +
         (N().oneArmedHere(state) ? ", talk to the one-armed pirate" : "") + ", or leave; the rest opens once your first visit is done.</p>";
     }
     // "At the bar" sits above the patrons and officers (Playtest Pins 0.8, #21).
     html += nodeExtras("tavern");
+    // The tavern share comes last in the keeper's menu, after his favors and
+    // trade (Playtest Pins 0.10, 3-5).
+    if (!first) html += '<div class="block">' + holdingsBlock("keeper") + "</div>";
     html += DIVIDER + '<div class="block"><div class="h4">Around the Tavern</div>' + sayFor("around");
     // Gather Intelligence: pick what to hear about right in its result (#15 of the build 0.9 pins).
     if (state.location.gatherPick) {
@@ -3753,7 +3757,7 @@
       // Re-signed at the split (§26.9): back to the split screen.
       if (state.split && state.split.step === "resign") { menu = null; state.location.say = null; }
     },
-    "artamend": function (el) { var c = PC.articles.amend(state, el.dataset.slot, el.dataset.opt); say("ship:articles", null, "The change is read out to the crew.", null, null, { chips: [moraleChip(c.morale)] }); },
+    "artamend": function (el) { var c = PC.articles.amend(state, el.dataset.slot, el.dataset.opt); say("ship:articles", null, "The Articles are read out to the crew.", null, null, { chips: [moraleChip(c.morale)] }); },
     "rally": function () { var r = PC.crew.rally(state); say("ship:crew", null, { clean: "The men roar back at you.", partial: "A few cheers, and some nods.", setback: "The speech falls flat." }[r.outcome], null, null, { outcome: r.outcome, rollType: "Rally Crew", chips: [textChip("ap", "1 action"), moraleChip(r.gain) || textChip("morale", "No change in morale")] }); },
     "drill": function () { PC.crew.drill(state); say("ship:crew", null, "The guns run in and out until the crew can do it in their sleep.", null, null, { chips: [textChip("ap", "1 action"), textChip("hull", "Guns drilled for the rest of the season", "good")] }); },
     "example": function () {
@@ -3786,7 +3790,11 @@
       var r = PC.forgery.apply(state, picks);
       toast(r.cleared.length ? "Cleared: " + r.cleared.join(", ") : "Nothing cleared");
     },
-    "stores": function (el) { var m = PC.crew.openStores(state, el.dataset.good); say("ship:stores", null, "The crew drink to your health.", null, null, { chips: [moraleChip(m)] }); },
+    "stores": function (el) {
+      var g = el.dataset.good, info = PC.data.goods[g] || {}, SL = PC.data.storesLines;
+      var line = SL[g] || (info.kind === "drink" ? SL.drink : SL.other); // 2-31: its own line for a store that isn't drink
+      var m = PC.crew.openStores(state, g); say("ship:stores", null, line, null, null, { chips: [moraleChip(m)] });
+    },
     "closepopup": function () { state.location.popup = null; },
     "popupscene": function () {
       state.location.popup = null;

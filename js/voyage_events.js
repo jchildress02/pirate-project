@@ -526,6 +526,8 @@
     if (!c || !choiceShown(state, v, c)) throw new Error("No such choice.");
     if (c.cost && c.cost.purse) { if (state.money.purse < c.cost.purse) throw new Error("Not enough in your purse."); state.money.purse -= c.cost.purse; }
     var res = { label: tokens(state, v, c.labelBy ? c.labelBy[(state.articles && state.articles.terms.quarrels) || "captains_judgment"] : c.label, ctx), approval: c.approval || [], chips: [], text: "" };
+    // What it cost and from which pot, on every result (Playtest Pins 0.10, 2-10).
+    if (c.cost && c.cost.purse) res.chips.push({ icon: "gold", text: "Paid " + c.cost.purse + " gold from your purse", ink: "bad" });
     if (c.bottle) return bottle(state, v, e, c, res);
     var outcome = null, branch;
     if (c.check) {

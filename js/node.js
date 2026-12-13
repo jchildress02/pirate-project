@@ -394,6 +394,9 @@
     if (q && q.status === "done") return null;
     var lead = loss === "B" ? "bald_man" : "trident";
     if (PC.quests.hasLead(state, "what_was_lost", lead) || (lead === "trident" && flag(state, "lead_trident_heard"))) return null;
+    // Once the one-armed pirate has been talked to, the keeper's pointer to
+    // him goes (Playtest Pins 0.10, 2-4).
+    if (lead === "trident" && state.seen && state.seen.ocr_oap) return null;
     return { label: (L.labels && L.labels[loss]) || L.label, line: L[loss], then: loss === "B" && !flag(state, F.underworld) ? "ocr_uw_1" : null };
   }
 

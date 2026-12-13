@@ -22,14 +22,14 @@
       { html: "England is long gone, swallowed by Scotland, which now rules all of Britain. Spain, once master of the Caribbean, has lost most of its islands to Frisia, the merchant kingdom of the Low Countries and the richest power in the world. The young Swedish Republic, born of revolution, rules the far north, from the shores of the Baltic to the vast colonies of Vinland." }] },
     { bg: "night", paras: [
       { html: "Many say the Golden Age of Piracy is coming to an end. The great powers now build powerful navies to rival the mightiest pirate fleets: colossal warships, heavily armed trading fleets, and hunters sworn to end piracy by any means necessary." },
-      { html: "The legendary pirate fleets of the Mediterranean, the North Sea, and the Indian Ocean have been hunted to near-extinction. The noose tightens around those that remain, driving them to remote hunting grounds along the coast of West Africa and the Horn of South America." }] },
+      { html: "The legendary pirate fleets of the Mediterranean, the North Sea, and the Indian Ocean have been hunted to near-extinction. The noose tightens around those that remain, driving them to more dangerous and remote hunting grounds." }] },
     { bg: "night", paras: [{ cls: "year", html: "1754", rule: true }] },
     { bg: "page", paras: [
       { html: "The east coast of North America is one of the last great hotbeds of piracy. For decades, the leaders of the region’s four major colonial powers—the merchant companies of <span class=\"pw pw-frisia\">Frisia</span>, the noble families of <span class=\"pw pw-avalon\">Scotland</span>, the senators of the <span class=\"pw pw-sweden\">Swedish Republic</span>, and the princes of <span class=\"pw pw-france\">France</span>—have made extensive use of privateers in a bid to expand their New World empires.", cue: "powers" }] },
     { bg: "page", portrait: { src: "assets/art/amberjack_1745.webp", cap: "Amber Jack", sub: "Privateer of Avalon, 1745" }, paras: [
-      { html: "The governors of Scotland’s colonies in the New World, collectively known as Avalon, hired privateers to choke off trade between France and its colonies. The leader of these privateers, a powerful and cunning archpirate known as Amber Jack, laid waste to the coasts of French Mexico and Louisiana for nearly a decade.", cue: "jackRaids" }] },
+      { html: "Ten years ago, the governors of Scotland’s colonies in the New World, collectively known as Avalon, began hiring privateers to choke off trade between France and its colonies. The leader of these privateers, a cunning archpirate named Amber Jack, laid waste to the coasts of French Mexico and Louisiana.", cue: "jackRaids" }] },
     { bg: "page", portrait: { src: "assets/art/deadman_1751.webp", cap: "Captain Deadman", sub: "French Privateer, 1751" }, paras: [
-      { html: "Two years ago, France answered with the largest privateer fleet ever assembled in the region, led by a fearsome and experienced seafarer the colonists call Captain Deadman. At Cape Fear, Deadman broke Amber Jack’s fleet and crushed Avalon’s disorganized colonial navy soon after. Disgraced, Amber Jack slipped away across the sea.", cue: "capeFear" }] },
+      { html: "Two years ago, France answered with the largest privateer fleet ever assembled in the region, led by a fearsome and experienced officer the colonists call Captain Deadman. At Cape Fear, Deadman broke Amber Jack’s fleet and crushed Avalon’s disorganized colonial navy soon after. Disgraced, Amber Jack slipped away across the sea.", cue: "capeFear" }] },
     { bg: "page", paras: [
       { html: "For nearly two years, Deadman’s fleet ravaged Avalon’s coast. Baltimore fell first. Savannah burned the following summer. Then Charleston, the jewel of southern Avalon, was put to the torch.", cue: "route" }] },
     { bg: "page", paras: [
@@ -41,7 +41,7 @@
   var CLOSING = [
     { bg: "page", paras: [
       { html: "After months spent trying to pick up the pieces in the ashes of {city}, you realize you can’t stay any longer. There’s nothing left for you here, and you still need to find {loss}.", cue: "home" },
-      { html: "You sell just enough of what you have left to buy a battered old sloop. She has holes in her sails and splinters in her deck, but she’ll float and she’ll sail, and that’s all you need. You name her <i>{ship}</i>." }] },
+      { html: "You sell just enough of what you have left to buy a battered old sloop. She has holes in her sails and splinters in her deck, but she’ll float and she’ll sail, and that’s all you need. You name her the <i>{ship}</i>." }] },
     { bg: "page", paras: [
       { html: "As you say your goodbyes to your old friend {mentor}, {mentor.he} stops you. “Don’t think you’re leaving without me,” {mentor.he} says, and {mentor.he} won’t take no for an answer." },
       { html: "The two of you find a dozen men down at the docks who are as desperate to leave {city} as you are, and they sign aboard for nothing more than a handshake. {mentor} suggests the pirate haven of Ocracoke as a first stop: a place to hear the latest rumors, hire more crew, and refit the {ship} cheaply." },

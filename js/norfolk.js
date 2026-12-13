@@ -212,7 +212,14 @@
   F.addCond("hasAp", function (state) { return state.ap.left >= 1; });
   F.addCond("seasonedHand", function (state) { return (state.crew.tiers.Seasoned || 0) + (state.crew.tiers.Veteran || 0) > 0; });
 
-  var payChip = function (amt) { return { icon: "gold", text: "−" + amt + " gold (your purse first, then crew gold)", ink: "mid" }; };
+  // Say where the gold comes from (Playtest Pins 0.10, 2-20): the chip is
+  // read before the payment, so it splits it the way pay() will.
+  var payChip = function (amt, state) {
+    amt = Math.round(amt);
+    var p = state ? Math.min(state.money.purse, amt) : amt, c = amt - p;
+    var txt = p && c ? "Paid " + p + " from your purse and " + c + " from crew gold" : p ? "Paid " + p + " from your purse" : "Paid " + c + " from crew gold";
+    return { icon: "gold", text: txt, ink: "mid" };
+  };
   // Bribes come from the purse first, crew gold second (the author's ruling;
   // port fees are the other way round).
   function pay(state, amt) {
@@ -229,7 +236,7 @@
   F.addHook("nor_pay", {
     amount: function (state, e) { return e.mult === "price" ? priceOf(state, e.what) : Math.round((e.what === "bribe_found" ? bribeFound(state) : bribeBefore(state)) * (e.mult || 1)); },
     apply: function (state, e) { return "Paid " + pay(state, this.amount(state, e)) + "."; },
-    chip: function (state, e) { return payChip(this.amount(state, e)); },
+    chip: function (state, e) { return payChip(this.amount(state, e), state); },
   });
   F.addHook("nor_price", { apply: function (state, e) { state.flags.nor_fv1_price = e.mult; return null; } });
   F.addHook("nor_least", {
@@ -274,7 +281,7 @@
   });
   F.addHook("pay_gold", {
     apply: function (state, e) { return "Paid " + pay(state, e.amount) + "."; },
-    chip: function (state, e) { return payChip(e.amount); },
+    chip: function (state, e) { return payChip(e.amount, state); },
   });
   F.addHook("keeper_rung", {
     apply: function (state, e) { PC.npcs.moveRung(state, PC.node.slotNpc(here(state), "keeper"), e.delta); return null; },

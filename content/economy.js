@@ -57,6 +57,14 @@
     ],
   };
 
+  // Opening the stores (§24.12): the line by good (Playtest Pins 0.10, 2-31).
+  // Drinks share the toast; a store that isn't a drink gets its own line.
+  PC.data.storesLines = {
+    drink: "The crew drink to your health.",
+    "Tobacco": "PLACEHOLDER: The crew light their pipes.",
+    other: "PLACEHOLDER: The crew share out the stores.",
+  };
+
   // §20.9 Special goods with a base price. stores: the morale a unit gives
   // (retuned in Playtest Pins 0.8, #24: a wider gap between cheap and good)
   // when the stores are opened (§24.12).
