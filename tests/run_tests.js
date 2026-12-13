@@ -5178,5 +5178,43 @@ test("3-20 and 3-28: pirates strike at -2; the show of force rolls itself", func
   ok((g.rollList || []).some(function (r) { return r.label === "A show of force"; }), "rolled and listed");
 });
 
+
+// ---- Build 0.11, PR B2: the battle and hunt screens (Playtest Pins 0.10) ----
+
+test("2-14: one net morale line on the report, with what moved it", function () {
+  var m = PC.hunt._mergeChips([
+    { icon: "morale", k: "morale", n: -7, tpl: "Crew morale {+n}", why: "for the dead" },
+    { icon: "morale", k: "morale", n: 6, tpl: "Crew morale {+n}", why: "for the prize" }]);
+  eq(m.length, 1);
+  eq(m[0].text, "Morale −1 this fight: −7 for the dead, +6 for the prize");
+  var one = PC.hunt._mergeChips([{ icon: "morale", k: "morale", n: 5, tpl: "Crew morale {+n}", why: "for the prize" }]);
+  eq(one[0].text, "Morale +5 for the prize");
+});
+
+test("2-24, 2-25: the scouting card knows covered from uncovered under a letter", function () {
+  var s = huntReady("b224"); PC.letters.take(s, "key", { force: true });
+  var fr = aShip(s, "Sloop", "Trade", "France"), av = aShip(s, "Sloop", "Trade", "Avalon");
+  var g = huntWith(s, { ships: [fr], shape: "single", hunter: false });
+  eq(PC.hunt.scoutView(s, g).ships[0].legitKind, "covered");
+  g.sighting = { ships: [av], shape: "single", hunter: false };
+  eq(PC.hunt.scoutView(s, g).ships[0].legitKind, "uncovered");
+  ok(/letter doesn't cover her/.test(PC.data.huntLines.advice.uncovered));
+});
+
+test("2-32: 'tear us apart' only at Outgunned or worse; a plainly outgunned warship gets the milder line", function () {
+  var A = PC.data.huntLines.advice, sv = function (ca) { return { hunter: false, ca: ca, driver: "guns", ships: [{ warship: true }] }; };
+  eq(PC.hunt._advice(null, null, sv(-2)), A.warship);
+  eq(PC.hunt._advice(null, null, sv(-1)), A.badBy.guns);
+  eq(PC.hunt._advice(null, null, sv(0)), A.even);
+});
+
+test("3-19: the straggler line waits for the notice board", function () {
+  var s = huntReady("b319"), e = aShip(s, "Sloop", "Raider", "Pirate"); e.french = true;
+  var g = huntWith(s, { ships: [e], shape: "single", hunter: false });
+  ok(!PC.hunt.scoutView(s, g).ships[0].french, "hidden before");
+  s.bounties = s.bounties || { notices: [], seen: 0 }; s.bounties.seen = 1;
+  ok(PC.hunt.scoutView(s, g).ships[0].french, "shown after the board is read");
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

@@ -342,6 +342,8 @@
         crew: "PLACEHOLDER: \"She's got more hands than we do, Captain. I'd think hard before taking her on.\"",
       },
       hunter: "PLACEHOLDER: \"She's here for us, Captain. Fight or run, but decide quick.\"",
+      // A ship outside the letter, or under the issuer's own flag (2-24).
+      uncovered: "PLACEHOLDER: \"Our letter doesn't cover her, Captain. Take her and we're pirates in their eyes.\"",
       board: "PLACEHOLDER: \"We've the numbers for it. Get us alongside and we'll take her deck.\"",
       fire: "PLACEHOLDER: \"Keep her at range and pound her. We don't have the men to board.\"",
       run: "PLACEHOLDER: \"We're taking a beating, Captain. It might be time to cut and run.\"",

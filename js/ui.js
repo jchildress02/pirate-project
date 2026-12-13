@@ -2083,6 +2083,12 @@
     // A strike roll that ends the fight closes the list with its own short
     // line under the clash (3-21), whatever came before it (a refused demand).
     var strikeEnd = function (r) { return r.outcome === "clean" && /^(Strike roll|Call on her to strike)/.test(r.label || ""); };
+    // When strike rolls don't end the fight, only the last one shows
+    // (Playtest Pins 0.10, 2-11).
+    var isStrike = function (r) { return /^Strike roll/.test(r.label || ""); };
+    var lastStrike = null;
+    rs.forEach(function (r) { if (isStrike(r)) lastStrike = r; });
+    rs = rs.filter(function (r) { return !isStrike(r) || r === lastStrike; });
     var byAt = {};
     rs.forEach(function (r) { (byAt[r.logAt] = byAt[r.logAt] || []).push(r); });
     // 3-11 (Playtest Pins 0.10): the player's own roll's tag goes first on its
@@ -2330,11 +2336,12 @@
         '<p class="small" style="margin:4px 0"><i>The lookout: PLACEHOLDER: "Can\'t make out her colors in this murk, Captain."</i></p></div></div>';
     }
     var rows = [["Guns", s.guns + " (" + s.gunsRange + ")"], ["Crew", s.crewRange], ["Hull", s.hull],
-      ["Speed", s.speed + " · " + s.handling], ["Draft", s.draft], ["Carries", s.lootTypes.join(", ")], ["Loot", s.loot]];
+      ["Speed", s.speed + " · " + s.handling], ["Loot", s.loot]]; // Draft and Carries are off the small card (R4)
     return '<div class="scout">' + shipArtHtml(s.cls) + '<div>' + flagTag(s.flag, s.role, true) + '<h4 style="margin:0">' + (s.escort ? "Her escort: " : "") + dirtyName("A " + s.cls + (s.name ? ", the " + s.name : ""), s.flag !== "Pirate") + "</h4>" +
       '<table class="ledger">' + rows.map(function (r) { return lrow(r[0], esc(r[1])); }).join("") + "</table>" +
       '<p class="small" style="margin:4px 0"><i>The lookout: ' + esc(PC.text.render(s.cue, state).replace(/^PLACEHOLDER: /, "")) + "</i></p>" +
-      '<p class="small" style="margin:0">' + esc(s.legit) + "</p>" +
+      // Covered: bigger and green; outside the letter: bigger and red (2-24, 2-25).
+      '<p class="' + (s.legitKind === "covered" ? "legit good" : s.legitKind === "uncovered" ? "legit bad" : "small") + '" style="margin:0">' + esc(s.legit) + "</p>" +
       // M9 PR 3: an Admiralty bounty's target, or one of Deadman's French stragglers.
       (s.bounty ? '<p class="small" style="margin:4px 0 0"><b class="sc">Wanted</b> · ' + esc(s.bounty) + ", on the Admiralty's notice.</p>" : "") +
       (s.wanted ? '<p class="small" style="margin:4px 0 0"><b class="sc">Wanted</b> · ' + esc(s.wanted) + ", assigned to you by the Admiral.</p>" : "") +
@@ -2370,7 +2377,10 @@
       html += '<div class="beside"><div class="bmain">' + sv.ships.map(function (s) { return scoutCard(s, H); }).join("") + "</div>" +
         '<div class="bside2">' + qmSays(H.advice, H) + "</div></div>";
       var war = sv.ships.some(function (s) { return s.warship; });
-      if (war && sv.ca < 2 && !sv.hunter) html += '<p class="notice warn">☠ A warship at these odds will tear a ship your size apart. Let her go unless you mean it.</p>';
+      // Only for a near-hopeless fight: her Battle Rating at least double yours (2-32).
+      if (war && sv.ca <= -2 && !sv.hunter) html += '<p class="notice warn">☠ A warship at these odds will tear a ship your size apart. Let her go unless you mean it.</p>';
+      // The Quartermaster's caution right before Engage when she's outside the letter (2-24).
+      if (!sv.hunter && sv.ships.some(function (s) { return s.legitKind === "uncovered"; })) html += '<p class="notice warn qmcaution">' + esc(PC.text.render(PC.data.huntLines.advice.uncovered, state).replace(/^PLACEHOLDER: /, "")) + "</p>";
       html += sv.hunter ? '<div class="actions"><button class="primary" data-act="hhunter">Face her</button></div>' :
         '<div class="actions"><button class="primary" data-act="hengage">Engage</button><button class="secondary" data-act="hnext">Let her pass</button>' + home + "</div>";
     } else if (H.phase === "vote") {
@@ -2491,6 +2501,11 @@
     var outWord = { struck: "struck", captured: "taken", sunk: "sunk", escaped: "escaped", taken: "taken", left: "left behind" }[s.out] || "";
     // Prize ships don't fight (§21.8), so they're drawn smaller (#39).
     var prize = !enemy && s.kind === "prize";
+    // Prize cards are much smaller: one line, her art small, her hull as a
+    // bar (Playtest Pins 0.10, 2-23, 3-27, 3-31).
+    if (prize) return '<div class="bship prizeship' + (s.out ? " out" : "") + '">' + shipArtHtml(s.cls, !!s.out, 0.4) +
+      '<div class="small"><b>' + esc(s.name ? s.name : "A " + s.cls) + '</b> <span class="note">' + esc(s.cls) + " · prize</span>" + (outWord ? ' <span class="badge-out">' + esc(outWord) + "</span>" : "") +
+      '<div class="hbar" style="height:6px;max-width:120px;margin:2px 0"><i style="width:' + hp + "%;background:" + (hp < 50 ? "#8f2a1c" : "#5e4528") + '"></i></div></div></div>';
     return '<div class="bship' + (s.out ? " out" : "") + (target ? " target" : "") + (prize ? " prizeship" : "") + '">' + shipArtHtml(s.cls, !!s.out, prize ? 0.55 : 1) +
       '<div>' + (enemy ? flagTag(s.flag, s.role) + " " : "") + '<b>' + dirtyName(s.name ? s.name : "A " + s.cls, enemy && s.flag && s.flag !== "Pirate") + '</b> <span class="note">' + esc(s.cls + (s.kind === "prize" ? " · prize" : "") + (s.escort ? " · escort" : "")) + "</span>" +
       (outWord ? ' <span class="badge-out">' + esc(outWord) + "</span>" : "") +
@@ -2502,7 +2517,10 @@
   }
 
   function battleShips(b) {
-    var html = '<div class="battle" data-land="battle"><div class="bside"><div class="h4">Your side</div>' + b.mine.map(function (s) { return shipRow(s, false, false); }).join("") + "</div>" +
+    // The flagship, then fleet ships, then prize ships (3-27).
+    var order = { flagship: 0, fleet: 1, prize: 2 };
+    var mine = b.mine.slice().sort(function (x, y) { return (order[x.id === "flagship" ? "flagship" : x.kind] || 1) - (order[y.id === "flagship" ? "flagship" : y.kind] || 1); });
+    var html = '<div class="battle" data-land="battle"><div class="bside"><div class="h4">Your side</div>' + mine.map(function (s) { return shipRow(s, false, false); }).join("") + "</div>" +
       '<div class="bside"><div class="h4">Theirs' + (b.enemies[0] ? " · " + flagTag(b.enemies[0].flag, b.enemies[0].role) : "") + '</div>' + b.enemies.map(function (s) { return shipRow(s, true, s.id === b.target); }).join("") + "</div></div>";
     if (b.ca != null) html += '<p class="sc" style="margin:6px 0">' + (b.condition ? wxBadge(b.condition) + " " : "") + "Round " + Math.max(1, b.round) + " · the odds: " + caWord(b.ca) + (b.enemies.length > 1 ? " · whole fleet " + caWord(b.fleetCA) : "") + "</p>";
     return html;
@@ -2543,15 +2561,17 @@
     var A = PC.data.huntLines.advice, me = b.mine[0], en = b.enemies.filter(function (e) { return e.id === b.target; })[0];
     switch (b.step) {
       case "setup":
+        // The setup's choices are quiet toggles, the chosen one filled; only
+        // the start button keeps the strong style (Playtest Pins 0.10, 3-24).
         html += '<div class="svc"><h4>Before you close</h4><p class="small">Pick your flagship\'s target' + (b.mine.length > 1 ? " and what your fleet ships do" : "") + ".</p>" +
-          '<p class="small">Your flagship takes: ' + b.enemies.map(function (e) { return '<button class="' + (b.target === e.id ? "primary" : "secondary") + '" data-act="hb" data-fn="setTarget" data-arg="' + e.id + '">' + esc(e.name || e.cls) + "</button>"; }).join(" ") + "</p>" +
+          '<p class="small">Your flagship takes: ' + b.enemies.map(function (e) { return '<button class="' + "toggle" + (b.target === e.id ? " on" : "") + '" data-act="hb" data-fn="setTarget" data-arg="' + e.id + '">' + esc(e.name || e.cls) + "</button>"; }).join(" ") + "</p>" +
           b.mine.filter(function (s) { return s.id !== "flagship" && s.kind === "fleet"; }).map(function (s) {
             var tgt = b.pairs[s.id], sup = b.support[s.id];
             return '<p class="small">' + esc(s.name || s.cls) + ": " + b.enemies.filter(function (e) { return e.id !== b.target; }).map(function (e) {
-              return '<button class="' + (tgt === e.id ? "primary" : "secondary") + '" data-act="hassign" data-ship="' + s.id + '" data-what="' + e.id + '">Fight ' + esc(e.name || e.cls) + "</button>";
-            }).join(" ") + ' <button class="' + (sup ? "primary" : "secondary") + '" data-act="hassign" data-ship="' + s.id + '" data-what="support">Support your flagship</button></p>';
+              return '<button class="' + "toggle" + (tgt === e.id ? " on" : "") + '" data-act="hassign" data-ship="' + s.id + '" data-what="' + e.id + '">Fight ' + esc(e.name || e.cls) + "</button>";
+            }).join(" ") + ' <button class="' + "toggle" + (sup ? " on" : "") + '" data-act="hassign" data-ship="' + s.id + '" data-what="support">Support your flagship</button></p>';
           }).join("") +
-          '<p class="small">Fleet order: ' + B("setFleetOrder", "take", "Take Prizes", b.fleetOrder === "take" ? "primary" : "secondary") + " " + B("setFleetOrder", "sink", "Sink Them", b.fleetOrder === "sink" ? "primary" : "secondary") + "</p></div>" +
+          '<p class="small">Fleet order: ' + B("setFleetOrder", "take", "Take Prizes", "toggle" + (b.fleetOrder === "take" ? " on" : "")) + " " + B("setFleetOrder", "sink", "Sink Them", "toggle" + (b.fleetOrder === "sink" ? " on" : "")) + "</p></div>" +
           '<div class="actions">' + B("engage", null, "Close and call on her to strike", "primary") + "</div>";
         break;
       case "showOfForce":
