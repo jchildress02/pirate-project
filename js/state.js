@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 19;
+  var SAVE_VERSION = 20;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -331,6 +331,12 @@
       // M9 PR 7: holdings and homes (§27.5, §27.6).
       data.holdings = data.holdings || [];
       data.saveVersion = 19;
+    }
+    if (data.saveVersion === 19) {
+      // Build 0.11, the rebalance (S31 R11, B9): prize morale is capped a
+      // season, so the crew keeps this season's tally.
+      if (data.crew) data.crew.prizeMorale = data.crew.prizeMorale || { stamp: null, n: 0 };
+      data.saveVersion = 20;
     }
     return data;
   }

@@ -1381,7 +1381,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
   // ---- This season's record --------------------------------------------------
   // offense[faction]: Heat gained with it (an executed crew's prize gains
-  // none, so it is no offense, §28.12). black: pirate Standing lost. deed:
+  // half the Heat since the rebalance, S31 R6, so it is an offense too). black: pirate Standing lost. deed:
   // a fear deed (any Dread gained).
   function seasonRec(state) {
     var st = stamp(state), m = state.meterSeason;
@@ -1777,7 +1777,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 19;
+  var SAVE_VERSION = 20;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -2100,6 +2100,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       // M9 PR 7: holdings and homes (§27.5, §27.6).
       data.holdings = data.holdings || [];
       data.saveVersion = 19;
+    }
+    if (data.saveVersion === 19) {
+      // Build 0.11, the rebalance (S31 R11, B9): prize morale is capped a
+      // season, so the crew keeps this season's tally.
+      if (data.crew) data.crew.prizeMorale = data.crew.prizeMorale || { stamp: null, n: 0 };
+      data.saveVersion = 20;
     }
     return data;
   }
@@ -8209,9 +8215,16 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return s;
   }
 
+  // The hunter's class table: Year 1 has no Frigates (S31 R3, B3).
+  function hunterTypes(state, faction) {
+    var y1 = H().HUNTERS_Y1, year = (state.time && state.time.year) || 1754;
+    if (y1 && y1[faction] && year < y1.until) return y1[faction];
+    return H().HUNTERS[faction].types;
+  }
+
   function hunterShip(state, faction, r) {
     var h = H().HUNTERS[faction];
-    var cls = weighted(r, h.types);
+    var cls = weighted(r, hunterTypes(state, faction));
     var s = makeShip(state, { cls: cls, role: "War", flag: faction, full: true, hunter: true, rating: h.rating, gunnery: h.gunnery, resolve: 5 }, r);
     return s;
   }
@@ -8360,6 +8373,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     hunterChances: hunterChances,
     rollHunter: rollHunter,
     density: density,
+    hunterTypes: hunterTypes,
     flagWeights: flagWeights,
     sighting: sighting,
     makeShip: makeShip,
@@ -10213,7 +10227,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (e.wanted && PC.wanted) PC.wanted.settleCaptain(state, e, ch.captain).forEach(function (c) { chips.push(c); });
     else if (PC.bounties) PC.bounties.settleCaptain(state, e, ch.captain).forEach(function (c) { chips.push(c); });
     // Standing and Heat (§28.3, §28.6): no letter, so every prize but a
-    // pirate is uncovered. An executed crew costs no Heat.
+    // pirate is uncovered. An executed crew costs half the Heat (S31 R6).
     meterChips(state, e, crewChoice === "execute").forEach(function (c) { chips.push(c); });
     // The hull.
     var shipRec = null;
@@ -10254,9 +10268,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         chips.push({ icon: "morale", text: plural(k, "freed captive") + " join as Green hands" + (loot.captives - k ? "; the rest stay aboard until a free port" : "") });
       } else chips.push({ icon: "cond", text: "The captives stay with her" });
     }
-    // Morale for a prize: +5, or +10 at Rich or Superior; at most +10 a hunt.
-    var gain = Math.min(loot.level >= 3 ? H().PRIZE_MORALE.big : H().PRIZE_MORALE.small, H().PRIZE_MORALE.cap - game.prizeMorale);
-    if (gain > 0 && !e.hunter) { game.prizeMorale += gain; PC.crew.addMorale(state, gain); chips.push(mchip("morale", "morale", gain, "Crew morale {+n}")); }
+    // Morale for a prize: +5, or +10 at Rich or Superior; at most +10 a
+    // season, shared by every hunt and voyage prize in it (S31 R11, B9).
+    var pm = seasonPrizeMorale(state);
+    var gain = Math.min(loot.level >= 3 ? H().PRIZE_MORALE.big : H().PRIZE_MORALE.small, H().PRIZE_MORALE.cap - pm.n);
+    if (gain > 0 && !e.hunter) { pm.n += gain; game.prizeMorale += gain; PC.crew.addMorale(state, gain); chips.push(mchip("morale", "morale", gain, "Crew morale {+n}")); }
     game.prizesTaken += 1;
     // 3-22 of the build 0.9 pins: a ship scuttled or let go isn't one you
     // took; she leaves "what you took" and the log says what became of her.
@@ -10270,11 +10286,29 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return chips;
   }
 
+  // An executed crew costs half the uncovered Heat, rounded up (S31 R6,
+  // B6): "dead men tell tales, or somebody notices them missing." DEFAULT:
+  // taking a hunter is halved the same way.
+  function execHeat(n) { return Math.ceil(n / 2); }
+  var EXEC_NOTE = " (half: an executed crew still leaves talk)";
+
+  // This season's prize morale so far (S31 R11, B9): state.crew.prizeMorale
+  // = { stamp, n }, reset when the season changes.
+  function seasonPrizeMorale(state) {
+    var st = PC.state.stamp(state), pm = state.crew.prizeMorale;
+    if (!pm || pm.stamp !== st) pm = state.crew.prizeMorale = { stamp: st, n: 0 };
+    return pm;
+  }
+
   function meterChips(state, e, executed) {
     var out = [];
     if (e.hunter) {
       var hf = e.flag === "Avalon" ? "avalon" : e.flag === "Frisia" ? "frisia" : null;
-      if (hf && !executed) { PC.scenes.applyEffect(state, { heat: { faction: hf, delta: H().HUNTER_TAKEN_HEAT } }); out.push(mchip("heat", "heat:" + hf, H().HUNTER_TAKEN_HEAT, e.flag + " Heat {+n}", hf)); }
+      if (hf) {
+        var hh = executed ? execHeat(H().HUNTER_TAKEN_HEAT) : H().HUNTER_TAKEN_HEAT;
+        PC.scenes.applyEffect(state, { heat: { faction: hf, delta: hh } });
+        out.push(mchip("heat", "heat:" + hf, hh, e.flag + " Heat {+n}" + (executed ? EXEC_NOTE : ""), hf));
+      }
     } else {
       // A covered prize (§28.3): the issuer +1 (at most +4 a season) and
       // charges nothing; the other side still charges in full (§31.1).
@@ -10291,11 +10325,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         var d = H().UNCOVERED[side + " " + kind], key = fac.toLowerCase();
         PC.scenes.applyEffect(state, { standing: { faction: key, delta: d[1] } });
         out.push(mchip("standing", "standing:" + key, d[1], fac + " Standing {+n}", key));
-        if (!executed) {
+        {
           var wasB = PC.meters.betrayalActive(state, key), h0 = state.meters.heat[key] || 0;
-          PC.scenes.applyEffect(state, { heat: { faction: key, delta: d[0] } });
+          PC.scenes.applyEffect(state, { heat: { faction: key, delta: executed ? execHeat(d[0]) : d[0] } });
           var gained = (state.meters.heat[key] || 0) - h0;
-          out.push(mchip("heat", "heat:" + key, gained, fac + " Heat {+n}", key));
+          out.push(mchip("heat", "heat:" + key, gained, fac + " Heat {+n}" + (executed ? EXEC_NOTE : ""), key));
           if (!wasB && PC.meters.betrayalActive(state, key)) out.push({ icon: "heat", text: "Betrayal: " + fac + " remembers. Your Heat gains with them are doubled for a year.", ink: "bad" });
         }
       });
@@ -10734,6 +10768,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
 
   PC.hunt = {
+    seasonPrizeMorale: seasonPrizeMorale,
     prizeLadder: prizeLadder,
     canHunt: canHunt, start: start, battle: battle, next: next, engage: engage, meetHunter: meetHunter, vote: vote, voteReact: voteReact, VOTE_REACT: VOTE_REACT,
     takeHands: takeHands, doRepair: doRepair, settlePrize: settlePrize, carryOn: carryOn, anotherBatch: anotherBatch, sailHome: sailHome, sailOnOptions: sailOnOptions, sailOn: sailOn,
@@ -14594,8 +14629,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // DR = 1 + Pressure − the Dread bonus, 1 to 5 in Year 1; an officer
   // ringleader +1 on top (DEFAULT: after the clamp).
   function dr(state) {
-    var base = clamp(1 + (state.crew.pressure || 0) - PC.meters.dreadBonus(state), 1, D().DR_MAX);
-    return base + (rlOf(state) ? D().RINGLEADER_DR : 0);
+    var base = 1 + (state.crew.pressure || 0) - PC.meters.dreadBonus(state) + (rlOf(state) ? D().RINGLEADER_DR : 0);
+    return clamp(base, 1, D().DR_MAX); // capped at 3 (S31 R5)
   }
   function loyalExtra(state) {
     var n = Math.min(D().LOYAL_EDGE_MAX, loyal(state).length);
@@ -17919,7 +17954,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     dueWaivedBy: "twopenny",   // at Friend or better he waives a shortfall
     yardMax: 2,                // the yard tops out at level 2 (§17.2)
     provisionerCap: 5000,
-    fence: { npc: "bobby", cap: 2000, opensWith: "ocr_underworld_done" },
+    fence: { npc: "bobby", cap: 3000, // S31 R8 (B8)
+      opensWith: "ocr_underworld_done" },
     blurb: "A ragged pirate haven that's seen better days. A few ramshackle huts, a splintered dock, and a warehouse without a roof are all that's left of the town. On the bright side, the rum is cheap, and nobody asks too many questions.",
 
     // Persistent Minor slots (§15.1), named from the master pool (§36.1).
@@ -21543,16 +21579,28 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     AVALON_HUNTER_PER_ADMIRALTY_PORT: 0.02,
     FRISIAN_HUNTER_POSTURE: { Hunter: 2, Opportunist: 1, Distracted: 0.5 },
     FRISIAN_HUNTER_NORTH: 0.5,
-    GRUDGE: { Sicily: { per: 2, chance: 0.03, cap: 0.30 }, France: { per: 1, spain: 0.5, chance: 0.02, cap: 0.20 } },
+    GRUDGE: { Sicily: { per: 2, chance: 0.03, cap: 0.30 }, France: { per: 1, spain: 0.5, chance: 0.02, cap: 0.10 } },
     HUNTERS: {
       Avalon: { types: { "Royal Sloop": 45, "Frigate": 30, "Brig": 25 }, rating: 3, gunnery: 2 },
       Frisia: { types: { "Frigate": 45, "Royal Sloop": 35, "Brigantine": 20 }, rating: 3, gunnery: 2 },
       Sicily: { types: { "Frigate": 70, "Brig": 30 }, rating: 4, gunnery: 3, pair: 0.30 },
       France: { types: { "Brigantine": 40, "Brig": 30, "Frigate": 30 }, rating: 3, gunnery: 2 },
     },
+    // Year 1 hunters: no Frigates (S31 R3, B3; the tables are the ruled
+    // default, the Frigate's weight dropped and the rest kept in proportion).
+    // Only the classes differ; rating, gunnery and pairing come from HUNTERS.
+    // The full tables return from Spring 1755. Hunters only: navy ships
+    // attacking first at Heat 50+ keep their usual classes.
+    HUNTERS_Y1: {
+      until: 1755,
+      Avalon: { "Royal Sloop": 64, "Brig": 36 },
+      Frisia: { "Royal Sloop": 64, "Brigantine": 36 },
+      Sicily: { "Brig": 100 },
+      France: { "Brigantine": 57, "Brig": 43 },
+    },
 
     // ---- Step 2: density ----
-    DENSITY: { base: 75, min: 45, max: 90, season: { Spring: 10, Summer: 5, Hurricane: -15, Winter: -10 } },
+    DENSITY: { base: 65, min: 45, max: 90, season: { Spring: 10, Summer: 5, Hurricane: -15, Winter: -10 } },
 
     // ---- Step 3: shape (Trade only; pirates never) ----
     SHAPE: { 1: { convoy: 0.03, escort: 0.03 }, 2: { convoy: 0.04, escort: 0.05 }, 3: { convoy: 0.05, escort: 0.07 }, springBonus: 0.03 },
@@ -21691,7 +21739,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     REPAIR_AT_SEA: { clean: 0.40, partial: 0.20 },
     REPAIR_AT_SEA_CARPENTER: { clean: 0.50, partial: 0.25 },
     VOLUNTEERS: { Trade: [3, "Green"], Hybrid: [4, "Able"], Pirate: [6, "Seasoned"] },
-    PRIZE_MORALE: { small: 5, big: 10, cap: 10 },
+    PRIZE_MORALE: { small: 5, big: 10, cap: 10 }, // cap: a season, not a hunt (S31 R11, B9)
     FLEE_MORALE: -15,
     PRIZE_SHIP_CAP: 3,
     // Prize Taker's four rungs (3-24 of the build 0.9 pins): a higher rung
@@ -21707,7 +21755,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     PRIZE_TAKER_AT: 10, DUELIST_AT: 3,
     EXECUTE_DREAD: 3,
     // Standing and Heat per prize (§28.3, §28.6), as the simulator: [Heat, Standing]
-    UNCOVERED: { "own merchant": [6, -2], "own navy": [12, -10], "ally merchant": [2, -1], "ally navy": [2, -1] },
+    UNCOVERED: { "own merchant": [3, -2], "own navy": [8, -10], "ally merchant": [1, -1], "ally navy": [1, -1] }, // S31 R2 (B2)
     HUNTER_TAKEN_HEAT: 10,
     SIDES: { Avalon: { Avalon: "own", Burgundy: "ally", Sweden: "ally" }, Frisia: { Frisia: "own", Ireland: "ally" } },
     CAPTIVE_REWARD: 20, // DEFAULT: crew gold a head, freed at a free port (§20.9 gives no figure)
@@ -22607,21 +22655,23 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   ];
 
   // ---- The Hurricane at Sea (VE-W02): approved, unwritten. Its mechanics
-  // are §44.7's (foundering); its words are PLACEHOLDERS (PH11).
+  // are §44.7's (foundering); its words are PLACEHOLDERS (PH11). DRs from
+  // the rebalance (S31 R1, B1): Take in sail 2 / Foul 3, Run before it
+  // 3 / Foul 4, She's Breaking Up 2 with no small-ship +1.
   var hurricane = { id: "ve_w02_hurricane", reg: "VE-W02", name: "Hurricane at Sea", group: "M", cat: "weather", storm: true, hurricane: true, status: "approved",
     setup: "PLACEHOLDER (VE-W02, the author's Major event): The sky turns green, then black. By nightfall the sea is a mountain range, and every man aboard knows this is no ordinary storm.",
     choices: [
-      { label: "PLACEHOLDER: Take in sail and ride it out.", check: { type: "Ride Out Storm", dr: 3, foulDr: 4 }, approval: ["Order"], founder: true,
+      { label: "PLACEHOLDER: Take in sail and ride it out.", check: { type: "Ride Out Storm", dr: 2, foulDr: 3 }, approval: ["Order"], founder: true,
         clean: { text: "PLACEHOLDER: She comes through it, battered and half-drowned.", fx: [{ prov: -1 }] },
         partial: { text: "PLACEHOLDER: She comes through, but the sea takes its toll.", fx: [{ prov: -1 }, { hullOrMorale: true }] },
         setback: { text: "PLACEHOLDER: A sea stoves in her side. She's breaking up.", fx: [{ prov: -1 }, { breakingUp: true }] } },
-      { label: "PLACEHOLDER: Run before it.", shows: { minAp: 2 }, check: { type: "Ride Out Storm", dr: 4, foulDr: 5 }, approval: ["Risk", "Glory"], founder: true,
+      { label: "PLACEHOLDER: Run before it.", shows: { minAp: 2 }, check: { type: "Ride Out Storm", dr: 3, foulDr: 4 }, approval: ["Risk", "Glory"], founder: true,
         clean: { text: "PLACEHOLDER: She flies before the hurricane and outruns the worst of it.", fx: [{ apRefund: 1 }, { hullPct: -0.05 }, { prov: -1 }] },
         partial: { text: "PLACEHOLDER: You outrun it, but she groans the whole way.", fx: [{ apRefund: 1 }, { hullPct: -0.10 }, { prov: -1 }] },
         setback: { text: "PLACEHOLDER: The hurricane catches her. She's breaking up.", fx: [{ prov: -1 }, { breakingUp: true }] } },
     ] };
   var BU = function (label, type, appr) {
-    return { label: label, check: { type: type, dr: 3, smallShip: 1 }, approval: appr, founderSecond: true,
+    return { label: label, check: { type: type, dr: 2 }, approval: appr, founderSecond: true,
       clean: { text: "PLACEHOLDER: She holds together. By dawn the wind has dropped, and she's still afloat.", fx: [{ hullPct: -0.10 }] },
       partial: { text: "PLACEHOLDER: She holds, just. Half the crew are at the pumps until land is sighted.", fx: [{ hullPct: -0.20 }, { morale: -5 }] },
       setback: { text: "PLACEHOLDER: The last of her strength gives out.", fx: [] } };
@@ -23937,8 +23987,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     FIRE_AT_DEPARTURE: 4,
     FIRE_AT_SEASON_END: 5,
 
-    // ---- The roll: DR = 1 + Pressure − Dread bonus, 1 to 5 (Year 1) ----
-    DR_MAX: 5,
+    // ---- The roll: DR = 1 + Pressure − Dread bonus (+1 for an officer
+    // ringleader), capped at 3 (S31 R5, B5; was 5). DEFAULT: the
+    // ringleader's +1 counts inside the cap.
+    DR_MAX: 3,
     RINGLEADER_DR: 1,            // an officer ringleader (§25.14)
     LOYAL_EDGE_MAX: 2,           // +1 a loyal officer, at most +2
 
@@ -24867,7 +24919,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
   var state = null;
   var root = null;
-  var BUILD = "Build 0.10 · Milestone 9";
+  var BUILD = "Build 0.11";
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -27495,7 +27547,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     html += '<div class="h4">Her crew (' + p.crew + ")</div>" +
       radio("h-crew", "release", "Release them", null, null, true) +
       radio("h-crew", "recruit", "Recruit the willing", p.volunteers ? p.volunteers + " " + p.volTier + " hands want to sign on" : null, p.volunteers ? null : "Nobody wants to", false) +
-      radio("h-crew", "execute", "Execute them", "No Heat, Dread +3" + (p.execute.legal ? "" : ". " + p.execute.why), null, false);
+      radio("h-crew", "execute", "Execute them", "Half the Heat, Dread +3" + (p.execute.legal ? "" : ". " + p.execute.why), null, false);
     // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
     if (p.captainFate) html += '<div class="h4">Her captain, ' + esc(p.captainFate.name || "") + "</div>" + '<p class="small" style="margin:0 0 4px">' + inline(p.captainFate.setup) + "</p>" +
       p.captainFate.options.map(function (o, i) { return radio("h-capt", o.id, o.label, o.note, null, i === 0); }).join("");

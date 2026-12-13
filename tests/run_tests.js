@@ -809,12 +809,12 @@ test("selling the pouch: 10 clean treasure to the provisioner for 700 crew gold"
   eq(s.cargo.treasure.clean, 0);
 });
 
-test("the provisioner refuses dirty goods; the fence takes only dirty, within his 2,000 cap", function () {
+test("the provisioner refuses dirty goods; the fence takes only dirty, within his 3,000 cap (S31 R8)", function () {
   var s = opened();
   s.cargo.treasure.dirty = 100;
   var r = PC.node.sell(s, "fence", "treasure", 100);
-  // 42 a unit at Friendly: 47 units fit in 2,000.
-  eq(r.units, 47); eq(r.gold, 1974); ok(r.partial);
+  // 42 a unit at Friendly: 71 units fit in 3,000.
+  eq(r.units, 71); eq(r.gold, 2982); ok(r.partial);
   eq(PC.node.sell(s, "fence", "treasure", 1).units, 0, "cap spent");
 });
 
@@ -2107,7 +2107,7 @@ test("the pre-battle strike: a clean roll takes her without a fight; her loot go
   var pr = PC.hunt.currentPrize(s, g); ok(pr, "a prize to settle");
   var heat = s.meters.heat.avalon;
   PC.hunt.settlePrize(s, g, { hull: "release", crew: "release", captives: "free" });
-  eq(s.meters.heat.avalon, heat + 6); // an Avalon merchant, no letter (§28.6)
+  eq(s.meters.heat.avalon, heat + 3); // an Avalon merchant, no letter (§28.6; S31 R2)
   ok(s.cargo.treasure.dirty > 0 || Object.keys(s.cargo.goods).some(function (k) { return s.cargo.goods[k].dirty; }), "dirty cargo aboard");
 });
 
@@ -3413,7 +3413,7 @@ test("a covered French prize: clean cargo, Avalon +1, no Heat anywhere; an Avalo
   ok(!s.cargo.treasure.dirty && !Object.keys(s.cargo.goods).some(function (k) { return s.cargo.goods[k].dirty; }), "nothing dirty");
   var u = takePrize("lt3", "Avalon", true), a = u.s, h2 = a.meters.heat.avalon;
   PC.hunt.settlePrize(a, u.g, { hull: "release", crew: "release", captives: "free" });
-  eq(a.meters.heat.avalon, h2 + 6);
+  eq(a.meters.heat.avalon, h2 + 3); // S31 R2
 });
 
 test("a covered Frisian prize: clean, Avalon +1, and Frisia still charges in full (only the issuer's side honors a letter)", function () {
@@ -3654,8 +3654,8 @@ test("P3: no idle upkeep at the season's end, anywhere", function () {
   PC.world.endSeason(s); eq(s.provisions, prov);
 });
 
-test("P4/P5: density base 75; Avalon 60/20/20, the north 55/20/25 (5 a port), 45/20/35 at Wanted and 35/20/45 at Hunted", function () {
-  eq(PC.data.hunt.DENSITY.base, 75);
+test("P4/P5: density base 65 (S31 R7); Avalon 60/20/20, the north 55/20/25 (5 a port), 45/20/35 at Wanted and 35/20/45 at Hunted", function () {
+  eq(PC.data.hunt.DENSITY.base, 65);
   eq(PC.data.hunt.ROLE.Avalon.join(","), "60,20,20,0"); eq(PC.data.hunt.ROLE.France.join(","), "45,30,25,0");
   var s = m7("pp5"), count = function (heat) {
     s.meters.heat.avalon = heat; var r = PC.rng.fromKey("pp5|" + heat), war = 0;
@@ -4210,7 +4210,7 @@ test("the mutiny fires at departure at Pressure 4; Reason clean ends it, Pressur
   var s = mutinyReady("mu1"); s.crew.pressure = 4; var ap = s.ap.left;
   eq(PC.world.sail(s, "norfolk"), null);
   eq(s.current.screen, "mutiny"); eq(s.ap.left, ap, "no action spent yet");
-  eq(PC.mutiny.dr(s), 5, "DR 1 + 4");
+  eq(PC.mutiny.dr(s), 3, "DR 1 + 4, capped at 3 (S31 R5)");
   var m0 = s.crew.morale;
   forced("clean", function () { PC.mutiny.choose(s, "reason"); });
   eq(s.crew.pressure, 1); eq(s.crew.morale, m0 + 10); eq(s.mutiny.stage, "quelled");
@@ -4249,7 +4249,7 @@ test("the ringleader: the mutinous officer with the lowest opinion; +1 DR; Strik
   a.rung = -2; b.rung = -3;
   eq(PC.mutiny.ringleader(s).id, b.id);
   PC.mutiny.start(s, "season", { kind: "season" });
-  eq(PC.mutiny.dr(s), 6, "1 + 4, then +1 for an officer ringleader");
+  eq(PC.mutiny.dr(s), 3, "1 + 4 + 1 for an officer ringleader, capped at 3 (S31 R5)");
   var ap = PC.mutiny.approaches(s);
   ok(ap.filter(function (x) { return x.id === "strikeFirst"; })[0].lock, "Strike First needs a warning");
   ok(!ap.some(function (x) { return x.id === "callOut"; }), "Call Out needs a known ringleader");
@@ -4585,9 +4585,9 @@ test("Key's Spyglass at Trusted: given once; +1 Keep Watch and her captain's rat
   ok(a.parts.some(function (p) { return /Spyglass/.test(p.label); }), JSON.stringify(a.parts));
 });
 
-test("the build label reads Build 0.10 · Milestone 9", function () {
+test("the build label reads Build 0.11", function () {
   var src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "ui.js"), "utf8");
-  ok(/Build 0\.10 · Milestone 9/.test(src));
+  ok(/var BUILD = "Build 0\.11"/.test(src));
 });
 
 
@@ -4924,6 +4924,57 @@ test("save 18 loads as 19 with no holdings", function () {
   var data = JSON.parse(PC.state.serialize(s)); data.saveVersion = 18; delete data.holdings;
   var t = PC.state.deserialize(JSON.stringify(data));
   eq(t.saveVersion, PC.state.SAVE_VERSION); eq(t.holdings.length, 0);
+});
+
+// ---- Build 0.11: the rebalance (S31 §8; §37.12 B1-B9) ----------------------
+
+test("B1: Hurricane at Sea's DRs come down and She's Breaking Up loses the small-ship +1", function () {
+  var src = require("fs").readFileSync(__dirname + "/../content/voyage_events.js", "utf8");
+  ok(/Take in sail and ride it out\.", check: \{ type: "Ride Out Storm", dr: 2, foulDr: 3 \}/.test(src), "Take in sail 2 / 3");
+  ok(/Run before it\.", shows: \{ minAp: 2 \}, check: \{ type: "Ride Out Storm", dr: 3, foulDr: 4 \}/.test(src), "Run before it 3 / 4");
+  ok(/check: \{ type: type, dr: 2 \}/.test(src), "Breaking Up DR 2, no smallShip");
+});
+
+test("B2, B4, B7, B8: the uncovered Heat, the French grudge cap, density and Bobby's cap", function () {
+  var H = PC.data.hunt;
+  eq(H.UNCOVERED["own merchant"].join(), "3,-2"); eq(H.UNCOVERED["own navy"].join(), "8,-10");
+  eq(H.UNCOVERED["ally merchant"].join(), "1,-1"); eq(H.UNCOVERED["ally navy"].join(), "1,-1");
+  eq(H.GRUDGE.France.cap, 0.10); eq(H.DENSITY.base, 65);
+  eq(PC.data.nodes.ocracoke.fence.cap, 3000);
+});
+
+test("B3: no Frigate hunters in Year 1; they return from Spring 1755", function () {
+  var s = huntReady("rb3");
+  ["Avalon", "Frisia", "Sicily", "France"].forEach(function (f) {
+    ok(!PC.huntGen.hunterTypes(s, f).Frigate, f + " has no Frigate in 1754");
+  });
+  s.time.year = 1755;
+  ok(PC.huntGen.hunterTypes(s, "Avalon").Frigate > 0, "Avalon's Frigate is back in 1755");
+});
+
+test("B6: executing a struck crew costs half the uncovered Heat, rounded up", function () {
+  var t = takePrize("rb6", "Avalon", false), s = t.s;
+  s.articles.terms.quarter = "no_quarter";
+  var h = s.meters.heat.avalon, st = s.meters.standing.avalon;
+  PC.hunt.settlePrize(s, t.g, { hull: "release", crew: "execute", captives: "free" });
+  eq(s.meters.heat.avalon, h + 2, "an Avalon merchant: +3 halved and rounded up");
+  eq(s.meters.standing.avalon, st - 2, "Standing as uncovered");
+});
+
+test("B9: prize morale is capped at +10 a season across hunts", function () {
+  var s = huntReady("rb9");
+  var pm = PC.hunt.seasonPrizeMorale(s);
+  eq(pm.n, 0); pm.n = 10;
+  eq(PC.hunt.seasonPrizeMorale(s).n, 10, "the tally holds within the season");
+  s.time.season = (s.time.season + 1) % 4; if (s.time.season === 0) s.time.year += 1;
+  eq(PC.hunt.seasonPrizeMorale(s).n, 0, "a new season starts again");
+});
+
+test("save 19 loads as 20 with this season's prize morale empty", function () {
+  var s = huntReady("rb10");
+  var data = JSON.parse(PC.state.serialize(s)); data.saveVersion = 19; delete data.crew.prizeMorale;
+  var t = PC.state.deserialize(JSON.stringify(data));
+  eq(t.saveVersion, 20); eq(t.crew.prizeMorale.n, 0);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

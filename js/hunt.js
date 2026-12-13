@@ -523,7 +523,7 @@
     if (e.wanted && PC.wanted) PC.wanted.settleCaptain(state, e, ch.captain).forEach(function (c) { chips.push(c); });
     else if (PC.bounties) PC.bounties.settleCaptain(state, e, ch.captain).forEach(function (c) { chips.push(c); });
     // Standing and Heat (§28.3, §28.6): no letter, so every prize but a
-    // pirate is uncovered. An executed crew costs no Heat.
+    // pirate is uncovered. An executed crew costs half the Heat (S31 R6).
     meterChips(state, e, crewChoice === "execute").forEach(function (c) { chips.push(c); });
     // The hull.
     var shipRec = null;
@@ -564,9 +564,11 @@
         chips.push({ icon: "morale", text: plural(k, "freed captive") + " join as Green hands" + (loot.captives - k ? "; the rest stay aboard until a free port" : "") });
       } else chips.push({ icon: "cond", text: "The captives stay with her" });
     }
-    // Morale for a prize: +5, or +10 at Rich or Superior; at most +10 a hunt.
-    var gain = Math.min(loot.level >= 3 ? H().PRIZE_MORALE.big : H().PRIZE_MORALE.small, H().PRIZE_MORALE.cap - game.prizeMorale);
-    if (gain > 0 && !e.hunter) { game.prizeMorale += gain; PC.crew.addMorale(state, gain); chips.push(mchip("morale", "morale", gain, "Crew morale {+n}")); }
+    // Morale for a prize: +5, or +10 at Rich or Superior; at most +10 a
+    // season, shared by every hunt and voyage prize in it (S31 R11, B9).
+    var pm = seasonPrizeMorale(state);
+    var gain = Math.min(loot.level >= 3 ? H().PRIZE_MORALE.big : H().PRIZE_MORALE.small, H().PRIZE_MORALE.cap - pm.n);
+    if (gain > 0 && !e.hunter) { pm.n += gain; game.prizeMorale += gain; PC.crew.addMorale(state, gain); chips.push(mchip("morale", "morale", gain, "Crew morale {+n}")); }
     game.prizesTaken += 1;
     // 3-22 of the build 0.9 pins: a ship scuttled or let go isn't one you
     // took; she leaves "what you took" and the log says what became of her.
@@ -580,11 +582,29 @@
     return chips;
   }
 
+  // An executed crew costs half the uncovered Heat, rounded up (S31 R6,
+  // B6): "dead men tell tales, or somebody notices them missing." DEFAULT:
+  // taking a hunter is halved the same way.
+  function execHeat(n) { return Math.ceil(n / 2); }
+  var EXEC_NOTE = " (half: an executed crew still leaves talk)";
+
+  // This season's prize morale so far (S31 R11, B9): state.crew.prizeMorale
+  // = { stamp, n }, reset when the season changes.
+  function seasonPrizeMorale(state) {
+    var st = PC.state.stamp(state), pm = state.crew.prizeMorale;
+    if (!pm || pm.stamp !== st) pm = state.crew.prizeMorale = { stamp: st, n: 0 };
+    return pm;
+  }
+
   function meterChips(state, e, executed) {
     var out = [];
     if (e.hunter) {
       var hf = e.flag === "Avalon" ? "avalon" : e.flag === "Frisia" ? "frisia" : null;
-      if (hf && !executed) { PC.scenes.applyEffect(state, { heat: { faction: hf, delta: H().HUNTER_TAKEN_HEAT } }); out.push(mchip("heat", "heat:" + hf, H().HUNTER_TAKEN_HEAT, e.flag + " Heat {+n}", hf)); }
+      if (hf) {
+        var hh = executed ? execHeat(H().HUNTER_TAKEN_HEAT) : H().HUNTER_TAKEN_HEAT;
+        PC.scenes.applyEffect(state, { heat: { faction: hf, delta: hh } });
+        out.push(mchip("heat", "heat:" + hf, hh, e.flag + " Heat {+n}" + (executed ? EXEC_NOTE : ""), hf));
+      }
     } else {
       // A covered prize (§28.3): the issuer +1 (at most +4 a season) and
       // charges nothing; the other side still charges in full (§31.1).
@@ -601,11 +621,11 @@
         var d = H().UNCOVERED[side + " " + kind], key = fac.toLowerCase();
         PC.scenes.applyEffect(state, { standing: { faction: key, delta: d[1] } });
         out.push(mchip("standing", "standing:" + key, d[1], fac + " Standing {+n}", key));
-        if (!executed) {
+        {
           var wasB = PC.meters.betrayalActive(state, key), h0 = state.meters.heat[key] || 0;
-          PC.scenes.applyEffect(state, { heat: { faction: key, delta: d[0] } });
+          PC.scenes.applyEffect(state, { heat: { faction: key, delta: executed ? execHeat(d[0]) : d[0] } });
           var gained = (state.meters.heat[key] || 0) - h0;
-          out.push(mchip("heat", "heat:" + key, gained, fac + " Heat {+n}", key));
+          out.push(mchip("heat", "heat:" + key, gained, fac + " Heat {+n}" + (executed ? EXEC_NOTE : ""), key));
           if (!wasB && PC.meters.betrayalActive(state, key)) out.push({ icon: "heat", text: "Betrayal: " + fac + " remembers. Your Heat gains with them are doubled for a year.", ink: "bad" });
         }
       });
@@ -1044,6 +1064,7 @@
   }
 
   PC.hunt = {
+    seasonPrizeMorale: seasonPrizeMorale,
     prizeLadder: prizeLadder,
     canHunt: canHunt, start: start, battle: battle, next: next, engage: engage, meetHunter: meetHunter, vote: vote, voteReact: voteReact, VOTE_REACT: VOTE_REACT,
     takeHands: takeHands, doRepair: doRepair, settlePrize: settlePrize, carryOn: carryOn, anotherBatch: anotherBatch, sailHome: sailHome, sailOnOptions: sailOnOptions, sailOn: sailOn,

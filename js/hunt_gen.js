@@ -131,9 +131,16 @@
     return s;
   }
 
+  // The hunter's class table: Year 1 has no Frigates (S31 R3, B3).
+  function hunterTypes(state, faction) {
+    var y1 = H().HUNTERS_Y1, year = (state.time && state.time.year) || 1754;
+    if (y1 && y1[faction] && year < y1.until) return y1[faction];
+    return H().HUNTERS[faction].types;
+  }
+
   function hunterShip(state, faction, r) {
     var h = H().HUNTERS[faction];
-    var cls = weighted(r, h.types);
+    var cls = weighted(r, hunterTypes(state, faction));
     var s = makeShip(state, { cls: cls, role: "War", flag: faction, full: true, hunter: true, rating: h.rating, gunnery: h.gunnery, resolve: 5 }, r);
     return s;
   }
@@ -282,6 +289,7 @@
     hunterChances: hunterChances,
     rollHunter: rollHunter,
     density: density,
+    hunterTypes: hunterTypes,
     flagWeights: flagWeights,
     sighting: sighting,
     makeShip: makeShip,
