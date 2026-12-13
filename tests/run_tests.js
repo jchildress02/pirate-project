@@ -5042,6 +5042,16 @@ test("2-21: a Tavern Talk setback costs one rumor, never the last; each rumor na
   ok(seen.setback > 0 && seen.clean > 0, JSON.stringify(seen));
 });
 
+test("2-27: Norfolk's generated people come from the Avalon pool", function () {
+  for (var i = 0; i < 6; i++) {
+    var s = atNorfolk("bf227-" + i);
+    PC.data.nodes.norfolk.slots.filter(function (sl) { return !sl.fixed; }).forEach(function (sl) {
+      eq(PC.npcs.fillSlot(s, sl).pool, "avalon", sl.id);
+    });
+  }
+  eq(PC.npcs.nodePool("ocracoke"), "master");
+});
+
 test("1-3: Liar's Dice knows which raises are legal", function () {
   var g = { myN: 5, hisN: 5, bid: { q: 3, f: 4 } };
   ok(!PC.liarsdice.valid(g, 3, 2), "a lower face at the same number is illegal");

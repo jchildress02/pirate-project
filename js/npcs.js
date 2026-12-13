@@ -229,6 +229,13 @@
     throw new Error("Couldn't find a free name for " + spec.id);
   }
 
+  // A node's own name pool for the people generated there (2-27: Norfolk
+  // draws from the Avalon pool only); "master" elsewhere.
+  function nodePool(node) {
+    var nd = node && PC.data.nodes && PC.data.nodes[node];
+    return (nd && nd.namePool) || "master";
+  }
+
   // A persistent Minor in a node slot (§15.1): the world seed plus the slot
   // ID plus a replacement counter. Locked once drawn.
   function fillSlot(state, slot) {
@@ -238,7 +245,7 @@
     if (state.generated[slot.id]) return state.generated[slot.id];
     var d = (state.npcs[slot.id] = state.npcs[slot.id] || {});
     var rec = generate(state, {
-      id: slot.id, role: slot.role, pool: slot.pool || "master", node: slot.node,
+      id: slot.id, role: slot.role, pool: slot.pool || nodePool(slot.node), node: slot.node,
       key: state.world.seed + "|slot|" + slot.id + "|" + (d.replacements || 0), persistent: true,
     });
     rec.slot = slot.key;
@@ -341,6 +348,7 @@
   }
 
   PC.npcs = {
+    nodePool: nodePool,
     RUNGS: RUNGS, RUNG_VALUE: RUNG_VALUE,
     rungName: rungName,
     weighted: weighted,
