@@ -64,6 +64,18 @@
       steps: { assigned: "Bring in Freddy Fearless, dead or alive. He was last seen near Ocracoke." },
       doneLine: "Freddy Fearless is dealt with, and the Admiral has paid.", // PLACEHOLDER: the done line
     },
+    // The Battle of Ocracoke's journal entry (Playtest Pins 0.10, 2-26): from
+    // A Wanted Man's close, for a yes or an "I'll need to think about it".
+    // The setpiece itself is Milestone 10.
+    battle_of_ocracoke: {
+      name: "The Battle of Ocracoke",
+      steps: {
+        invited: "Return to the Admiralty House in Norfolk during Hurricane season to join the attack on Ocracoke.",
+        // PLACEHOLDER: for the author's approval.
+        undecided: "PLACEHOLDER: The Admiral asked you to join the attack on Ocracoke. You said you'd think about it. If you decide to join, return to the Admiralty House in Norfolk during Hurricane season.",
+      },
+      undecidedNote: "Undecided",
+    },
     dying_wish: {
       name: "A Dying Pirate's Wish",
       scenes: "ocr_dpw_",

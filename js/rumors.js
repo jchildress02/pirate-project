@@ -278,17 +278,34 @@
     if (s.rumorsAsked) return { line: L.outOfRumors, rumors: [], again: true };
     s.rumorsAsked = true;
     var weights = PC.node.nodeData(node).rumorWeights;
-    var n = Math.max(1, 1 + sl) + (PC.holdings ? PC.holdings.rumorBonus(state, node) : 0); // a tavern share's free rumor (§27.5)
     var key = [state.world.seed, stamp(state), node, "keeper-rumor"].join("|");
-    var out = [];
-    for (var i = 0; i < n; i++) { var r = drawOne(state, weights, key + "|" + i, "tavern keeper", null, { mix: keeperMix(state) }); if (r) out.push(r); }
+    // Each rumor carries where it came from (Playtest Pins 0.10, 2-21):
+    // the usual one, the keeper's Service Level ("Horace, as a friend"),
+    // a tavern share's free rumor (§27.5), a clean Tavern Talk.
+    var kFirst = PC.npcs.get(state, who).first;
+    var vias = ["the usual"];
+    for (var j = 0; j < Math.max(0, sl); j++) vias.push(kFirst + ", as a friend");
+    var bonus = PC.holdings ? PC.holdings.rumorBonus(state, node) : 0;
+    for (j = 0; j < bonus; j++) vias.push("your tavern share");
+    // The Tavern Talk is rolled first: a setback costs one rumor, but the
+    // keeper always shares at least one (2-21).
     var chk = talkCheck(state);
     var res = PC.checks.resolve(state, chk, key + "|talk", { conditions: ["Harbor"] });
+    var lost = res.outcome === "setback" && vias.length > 1 ? 1 : 0;
+    if (lost) vias.pop();
+    var out = [];
+    for (var i = 0; i < vias.length; i++) {
+      var r = drawOne(state, weights, key + "|" + i, "tavern keeper", null, { mix: keeperMix(state) });
+      if (r) { r.via = vias[i]; r.source = "tavern keeper, " + vias[i]; out.push(r); }
+    }
     var extra = null;
-    if (res.outcome === "clean") extra = drawOne(state, weights, key + "|talk-extra", "tavern keeper", null, { mix: keeperMix(state) });
+    if (res.outcome === "clean") {
+      extra = drawOne(state, weights, key + "|talk-extra", "tavern keeper", null, { mix: keeperMix(state) });
+      if (extra) { extra.via = "a clean Tavern Talk"; extra.source = "tavern keeper, a clean Tavern Talk"; }
+    }
     PC.node.tavernActionDone(state);
     return { line: L.askRumors, rumors: out, talk: { outcome: res.outcome, dice: res.dice, edge: res.assessment.edge, dr: chk.dr }, extra: extra,
-      extraLine: extra ? L.talkClean : null, out: L.outOfRumors };
+      extraLine: extra ? L.talkClean : null, out: L.outOfRumors, lost: lost };
   }
 
   // ---- Gather Intelligence (§30.4, §30.6) -----------------------------------------

@@ -207,7 +207,7 @@
     choices: [
       C("Of course. It would be an honor.", ["Honor"], R("\"You continue to surprise me, Captain. I assure you that you'll be well compensated for your trouble.\"", [{ flag: "ocracoke_invited" }], "nor_wm_close", ON)),
       C("Only if there's gold behind it.", ["Plunder"], R("\"I admire your focus. Yes, you will be well compensated.\"", [{ flag: "ocracoke_invited" }], "nor_wm_close", ON)),
-      C("I'll need to think about it.", ["Caution"], R("\"I understand. It's a lot to ask of a privateer, and not exactly what you signed up for.\"", [{ flag: "ocracoke_declined" }], "nor_wm_close", ON)),
+      C("I'll need to think about it.", ["Caution"], R("\"I understand. It's a lot to ask of a privateer, and not exactly what you signed up for.\"", [{ flag: "ocracoke_declined" }, { flag: "ocracoke_undecided" }], "nor_wm_close", ON)),
       C("Find somebody else.", ["Defiance"], R("\"I understand,\" he says, disappointed. The Commodore, however, looks relieved.", [{ flag: "ocracoke_declined" }], "nor_wm_close", ON)),
     ],
   });

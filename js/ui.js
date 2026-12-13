@@ -3613,6 +3613,7 @@
       say(id, firstName(id), greet, null, heard, { ask: L.askRumors, heardNote: heard.length ? "Added to your Rumors." : null,
         outcome: r.talk.outcome, rollType: "Tavern Talk",
         chips: [heard.length ? { icon: "rumor", text: plural(heard.length, "rumor") + " heard" } : null,
+          textChip("rumor", r.lost ? "One rumor fewer: the Tavern Talk went badly" : null, "bad"),
           state.settings.showDice ? { icon: "ap", text: "Dice " + r.talk.dice.join(" + ") + ", edge " + r.talk.edge } : null] });
     },
     // The keeper's other questions (§41.5): information only, no action.

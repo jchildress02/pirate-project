@@ -4556,6 +4556,24 @@ test("the turn-in, alive: Freddy handed over, the plan and Finch, the invitation
   ok(PC.bounties.posting(s), "the board's bounties begin posting");
 });
 
+test("2-26: 'I'll need to think about it' opens the Battle of Ocracoke's entry, undecided", function () {
+  var s = wantedReady("wm226"); PC.wanted.settleCaptain(s, { wanted: "freddy" }, "bring");
+  playTurnin(s, [/^Continue/, /^Yes, please/, /^I'll need to think/, /^Continue/]);
+  var j = PC.quests.journal(s);
+  var bo = j.filter(function (x) { return x.id === "battle_of_ocracoke"; })[0];
+  ok(bo && bo.status === "open" && bo.undecided, "the entry, undecided");
+  ok(/Hurricane season/.test(bo.objective), bo.objective);
+  var wm = j.filter(function (x) { return x.id === "a_wanted_man"; })[0];
+  ok(wm.status === "done", "A Wanted Man is done");
+  var y = wantedReady("wm226b"); PC.wanted.settleCaptain(y, { wanted: "freddy" }, "bring");
+  playTurnin(y, [/^Continue/, /^Yes, please/, /^Of course/, /^Continue/]);
+  var by = PC.quests.journal(y).filter(function (x) { return x.id === "battle_of_ocracoke"; })[0];
+  ok(by && !by.undecided && /join the attack/.test(by.objective), "a yes opens it too");
+  var n = wantedReady("wm226c"); PC.wanted.settleCaptain(n, { wanted: "freddy" }, "bring");
+  playTurnin(n, [/^Continue/, /^Yes, please/, /^Find somebody/, /^Continue/]);
+  ok(!PC.quests.journal(n).some(function (x) { return x.id === "battle_of_ocracoke"; }), "a no doesn't");
+});
+
 test("the turn-in, a spared Freddy: the lie; caught, paid the dead rate, regard -2 and Key's side locked", function () {
   var s = wantedReady("wm7"); PC.wanted.settleCaptain(s, { wanted: "freddy" }, "release");
   var p0 = s.money.purse, r0 = PC.letters.regard(s, "key");
@@ -5008,6 +5026,20 @@ test("2-16: compensation is a flat sum per maimed hand, crew gold first", functi
   s.articles.terms.compensation = "open_handed";
   ok(PC.crew.articleOption(s, "compensation").amount === 350, "Open-Handed is 350");
   ok(PC.crew.payOffEach(s) === 50, "paid-off hands are 50 each");
+});
+
+test("2-21: a Tavern Talk setback costs one rumor, never the last; each rumor names its source", function () {
+  var seen = { setback: 0, clean: 0 };
+  for (var i = 0; i < 40; i++) {
+    var s = atNorfolk("bf221-" + i);
+    var r = PC.rumors.askKeeper(s);
+    if (r.refuse) continue;
+    ok(r.rumors.length >= 1, "at least one rumor");
+    r.rumors.forEach(function (x) { ok(/^tavern keeper, /.test(x.source), x.source); });
+    if (r.talk.outcome === "setback") { seen.setback++; if (r.lost) ok(r.rumors.every(function (x) { return x.via; }), "vias"); }
+    if (r.extra) { seen.clean++; ok(r.extra.via === "a clean Tavern Talk", r.extra.via); }
+  }
+  ok(seen.setback > 0 && seen.clean > 0, JSON.stringify(seen));
 });
 
 test("1-3: Liar's Dice knows which raises are legal", function () {
