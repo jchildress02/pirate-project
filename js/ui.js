@@ -737,12 +737,23 @@
     return out + '<span class="count">' + state.ap.left + " of " + plural(state.ap.max, "action") + "</span>";
   }
 
-  // The letter the captain sails under, with the Saved stamp beside it.
+  // The letter the captain sails under, with the Saved stamp beside it
+  // (§41.12). Bug Log B9: it read "No letter" whatever the captain held.
+  // Key's seal is red wax, an anchor under a thistle (§38.3).
+  var NO_WAX = '<svg class="wax" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="rgba(122,36,22,.12)" stroke="#7a2416" stroke-width="1.2" stroke-dasharray="2 2"/><circle cx="17" cy="17" r="9" fill="none" stroke="#7a2416" stroke-width=".8"/><path d="M12 17h10M17 12v10" stroke="#7a2416" stroke-width=".8"/></svg>';
+  var KEY_WAX = '<svg class="wax" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 2.5c3 1.2 4.6-.6 7.2 1.4s1.3 4 3.4 5.9 3.8 1.6 3.9 4.9-1.8 3.6-1.4 6.5 2.1 3.9.2 6.4-3.6 1.4-6 3-2.6 3.3-5.8 3.3-3.7-1.9-6.3-3.2-4.5-.6-5.8-3.3.6-4.4.2-6.9S2.3 18 3 14.7s3.3-2.6 4.7-5.2S8.3 4.6 11 3.3s3 .1 6-.8z" fill="#8e2a1a" stroke="#5c1a10" stroke-width=".8"/>' +
+    '<circle cx="17" cy="17.5" r="10.5" fill="none" stroke="#c4553f" stroke-width=".7" opacity=".7"/>' +
+    '<path d="M17 9.2c-1.6 0-2.2 1.4-1.6 2.6-1.3-.6-2.6.4-2 1.7.5 1 1.7 1.1 2.4.6v.9h2.4v-.9c.7.5 1.9.4 2.4-.6.6-1.3-.7-2.3-2-1.7.6-1.2 0-2.6-1.6-2.6z" fill="#f0c2a8" opacity=".9"/>' +
+    '<path d="M17 15.6v9.6M14.6 17.4h4.8M12.3 22.2c.8 2.3 2.6 3.4 4.7 3.4s3.9-1.1 4.7-3.4M12.3 22.2l-1 1.2M21.7 22.2l1 1.2" fill="none" stroke="#f0c2a8" stroke-width="1.3" stroke-linecap="round"/></svg>';
   function seal() {
-    var wax = '<svg class="wax" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="rgba(122,36,22,.12)" stroke="#7a2416" stroke-width="1.2" stroke-dasharray="2 2"/><circle cx="17" cy="17" r="9" fill="none" stroke="#7a2416" stroke-width=".8"/><path d="M12 17h10M17 12v10" stroke="#7a2416" stroke-width=".8"/></svg>';
+    var l = PC.letters && PC.letters.letter(state), is = l ? PC.letters.issuer(l.issuer) : null;
+    var title = is ? is.name + "'s letter of marque: " + is.covers.join(", ") + " ships are lawful prizes, with clean cargo. " + is.name + " takes " + Math.round(is.cut * 100) + "% of every clean sale; " + is.factionName + "'s port fees are halved."
+      : "No letter of marque: you sail under no flag but your own.";
+    var wax = is && l.issuer === "key" ? KEY_WAX : NO_WAX;
+    var label = is ? (is.factionName === "Avalon" ? "Avalon" : is.factionName) : "No letter";
     // The Saved stamp ticks after every action (§41.12): it flashes as it
     // lands so it reads as a save, and says so on hover (B29).
-    return '<span class="seal">' + '<span title="No letter of marque: you sail under no flag but your own." style="display:inline-flex;align-items:center;gap:10px">' + wax + '<span class="letter">No letter</span></span>' +
+    return '<span class="seal">' + '<span title="' + esc(title) + '" style="display:inline-flex;align-items:center;gap:10px">' + wax + '<span class="letter">' + esc(label) + '</span></span>' +
       '<span class="stamp' + (stampFlash ? " flash" : "") + '" title="Saved automatically after every action">Saved</span></span>';
   }
 
@@ -759,7 +770,8 @@
       item("b-purse", "Purse", "Purse", gold(state.money.purse), "Your own gold") +
       item("b-crewgold", "Crew gold", "Crew gold", gold(state.money.crew), "The crew's shared gold: wages, food, repairs") +
       (state.shipless ? "" : item("b-crew", "Crew", "Hands", crew + " / " + sh.crewMax, "Hands aboard your flagship" + (c.wounded ? " (" + c.wounded + " wounded)" : "") + " / room for " + sh.crewMax + " (at least " + (sh.crewMin || 0) + " to sail)")) +
-      item("b-prov", "Provisions", "Food", food + (feeds != null ? ' <span class="bfeeds">(~' + (Math.floor(feeds) === 1 ? "1 action" : Math.floor(feeds) + " actions") + ")</span>" : ""), "Lots of provisions aboard, and about how many actions at sea they feed") +
+      // Whole actions, no tilde (2-5); red at 1 action at sea or less (2-29).
+      item("b-prov" + (feeds != null && feeds < 2 ? " low" : ""), "Provisions", "Food", food + (feeds != null ? ' <span class="bfeeds">(' + wholeActions(feeds) + ")</span>" : ""), "Lots of provisions aboard, and how many whole actions at sea they feed" + (feeds != null && feeds < 2 ? ". Running low." : "")) +
       "</span>";
   }
 
@@ -1731,7 +1743,7 @@
           var p = N().trimPlan(state, ask);
           tiers.forEach(function (t) { n += p[t]; });
           var heads = PC.world.headsAtSea(state) + n, ap = PC.world.apOfFood(state, heads);
-          return "Provisions aboard: " + foodWords() + ", about " + (ap === 1 ? "1 action" : ap + " actions") + " at sea with " + heads + " aboard.";
+          return "Provisions aboard: " + foodWords() + ", " + wholeActions(ap) + " at sea with " + heads + " aboard.";
         }) + "</p>";
     }
     // Put hands ashore (§24.7)
@@ -1859,22 +1871,20 @@
   }
 
   // "12 lots".
+  function wholeActions(a) {
+    var n = Math.floor(a + 1e-9);
+    if (n < 1) return a > 0 ? "less than 1 action" : "0 actions";
+    return n + (n === 1 ? " action" : " actions");
+  }
   function foodWords() { return PC.crew.food(state) + " lots"; }
 
-  // Provisions as time at sea, short form for the strip: "4½ actions".
+  // Provisions as time at sea, short form for the strip: "4 actions".
+  // Provisions read in whole actions at sea, no tilde or half (2-5).
   function seaTime(lots) {
-    var a = lots * 5 / Math.max(1, state.crew.count + (state.crew.wounded || 0));
-    var r = Math.floor(a * 2) / 2;
-    var w = Math.floor(r) + (r % 1 ? "½" : "");
-    if (w === "0½") w = "½";
-    return w + " action" + (r === 1 ? "" : "s") + " at sea";
+    return wholeActions(lots * 5 / Math.max(1, state.crew.count + (state.crew.wounded || 0))) + " at sea";
   }
   function timeAtSea(lots) {
-    var a = lots * 5 / Math.max(1, state.crew.count);
-    var r = Math.round(a * 2) / 2;
-    var s = Math.floor(r) + (r % 1 ? "½" : "");
-    if (s === "0½") s = "½";
-    return "about " + s + " action" + (r === 1 ? "" : "s") + " at sea for your " + state.crew.count + " hands";
+    return wholeActions(lots * 5 / Math.max(1, state.crew.count)) + " at sea for your " + state.crew.count + " hands";
   }
 
   function coffers(left, cap, his) {

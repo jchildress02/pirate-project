@@ -90,6 +90,9 @@ button.link { background: none; border: 0; padding: 0; color: var(--oxblood); te
 .bstat .bl { font-family: var(--sc); font-size: 14px; color: var(--faded); letter-spacing: .03em; margin-right: 3px; }
 .bstat .bs { display: none; }
 .bfeeds { font-size: 13.5px; color: var(--faded); }
+/* Provisions for 1 action at sea or less glow red (2-29). */
+.bstat.b-prov.low, .bstat.b-prov.low .bfeeds { color: #9a2414; }
+.bstat.b-prov.low { text-shadow: 0 0 6px rgba(190,40,20,.35); font-weight: 600; }
 .brand { font-family: var(--gp); font-size: 27px; line-height: 1; }
 .wt { font-size: 15px; font-style: italic; color: var(--faded); margin-left: 8px; }
 .when { font-family: var(--sc); font-size: 21px; color: var(--oxblood); }
