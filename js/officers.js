@@ -175,8 +175,8 @@
   }
 
   function dismissPay(state) {
-    var comp = PC.crew.articleOption(state, "compensation");
-    return Math.max(comp.min, Math.round(PC.crew.oneShare(state) * comp.shares));
+    // The Compensation Article's flat sum, from crew gold only (§25.10; 2-16).
+    return PC.crew.articleOption(state, "compensation").amount;
   }
 
   // Dismiss an officer, paid by the Compensation Article (§25.10). A

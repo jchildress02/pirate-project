@@ -767,6 +767,16 @@
     return { capBefore: cap, capAfter: after, used: used, loses: f.cargo || 0, over: over, plan: PC.crew.jettisonPlan(state, over) };
   }
 
+  // What a hull sale will do, for the confirm before it (3-26): run on a
+  // copy of the save so the berths are counted without her.
+  function hullSalePreview(state, fid) {
+    var copy = JSON.parse(JSON.stringify(state));
+    var r = sellHull(copy, fid);
+    if (!r.gold) return null;
+    var cost = r.paid * r.payEach;
+    return { home: r.home, paid: r.paid, each: r.payEach, cost: cost, sale: r.gold, net: r.gold - cost };
+  }
+
   function sellHull(state, fid) {
     var f = (state.fleet || []).filter(function (x) { return x.id === fid; })[0];
     if (!f) throw new Error("No such ship.");
@@ -1181,13 +1191,10 @@
         c.tiers.Green += left;
         c.count += back; lines.push(L.recovered.replace(/\[number\]/i, back));
       }
-      // The share is worked out before the wounded are cleared, so the
-      // maimed stay in the divisor (Playtest Pins 0.10, 1-2).
-      var share0 = PC.crew.oneShare(state);
       c.wounded = 0; c.woundedTiers = {};
       if (maimed) {
-        var comp = PC.crew.articleOption(state, "compensation");
-        var each = Math.max(comp.min, Math.round(share0 * comp.shares));
+        // A flat sum per maimed hand (2-16, §24.9).
+        var each = PC.crew.articleOption(state, "compensation").amount;
         var cost = each * maimed;
         // Crew gold first, then the purse (B45); only if both fall short
         // is it a breach of the Articles.
@@ -1329,6 +1336,7 @@
     signingCost: signingCost,
     recruit: recruit,
     payOff: payOff,
+    hullSalePreview: hullSalePreview,
     portFee: portFee,
     payPortFee: payPortFee,
     arrive: arrive,

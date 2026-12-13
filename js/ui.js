@@ -1738,7 +1738,7 @@
     var each = PC.crew.payOffEach(state);
     var have = PC.data.economy.TIER_ORDER.filter(function (t) { return state.crew.tiers[t]; });
     if (have.length) {
-      html += '<details class="svc" style="margin-top:16px"><summary class="sc" style="cursor:pointer;color:#5e4528">Put hands ashore</summary><p class="small">Each leaves with half a share: ' + each + " crew gold. No hard feelings.</p>" +
+      html += '<details class="svc" style="margin-top:16px"><summary class="sc" style="cursor:pointer;color:#5e4528">Put hands ashore</summary><p class="small">Each leaves with ' + each + " crew gold. No hard feelings.</p>" +
         '<table class="grid">' + have.map(function (t) {
           return "<tr><td>" + t + "</td><td>" + state.crew.tiers[t] + ' aboard</td><td><div class="buyrow">' + qstep("q-off-" + t, 1, state.crew.tiers[t]) +
             '<button class="secondary" data-act="payoff" data-tier="' + t + '" data-for="q-off-' + t + '">Put ashore</button></div></td></tr>';
@@ -3559,8 +3559,16 @@
       var id = who("shipwright");
       // A sale that leaves cargo with no room forces a jettison: warn first (A9, G7).
       var hh = N().hullSaleHold(state, el.dataset.ship);
-      if (hh && hh.over && confirmFirst(el, "Throw cargo over the side?", "Selling her takes " + hh.loses + " slots out of your hold. What's left won't fit, so this goes over the side:\n\n" +
-        hh.plan.map(function (x) { return x.n + " " + (x.what === "provisions" ? "provisions lots" : x.what) + (x.dirty ? " (dirty)" : ""); }).join(", ") + "\n\nSell what you can first, or keep her.", "Sell her anyway")) return;
+      // Every hull sale confirms first, with her hands and the net (3-26).
+      var pv = N().hullSalePreview(state, el.dataset.ship);
+      if (pv) {
+        var txt = (pv.home ? "Her " + plural(pv.home, "hand") + " come" + (pv.home === 1 ? "s" : "") + " home" : "None of her hands can come home") +
+          (pv.paid ? "; " + pv.paid + " can't be berthed and " + (pv.paid === 1 ? "is" : "are") + " paid off (" + gold(pv.cost) + " gold)." : ".") +
+          " Sale: " + gold(pv.sale) + ". Net: " + gold(pv.net) + ".";
+        if (hh && hh.over) txt += "\n\nSelling her also takes " + hh.loses + " slots out of your hold. What's left won't fit, so this goes over the side:\n\n" +
+          hh.plan.map(function (x) { return x.n + " " + (x.what === "provisions" ? "provisions lots" : x.what) + (x.dirty ? " (dirty)" : ""); }).join(", ") + "\n\nSell what you can first, or keep her.";
+        if (confirmFirst(el, "Sell her?", txt, hh && hh.over ? "Sell her anyway" : "Sell her")) return;
+      }
       var r = N().sellHull(state, el.dataset.ship);
       say(id, firstName(id), r.line, null, null, r.gold ? { chips: [goldChip(r.gold), r.home ? textChip("officer", plural(r.home, "hand") + " back aboard") : null, r.paid ? textChip("officer", plural(r.paid, "hand") + " paid off: no berths" + (r.paidFromPurse ? " (" + gold(r.paidFromPurse) + " from your purse)" : "")) : null]
           .concat((r.jettisoned || []).map(function (x) { return textChip("cond", x.n + " " + x.what + " over the side", "bad"); })) } : null);

@@ -4993,15 +4993,21 @@ test("1-1: the Admiralty scenes don't carry a reply into the next step's setup",
   eq(bad.length, 0, "carry in: " + bad.join(", "));
 });
 
-test("1-2: the maimed stay in the share's divisor at the arrival", function () {
-  var s = atNorfolk("bf12");
-  s.money.crew = 3000; s.crew.wounded = 5; s.crew.woundedTiers = { Green: 5 };
-  var withThem = PC.crew.oneShare(s);
-  var crew0 = s.money.crew;
-  forcedDraw(0.99, function () { PC.node.arrive(s, "norfolk", { fromHunt: true }); });
-  var comp = PC.crew.articleOption(s, "compensation");
-  var each = Math.max(comp.min, Math.round(withThem * comp.shares));
-  ok(crew0 - s.money.crew >= each * 5 - 1, "paid on the share with the maimed counted");
+test("2-16: compensation is a flat sum per maimed hand, crew gold first", function () {
+  function cost(w) {
+    var s = atNorfolk("bf216");
+    s.money.crew = 3000; s.crew.wounded = w; s.crew.woundedTiers = { Green: w };
+    var crew0 = s.money.crew;
+    forcedDraw(0.99, function () { PC.node.arrive(s, "norfolk", { fromHunt: true }); });
+    return crew0 - s.money.crew;
+  }
+  ok(cost(5) - cost(0) === 1000, "5 maimed at Standard cost 1,000, got " + (cost(5) - cost(0)));
+  var s = atNorfolk("bf216b");
+  s.articles.terms.compensation = "stingy";
+  ok(PC.crew.articleOption(s, "compensation").amount === 100, "Stingy is 100");
+  s.articles.terms.compensation = "open_handed";
+  ok(PC.crew.articleOption(s, "compensation").amount === 350, "Open-Handed is 350");
+  ok(PC.crew.payOffEach(s) === 50, "paid-off hands are 50 each");
 });
 
 test("1-3: Liar's Dice knows which raises are legal", function () {

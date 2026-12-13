@@ -120,8 +120,8 @@
     return t ? state.money.crew / t : 0;
   }
 
-  // Paying off a healthy hand: half a share, minimum 50 (§24.7).
-  function payOffEach(state) { return Math.max(50, Math.round(oneShare(state) / 2)); }
+  // A flat sum per hand paid off (Playtest Pins 0.10, 3-26; §24).
+  function payOffEach(state) { return PC.data.economy.PAYOFF_EACH || 50; }
 
   // ---- The hold (§20.6, §22.6, §22.7) ------------------------------------
   // A provisions lot and a unit of goods each take a slot; treasure packs
