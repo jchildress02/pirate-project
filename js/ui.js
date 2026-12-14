@@ -984,7 +984,10 @@
       var lead = state.current.lead;
       if (lead) body += resultBits(lead, true);
       var fresh = state.current.again == null && !lead;
-      body += '<div class="prose' + (fresh ? " dropcap" : "") + '">' + prose(v.setup) + "</div>" + DIVIDER;
+      body += '<div class="prose' + (fresh ? " dropcap" : "") + '">' + prose(v.setup) + "</div>";
+      // An automatic check as the scene opened (M10 PR 5): Read People, Read Weather.
+      if (v.auto && state.current.again == null) body += '<p class="note autochk">' + esc(v.auto.type) + " (automatic): " + badge(v.auto.outcome) + "</p>";
+      body += DIVIDER;
       body += opts(v.choices.map(function (c) {
         return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: c.label, check: c.check, lock: c.status === "locked" ? c.reason : null,
           meta: c.cost && c.cost.gold ? "Costs " + gold(c.cost.gold) + " gold from " + (c.cost.pot === "purse" ? "your purse" : "crew gold") : null, opener: c.opener });
@@ -1245,6 +1248,8 @@
       var pl = pres.places[p.id] || p.pres || {};
       var hint = pl.hint ? pl.hint + (p.id === "merchant" && N().fenceOpen(state) && pl.hintFence ? ", " + pl.hintFence : "") : null;
       var label = placeIcon(p.id) + esc(pl.heading || p.name);
+      // The setpiece's icon (§39.2): crossed swords and its name.
+      if (p.setpiece) { label += ' <span class="sptag" title="A setpiece">⚔ ' + esc(p.setpiece) + "</span>"; }
       if (p.id === "ship") return opt({ act: "openmenu", attrs: 'data-menu="ship"', html: label, meta: hint ? esc(hint) : null });
       return opt({ act: "goplace", attrs: 'data-place="' + p.id + '"', html: label, meta: hint ? esc(hint) : null, lock: p.locked ? p.why : null });
     };
@@ -4091,6 +4096,8 @@
     "hsailon": function (el) { PC.hunt.sailOn(state, state.minigame, el.dataset.dest); PC.minigames.leave(state); },
     "endseason": function (el) {
       if (!state.location) { PC.scenes.endSeason(state); return; }
+      // Hurricane 1754 at Ocracoke, not yet gone in: the battle comes to you first, free (§39.2).
+      if (PC.setpiece && PC.setpiece.beforeSeasonEnd(state)) { toast("The Battle of Ocracoke can't wait"); return; }
       if (state.ap.left > 0 && confirmFirst(el, endSeasonLabel() + "?", "You still have " + plural(state.ap.left, "action") + " this season. They don't carry over.", endSeasonLabel())) return;
       seasonTurn(PC.world.endSeason(state));
     },

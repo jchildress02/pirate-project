@@ -82,6 +82,14 @@
     var mentor = person(state, "mentor");
     s = s.replace(/\[Mentor\]/g, mentor ? mentor.first : "your mentor");
     s = s.replace(/\[Home City\]/g, state.captain.homeCity || "your home");
+    // [Ship Type]: the flagship's class ("sloop"); [Brother]: the rescued
+    // brother's first name, or "your brother" until the save names him
+    // ("Your brother" at the start of a sentence) (M10 PR 5).
+    s = s.replace(/\[Ship Type\]/g, String(state.ship.type || state.ship.cls || "ship").toLowerCase());
+    if (s.indexOf("[Brother]") >= 0) {
+      var br = state.captain.brother, bn = br && (br.first || br.name);
+      s = s.replace(/(^|[.!?]["\u201d]?\s+|\n|["\u201c])\[Brother\]/g, function (m, pre) { return pre + (bn || "Your brother"); }).replace(/\[Brother\]/g, bn || "your brother");
+    }
     // [Loss Target] by loss variant (S17 appendix, the mentor beat).
     s = s.replace(/\[Loss Target\]/g, LOSS_TARGET[state.captain.loss] || "what you lost");
     // [Quartermaster]: the officer's first name, or the Acting Quartermaster.

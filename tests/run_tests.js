@@ -6,9 +6,9 @@
 var path = require("path");
 var root = path.join(__dirname, "..");
 [
-  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/devtools.js",
+  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/devtools.js",
   "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js",
+  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
@@ -2748,12 +2748,15 @@ test("a hurricane strike hits ships in an open harbor, spares the shallows, neve
   eq(s2.ship.hull, h2); ok(/shallows/.test(o2.lines[0]));
 });
 
-test("Hurricane 1754: the north's strike comes as the season opens", function () {
+test("Hurricane 1754: the north's strike comes at the season's end when no battle was fought (D10)", function () {
   var s = m7("wx8"); PC.world.sail(s, "norfolk"); s.location.popup = null;
   s.time.season = 1; var hull = s.ship.hull;
   var out = PC.world.endSeason(s);
-  eq(PC.state.seasonName(s), "Hurricane");
-  ok(out.hurricane && out.hurricane[0].hit, "struck at Norfolk"); ok(s.ship.hull < hull);
+  eq(PC.state.seasonName(s), "Hurricane"); eq(s.ship.hull, hull, "no strike as Hurricane opens");
+  out = PC.world.endSeason(s);
+  ok(out.hurricane && out.hurricane.some(function (h) { return h.zone === "north" && h.hit; }), "struck at Norfolk at the season's end"); ok(s.ship.hull < hull);
+  var t = m7("wx9"); PC.world.sail(t, "norfolk"); t.location.popup = null; t.time.season = 2; t.flags.sp1_storm_struck = true; var h2 = t.ship.hull;
+  out = PC.world.endSeason(t); ok(!(out.hurricane || []).some(function (h) { return h.zone === "north"; }), "the battle's storm was the strike"); eq(t.ship.hull, h2);
 });
 
 test("the Winter salvage bonus applies to ordinary Graveyard dives in Winter, never the Miranda", function () {
@@ -5690,6 +5693,138 @@ test("the Rearguard's numbers stay near the bench's loss rate", function () {
     if (o.kind === "struck" || o.kind === "sunk") lost++;
   }
   ok(lost / n < 0.4, "lost " + lost + " of " + n);
+});
+
+// ---- Milestone 10, PR 5: the Battle of Ocracoke, pirate side (§39.2) ----
+console.log("Milestone 10, PR 5: the Battle of Ocracoke, pirate side");
+function spReady(seed, o) {
+  o = o || {};
+  var s = huntReady(seed); var add = 40 - s.crew.count; if (add > 0) PC.crew.addHands(s, "Seasoned", add);
+  s.time.year = 1754; s.time.season = o.season != null ? o.season : 2; s.ap.left = 7;
+  Object.assign(s.flags, o.flags || {}); if (o.prof) s.captain.profession = o.prof;
+  return s;
+}
+function spLand(s) {
+  var LB = PC.landbattle; PC.landgame.deploy(s); lbRun(s, lbFight); return PC.landgame.finish(s);
+}
+// Plays scenes, battles and the storm to the end. picks: { sceneId: choiceId }.
+function spPlay(s, picks, log) {
+  log = log || [];
+  for (var n = 0; n < 80; n++) {
+    var c = s.current;
+    if (c.screen === "scene") {
+      var v = PC.scenes.viewScene(s), sc = PC.scenes.sceneById(v.id);
+      if (c.phase === "choosing") {
+        var open = v.choices.filter(function (x) { return x.status === "open"; });
+        var ch = open.filter(function (x) { return sc.choices[x.index].id === picks[v.id]; })[0] || open.filter(function (x) { return !sc.choices[x.index].info; })[0];
+        log.push(v.id + ":" + sc.choices[ch.index].id); PC.scenes.choose(s, ch.index);
+      } else PC.scenes.commit(s, "crew");
+      continue;
+    }
+    if (c.screen === "minigame" && s.minigame && s.minigame.script) {
+      var g = s.minigame, k = 0;
+      while ((g.phase === "battle" || g.script.cards.length) && k++ < 600) PC.seaScript.autoStep(s, g);
+      if (g.phase === "after") { g.phase = "scripted"; g.over = true; }
+      log.push("sea:" + g.script.outcome.kind); PC.minigames.leave(s); continue;
+    }
+    if (c.screen === "landbattle") { log.push("land:" + spLand(s).band); continue; }
+    log.push("end:" + c.screen); return log;
+  }
+  throw new Error("runaway: " + log.join(" > "));
+}
+function spTavern(s) { var first = PC.node.enter(s, "tavern"); if (first) PC.scenes.enterScene(s, first); return first; }
+
+test("Hurricane 1754: the Tavern fires the battle, marked on the menu, with no harbor due; Spring 1754 the reveal", function () {
+  var s = spReady("sp1");
+  var tv = PC.node.places(s).filter(function (p) { return p.id === "tavern"; })[0];
+  eq(tv.setpiece, "The Battle of Ocracoke"); ok(PC.setpiece.noDue(s, "ocracoke"));
+  eq(spTavern(s), "sp1_pir_speech");
+  var r = spReady("sp1b", { season: 0, flags: { ocracoke_invited: true } }); eq(spTavern(r), "sp1_pir_reveal");
+  var q = spReady("sp1c", { season: 0 }); ok(spTavern(q) !== "sp1_pir_reveal", "no reveal without the plan");
+  var y = spReady("sp1d"); y.time.year = 1755; ok(spTavern(y) !== "sp1_pir_speech", "only in 1754");
+});
+test("the setpiece costs 1 action, or nothing with none left; the season's end brings it, free", function () {
+  var s = spReady("sp2"); spTavern(s); PC.scenes.choose(s, 1); PC.scenes.commit(s); eq(s.ap.left, 6);
+  var t = spReady("sp2b"); t.ap.left = 0; spTavern(t); PC.scenes.choose(t, 1); PC.scenes.commit(t); eq(t.ap.left, 0);
+  var u = spReady("sp2c"); ok(PC.setpiece.beforeSeasonEnd(u)); eq(u.current.sceneId, "sp1_pir_speech");
+  PC.scenes.choose(u, 1); PC.scenes.commit(u); eq(u.ap.left, 7, "free before the season turns");
+  ok(!PC.setpiece.beforeSeasonEnd(u), "only once");
+});
+test("the warning (P1) eases the speech: the question is hidden, every check one step easier", function () {
+  var s = spReady("sp3", { season: 0, flags: { ocracoke_invited: true } }); spTavern(s);
+  spPlay(s, { sp1_pir_reveal: "outside", sp1_pir_reveal_out: "prepare" });
+  ok(s.flags.ocr_warned_twopenny && s.flags.ocr_warned); eq(PC.npcs.rung(s, "twopenny"), PC.npcs.RUNG_VALUE.Neutral);
+  s.time.season = 2; spTavern(s);
+  var v = PC.scenes.viewScene(s); ok(!v.choices.some(function (c) { return /what is this about/.test(c.label); }));
+  PC.scenes.choose(s, 1); PC.scenes.commit(s);
+  var v2 = PC.scenes.viewScene(s), beat = v2.choices.filter(function (c) { return /Admiral Key told me/.test(c.label); })[0];
+  eq(beat.check.dr, 0, "Persuade DR 1, one step easier");
+});
+test("Variant 1A: the Rearguard to the storm; escaping brings the Ruby and the Banks, a capture the cells", function () {
+  var outs = {}, ruby = false, banks = false, cells = false;
+  for (var i = 0; i < 8; i++) {
+    var s = spReady("sp4-" + i); spTavern(s);
+    var log = spPlay(s, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "letme", sp1_pir_ra_beach: "follow" });
+    var o = log.filter(function (x) { return /^sea:/.test(x); })[0]; outs[o] = true;
+    if (o === "sea:escaped" && log.indexOf("sp1_pir_ra_end:team") >= 0) { ruby = ruby || s.captain.items.indexOf("The New Orleans Ruby") >= 0; banks = banks || s.location.node === "hatteras"; ok(s.flags.rearguard && s.flags.sp1_storm_struck); }
+    if (o === "sea:struck" || o === "sea:sunk") { cells = true; eq(s.jail.charge, "Condemned"); }
+  }
+  ok(outs["sea:escaped"], "someone escapes"); ok(ruby && banks, "the Ruby and the Banks"); ok(cells, "someone is taken");
+});
+test("Variant 1B: the shoals, the run, the storm; the Sailor reads the channel; leaving Twopenny costs a rung", function () {
+  var s = spReady("sp5", { prof: "Sailor" }); spTavern(s);
+  var log = spPlay(s, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "goodluck", sp1_pir_or_ship: "sailor" });
+  ok(log.indexOf("sp1_pir_or_ship:sailor") >= 0); ok(s.flags.sp1_path_1b);
+  var t = spReady("sp5b"); spTavern(t); var r0 = PC.npcs.rung(t, "twopenny");
+  spPlay(t, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "letme", sp1_pir_ra_beach: "flee" });
+  eq(PC.npcs.rung(t, "twopenny"), r0 - 1); ok(t.flags.sp1_left_twopenny);
+});
+test("Variant 2: the council, the prep and the position set the land battle; Fire! skips the stand-in cards", function () {
+  var s = spReady("sp6", { prof: "Soldier", flags: { ocracoke_invited: true } }); spTavern(s);
+  var log = [];
+  spPlay(s, { sp1_pir_speech_2: "beat", sp1_pir_council: "soldier" }, log);
+  // stops at the land battle? spPlay ran it; check what the battle was given
+  ok(log.some(function (x) { return /^land:/.test(x); }) || log.indexOf("sp1_pir_speech_2:beat") >= 0);
+  var u = spReady("sp6b", { flags: { ocracoke_invited: true, sp1_plan_hold: true, sp1_prep_guns: true, sp1_pos_guns: true, ocr_crews_4: true, sp1_rw_clean: true } });
+  PC.setpiece.launch(u, { land: true, b4: 1 });
+  var sc = u.landBattle.scn;
+  eq(sc.plan, "hold"); eq(sc.prep, "guns"); eq(sc.position, "guns"); eq(sc.speech, "clean"); eq(sc.readWeather, "clean"); eq(sc.b4, 1); ok(sc.fromScene);
+  PC.landgame.deploy(u); var S = u.landBattle.battle; PC.landbattle.startBattle(S);
+  ok(S.beatsFired.b4 && S.beatsFired.fire, "the scene's choice and Fire! apply"); ok(!S.pendingBeats.some(function (b) { return b.id === "b4" || b.id === "fire"; }));
+});
+test("after the land battle: a win (Held the Bar, the Ruby, Standing, Twopenny, the strike), a loss (out to the Banks)", function () {
+  var s = spReady("sp7"); var heat = s.meters.heat ? s.meters.heat.avalon : 0;
+  s.world.lastLandBattle = { band: "Win", won: true, plan: "hold" };
+  PC.scenes.enterScene(s, "sp1_pir_land_end"); spPlay(s, { sp1_pir_land_end: "team" });
+  ok(s.captain.tags.indexOf("Held the Bar") >= 0); ok(s.captain.items.indexOf("The New Orleans Ruby") >= 0);
+  ok(PC.npcs.rung(s, "twopenny") >= PC.npcs.RUNG_VALUE.Friendly); ok(s.flags.twopenny_owes && s.flags.defended_ocracoke && s.flags.sp1_storm_struck);
+  eq(s.location.node, "ocracoke");
+  var t = spReady("sp7b");
+  t.world.lastLandBattle = { band: "Loss", won: false, plan: "ambush" };
+  PC.scenes.enterScene(t, "sp1_pir_land_end");
+  var v = PC.scenes.viewScene(t); ok(/fall back through the woods/.test(v.setup)); ok(!v.choices.some(function (c) { return /good team/.test(c.label); }));
+  spPlay(t, { sp1_pir_land_end: "row" });
+  eq(t.location.node, "hatteras"); ok(t.flags.ocr_fell && !t.flags.held_the_bar);
+});
+test("the storm: foundering alone sets you ashore at Ocracoke, shipless and Wounded; the hull and hands go", function () {
+  var s = spReady("sp8"); s.money.purse = 500; s.location.node = "hatteras";
+  PC.scenes.enterScene(s, "sp1_pir_founder"); spPlay(s, {});
+  ok(s.shipless); eq(s.current.screen, "shipless"); eq(s.location.node, "ocracoke"); eq(s.money.purse, 0); ok(s.captain.tags.indexOf("Wounded") >= 0); ok(s.crew.count < 40);
+  var t = spReady("sp8b"); var h = t.ship.hull;
+  PC.sceneFns.apply(t, { hook: "sp1_hull", pct: 0.10 }); eq(t.ship.hull, h - Math.round(t.ship.hullMax * 0.10));
+});
+test("save 24: a save already in Hurricane 1754 doesn't get the strike twice", function () {
+  var s = spReady("sv24"), old = JSON.parse(PC.state.serialize(s));
+  old.saveVersion = 23; delete old.flags.sp1_storm_struck; delete old.world.lastSeaBattle;
+  var back = PC.state.deserialize(JSON.stringify(old));
+  eq(back.saveVersion, 24); ok(back.flags.sp1_storm_struck); eq(back.world.lastSeaBattle, null);
+  var e = spReady("sv24b", { season: 1 }), o2 = JSON.parse(PC.state.serialize(e)); o2.saveVersion = 23;
+  ok(!PC.state.deserialize(JSON.stringify(o2)).flags.sp1_storm_struck, "Summer 1754: still to come");
+});
+test("the [Brother] token reads as a sentence start, and the Ship Type token as the class", function () {
+  var s = spReady("sp9");
+  eq(PC.text.render("[Brother] grabs a musket. Beside him, [Brother] waits.", s), "Your brother grabs a musket. Beside him, your brother waits.");
+  ok(/sloop|brig|cutter|schooner/.test(PC.text.render("your battle-worn [Ship Type]", s)));
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

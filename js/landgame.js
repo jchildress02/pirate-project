@@ -68,7 +68,7 @@
       // battle takes them from the captain's profession.
       professions: setup.professions || (setup.dev ? { soldier: prof === "Soldier", thief: prof === "Thief" } : { soldier: false, thief: false }),
     };
-    ["speech", "readWeather", "freddy", "brother", "prep", "position", "doubleAgent", "keepWatch", "shipGunnery", "wantedManLie", "flankersRevealed"].forEach(function (k) {
+    ["speech", "readWeather", "freddy", "brother", "prep", "position", "doubleAgent", "keepWatch", "shipGunnery", "wantedManLie", "flankersRevealed", "fromScene", "b4"].forEach(function (k) {
       if (setup[k] !== undefined) scn[k] = setup[k];
     });
     if (scn.shipGunnery === undefined) scn.shipGunnery = cap.Gunnery;

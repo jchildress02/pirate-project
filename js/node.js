@@ -276,6 +276,8 @@
       else if (split && p !== "ship") { out.locked = true; out.why = "The split takes the whole Winter"; }
       else if (firstVisit && p !== "tavern" && p !== "ship") { out.locked = true; out.why = "Come back after your first visit"; }
       else if (ocr && p === "graveyard" && !flag(state, F.dyingWish) && !flag(state, "dpw_retry")) { out.locked = true; out.hidden = true; out.why = "Come back after A Dying Pirate's Wish"; }
+      // The setpiece's icon on the Tavern (§39.2, M10 PR 5).
+      if (p === "tavern" && PC.setpiece && PC.setpiece.pending(state)) out.setpiece = PC.setpiece.pending(state);
       return out;
     });
     // The stash (§20.8, S6-S7; M10 PR 1): at its node, or at any port while
@@ -1270,7 +1272,8 @@
       PC.world.placeRead(state.location.popup.chips, opts.voyage);
       return state.location.popup;
     }
-    var fee = payPortFee(state, id);
+    // No harbor due on the arrival that opens the Battle of Ocracoke (§39.2, M10 PR 5).
+    var fee = PC.setpiece && PC.setpiece.noDue(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [] } : payPortFee(state, id);
     lines = lines.concat(fee.lines);
     // An arrival inspection (§28.5): a line for a clean hold, the scene for a
     // dirty one.

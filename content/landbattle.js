@@ -79,6 +79,8 @@
     tags: { formerMarines: false, irishGunners: false, nativeScouts: false },
     professions: { soldier: false, thief: false },
     flankersRevealed: false,
+    // From the game's scene (M10 PR 5): the scene asked between the barrages (b4: its choice) and said "Fire!".
+    fromScene: false, b4: 0,
   };
 
   D.DEFAULT_BEAT_TEXT = {

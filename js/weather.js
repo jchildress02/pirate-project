@@ -145,15 +145,18 @@
   function beforeUpkeep(state, out) {
     if (PC.state.seasonName(state) !== "Hurricane") return;
     ["north", "south"].forEach(function (z) {
-      if (z === "north" && state.time.year === 1754) return; // its strike came at the season's start
+      // Hurricane 1754 in the north (D10, M10 PR 5): one storm, the Battle of
+      // Ocracoke's. It struck with the battle, or strikes now, at the
+      // season's end, with the default if no battle was fought.
+      if (z === "north" && state.time.year === 1754) {
+        if (!state.flags.sp1_storm_struck) { state.flags.sp1_storm_struck = true; strike(state, z, out, { fixed: true }); }
+        return;
+      }
       strike(state, z, out);
     });
   }
-  function afterTurn(state, out) {
-    if (PC.state.seasonName(state) === "Hurricane" && state.time.year === 1754) {
-      strike(state, "north", out, { fixed: true, start: true });
-    }
-  }
+  // The season's start no longer brings a strike (D10: it moved to the battle).
+  function afterTurn(state, out) {}
 
   // ---- The Winter salvage bonus (§42.8) ------------------------------------------------
 
