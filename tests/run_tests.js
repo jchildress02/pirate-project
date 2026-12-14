@@ -685,10 +685,11 @@ test("Minor traits come from the role pool and never pair exclusives", function 
   }
 });
 
-test("titles by role: merchants get the pool's honorific, officers a rank (§36.2)", function () {
+test("titles by role: no honorifics (2-3), officers keep a rank (§36.2)", function () {
   var s = fresh();
   var m = PC.npcs.generate(s, { id: "m", role: "Merchant", pool: "frisian", key: "title|m", gender: "m" });
-  eq(m.title, "Mynheer");
+  eq(m.title, "", "honorifics are cut");
+  ok(!/Mynheer/.test(PC.npcs.menuName({ first: "Jan", last: "Vos", title: "Mynheer" })), "an old save's honorific isn't shown");
   var o = PC.npcs.generate(s, { id: "o", role: "Colonial Officer", pool: "avalon", key: "title|o" });
   ok(["Lieutenant", "Captain", "Major"].indexOf(o.title) >= 0);
   var k = PC.npcs.generate(s, { id: "k", role: "Tavern Keeper", pool: "avalon", key: "title|k" });
@@ -4975,6 +4976,111 @@ test("save 19 loads as 20 with this season's prize morale empty", function () {
   var data = JSON.parse(PC.state.serialize(s)); data.saveVersion = 19; delete data.crew.prizeMorale;
   var t = PC.state.deserialize(JSON.stringify(data));
   eq(t.saveVersion, 20); eq(t.crew.prizeMorale.n, 0);
+});
+
+
+// ---- Build 0.11, PR A: the bugs (Playtest Pins 0.10) ------------------------
+
+test("1-1: the Admiralty scenes don't carry a reply into the next step's setup", function () {
+  var bad = [], seen = 0;
+  Object.keys(PC.data.scenes || {}).forEach(function (id) {
+    if (!/^(nor_lounge|nor_key|sp1_key|nor_board)/.test(id)) return;
+    seen++;
+    JSON.stringify(PC.data.scenes[id]).replace(/"carry":true/g, function () { bad.push(id); return ""; });
+  });
+  ok(seen >= 10, "the Admiralty scenes are loaded (" + seen + ")");
+  eq(bad.length, 0, "carry in: " + bad.join(", "));
+});
+
+test("1-2: the maimed stay in the share's divisor at the arrival", function () {
+  var s = atNorfolk("bf12");
+  s.money.crew = 3000; s.crew.wounded = 5; s.crew.woundedTiers = { Green: 5 };
+  var withThem = PC.crew.oneShare(s);
+  var crew0 = s.money.crew;
+  forcedDraw(0.99, function () { PC.node.arrive(s, "norfolk", { fromHunt: true }); });
+  var comp = PC.crew.articleOption(s, "compensation");
+  var each = Math.max(comp.min, Math.round(withThem * comp.shares));
+  ok(crew0 - s.money.crew >= each * 5 - 1, "paid on the share with the maimed counted");
+});
+
+test("1-3: Liar's Dice knows which raises are legal", function () {
+  var g = { myN: 5, hisN: 5, bid: { q: 3, f: 4 } };
+  ok(!PC.liarsdice.valid(g, 3, 2), "a lower face at the same number is illegal");
+  ok(PC.liarsdice.valid(g, 3, 5), "a higher face is legal");
+  ok(PC.liarsdice.valid(g, 4, 1), "more dice, any face");
+});
+
+test("2-17: the hiring box says why Norfolk's pool is closed", function () {
+  var s = atNorfolk("bf217");
+  s.meters.standing.avalon = -2;
+  var why = PC.node.poolReason(s);
+  ok(/No one will sign with you: Avalon Standing −2 \(needs 0\)/.test(why), why);
+  s.meters.standing.avalon = 5;
+  eq(PC.node.poolReason(s), null);
+});
+
+test("2-28: the issuer's cut tally starts again with each visit", function () {
+  var s = atNorfolk("bf228");
+  s.location.cuts = { provisioner: 12 };
+  PC.node.enter(s, "merchant", { quiet: true });
+  eq(JSON.stringify(s.location.cuts), "{}");
+});
+
+test("3-25: a ship striking at the outset raises the banner", function () {
+  var s = huntReady("bf325");
+  var bq = aShip(s, "Barque", "Trade", "Avalon");
+  var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
+  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  ok(g.winBanner && g.winBanner.how === "struck", "the banner is set");
+});
+
+
+// ---- Build 0.11, PR A: text and tokens (Playtest Pins 0.10) ------------------
+
+test("2-1: a woman mentor's voice reads 'Already her voice'", function () {
+  var d = PC.creator.blankDraft();
+  d.mentor.portraitSet = PC.data.creator.PORTRAIT_SETS.filter(function (p) { return p.gender === "f"; })[0].id;
+  d.mentor.voice = "Kindly";
+  eq(PC.creator.secondaryBlocked(d, "Kindly"), "Already her voice");
+  d.mentor.portraitSet = "flinty";
+  eq(PC.creator.secondaryBlocked(d, "Kindly"), "Already his voice");
+});
+
+test("2-2 and 3-4: the one-armed pirate's token and the naming line's 'the'", function () {
+  var src = require("fs").readFileSync(__dirname + "/../content/ocracoke_scenes.js", "utf8");
+  ok(!/reasonable man\./.test(src) && /reasonable \{captain\.man\}/.test(src));
+  var pro = require("fs").readFileSync(__dirname + "/../content/prologue.js", "utf8");
+  ok(/You name her the <i>\{ship\}<\/i>\./.test(pro), "the naming line adds 'the'");
+  ok(!/West Africa/.test(pro) && /more dangerous and remote hunting grounds\./.test(pro), "3-1");
+  ok(/Ten years ago, the governors/.test(pro) && /a cunning archpirate named Amber Jack/.test(pro), "3-2");
+  ok(/experienced officer the colonists call/.test(pro), "3-3");
+});
+
+test("2-4: the keeper's pointer to the one-armed pirate goes once he's been talked to", function () {
+  var s = opened("t24");
+  s.captain.loss = "A";
+  var has = function () { return PC.node.keeperQuestions(s).some(function (q) { return q.id === "loss_lead"; }); };
+  ok(has(), "shown before");
+  s.seen.ocr_oap = true;
+  ok(!has(), "gone after the scene");
+});
+
+test("2-10: a voyage event's purse cost shows on its result", function () {
+  var e = PC.voyageEvents.byId("ve_s13_fishing_boat");
+  ok(e && e.choices[0].cost.purse === 20);
+});
+
+test("2-31: tobacco gets its own stores line; drinks keep the toast", function () {
+  ok(/PLACEHOLDER/.test(PC.data.storesLines.Tobacco));
+  eq(PC.data.storesLines.drink, "The crew drink to your health.");
+});
+
+test("3-6: the favor actions end with a period", function () {
+  var bad = [];
+  Object.keys(PC.data.scenes).filter(function (id) { return /^fav_/.test(id); }).forEach(function (id) {
+    PC.data.scenes[id].choices.forEach(function (c) { if (/^\*.*[^.!?]\*$/.test(c.label)) bad.push(id + ": " + c.label); });
+  });
+  eq(bad.length, 0, bad.join("; "));
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

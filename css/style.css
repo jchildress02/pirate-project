@@ -327,6 +327,7 @@ textarea.note-box { width: 100%; font: inherit; font-size: 18px; padding: 8px 10
 .faces { display: flex; gap: 6px; flex-wrap: wrap; }
 .faces button { padding: 3px; border: 1px solid var(--rule); background: rgba(255,251,238,.6); border-radius: 4px; line-height: 0; }
 .faces button.on { box-shadow: 0 0 0 2px var(--oxblood); background: rgba(201,159,69,.25); }
+.faces button:disabled { opacity: .3; cursor: not-allowed; }
 .susp { display: inline-flex; gap: 4px; vertical-align: middle; }
 .susp i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--bad); display: inline-block; }
 .susp i.on { background: var(--bad); }
@@ -756,3 +757,9 @@ html, body { overflow-anchor: none; }
 .stamp { border: 1.5px solid currentColor; padding: 0 6px; border-radius: 2px; }
 .stamp.s-deceased, .stamp.s-expired { color: var(--bad, #8f2a1c); }
 .stamp.s-collected { color: var(--good, #2f5a2a); }
+
+/* 3-13 (Playtest Pins 0.10): result badges and chips wrap rather than clip
+   (Gather Intelligence's "Partial · Gather Intelligence" on a phone). */
+.badge { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
+.effects { flex-wrap: wrap; }
+.fx { max-width: 100%; box-sizing: border-box; white-space: normal; }

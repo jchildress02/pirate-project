@@ -268,6 +268,7 @@
     state.location.visit = (state.location.visit || 0) + 1;
     state.location.apAtEnter = state.ap.left; // port events come due by the AP spent here (§44.3)
     state.location.sales = {}; // this visit's sales by buyer (R6)
+    state.location.cuts = {};  // and the issuer's cut on them (Playtest Pins 0.10, 2-28)
     var id = here(state);
     // The persistent Minors count as met once the captain walks into their
     // place; one met just now says a first-meeting line if he has one.
@@ -393,6 +394,9 @@
     if (q && q.status === "done") return null;
     var lead = loss === "B" ? "bald_man" : "trident";
     if (PC.quests.hasLead(state, "what_was_lost", lead) || (lead === "trident" && flag(state, "lead_trident_heard"))) return null;
+    // Once the one-armed pirate has been talked to, the keeper's pointer to
+    // him goes (Playtest Pins 0.10, 2-4).
+    if (lead === "trident" && state.seen && state.seen.ocr_oap) return null;
     return { label: (L.labels && L.labels[loss]) || L.label, line: L[loss], then: loss === "B" && !flag(state, F.underworld) ? "ocr_uw_1" : null };
   }
 
@@ -931,6 +935,23 @@
     return !!(g && (state.meters.standing[g.faction] || 0) < g.min);
   }
 
+  // Why the pool is closed or thin, in the player's words (Playtest Pins
+  // 0.10, 2-17): a node's Standing gate, then Hostile or Wary Standing.
+  function poolReason(state) {
+    var id = here(state), nd = nodeData(id), g = nd.crewGate;
+    var fac = function (f) { return f.charAt(0).toUpperCase() + f.slice(1); };
+    var sign = function (v) { return v < 0 ? "−" + Math.abs(v) : String(v); };
+    if (g && (state.meters.standing[g.faction] || 0) < g.min) {
+      return "No one will sign with you: " + fac(g.faction) + " Standing " + sign(state.meters.standing[g.faction] || 0) + " (needs " + g.min + ")";
+    }
+    if (nd.faction === "avalon" || nd.faction === "frisia") {
+      var v = state.meters.standing[nd.faction] || 0, b = standingBand(state, nd.faction).name;
+      if (b === "Hostile" || b === "Enemy") return "No one will sign with you: " + fac(nd.faction) + " Standing " + sign(v) + " (" + b + ")";
+      if (b === "Wary") return "Half the usual hands will talk to you: " + fac(nd.faction) + " Standing " + sign(v) + " (Wary)";
+    }
+    return null;
+  }
+
   function poolAvailable(state) {
     var s = season(state);
     if (poolClosed(state)) return { Green: 0, Able: 0, Seasoned: 0, Veteran: 0 };
@@ -1160,10 +1181,13 @@
         c.tiers.Green += left;
         c.count += back; lines.push(L.recovered.replace(/\[number\]/i, back));
       }
+      // The share is worked out before the wounded are cleared, so the
+      // maimed stay in the divisor (Playtest Pins 0.10, 1-2).
+      var share0 = PC.crew.oneShare(state);
       c.wounded = 0; c.woundedTiers = {};
       if (maimed) {
         var comp = PC.crew.articleOption(state, "compensation");
-        var each = Math.max(comp.min, Math.round(PC.crew.oneShare(state) * comp.shares));
+        var each = Math.max(comp.min, Math.round(share0 * comp.shares));
         var cost = each * maimed;
         // Crew gold first, then the purse (B45); only if both fall short
         // is it a breach of the Articles.
@@ -1301,6 +1325,7 @@
     gunPrice: gunPrice,
     buyGuns: buyGuns,
     poolAvailable: poolAvailable,
+    poolReason: poolReason,
     signingCost: signingCost,
     recruit: recruit,
     payOff: payOff,

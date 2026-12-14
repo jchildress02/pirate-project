@@ -201,7 +201,7 @@
     if (it.tier === "quest") game.questFound = true; // its beat comes before the grab line (settle)
     else if (it.tier !== "junk") M().say(state, game, "You come up with " + describe(it) + ".");
     // Junk is named as it's grabbed (#14 of the build 0.9 pins), not on surfacing.
-    else M().say(state, game, D().lines.junkGrab.replace("{junk}", it.line));
+    else M().say(state, game, D().lines.junkGrab.replace("{Junk}", it.line.charAt(0).toUpperCase() + it.line.slice(1)).replace("{junk}", it.line));
   }
 
   function settle(state, game, p) {

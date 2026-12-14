@@ -481,6 +481,9 @@
       // A clean surrender from an armed ship is a fear deed (§28.8).
       if (fightingEnemies(b).some(function (x) { return (ship(state, b, x.id).guns || 0) > 0; })) fearDeed(state, game, "she struck without a fight");
       fightingEnemies(b).forEach(function (x) { x.out = "struck"; x.noFight = true; });
+      // "She strikes her colors!" on every strike, the outset (and a show of
+      // force) included (Playtest Pins 0.10, 3-25).
+      if (!game.winBanner) game.winBanner = { at: Math.max(0, game.log.length - 1), how: "struck" };
       return endBattle(state, game);
     }
     say(state, game, L().noStrike);
@@ -1079,7 +1082,9 @@
       else { say(state, game, L().duel.setback); woundCaptain(state, game); bd.enemyNext += 1; }
     } else if (id === "demand") {
       // A clean demand shows only the surrender line (B40 of the M5 playtest).
-      say(state, game, L().demand[p.outcome]);
+      // Said even when it repeats the last line, so the Intimidate tag
+      // always has its sentence (Playtest Pins 0.10, 3-11).
+      M().say(state, game, L().demand[p.outcome]);
       if (p.outcome === "clean") { e.demanded = true; fearDeed(state, game, "they struck at your word"); knockOut(state, game, b, e, "struck", true); return afterBoardingOut(state, game); }
       e.refusedDemand = true; // the Quarter Asked Article's test (§22.7)
       if (p.outcome === "partial") shake(e, 1);

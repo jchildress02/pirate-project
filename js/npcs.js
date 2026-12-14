@@ -113,7 +113,16 @@
   // nickname and full name with no title; anyone else with the title.
   function menuName(rec) {
     if (rec.nickname) return displayName(rec);
-    return ((rec.title ? rec.title + " " : "") + displayName(rec)).trim();
+    var t = isHonorific(rec.title) ? "" : rec.title; // honorifics are cut (2-3); old saves keep theirs stored, unshown
+    return ((t ? t + " " : "") + displayName(rec)).trim();
+  }
+
+  // Honorifics (Mister, Mynheer, Monsieur...) are cut from names; ranks and
+  // callings stay (§36.2; Playtest Pins 0.10, 2-3).
+  function isHonorific(t) {
+    if (!t) return false;
+    var pools = N().POOLS;
+    return Object.keys(pools).some(function (k) { var h = pools[k].honor; return h && (h.m === t || h.f === t); });
   }
 
   function titleFor(r, role, poolId, gender) {
@@ -122,7 +131,7 @@
     if (t.fixed) return t.fixed;
     if (t.captain) return poolId === "spanish" ? "Don" : poolId === "sicilian" ? "Signor" : "Captain";
     if (t.ranks) { var w = {}; t.ranks.forEach(function (x) { w[x[0]] = x[1]; }); return weighted(r, w); }
-    if (t.honor) return (N().POOLS[poolId].honor || {})[gender] || "";
+    if (t.honor) return ""; // honorifics are cut (§36.2; Playtest Pins 0.10, 2-3)
     return "";
   }
 
