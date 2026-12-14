@@ -122,6 +122,14 @@
       var wl = PC.wanted ? PC.wanted.journalLine(state) : wm.steps.assigned;
       out.push(f.a_wanted_man_done && !f.turnin_unfinished ? entry("a_wanted_man", "done", wl || wm.doneLine) : entry("a_wanted_man", "open", wl));
     }
+    // The Battle of Ocracoke (2-26): its own entry once the Admiral has
+    // asked, for a yes or for "I'll need to think about it" (undecided).
+    var bo = S.battle_of_ocracoke;
+    if (bo && f.a_wanted_man_done && !f.turnin_unfinished && (f.ocracoke_invited || f.ocracoke_undecided)) {
+      var be = entry("battle_of_ocracoke", "open", f.ocracoke_invited ? bo.steps.invited : bo.steps.undecided);
+      if (!f.ocracoke_invited) { be.summary = bo.undecidedNote; be.undecided = true; }
+      out.push(be);
+    }
     var rr = S.restless;
     if (rr && PC.officers) {
       var aboard = PC.officers.aboard ? PC.officers.aboard(state).some(function (o) { return o.id === "davey"; }) : false;

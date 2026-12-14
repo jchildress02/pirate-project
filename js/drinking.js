@@ -38,7 +38,7 @@
     var t = D().traits[trait] || {};
     var range = D().TOLERANCE[pool.role];
     var tol = Math.max(1, range[0] + Math.floor(r() * (range[1] - range[0] + 1)) + (t.tolerance || 0));
-    var rec = PC.npcs.generate(state, { id: "drinker", role: pool.role, pool: "master", node: null, key: key, gender: "m" }); // minigame opponents are men (§15.1)
+    var rec = PC.npcs.generate(state, { id: "drinker", role: pool.role, pool: PC.npcs.nodePool(node), node: null, key: key, gender: "m" }); // minigame opponents are men (§15.1)
     return { name: rec.full, role: pool.role, trait: trait, tolerance: tol, tolMax: tol,
       // Proud, Reckless and Wild call for the strong stuff once, on a seeded round (2 or 3).
       strongRound: t.strongOnce ? 2 + Math.floor(r() * 2) : null };

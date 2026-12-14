@@ -120,8 +120,31 @@
     return t ? state.money.crew / t : 0;
   }
 
-  // Paying off a healthy hand: half a share, minimum 50 (§24.7).
-  function payOffEach(state) { return Math.max(50, Math.round(oneShare(state) / 2)); }
+  // Rename a ship from the Fleet tab (Playtest Pins 0.10, 3-23): the
+  // flagship, a fleet or a prize ship; free; in port or at sea, never in a
+  // battle. No leading "the" (the game adds its own); up to 30 characters.
+  var NAME_MAX = 30;
+  function cleanShipName(name) {
+    var n = String(name || "").replace(/\s+/g, " ").trim().replace(/^the(\s+|$)/i, "").trim();
+    return n.slice(0, NAME_MAX).trim();
+  }
+  function renameShip(state, id, name) {
+    var g = state.minigame;
+    if (g && g.kind === "hunt" && g.phase === "battle") throw new Error("Not during a battle.");
+    var n = cleanShipName(name);
+    if (!n) throw new Error("Give her a name.");
+    var taken = [state.ship.name].concat((state.fleet || []).map(function (f) { return f.name; }));
+    var f = id === "flagship" ? null : (state.fleet || []).filter(function (x) { return x.id === id; })[0];
+    if (id !== "flagship" && !f) throw new Error("No such ship.");
+    var old = f ? (f.name || f.cls) : state.ship.name;
+    if (n.toLowerCase() !== String(old).toLowerCase() && taken.some(function (t) { return t && t.toLowerCase() === n.toLowerCase(); })) throw new Error("Another of your ships has that name.");
+    if (f) f.name = n; else state.ship.name = n;
+    PC.state.addLog(state, "Renamed the " + old + " the " + n + ".");
+    return { old: old, name: n };
+  }
+
+  // A flat sum per hand paid off (Playtest Pins 0.10, 3-26; §24).
+  function payOffEach(state) { return PC.data.economy.PAYOFF_EACH || 50; }
 
   // ---- The hold (§20.6, §22.6, §22.7) ------------------------------------
   // A provisions lot and a unit of goods each take a slot; treasure packs
@@ -460,6 +483,7 @@
     totalShares: totalShares,
     oneShare: oneShare,
     payOffEach: payOffEach,
+    renameShip: renameShip, cleanShipName: cleanShipName, NAME_MAX: NAME_MAX,
     treasureUnits: treasureUnits,
     goodsUnits: goodsUnits,
     slotsUsed: slotsUsed,

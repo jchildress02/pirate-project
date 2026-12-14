@@ -4556,6 +4556,24 @@ test("the turn-in, alive: Freddy handed over, the plan and Finch, the invitation
   ok(PC.bounties.posting(s), "the board's bounties begin posting");
 });
 
+test("2-26: 'I'll need to think about it' opens the Battle of Ocracoke's entry, undecided", function () {
+  var s = wantedReady("wm226"); PC.wanted.settleCaptain(s, { wanted: "freddy" }, "bring");
+  playTurnin(s, [/^Continue/, /^Yes, please/, /^I'll need to think/, /^Continue/]);
+  var j = PC.quests.journal(s);
+  var bo = j.filter(function (x) { return x.id === "battle_of_ocracoke"; })[0];
+  ok(bo && bo.status === "open" && bo.undecided, "the entry, undecided");
+  ok(/Hurricane season/.test(bo.objective), bo.objective);
+  var wm = j.filter(function (x) { return x.id === "a_wanted_man"; })[0];
+  ok(wm.status === "done", "A Wanted Man is done");
+  var y = wantedReady("wm226b"); PC.wanted.settleCaptain(y, { wanted: "freddy" }, "bring");
+  playTurnin(y, [/^Continue/, /^Yes, please/, /^Of course/, /^Continue/]);
+  var by = PC.quests.journal(y).filter(function (x) { return x.id === "battle_of_ocracoke"; })[0];
+  ok(by && !by.undecided && /join the attack/.test(by.objective), "a yes opens it too");
+  var n = wantedReady("wm226c"); PC.wanted.settleCaptain(n, { wanted: "freddy" }, "bring");
+  playTurnin(n, [/^Continue/, /^Yes, please/, /^Find somebody/, /^Continue/]);
+  ok(!PC.quests.journal(n).some(function (x) { return x.id === "battle_of_ocracoke"; }), "a no doesn't");
+});
+
 test("the turn-in, a spared Freddy: the lie; caught, paid the dead rate, regard -2 and Key's side locked", function () {
   var s = wantedReady("wm7"); PC.wanted.settleCaptain(s, { wanted: "freddy" }, "release");
   var p0 = s.money.purse, r0 = PC.letters.regard(s, "key");
@@ -4972,11 +4990,11 @@ test("B9: prize morale is capped at +10 a season across hunts", function () {
   eq(PC.hunt.seasonPrizeMorale(s).n, 0, "a new season starts again");
 });
 
-test("save 19 loads as 20 with this season's prize morale empty", function () {
+test("save 19 loads (now as 21) with this season's prize morale empty", function () {
   var s = huntReady("rb10");
   var data = JSON.parse(PC.state.serialize(s)); data.saveVersion = 19; delete data.crew.prizeMorale;
   var t = PC.state.deserialize(JSON.stringify(data));
-  eq(t.saveVersion, 20); eq(t.crew.prizeMorale.n, 0);
+  eq(t.saveVersion, PC.state.SAVE_VERSION); eq(t.crew.prizeMorale.n, 0);
 });
 
 
@@ -4993,15 +5011,104 @@ test("1-1: the Admiralty scenes don't carry a reply into the next step's setup",
   eq(bad.length, 0, "carry in: " + bad.join(", "));
 });
 
-test("1-2: the maimed stay in the share's divisor at the arrival", function () {
-  var s = atNorfolk("bf12");
-  s.money.crew = 3000; s.crew.wounded = 5; s.crew.woundedTiers = { Green: 5 };
-  var withThem = PC.crew.oneShare(s);
-  var crew0 = s.money.crew;
-  forcedDraw(0.99, function () { PC.node.arrive(s, "norfolk", { fromHunt: true }); });
-  var comp = PC.crew.articleOption(s, "compensation");
-  var each = Math.max(comp.min, Math.round(withThem * comp.shares));
-  ok(crew0 - s.money.crew >= each * 5 - 1, "paid on the share with the maimed counted");
+test("2-16: compensation is a flat sum per maimed hand, crew gold first", function () {
+  function cost(w) {
+    var s = atNorfolk("bf216");
+    s.money.crew = 3000; s.crew.wounded = w; s.crew.woundedTiers = { Green: w };
+    var crew0 = s.money.crew;
+    forcedDraw(0.99, function () { PC.node.arrive(s, "norfolk", { fromHunt: true }); });
+    return crew0 - s.money.crew;
+  }
+  ok(cost(5) - cost(0) === 1000, "5 maimed at Standard cost 1,000, got " + (cost(5) - cost(0)));
+  var s = atNorfolk("bf216b");
+  s.articles.terms.compensation = "stingy";
+  ok(PC.crew.articleOption(s, "compensation").amount === 100, "Stingy is 100");
+  s.articles.terms.compensation = "open_handed";
+  ok(PC.crew.articleOption(s, "compensation").amount === 350, "Open-Handed is 350");
+  ok(PC.crew.payOffEach(s) === 50, "paid-off hands are 50 each");
+});
+
+test("2-21: a Tavern Talk setback costs one rumor, never the last; each rumor names its source", function () {
+  var seen = { setback: 0, clean: 0 };
+  for (var i = 0; i < 40; i++) {
+    var s = atNorfolk("bf221-" + i);
+    var r = PC.rumors.askKeeper(s);
+    if (r.refuse) continue;
+    ok(r.rumors.length >= 1, "at least one rumor");
+    r.rumors.forEach(function (x) { ok(/^tavern keeper, /.test(x.source), x.source); });
+    if (r.talk.outcome === "setback") { seen.setback++; if (r.lost) ok(r.rumors.every(function (x) { return x.via; }), "vias"); }
+    if (r.extra) { seen.clean++; ok(r.extra.via === "a clean Tavern Talk", r.extra.via); }
+  }
+  ok(seen.setback > 0 && seen.clean > 0, JSON.stringify(seen));
+});
+
+test("2-27: Norfolk's generated people come from the Avalon pool", function () {
+  for (var i = 0; i < 6; i++) {
+    var s = atNorfolk("bf227-" + i);
+    PC.data.nodes.norfolk.slots.filter(function (sl) { return !sl.fixed; }).forEach(function (sl) {
+      eq(PC.npcs.fillSlot(s, sl).pool, "avalon", sl.id);
+    });
+  }
+  eq(PC.npcs.nodePool("ocracoke"), "master");
+});
+
+test("3-15, 3-21: a prize ship made a fleet ship from the Fleet tab; the mentor can take her; +1 rung", function () {
+  var s = huntReady("c315");
+  var bq = aShip(s, "Sloop", "Trade", "Avalon");
+  var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
+  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  PC.hunt.settlePrize(s, g, { hull: "prize", crew: "release", captives: "free" });
+  var f = s.fleet.filter(function (x) { return x.kind === "prize"; })[0];
+  ok(f, "a prize ship");
+  var m = PC.officers.generate(s, "ocracoke", "t|c315", "off_c315"); m.mentor = true; m.aboard = "flagship"; s.officers.push(m);
+  var c = PC.officers.canCommission(s, f.id);
+  ok(c.ok && c.officers.indexOf(m) >= 0, c.why || "the mentor is offered");
+  m.quartermaster = true;
+  var r0 = m.rung || 0;
+  var r = PC.officers.makeFleetShip(s, f.id, m.id);
+  eq(f.kind, "fleet"); eq(f.officer, m.id); eq(m.aboard, f.id); eq(m.rung, Math.min(3, r0 + 1));
+  ok(!m.quartermaster, "the mentor passes the Quartermaster's post");
+  ok(/papers/.test(r.line), r.line);
+  ok(!PC.officers.canCommission(s, f.id).ok, "she's a fleet ship now");
+});
+
+test("3-22: her volunteers crew the new fleet ship first, then the flagship", function () {
+  var s = huntReady("c322");
+  var o = PC.officers.generate(s, "ocracoke", "t|c322", "off_c322"); o.aboard = "flagship"; s.officers.push(o);
+  var bq = aShip(s, "Sloop", "Trade", "Avalon");
+  var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
+  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  var pr = PC.hunt.currentPrize(s, g); pr.volunteers = 6; pr.volTier = "Able";
+  var flag0 = s.crew.count;
+  PC.hunt.settlePrize(s, g, { hull: "fleet", officer: o.id, crew: "recruit", captives: "free" });
+  var f = s.fleet.filter(function (x) { return x.kind === "fleet"; })[0];
+  ok(f.crew > f.crewMin, "volunteers went to her: " + f.crew + " of " + f.crewMax);
+  eq(f.crew + s.crew.count, flag0 + 6, "every volunteer placed");
+});
+
+test("3-23: renaming a ship: no 'the', 30 characters, not in a battle", function () {
+  var s = huntReady("c323");
+  var r = PC.crew.renameShip(s, "flagship", "  The   Sea Wolf ");
+  eq(r.name, "Sea Wolf"); eq(s.ship.name, "Sea Wolf");
+  eq(PC.crew.cleanShipName("x".repeat(40)).length, 30);
+  var threw = false; try { PC.crew.renameShip(s, "flagship", "the "); } catch (e) { threw = true; } ok(threw, "an empty name refused");
+});
+
+test("3-30: a merchant ticks once a season, 4 / 8 / 15 seasons a rung; the keeper keeps his pace", function () {
+  var s = atNorfolk("c330");
+  var who = PC.node.slotNpc("norfolk", "provisioner");
+  PC.npcs.fillSlot(s, PC.data.nodes.norfolk.slots.filter(function (x) { return x.id === who; })[0]);
+  var r0 = PC.npcs.rung(s, who);
+  eq(r0, 0, "starts Neutral");
+  var ups = [];
+  for (var season = 0; season < 30 && PC.npcs.rung(s, who) < 3; season++) {
+    s.time.season = season % 4; s.time.year = 1754 + Math.floor(season / 4);
+    PC.node.ladderTick(s, who, "visit"); PC.node.ladderTick(s, who, "visit"); // twice in a season counts once
+    if (PC.npcs.rung(s, who) > ups.length) ups.push(season + 1);
+  }
+  eq(ups.join(","), "4,12,27", "rungs after 4, 4+8 and 4+8+15 seasons");
+  var data = JSON.parse(PC.state.serialize(s)); data.saveVersion = 20; data.npcs[who].rungTicks = 7;
+  eq(PC.state.deserialize(JSON.stringify(data)).npcs[who].rungTicks, 0, "save 21 resets the counts");
 });
 
 test("1-3: Liar's Dice knows which raises are legal", function () {

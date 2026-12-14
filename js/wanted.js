@@ -121,7 +121,9 @@
   function journalLine(state) {
     var J = W().journal, F = f(state);
     if (F.turnin_unfinished) return J.unfinished;
-    if (F.a_wanted_man_done) return F.ocracoke_invited ? J.invited : F.ocracoke_declined ? J.declined : null;
+    // A yes or an undecided answer moves on to the Battle of Ocracoke's own
+    // entry (2-26), so A Wanted Man closes with its done line.
+    if (F.a_wanted_man_done) return F.ocracoke_invited || F.ocracoke_undecided ? null : F.ocracoke_declined ? J.declined : null;
     if (F.wanted_spared) return J.spared;
     if (F.wanted_alive || F.wanted_dead || F.wanted_sunk) return J.taken;
     return rec(state).rumorFresh ? J.rumor : J.assigned;

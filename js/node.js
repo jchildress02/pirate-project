@@ -206,9 +206,33 @@
     return { refuse: false, line: L.greet[String(sl)] || L.greet["0"] };
   }
 
+  // Merchants, fences and craftsmen (Playtest Pins 0.10, 3-30; §15.6,
+  // §20.10): one tick for a season with a deal (a fence), 500+ gold traded
+  // (a merchant) or a commission (a craftsman), however many lines that
+  // season; 4 / 8 / 15 ticks to the next rung, counted from the current
+  // rung (D2). Below Neutral, 4 a rung (a default).
+  function seasonalRole(state, who) {
+    var r = (PC.npcs.get(state, who) || {}).role || "";
+    return r === "Merchant" || r === "Craftsman" || /Fence/.test(r);
+  }
+  function ticksToNext(rung) { var T = E().LADDER_TICKS; return rung >= 3 ? null : rung <= 0 ? T[0] : T[rung]; }
+  function seasonalTick(state, who) {
+    var d = (state.npcs[who] = state.npcs[who] || {});
+    var st = PC.state.stamp(state);
+    if (d.tickStamp === st) return false;
+    d.tickStamp = st;
+    var rung = PC.npcs.rung(state, who), need = ticksToNext(rung);
+    if (need == null) return false;
+    d.rungTicks = (d.rungTicks || 0) + 1;
+    if (d.rungTicks >= need) { d.rungTicks = 0; d.movedStamp = st; PC.npcs.moveRung(state, who, 1); return true; }
+    return false;
+  }
+
   // Passive ladder moves (§15.6): +1 rung every 3 visits (or commissions),
-  // at most one passive rung a season.
+  // at most one passive rung a season. Merchants, fences and craftsmen
+  // tick once a season instead (3-30, above).
   function ladderTick(state, who, kind) {
+    if (seasonalRole(state, who)) return seasonalTick(state, who);
     var d = (state.npcs[who] = state.npcs[who] || {});
     var st = PC.state.stamp(state);
     if (kind === "visit") {
@@ -767,6 +791,16 @@
     return { capBefore: cap, capAfter: after, used: used, loses: f.cargo || 0, over: over, plan: PC.crew.jettisonPlan(state, over) };
   }
 
+  // What a hull sale will do, for the confirm before it (3-26): run on a
+  // copy of the save so the berths are counted without her.
+  function hullSalePreview(state, fid) {
+    var copy = JSON.parse(JSON.stringify(state));
+    var r = sellHull(copy, fid);
+    if (!r.gold) return null;
+    var cost = r.paid * r.payEach;
+    return { home: r.home, paid: r.paid, each: r.payEach, cost: cost, sale: r.gold, net: r.gold - cost };
+  }
+
   function sellHull(state, fid) {
     var f = (state.fleet || []).filter(function (x) { return x.id === fid; })[0];
     if (!f) throw new Error("No such ship.");
@@ -863,7 +897,7 @@
     var o = null;
     if (l.wasFleet) {
       o = (state.officers || []).filter(function (x) { return x.id === l.officer && !x.gone && (x.aboard || "flagship") === "flagship"; })[0]
-        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship" && !x.mentor; })[0];
+        || (state.officers || []).filter(function (x) { return !x.gone && (x.aboard || "flagship") === "flagship"; })[0]; // the mentor too (3-21)
     }
     if (o) {
       f.kind = "fleet"; f.officer = o.id; o.aboard = f.id;
@@ -1181,13 +1215,10 @@
         c.tiers.Green += left;
         c.count += back; lines.push(L.recovered.replace(/\[number\]/i, back));
       }
-      // The share is worked out before the wounded are cleared, so the
-      // maimed stay in the divisor (Playtest Pins 0.10, 1-2).
-      var share0 = PC.crew.oneShare(state);
       c.wounded = 0; c.woundedTiers = {};
       if (maimed) {
-        var comp = PC.crew.articleOption(state, "compensation");
-        var each = Math.max(comp.min, Math.round(share0 * comp.shares));
+        // A flat sum per maimed hand (2-16, §24.9).
+        var each = PC.crew.articleOption(state, "compensation").amount;
         var cost = each * maimed;
         // Crew gold first, then the purse (B45); only if both fall short
         // is it a breach of the Articles.
@@ -1329,6 +1360,8 @@
     signingCost: signingCost,
     recruit: recruit,
     payOff: payOff,
+    ticksToNext: ticksToNext,
+    hullSalePreview: hullSalePreview,
     portFee: portFee,
     payPortFee: payPortFee,
     arrive: arrive,

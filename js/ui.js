@@ -1738,7 +1738,7 @@
     var each = PC.crew.payOffEach(state);
     var have = PC.data.economy.TIER_ORDER.filter(function (t) { return state.crew.tiers[t]; });
     if (have.length) {
-      html += '<details class="svc" style="margin-top:16px"><summary class="sc" style="cursor:pointer;color:#5e4528">Put hands ashore</summary><p class="small">Each leaves with half a share: ' + each + " crew gold. No hard feelings.</p>" +
+      html += '<details class="svc" style="margin-top:16px"><summary class="sc" style="cursor:pointer;color:#5e4528">Put hands ashore</summary><p class="small">Each leaves with ' + each + " crew gold. No hard feelings.</p>" +
         '<table class="grid">' + have.map(function (t) {
           return "<tr><td>" + t + "</td><td>" + state.crew.tiers[t] + ' aboard</td><td><div class="buyrow">' + qstep("q-off-" + t, 1, state.crew.tiers[t]) +
             '<button class="secondary" data-act="payoff" data-tier="' + t + '" data-for="q-off-' + t + '">Put ashore</button></div></td></tr>';
@@ -2946,6 +2946,14 @@
   // The Fleet view (A2-A3 of the M5 playtest): every ship you hold, her
   // captain, the hands aboard and what she adds to the pooled hold. Hands
   // move between the flagship and fleet ships, free, outside a battle.
+  // Rename a ship (3-23): free, in port or at sea, never in a battle.
+  function renameRow(id, name) {
+    var lk = shipLock(false);
+    return '<details class="rename" style="margin-top:4px"><summary class="small" style="cursor:pointer;color:#5e4528">Rename her</summary><div class="buyrow" style="margin:4px 0">' +
+      '<input type="text" id="rn-' + esc(id) + '" maxlength="' + PC.crew.NAME_MAX + '" value="' + esc(name) + '" style="font:inherit;padding:4px 6px;max-width:240px">' +
+      '<button class="secondary" data-act="renameship" data-ship="' + esc(id) + '"' + lockAttr(lk) + '>Rename</button></div><p class="note" style="margin:0">No "the": the log adds its own.</p></details>';
+  }
+
   function fleetTab() {
     var fl = (state.fleet || []).filter(function (f) { return !f.out; });
     var cap = PC.crew.holdCapacity(state);
@@ -2957,7 +2965,7 @@
     html += '<div class="fleetship">' + shipArtHtml(sh.type) + '<div class="pmain"><b><i>' + esc(sh.name) + '</i></b> <span class="note">' + esc(sh.type) + " · your flagship</span>" +
       '<p class="small" style="margin:2px 0">Crew ' + c.count + " of " + sh.crewMax + " (at least " + (sh.crewMin || 5) + ")" + (c.wounded ? " · " + c.wounded + " wounded" : "") +
       " · hull " + Math.round(sh.hull) + "/" + sh.hullMax + " · " + sh.guns + " guns · hold " + sh.cargo + "</p>" +
-      (offsOn("flagship").length ? '<p class="small" style="margin:0">Officers aboard: ' + offsOn("flagship").map(function (o) { return esc(o.first + " " + (o.last || "")) + (o.quartermaster ? " (Quartermaster)" : ""); }).join(", ") + "</p>" : "") + "</div></div>";
+      (offsOn("flagship").length ? '<p class="small" style="margin:0">Officers aboard: ' + offsOn("flagship").map(function (o) { return esc(o.first + " " + (o.last || "")) + (o.quartermaster ? " (Quartermaster)" : ""); }).join(", ") + "</p>" : "") + renameRow("flagship", sh.name) + "</div></div>";
     if (!fl.length) return html + '<p class="note">No other ships yet. After a battle you can keep a captured ship as a prize ship (her hold joins yours) or a fleet ship (an officer captains her and she fights beside you).</p>';
     fl.forEach(function (f) {
       var capt = f.officer ? (state.officers || []).filter(function (o) { return o.id === f.officer && !o.gone; })[0] : null;
@@ -2971,7 +2979,16 @@
           '<div class="buyrow" style="margin:4px 0">' +
           (back.ok ? qstep("q-mv-back-" + f.id, Math.min(back.max, 1), back.max, 1, true) + '<button class="secondary" data-act="movehands" data-from="' + esc(f.id) + '" data-to="flagship" data-for="q-mv-back-' + esc(f.id) + '">Bring hands to the flagship</button>' : '<span class="note">Bring hands to the flagship: ' + esc(back.why) + "</span>") +
           "</div>" + '<p class="note" style="margin:4px 0 0">Free, outside a battle. The greenest hands move first.</p>';
-      } else html += '<p class="note" style="margin:2px 0 0">A prize ship keeps exactly her minimum crew until she\'s sold.</p>';
+      } else {
+        html += '<p class="note" style="margin:2px 0 0">A prize ship keeps exactly her minimum crew until she\'s sold.</p>';
+        // Make her a fleet ship (3-15): an officer from the flagship captains her.
+        var cc = PC.officers.canCommission(state, f.id), lk = shipLock(false);
+        html += '<div class="buyrow" style="margin:6px 0 0">' + (cc.ok && !lk ? '<select id="fc-' + esc(f.id) + '">' + cc.officers.map(function (o) {
+          return '<option value="' + esc(o.id) + '">' + esc((o.first + " " + (o.last || "")).trim() + " (" + o.type + (o.mentor ? ", your mentor" : "") + (o.quartermaster ? ", Quartermaster" : "") + ")") + "</option>"; }).join("") + "</select>" +
+          '<button class="secondary" data-act="makefleet" data-ship="' + esc(f.id) + '">Make her a fleet ship</button>' : '<span class="note">Make her a fleet ship: ' + esc(lk || cc.why) + "</span>") + "</div>" +
+          (cc.ok && !lk ? '<p class="note" style="margin:2px 0 0">Free. Her captain gains a rung; his flagship slot opens.</p>' : "");
+      }
+      html += renameRow(f.id, f.name || "");
       html += "</div></div>";
     });
     return html;
@@ -3559,8 +3576,16 @@
       var id = who("shipwright");
       // A sale that leaves cargo with no room forces a jettison: warn first (A9, G7).
       var hh = N().hullSaleHold(state, el.dataset.ship);
-      if (hh && hh.over && confirmFirst(el, "Throw cargo over the side?", "Selling her takes " + hh.loses + " slots out of your hold. What's left won't fit, so this goes over the side:\n\n" +
-        hh.plan.map(function (x) { return x.n + " " + (x.what === "provisions" ? "provisions lots" : x.what) + (x.dirty ? " (dirty)" : ""); }).join(", ") + "\n\nSell what you can first, or keep her.", "Sell her anyway")) return;
+      // Every hull sale confirms first, with her hands and the net (3-26).
+      var pv = N().hullSalePreview(state, el.dataset.ship);
+      if (pv) {
+        var txt = (pv.home ? "Her " + plural(pv.home, "hand") + " come" + (pv.home === 1 ? "s" : "") + " home" : "None of her hands can come home") +
+          (pv.paid ? "; " + pv.paid + " can't be berthed and " + (pv.paid === 1 ? "is" : "are") + " paid off (" + gold(pv.cost) + " gold)." : ".") +
+          " Sale: " + gold(pv.sale) + ". Net: " + gold(pv.net) + ".";
+        if (hh && hh.over) txt += "\n\nSelling her also takes " + hh.loses + " slots out of your hold. What's left won't fit, so this goes over the side:\n\n" +
+          hh.plan.map(function (x) { return x.n + " " + (x.what === "provisions" ? "provisions lots" : x.what) + (x.dirty ? " (dirty)" : ""); }).join(", ") + "\n\nSell what you can first, or keep her.";
+        if (confirmFirst(el, "Sell her?", txt, hh && hh.over ? "Sell her anyway" : "Sell her")) return;
+      }
       var r = N().sellHull(state, el.dataset.ship);
       say(id, firstName(id), r.line, null, null, r.gold ? { chips: [goldChip(r.gold), r.home ? textChip("officer", plural(r.home, "hand") + " back aboard") : null, r.paid ? textChip("officer", plural(r.paid, "hand") + " paid off: no berths" + (r.paidFromPurse ? " (" + gold(r.paidFromPurse) + " from your purse)" : "")) : null]
           .concat((r.jettisoned || []).map(function (x) { return textChip("cond", x.n + " " + x.what + " over the side", "bad"); })) } : null);
@@ -3605,6 +3630,7 @@
       say(id, firstName(id), greet, null, heard, { ask: L.askRumors, heardNote: heard.length ? "Added to your Rumors." : null,
         outcome: r.talk.outcome, rollType: "Tavern Talk",
         chips: [heard.length ? { icon: "rumor", text: plural(heard.length, "rumor") + " heard" } : null,
+          textChip("rumor", r.lost ? "One rumor fewer: the Tavern Talk went badly" : null, "bad"),
           state.settings.showDice ? { icon: "ap", text: "Dice " + r.talk.dice.join(" + ") + ", edge " + r.talk.edge } : null] });
     },
     // The keeper's other questions (§41.5): information only, no action.
@@ -3796,6 +3822,18 @@
     },
     "jetconfirm": function () { var j = jettisonOk; jettisonOk = null; state.location.popup = null; if (j) PC.crew.jettison(state, j.what, j.n, j.dirty); },
     "jetcancel": function () { jettisonOk = null; state.location.popup = null; },
+    "renameship": function (el) {
+      var box = document.getElementById("rn-" + el.dataset.ship);
+      var r = PC.crew.renameShip(state, el.dataset.ship, box ? box.value : "");
+      toast("She's the " + r.name + " now");
+    },
+    "makefleet": function (el) {
+      var sel = document.getElementById("fc-" + el.dataset.ship);
+      var r = PC.officers.makeFleetShip(state, el.dataset.ship, sel ? sel.value : null);
+      say("ship:fleet", null, r.line, null, null, { chips: [textChip("ship", "Fleet ship: " + (function (f) { return f ? f.name || f.cls : ""; })((state.fleet || []).filter(function (x) { return x.id === el.dataset.ship; })[0])),
+        textChip("officer", (r.officer.first + " " + (r.officer.last || "")).trim() + " +1 rung"),
+        r.passed.length ? textChip("officer", r.passed.join(", ") + " −1 rung: passed over", "bad") : null] });
+    },
     "movehands": function (el) {
       var r = PC.crew.moveHands(state, el.dataset.from, el.dataset.to, qty(el));
       var f = (state.fleet || []).filter(function (x) { return x.id === (el.dataset.to === "flagship" ? el.dataset.from : el.dataset.to); })[0];

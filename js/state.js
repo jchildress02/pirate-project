@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 20;
+  var SAVE_VERSION = 21;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -337,6 +337,13 @@
       // season, so the crew keeps this season's tally.
       if (data.crew) data.crew.prizeMorale = data.crew.prizeMorale || { stamp: null, n: 0 };
       data.saveVersion = 20;
+    }
+    if (data.saveVersion === 20) {
+      // Build 0.11, C1 (3-30, D2): merchants, fences and craftsmen count
+      // seasons toward their next rung, from the rung they're on now.
+      // Every count starts again; nobody loses a rung.
+      Object.keys(data.npcs || {}).forEach(function (id) { var d = data.npcs[id]; if (d && typeof d === "object") { d.rungTicks = 0; d.tickStamp = null; } });
+      data.saveVersion = 21;
     }
     return data;
   }

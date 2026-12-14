@@ -61,7 +61,7 @@
     state.minigames.diceSessions = (state.minigames.diceSessions || 0) + 1;
     var node = PC.node.here(state);
     var key = [state.world.seed, PC.state.stamp(state), node, "gambler", state.minigames.diceSessions].join("|");
-    var rec = PC.npcs.generate(state, { id: "gambler", role: D().pools[node].role, pool: "master", node: null, key: key, gender: "m" });
+    var rec = PC.npcs.generate(state, { id: "gambler", role: D().pools[node].role, pool: PC.npcs.nodePool(node), node: null, key: key, gender: "m" });
     var game = {
       kind: "dice", key: "dice|" + node + "|" + state.minigames.diceSessions, node: node,
       opp: { name: rec.full, traits: rec.traits || [] },
