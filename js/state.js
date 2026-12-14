@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 23;
+  var SAVE_VERSION = 24;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -358,6 +358,15 @@
       data.landBattle = data.landBattle || null;
       data.world.lastLandBattle = data.world.lastLandBattle || null;
       data.saveVersion = 23;
+    }
+    if (data.saveVersion === 23) {
+      // M10 PR 5 (D10): Hurricane 1754's strike moved from the season's start
+      // to the battle or the season's end. A save already in or past that
+      // season had its strike at the start: it doesn't come twice.
+      var t = data.time || {};
+      if (t.year > 1754 || (t.year === 1754 && t.season >= 2)) data.flags.sp1_storm_struck = true;
+      data.world.lastSeaBattle = data.world.lastSeaBattle || null;
+      data.saveVersion = 24;
     }
     return data;
   }

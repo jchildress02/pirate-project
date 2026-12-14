@@ -93,6 +93,16 @@
     if (meta && meta.namedIn && meta.person) (state.npcs[meta.person] = state.npcs[meta.person] || {}).met = true;
     if (s.ap) state.ap.left = Math.max(0, state.ap.left - s.ap); // a scene that fires on its own never blocks on time
     state.current = { screen: "scene", sceneId: id, phase: "choosing", pending: null };
+    // An automatic check (M10 PR 5: Read People in P1, Read Weather at the
+    // council): rolled once as the scene opens, its outcome kept as flags
+    // <flag>_clean / _partial / _setback for the text and choices to read.
+    if (s.auto && !state.flags[s.auto.flag + "_rolled"]) {
+      var ar = PC.checks.resolve(state, { type: s.auto.type, dr: s.auto.dr }, rollKey(state, s.id, "auto"), { conditions: s.conditions || [] });
+      ["clean", "partial", "setback"].forEach(function (o) { state.flags[s.auto.flag + "_" + o] = ar.outcome === o; });
+      state.flags[s.auto.flag + "_rolled"] = true;
+      state.current.auto = { type: s.auto.type, outcome: ar.outcome };
+      PC.state.addLog(state, s.auto.type + " (automatic): " + ar.outcome + ".");
+    }
   }
 
   // An exit is a scene id, "hub", or a list of { when, to } tried in order
@@ -115,6 +125,9 @@
       return PC.summary.end(state);
     }
     if (!exit || exit === "hub") {
+      // Shipless at a node (foundered in the Battle of Ocracoke's storm,
+      // M10 PR 5): the shipless popup (§43.13).
+      if (state.shipless && state.location && state.location.node && !state.jail) { state.current = { screen: "shipless" }; return; }
       if (state.location && state.location.node) {
         var next = PC.node ? PC.node.nextQueued(state) : null;
         if (next) return enterScene(state, next);
@@ -169,6 +182,7 @@
     if (cond.flaw && (c.flaws || []).indexOf(cond.flaw) >= 0) return { kind: "flaw", name: cond.flaw };
     if (cond.trait && (c.traits || []).indexOf(cond.trait) >= 0) return { kind: "trait", name: cond.trait };
     if (cond.tag && (c.tags || []).indexOf(cond.tag) >= 0) return { kind: "trait", name: cond.tag };
+    if (cond.profession && c.profession === cond.profession) return { kind: "trait", name: cond.profession };
     return null;
   }
 
@@ -184,7 +198,7 @@
     // manicule on screen (§41.1), so the player sees it is in character.
     if (v.status !== "hidden" && ch.hiddenUnless) v.opener = opener(state, ch.hiddenUnless);
     if (ch.check && v.status !== "hidden") {
-      v.check = PC.checks.assess(state, ch.check, { conditions: s.conditions || [] });
+      v.check = PC.checks.assess(state, liveCheck(state, s, ch), { conditions: s.conditions || [] });
       if (v.status === "open" && v.check.locked) { v.status = "locked"; v.reason = "Needs a tag or a clock"; }
     }
     return v;
@@ -200,6 +214,7 @@
       phase: state.current.phase,
       result: null,
     };
+    if (state.current.auto) view.auto = state.current.auto; // an automatic check as the scene opened
     if (state.current.phase === "result") view.result = resultView(state, s);
     return view;
   }
@@ -213,7 +228,7 @@
     var p = state.current.pending;
     var ch = s.choices[p.choiceIndex];
     var o = outcomeFor(ch, p.outcome);
-    var reroll = ch.check ? PC.checks.availableReroll(state, ch.check, p.outcome, { conditions: s.conditions || [] }) : null;
+    var reroll = ch.check ? PC.checks.availableReroll(state, liveCheck(state, s, ch), p.outcome, { conditions: s.conditions || [] }) : null;
     if (p.rerolled) reroll = null; // at most one reroll per roll
     var live = (o.effects || []).filter(function (e) { return test(state, e.when); });
     return {
@@ -261,13 +276,34 @@
         pending.strikeFirst = { outcome: sf.outcome, value: sf.outcome === "clean" ? 1 : sf.outcome === "setback" ? -1 : 0, dice: sf.dice, edge: sf.assessment.edge };
       }
       var key = rollKey(state, s.id, ch.id || index);
-      var r = PC.checks.resolve(state, withStrike(ch.check, pending), key, { conditions: s.conditions || [] });
+      var lc = liveCheck(state, s, ch);
+      var r = PC.checks.resolve(state, withStrike(lc, pending), key, { conditions: s.conditions || [] });
       pending.outcome = r.outcome;
-      pending.roll = { dice: r.dice, total: r.total, edge: r.assessment.edge, tier: r.assessment.tier, type: ch.check.type };
+      pending.roll = { dice: r.dice, total: r.total, edge: r.assessment.edge, tier: r.assessment.tier, type: lc.type };
       pending.key = key;
     }
     state.current.phase = "result";
     state.current.pending = pending;
+  }
+
+  // The check as it stands right now (M10 PR 5, the setpiece's extras):
+  //   easierWhen: cond   one step easier (DR -1) when it holds (the warning, §39.2)
+  //   orType: "Leadership"  a second approach: the better of the two is rolled
+  //   bonusWhen: [{ when, label, value }]  a named bonus (Freddy +1 in the storm)
+  //   smallShipDr: n     +n to the DR on a Size 1-2 ship ("She's breaking up")
+  function liveCheck(state, s, ch) {
+    var c = ch.check;
+    if (!c.easierWhen && !c.orType && !c.bonusWhen && !c.smallShipDr) return c;
+    var out = {}; Object.keys(c).forEach(function (k) { out[k] = c[k]; });
+    if (c.easierWhen && test(state, c.easierWhen)) out.dr = Math.max(0, out.dr - 1);
+    if (c.smallShipDr && state.ship && (state.ship.size || 1) <= 2) out.dr += c.smallShipDr;
+    if (c.bonusWhen) out.extra = (c.extra || []).concat(c.bonusWhen.filter(function (b) { return test(state, b.when); }).map(function (b) { return { label: b.label, value: b.value }; }));
+    if (c.orType) {
+      var ctx = { conditions: s.conditions || [] }, alt = {}; Object.keys(out).forEach(function (k) { alt[k] = out[k]; });
+      alt.type = c.orType; delete alt.stat;
+      if (PC.checks.assess(state, alt, ctx).edge > PC.checks.assess(state, out, ctx).edge) out = alt;
+    }
+    return out;
   }
 
   function withStrike(check, p) {
@@ -281,13 +317,14 @@
     var s = sceneById(state.current.sceneId);
     var p = state.current.pending;
     var ch = s.choices[p.choiceIndex];
-    var r = PC.checks.availableReroll(state, ch.check, p.outcome, { conditions: s.conditions || [] });
+    var lc = liveCheck(state, s, ch);
+    var r = PC.checks.availableReroll(state, lc, p.outcome, { conditions: s.conditions || [] });
     if (!r || p.rerolled) throw new Error("No reroll available.");
     state.rerollsUsed[r.id] = (state.rerollsUsed[r.id] || 0) + 1;
-    var res = PC.checks.resolve(state, withStrike(ch.check, p), p.key + "|reroll", { conditions: s.conditions || [] });
+    var res = PC.checks.resolve(state, withStrike(lc, p), p.key + "|reroll", { conditions: s.conditions || [] });
     p.firstRoll = { roll: p.roll, outcome: p.outcome, by: r.name };
     p.outcome = res.outcome; // the new result stands
-    p.roll = { dice: res.dice, total: res.total, edge: res.assessment.edge, tier: res.assessment.tier, type: ch.check.type };
+    p.roll = { dice: res.dice, total: res.total, edge: res.assessment.edge, tier: res.assessment.tier, type: lc.type };
     p.rerolled = true;
   }
 
@@ -343,6 +380,7 @@
   // the Miranda, §18.2). The minigame decides where the story goes next.
   function startMinigame(state, mg) {
     if (mg === "miranda") return PC.salvage.start(state, { miranda: true, back: "node" });
+    if (mg && typeof mg === "object" && PC.setpiece) return PC.setpiece.launch(state, mg); // the setpiece's battles (M10 PR 5)
     throw new Error("Unknown minigame: " + mg);
   }
 

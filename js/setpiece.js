@@ -1,0 +1,231 @@
+/* Pirate Chronicle — the Battle of Ocracoke's engine side (§39.2; the
+ * Ocracoke Setpiece Scene Records; Milestone 10, PR 5).
+ *
+ * The scenes are data (content/setpiece_ocracoke_pirate.js). This file holds
+ * what they can't say as data:
+ *   - firing: the Tavern in Hurricane 1754 (1 AP, or free with none left), and
+ *     free before the season turns if the captain is at Ocracoke and hasn't
+ *     triggered it (beforeSeasonEnd); no harbor due on that arrival (noDue);
+ *   - launch(): the battles the scenes start (a scene effect
+ *     { minigame: { sea: "1A" | "1B" } } or { minigame: { land: true } }),
+ *     built from the scene's flags, and their return to the next scene;
+ *   - the scene tests (PC.sceneFns conds, "sp1_*") and effects (hooks):
+ *     hull and hands lost to the storm, foundering, the stranded tow, the
+ *     Hurricane 1754 strike with the battle (D10), Twopenny's rung with a
+ *     floor, the move out to the Hatteras Banks.
+ * Engine file: no DOM.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  function D() { return PC.data.setpiece; }
+  function stamp(state) { return PC.state.stamp(state); }
+  function rnd(state, what) { return PC.rng.fromKey([state.world.seed, stamp(state), "sp1", what, state.rolls.sp1 = (state.rolls.sp1 || 0) + 1].join("|")); }
+  function between(r, lo, hi) { return lo + Math.floor(r() * (hi - lo + 1)); }
+
+  // ---- What the scenes read -----------------------------------------------------
+  function freddyPresent(state) {
+    var F = state.flags;
+    // Alive and at Ocracoke: let go after the Wanted Man, or never caught
+    // (not killed, sunk, or in the hold / handed over).
+    return !!(F.freddy_at_ocracoke || (!F.wanted_dead && !F.wanted_sunk && !F.wanted_alive));
+  }
+  function planKnown(state) { var F = state.flags; return !!(F.ocracoke_invited || F.ocracoke_declined || F.ocracoke_undecided); }
+  function lastBand(state) { var lb = state.world.lastLandBattle; return lb ? lb.band : null; }
+  function isHurricane1754(state) { return PC.state.seasonName(state) === "Hurricane" && state.time.year === 1754; }
+  function triggered(state) { return !!(state.flags.sp1_started || state.flags.sp1_key_joined); }
+
+  var CONDS = {
+    sp1_freddyPresent: freddyPresent,
+    sp1_freddyMet: function (state) { return !!state.flags.wanted_spared; },
+    sp1_planKnown: planKnown,
+    sp1_sawFleet: function (state) { return !!(state.nodes && state.nodes.norfolk); },
+    sp1_warned: function (state) { return !!(state.flags.ocr_warned_twopenny || state.flags.ocr_warned_keeper); },
+    sp1_bountyHeld: function (state) { return !!(state.flags.a_wanted_man_assigned && !state.flags.a_wanted_man_done); },
+    sp1_twopennyRival: function (state) { return PC.npcs.rung(state, "twopenny") <= PC.npcs.RUNG_VALUE.Rival; },
+    sp1_band: function (state, b) { return lastBand(state) === b; },
+    sp1_won: function (state) { var lb = state.world.lastLandBattle; return !!(lb && lb.won); },
+    sp1_woods: function (state) { var lb = state.world.lastLandBattle; return !!(lb && (lb.plan === "ambush" || lb.plan === "feigned")); },
+    sp1_hasFleet: function (state) { return (state.fleet || []).some(function (f) { return f.kind === "fleet" && !f.out && !f.ally; }); },
+    sp1_shortHanded: function (state) { return state.crew.count < (state.ship.crewMin || 5); },
+  };
+
+  // ---- Firing (Part 1 §1) ---------------------------------------------------------
+  // The arrival that opens the battle pays no harbor due.
+  function noDue(state, id) { return id === "ocracoke" && isHurricane1754(state) && !triggered(state); }
+  // Ending Hurricane 1754 at Ocracoke without having gone in: the speech
+  // fires first, free. Returns true when it did (the season doesn't turn).
+  function beforeSeasonEnd(state) {
+    if (!state.location || state.location.node !== "ocracoke" || !isHurricane1754(state) || triggered(state)) return false;
+    if (state.jail || state.shipless || state.minigame) return false;
+    if (!PC.scenes.canEnter(state, "sp1_pir_speech").ok) return false;
+    state.flags.sp1_free = true;
+    state.location.place = "tavern";
+    PC.scenes.enterScene(state, "sp1_pir_speech");
+    return true;
+  }
+
+  // ---- The battles --------------------------------------------------------------
+  // { sea: "1A" | "1B", shoals } or { land: true, b4 }: the scene's flags
+  // fill in the rest.
+  function launch(state, mg) {
+    var F = state.flags;
+    var freddy = !!F.freddy_aboard, brother = !!F.brother_present;
+    if (mg.sea) {
+      F[mg.sea === "1A" ? "sp1_path_1a" : "sp1_path_1b"] = true;
+      F.sp1_storm_struck = true; // the battle's storm is Hurricane 1754's strike (D10)
+      return PC.seaScript.start(state, { id: "sp1_pir_" + mg.sea, mode: mg.sea, freddy: freddy, brother: brother, shoals: mg.shoals || "clean", next: "sp1_pir_storm" });
+    }
+    if (mg.land) {
+      var plan = F.sp1_plan_storm ? "storm" : F.sp1_plan_feigned ? "feigned" : F.sp1_plan_ambush ? "ambush" : "hold";
+      var rw = F.sp1_rw_clean ? "clean" : F.sp1_rw_partial ? "partial" : "setback";
+      var woods = plan === "ambush" || plan === "feigned";
+      var setup = {
+        id: "sp1_pir", side: "pirate", plan: plan, speech: F.ocr_crews_4 ? "clean" : "partial", readWeather: rw,
+        freddy: freddyPresent(state), brother: brother,
+        prep: F.sp1_prep_close ? "close" : F.sp1_prep_guns ? "guns" : "muskets",
+        position: woods ? "musket" : F.sp1_pos_guns ? "guns" : F.sp1_pos_freddy ? "freddy" : "musket",
+        professions: { soldier: !!F.sp1_soldier && !woods, thief: !!F.sp1_thief },
+        fromScene: true, b4: mg.b4 != null ? mg.b4 : 0,
+        next: { screen: "scene", sceneId: "sp1_pir_land_end", phase: "choosing", pending: null },
+      };
+      return PC.landgame.begin(state, setup);
+    }
+    throw new Error("Unknown setpiece battle.");
+  }
+
+  // ---- Effects (hooks) ----------------------------------------------------------
+  var F_ = PC.sceneFns;
+  function hooks() {
+    Object.keys(CONDS).forEach(function (k) { F_.addCond(k, CONDS[k]); });
+    // The setpiece's 1 AP, or free with none left (Part 1 §1).
+    F_.addHook("sp1_start", {
+      apply: function (state) {
+        state.flags.sp1_started = true;
+        if (!state.flags.sp1_free && state.ap.left > 0) state.ap.left -= 1;
+        return null;
+      },
+    });
+    // Hull lost as a share of max: { pct } or { lo, hi }.
+    F_.addHook("sp1_hull", {
+      apply: function (state, e) {
+        var pct = e.pct != null ? e.pct : e.lo + rnd(state, "hull")() * (e.hi - e.lo);
+        var n = Math.max(1, Math.round(state.ship.hullMax * pct));
+        state.ship.hull = Math.max(1, state.ship.hull - n);
+        state.world.sp1Hull = n;
+        return "Hull −" + n;
+      },
+      chip: function (state, e) { return { icon: "hull", text: e.pct != null ? "Hull −" + Math.round(e.pct * 100) + "%" : "Hull −" + Math.round(e.lo * 100) + "-" + Math.round(e.hi * 100) + "%", ink: "bad" }; },
+    });
+    // Hands lost overboard: { min, max }.
+    F_.addHook("sp1_hands", {
+      apply: function (state, e) {
+        var n = Math.min(state.crew.count, between(rnd(state, "hands"), e.min, e.max));
+        if (n) PC.hunt.takeHands(state, n);
+        return n + " hands lost";
+      },
+      chip: function (state, e) { return { icon: "cond", text: e.min + "-" + e.max + " hands lost", ink: "bad" }; },
+    });
+    // Twopenny's rung, with a floor ("at least Friendly").
+    F_.addHook("sp1_twopenny", {
+      apply: function (state, e) {
+        PC.npcs.moveRung(state, "twopenny", e.delta || 0);
+        if (e.atLeast) { var floor = PC.npcs.RUNG_VALUE[e.atLeast], now = PC.npcs.rung(state, "twopenny"); if (now < floor) PC.npcs.moveRung(state, "twopenny", floor - now); }
+        return null;
+      },
+      chip: function (state, e) { return { icon: "person", text: "Twopenny " + (e.delta > 0 ? "warms to you" : "cools toward you"), ink: e.delta > 0 ? "good" : "bad" }; },
+    });
+    // Out to the Hatteras Banks (the exits at sea).
+    F_.addHook("sp1_to", {
+      apply: function (state, e) {
+        state.location = { node: e.node, place: null, queue: [] };
+        PC.node.initNode(state, e.node);
+        return null;
+      },
+    });
+    // Hurricane 1754's strike, with the battle (D10).
+    F_.addHook("sp1_strike", {
+      apply: function (state) {
+        if (state.flags.sp1_storm_struck) return null;
+        state.flags.sp1_storm_struck = true;
+        var out = { lines: [], chips: [] };
+        PC.weather.strike(state, "north", out, { fixed: true });
+        (out.lines || []).forEach(function (l) { PC.state.addLog(state, l); });
+        return null;
+      },
+    });
+    // Freddy's joining fails A Wanted Man with the bounty held (P3).
+    F_.addHook("sp1_wm_fail", {
+      apply: function (state) { state.flags.a_wanted_man_failed = true; PC.state.addLog(state, "A Wanted Man: failed (Freddy fights beside you)."); return null; },
+      chip: function () { return { icon: "tag", text: "A Wanted Man: failed", ink: "bad" }; },
+    });
+    // Ocracoke's prosperity after the battle (the effects tables).
+    F_.addHook("sp1_prosperity", {
+      apply: function (state, e) { var n = state.nodes.ocracoke; if (n) n.prosperity = Math.max(0, (n.prosperity || 0) + e.delta); return null; },
+    });
+    // Too few hands to work her: she drifts for days until a sail tows her
+    // in (the stranded loop, §21.8). DEFAULT: 2 actions pass, then a tow to
+    // Ocracoke, the nearest port to the Banks.
+    F_.addHook("sp1_stranded", {
+      apply: function (state) {
+        var need = 2;
+        while (need > 0 && state.ap.left > 0) { state.ap.left -= 1; need -= 1; }
+        state.location = { node: "ocracoke", place: null, queue: [] };
+        PC.node.initNode(state, "ocracoke");
+        PC.state.addLog(state, "Adrift short-handed, then towed in to Ocracoke.");
+        return null;
+      },
+      chip: function () { return { icon: "ap", text: "Adrift: 2 actions, then a tow to Ocracoke", ink: "bad" }; },
+    });
+    // She founders (§44.7). With a fleet the survivors cross to a fleet
+    // ship; alone the captain can't die here: he's set ashore shipless and
+    // Wounded. Nassau isn't live, so the stand-in is Ocracoke (Post-Setpiece
+    // §1.5).
+    F_.addHook("sp1_founder", {
+      apply: function (state) {
+        var FD = PC.data.voyageEvents.FOUNDER, r = rnd(state, "founder");
+        var fleetShip = (state.fleet || []).filter(function (f) { return f.kind === "fleet" && !f.out && !f.ally; })[0];
+        if (fleetShip) {
+          var lost = Math.round(state.crew.count * (FD.fleetCrewLost[0] + r() * (FD.fleetCrewLost[1] - FD.fleetCrewLost[0])));
+          if (lost) PC.hunt.takeHands(state, Math.min(lost, state.crew.count));
+          (state.officers || []).forEach(function (o) { if (!o.gone && (o.aboard || "flagship") === "flagship" && r() < FD.fleetOfficerLost) { o.gone = true; o.goneHow = "lost at sea"; } });
+          if (PC.items) PC.items.loseCabin(state);
+          PC.hunt.promoteFleetShip(state, fleetShip);
+          state.flags.sp1_foundered_fleet = true;
+          PC.state.addLog(state, "The flagship foundered; the survivors crossed to the " + state.ship.name + ".");
+          return null;
+        }
+        var keep = FD.aloneCrewSurvive[0] + r() * (FD.aloneCrewSurvive[1] - FD.aloneCrewSurvive[0]);
+        var drown = state.crew.count - Math.round(state.crew.count * keep);
+        if (drown > 0) PC.hunt.takeHands(state, drown);
+        state.crew.wounded = 0; state.crew.woundedTiers = {};
+        (state.officers || []).forEach(function (o) { if (!o.gone && r() >= FD.aloneOfficerSurvive) { o.gone = true; o.goneHow = "lost at sea"; } });
+        state.cargo = { treasure: { clean: 0, dirty: 0 }, goods: {} };
+        state.money.purse = 0; state.money.crew = 0;
+        if (PC.items) PC.items.loseCabin(state);
+        if (state.captain.tags.indexOf("Wounded") < 0) PC.scenes.applyEffect(state, { tag: "Wounded", untilSeasonEnd: true });
+        state.flags.sp1_foundered = true;
+        state.shipless = true;
+        state.location = { node: "ocracoke", place: null, queue: [] };
+        PC.node.initNode(state, "ocracoke");
+        PC.state.addLog(state, "The flagship foundered in the storm. Set ashore at Ocracoke, shipless.");
+        return null;
+      },
+      chip: function () { return { icon: "hull", text: "Your flagship founders", ink: "bad" }; },
+    });
+  }
+
+  // The Tavern's setpiece marker: the battle (Hurricane 1754) or the
+  // reveal (Spring or Summer 1754) is waiting there.
+  function pending(state) {
+    if (!state.location || state.location.node !== "ocracoke" || !PC.data.scenes.sp1_pir_speech) return null;
+    if (PC.scenes.canEnter(state, "sp1_pir_speech").ok) return "The Battle of Ocracoke";
+    if (PC.scenes.canEnter(state, "sp1_pir_reveal").ok) return "Something's brewing";
+    return null;
+  }
+
+  PC.setpiece = { pending: pending,
+    freddyPresent: freddyPresent, planKnown: planKnown, noDue: noDue, beforeSeasonEnd: beforeSeasonEnd, launch: launch, triggered: triggered,
+  };
+  if (PC.sceneFns) hooks();
+})();

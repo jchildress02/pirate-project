@@ -906,6 +906,11 @@ button.toggle.on { background: rgba(138,100,20,.18); border-color: #5e4528; font
 .lb-row2 { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; } .lb-row2 label { display: grid; gap: 2px; flex: 1 1 140px; font-size: 14px; }
 .lb-row2 select { min-height: 40px; font: inherit; }
 .lb-probs { color: #b0281a; }
+
+/* The Battle of Ocracoke (M10 PR 5): the setpiece's mark on the Tavern, and
+   an automatic check's line under a scene's text. */
+.sptag { font-variant: small-caps; letter-spacing: .04em; color: var(--red, #8b1a1a); font-size: .82em; margin-left: 8px; white-space: nowrap; }
+.autochk { margin: 6px 0 0; }
 </style>
 </head>
 <body>
@@ -1920,7 +1925,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 23;
+  var SAVE_VERSION = 24;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -2271,6 +2276,15 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       data.world.lastLandBattle = data.world.lastLandBattle || null;
       data.saveVersion = 23;
     }
+    if (data.saveVersion === 23) {
+      // M10 PR 5 (D10): Hurricane 1754's strike moved from the season's start
+      // to the battle or the season's end. A save already in or past that
+      // season had its strike at the start: it doesn't come twice.
+      var t = data.time || {};
+      if (t.year > 1754 || (t.year === 1754 && t.season >= 2)) data.flags.sp1_storm_struck = true;
+      data.world.lastSeaBattle = data.world.lastSeaBattle || null;
+      data.saveVersion = 24;
+    }
     return data;
   }
 
@@ -2396,6 +2410,14 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var mentor = person(state, "mentor");
     s = s.replace(/\[Mentor\]/g, mentor ? mentor.first : "your mentor");
     s = s.replace(/\[Home City\]/g, state.captain.homeCity || "your home");
+    // [Ship Type]: the flagship's class ("sloop"); [Brother]: the rescued
+    // brother's first name, or "your brother" until the save names him
+    // ("Your brother" at the start of a sentence) (M10 PR 5).
+    s = s.replace(/\[Ship Type\]/g, String(state.ship.type || state.ship.cls || "ship").toLowerCase());
+    if (s.indexOf("[Brother]") >= 0) {
+      var br = state.captain.brother, bn = br && (br.first || br.name);
+      s = s.replace(/(^|[.!?]["\u201d]?\s+|\n|["\u201c])\[Brother\]/g, function (m, pre) { return pre + (bn || "Your brother"); }).replace(/\[Brother\]/g, bn || "your brother");
+    }
     // [Loss Target] by loss variant (S17 appendix, the mentor beat).
     s = s.replace(/\[Loss Target\]/g, LOSS_TARGET[state.captain.loss] || "what you lost");
     // [Quartermaster]: the officer's first name, or the Acting Quartermaster.
@@ -3716,6 +3738,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       else if (split && p !== "ship") { out.locked = true; out.why = "The split takes the whole Winter"; }
       else if (firstVisit && p !== "tavern" && p !== "ship") { out.locked = true; out.why = "Come back after your first visit"; }
       else if (ocr && p === "graveyard" && !flag(state, F.dyingWish) && !flag(state, "dpw_retry")) { out.locked = true; out.hidden = true; out.why = "Come back after A Dying Pirate's Wish"; }
+      // The setpiece's icon on the Tavern (§39.2, M10 PR 5).
+      if (p === "tavern" && PC.setpiece && PC.setpiece.pending(state)) out.setpiece = PC.setpiece.pending(state);
       return out;
     });
     // The stash (§20.8, S6-S7; M10 PR 1): at its node, or at any port while
@@ -4710,7 +4734,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       PC.world.placeRead(state.location.popup.chips, opts.voyage);
       return state.location.popup;
     }
-    var fee = payPortFee(state, id);
+    // No harbor due on the arrival that opens the Battle of Ocracoke (§39.2, M10 PR 5).
+    var fee = PC.setpiece && PC.setpiece.noDue(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [] } : payPortFee(state, id);
     lines = lines.concat(fee.lines);
     // An arrival inspection (§28.5): a line for a clean hold, the scene for a
     // dirty one.
@@ -4918,6 +4943,16 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (meta && meta.namedIn && meta.person) (state.npcs[meta.person] = state.npcs[meta.person] || {}).met = true;
     if (s.ap) state.ap.left = Math.max(0, state.ap.left - s.ap); // a scene that fires on its own never blocks on time
     state.current = { screen: "scene", sceneId: id, phase: "choosing", pending: null };
+    // An automatic check (M10 PR 5: Read People in P1, Read Weather at the
+    // council): rolled once as the scene opens, its outcome kept as flags
+    // <flag>_clean / _partial / _setback for the text and choices to read.
+    if (s.auto && !state.flags[s.auto.flag + "_rolled"]) {
+      var ar = PC.checks.resolve(state, { type: s.auto.type, dr: s.auto.dr }, rollKey(state, s.id, "auto"), { conditions: s.conditions || [] });
+      ["clean", "partial", "setback"].forEach(function (o) { state.flags[s.auto.flag + "_" + o] = ar.outcome === o; });
+      state.flags[s.auto.flag + "_rolled"] = true;
+      state.current.auto = { type: s.auto.type, outcome: ar.outcome };
+      PC.state.addLog(state, s.auto.type + " (automatic): " + ar.outcome + ".");
+    }
   }
 
   // An exit is a scene id, "hub", or a list of { when, to } tried in order
@@ -4940,6 +4975,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       return PC.summary.end(state);
     }
     if (!exit || exit === "hub") {
+      // Shipless at a node (foundered in the Battle of Ocracoke's storm,
+      // M10 PR 5): the shipless popup (§43.13).
+      if (state.shipless && state.location && state.location.node && !state.jail) { state.current = { screen: "shipless" }; return; }
       if (state.location && state.location.node) {
         var next = PC.node ? PC.node.nextQueued(state) : null;
         if (next) return enterScene(state, next);
@@ -4994,6 +5032,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (cond.flaw && (c.flaws || []).indexOf(cond.flaw) >= 0) return { kind: "flaw", name: cond.flaw };
     if (cond.trait && (c.traits || []).indexOf(cond.trait) >= 0) return { kind: "trait", name: cond.trait };
     if (cond.tag && (c.tags || []).indexOf(cond.tag) >= 0) return { kind: "trait", name: cond.tag };
+    if (cond.profession && c.profession === cond.profession) return { kind: "trait", name: cond.profession };
     return null;
   }
 
@@ -5009,7 +5048,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // manicule on screen (§41.1), so the player sees it is in character.
     if (v.status !== "hidden" && ch.hiddenUnless) v.opener = opener(state, ch.hiddenUnless);
     if (ch.check && v.status !== "hidden") {
-      v.check = PC.checks.assess(state, ch.check, { conditions: s.conditions || [] });
+      v.check = PC.checks.assess(state, liveCheck(state, s, ch), { conditions: s.conditions || [] });
       if (v.status === "open" && v.check.locked) { v.status = "locked"; v.reason = "Needs a tag or a clock"; }
     }
     return v;
@@ -5025,6 +5064,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       phase: state.current.phase,
       result: null,
     };
+    if (state.current.auto) view.auto = state.current.auto; // an automatic check as the scene opened
     if (state.current.phase === "result") view.result = resultView(state, s);
     return view;
   }
@@ -5038,7 +5078,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var p = state.current.pending;
     var ch = s.choices[p.choiceIndex];
     var o = outcomeFor(ch, p.outcome);
-    var reroll = ch.check ? PC.checks.availableReroll(state, ch.check, p.outcome, { conditions: s.conditions || [] }) : null;
+    var reroll = ch.check ? PC.checks.availableReroll(state, liveCheck(state, s, ch), p.outcome, { conditions: s.conditions || [] }) : null;
     if (p.rerolled) reroll = null; // at most one reroll per roll
     var live = (o.effects || []).filter(function (e) { return test(state, e.when); });
     return {
@@ -5086,13 +5126,34 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         pending.strikeFirst = { outcome: sf.outcome, value: sf.outcome === "clean" ? 1 : sf.outcome === "setback" ? -1 : 0, dice: sf.dice, edge: sf.assessment.edge };
       }
       var key = rollKey(state, s.id, ch.id || index);
-      var r = PC.checks.resolve(state, withStrike(ch.check, pending), key, { conditions: s.conditions || [] });
+      var lc = liveCheck(state, s, ch);
+      var r = PC.checks.resolve(state, withStrike(lc, pending), key, { conditions: s.conditions || [] });
       pending.outcome = r.outcome;
-      pending.roll = { dice: r.dice, total: r.total, edge: r.assessment.edge, tier: r.assessment.tier, type: ch.check.type };
+      pending.roll = { dice: r.dice, total: r.total, edge: r.assessment.edge, tier: r.assessment.tier, type: lc.type };
       pending.key = key;
     }
     state.current.phase = "result";
     state.current.pending = pending;
+  }
+
+  // The check as it stands right now (M10 PR 5, the setpiece's extras):
+  //   easierWhen: cond   one step easier (DR -1) when it holds (the warning, §39.2)
+  //   orType: "Leadership"  a second approach: the better of the two is rolled
+  //   bonusWhen: [{ when, label, value }]  a named bonus (Freddy +1 in the storm)
+  //   smallShipDr: n     +n to the DR on a Size 1-2 ship ("She's breaking up")
+  function liveCheck(state, s, ch) {
+    var c = ch.check;
+    if (!c.easierWhen && !c.orType && !c.bonusWhen && !c.smallShipDr) return c;
+    var out = {}; Object.keys(c).forEach(function (k) { out[k] = c[k]; });
+    if (c.easierWhen && test(state, c.easierWhen)) out.dr = Math.max(0, out.dr - 1);
+    if (c.smallShipDr && state.ship && (state.ship.size || 1) <= 2) out.dr += c.smallShipDr;
+    if (c.bonusWhen) out.extra = (c.extra || []).concat(c.bonusWhen.filter(function (b) { return test(state, b.when); }).map(function (b) { return { label: b.label, value: b.value }; }));
+    if (c.orType) {
+      var ctx = { conditions: s.conditions || [] }, alt = {}; Object.keys(out).forEach(function (k) { alt[k] = out[k]; });
+      alt.type = c.orType; delete alt.stat;
+      if (PC.checks.assess(state, alt, ctx).edge > PC.checks.assess(state, out, ctx).edge) out = alt;
+    }
+    return out;
   }
 
   function withStrike(check, p) {
@@ -5106,13 +5167,14 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var s = sceneById(state.current.sceneId);
     var p = state.current.pending;
     var ch = s.choices[p.choiceIndex];
-    var r = PC.checks.availableReroll(state, ch.check, p.outcome, { conditions: s.conditions || [] });
+    var lc = liveCheck(state, s, ch);
+    var r = PC.checks.availableReroll(state, lc, p.outcome, { conditions: s.conditions || [] });
     if (!r || p.rerolled) throw new Error("No reroll available.");
     state.rerollsUsed[r.id] = (state.rerollsUsed[r.id] || 0) + 1;
-    var res = PC.checks.resolve(state, withStrike(ch.check, p), p.key + "|reroll", { conditions: s.conditions || [] });
+    var res = PC.checks.resolve(state, withStrike(lc, p), p.key + "|reroll", { conditions: s.conditions || [] });
     p.firstRoll = { roll: p.roll, outcome: p.outcome, by: r.name };
     p.outcome = res.outcome; // the new result stands
-    p.roll = { dice: res.dice, total: res.total, edge: res.assessment.edge, tier: res.assessment.tier, type: ch.check.type };
+    p.roll = { dice: res.dice, total: res.total, edge: res.assessment.edge, tier: res.assessment.tier, type: lc.type };
     p.rerolled = true;
   }
 
@@ -5168,6 +5230,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // the Miranda, §18.2). The minigame decides where the story goes next.
   function startMinigame(state, mg) {
     if (mg === "miranda") return PC.salvage.start(state, { miranda: true, back: "node" });
+    if (mg && typeof mg === "object" && PC.setpiece) return PC.setpiece.launch(state, mg); // the setpiece's battles (M10 PR 5)
     throw new Error("Unknown minigame: " + mg);
   }
 
@@ -12252,15 +12315,18 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function beforeUpkeep(state, out) {
     if (PC.state.seasonName(state) !== "Hurricane") return;
     ["north", "south"].forEach(function (z) {
-      if (z === "north" && state.time.year === 1754) return; // its strike came at the season's start
+      // Hurricane 1754 in the north (D10, M10 PR 5): one storm, the Battle of
+      // Ocracoke's. It struck with the battle, or strikes now, at the
+      // season's end, with the default if no battle was fought.
+      if (z === "north" && state.time.year === 1754) {
+        if (!state.flags.sp1_storm_struck) { state.flags.sp1_storm_struck = true; strike(state, z, out, { fixed: true }); }
+        return;
+      }
       strike(state, z, out);
     });
   }
-  function afterTurn(state, out) {
-    if (PC.state.seasonName(state) === "Hurricane" && state.time.year === 1754) {
-      strike(state, "north", out, { fixed: true, start: true });
-    }
-  }
+  // The season's start no longer brings a strike (D10: it moved to the battle).
+  function afterTurn(state, out) {}
 
   // ---- The Winter salvage bonus (§42.8) ------------------------------------------------
 
@@ -18175,11 +18241,15 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         S.grid[y][x] = 'R'; S.knockedOut.push([x, y]);
       }
       log(S, `${S.knockedOut.length} sandbag tiles are knocked out and turn to rubble. They still count as the line.`);
-    } else if (step === 'b4') trigger(S, 'b4');
+    } else if (step === 'b4') {
+      // From the game's scene (M10 PR 5): the scene already asked between
+      // the barrages, so its choice applies here with no card.
+      if (S.scn.fromScene) { BEAT_LOGIC.b4[S.scn.b4 || 0].apply(S); S.beatsFired.b4 = true; } else trigger(S, 'b4');
+    }
     else if (step === 'gunnery') trigger(S, 'gunnery');
     else if (step === 'arrival') trigger(S, 'arrival');
     else if (step === 'barrage2') { log(S, `The second barrage, as the boats come through the shoals: units on the sandbags lose ${Math.round(T.beach.barrage2Pct * 100)}%.`, 'big'); barrage(S, T.beach.barrage2Pct, ['X'], 0); }
-    else if (step === 'fireCard') trigger(S, 'fire');
+    else if (step === 'fireCard') { if (S.scn.fromScene) { S.beatsFired.fire = true; scriptedFire(S); } else trigger(S, 'fire'); } // the scene says "Fire!"
     else if (step === 'feignedBarrage') { log(S, `You take the opening barrage before falling back: everyone loses ${Math.round(T.woods.feignedBarragePct * 100)}%.`, 'big'); barrage(S, T.woods.feignedBarragePct, Object.keys(D().TERRAIN), 0); }
     else if (step === 'woodsWait') trigger(S, 'woodsWait');
     else if (step === 'round') {
@@ -18566,7 +18636,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       // battle takes them from the captain's profession.
       professions: setup.professions || (setup.dev ? { soldier: prof === "Soldier", thief: prof === "Thief" } : { soldier: false, thief: false }),
     };
-    ["speech", "readWeather", "freddy", "brother", "prep", "position", "doubleAgent", "keepWatch", "shipGunnery", "wantedManLie", "flankersRevealed"].forEach(function (k) {
+    ["speech", "readWeather", "freddy", "brother", "prep", "position", "doubleAgent", "keepWatch", "shipGunnery", "wantedManLie", "flankersRevealed", "fromScene", "b4"].forEach(function (k) {
       if (setup[k] !== undefined) scn[k] = setup[k];
     });
     if (scn.shipGunnery === undefined) scn.shipGunnery = cap.Gunnery;
@@ -18981,6 +19051,239 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
   PC.seaScript = { start: start, tick: tick, decide: decide, position: position, canSwitch: canSwitch, switchTarget: switchTarget,
     cardView: cardView, cardChoice: cardChoice, finish: finish, autoStep: autoStep, outcome: outcome };
+})();
+</script>
+  <script>
+/* Pirate Chronicle — the Battle of Ocracoke's engine side (§39.2; the
+ * Ocracoke Setpiece Scene Records; Milestone 10, PR 5).
+ *
+ * The scenes are data (content/setpiece_ocracoke_pirate.js). This file holds
+ * what they can't say as data:
+ *   - firing: the Tavern in Hurricane 1754 (1 AP, or free with none left), and
+ *     free before the season turns if the captain is at Ocracoke and hasn't
+ *     triggered it (beforeSeasonEnd); no harbor due on that arrival (noDue);
+ *   - launch(): the battles the scenes start (a scene effect
+ *     { minigame: { sea: "1A" | "1B" } } or { minigame: { land: true } }),
+ *     built from the scene's flags, and their return to the next scene;
+ *   - the scene tests (PC.sceneFns conds, "sp1_*") and effects (hooks):
+ *     hull and hands lost to the storm, foundering, the stranded tow, the
+ *     Hurricane 1754 strike with the battle (D10), Twopenny's rung with a
+ *     floor, the move out to the Hatteras Banks.
+ * Engine file: no DOM.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  function D() { return PC.data.setpiece; }
+  function stamp(state) { return PC.state.stamp(state); }
+  function rnd(state, what) { return PC.rng.fromKey([state.world.seed, stamp(state), "sp1", what, state.rolls.sp1 = (state.rolls.sp1 || 0) + 1].join("|")); }
+  function between(r, lo, hi) { return lo + Math.floor(r() * (hi - lo + 1)); }
+
+  // ---- What the scenes read -----------------------------------------------------
+  function freddyPresent(state) {
+    var F = state.flags;
+    // Alive and at Ocracoke: let go after the Wanted Man, or never caught
+    // (not killed, sunk, or in the hold / handed over).
+    return !!(F.freddy_at_ocracoke || (!F.wanted_dead && !F.wanted_sunk && !F.wanted_alive));
+  }
+  function planKnown(state) { var F = state.flags; return !!(F.ocracoke_invited || F.ocracoke_declined || F.ocracoke_undecided); }
+  function lastBand(state) { var lb = state.world.lastLandBattle; return lb ? lb.band : null; }
+  function isHurricane1754(state) { return PC.state.seasonName(state) === "Hurricane" && state.time.year === 1754; }
+  function triggered(state) { return !!(state.flags.sp1_started || state.flags.sp1_key_joined); }
+
+  var CONDS = {
+    sp1_freddyPresent: freddyPresent,
+    sp1_freddyMet: function (state) { return !!state.flags.wanted_spared; },
+    sp1_planKnown: planKnown,
+    sp1_sawFleet: function (state) { return !!(state.nodes && state.nodes.norfolk); },
+    sp1_warned: function (state) { return !!(state.flags.ocr_warned_twopenny || state.flags.ocr_warned_keeper); },
+    sp1_bountyHeld: function (state) { return !!(state.flags.a_wanted_man_assigned && !state.flags.a_wanted_man_done); },
+    sp1_twopennyRival: function (state) { return PC.npcs.rung(state, "twopenny") <= PC.npcs.RUNG_VALUE.Rival; },
+    sp1_band: function (state, b) { return lastBand(state) === b; },
+    sp1_won: function (state) { var lb = state.world.lastLandBattle; return !!(lb && lb.won); },
+    sp1_woods: function (state) { var lb = state.world.lastLandBattle; return !!(lb && (lb.plan === "ambush" || lb.plan === "feigned")); },
+    sp1_hasFleet: function (state) { return (state.fleet || []).some(function (f) { return f.kind === "fleet" && !f.out && !f.ally; }); },
+    sp1_shortHanded: function (state) { return state.crew.count < (state.ship.crewMin || 5); },
+  };
+
+  // ---- Firing (Part 1 §1) ---------------------------------------------------------
+  // The arrival that opens the battle pays no harbor due.
+  function noDue(state, id) { return id === "ocracoke" && isHurricane1754(state) && !triggered(state); }
+  // Ending Hurricane 1754 at Ocracoke without having gone in: the speech
+  // fires first, free. Returns true when it did (the season doesn't turn).
+  function beforeSeasonEnd(state) {
+    if (!state.location || state.location.node !== "ocracoke" || !isHurricane1754(state) || triggered(state)) return false;
+    if (state.jail || state.shipless || state.minigame) return false;
+    if (!PC.scenes.canEnter(state, "sp1_pir_speech").ok) return false;
+    state.flags.sp1_free = true;
+    state.location.place = "tavern";
+    PC.scenes.enterScene(state, "sp1_pir_speech");
+    return true;
+  }
+
+  // ---- The battles --------------------------------------------------------------
+  // { sea: "1A" | "1B", shoals } or { land: true, b4 }: the scene's flags
+  // fill in the rest.
+  function launch(state, mg) {
+    var F = state.flags;
+    var freddy = !!F.freddy_aboard, brother = !!F.brother_present;
+    if (mg.sea) {
+      F[mg.sea === "1A" ? "sp1_path_1a" : "sp1_path_1b"] = true;
+      F.sp1_storm_struck = true; // the battle's storm is Hurricane 1754's strike (D10)
+      return PC.seaScript.start(state, { id: "sp1_pir_" + mg.sea, mode: mg.sea, freddy: freddy, brother: brother, shoals: mg.shoals || "clean", next: "sp1_pir_storm" });
+    }
+    if (mg.land) {
+      var plan = F.sp1_plan_storm ? "storm" : F.sp1_plan_feigned ? "feigned" : F.sp1_plan_ambush ? "ambush" : "hold";
+      var rw = F.sp1_rw_clean ? "clean" : F.sp1_rw_partial ? "partial" : "setback";
+      var woods = plan === "ambush" || plan === "feigned";
+      var setup = {
+        id: "sp1_pir", side: "pirate", plan: plan, speech: F.ocr_crews_4 ? "clean" : "partial", readWeather: rw,
+        freddy: freddyPresent(state), brother: brother,
+        prep: F.sp1_prep_close ? "close" : F.sp1_prep_guns ? "guns" : "muskets",
+        position: woods ? "musket" : F.sp1_pos_guns ? "guns" : F.sp1_pos_freddy ? "freddy" : "musket",
+        professions: { soldier: !!F.sp1_soldier && !woods, thief: !!F.sp1_thief },
+        fromScene: true, b4: mg.b4 != null ? mg.b4 : 0,
+        next: { screen: "scene", sceneId: "sp1_pir_land_end", phase: "choosing", pending: null },
+      };
+      return PC.landgame.begin(state, setup);
+    }
+    throw new Error("Unknown setpiece battle.");
+  }
+
+  // ---- Effects (hooks) ----------------------------------------------------------
+  var F_ = PC.sceneFns;
+  function hooks() {
+    Object.keys(CONDS).forEach(function (k) { F_.addCond(k, CONDS[k]); });
+    // The setpiece's 1 AP, or free with none left (Part 1 §1).
+    F_.addHook("sp1_start", {
+      apply: function (state) {
+        state.flags.sp1_started = true;
+        if (!state.flags.sp1_free && state.ap.left > 0) state.ap.left -= 1;
+        return null;
+      },
+    });
+    // Hull lost as a share of max: { pct } or { lo, hi }.
+    F_.addHook("sp1_hull", {
+      apply: function (state, e) {
+        var pct = e.pct != null ? e.pct : e.lo + rnd(state, "hull")() * (e.hi - e.lo);
+        var n = Math.max(1, Math.round(state.ship.hullMax * pct));
+        state.ship.hull = Math.max(1, state.ship.hull - n);
+        state.world.sp1Hull = n;
+        return "Hull −" + n;
+      },
+      chip: function (state, e) { return { icon: "hull", text: e.pct != null ? "Hull −" + Math.round(e.pct * 100) + "%" : "Hull −" + Math.round(e.lo * 100) + "-" + Math.round(e.hi * 100) + "%", ink: "bad" }; },
+    });
+    // Hands lost overboard: { min, max }.
+    F_.addHook("sp1_hands", {
+      apply: function (state, e) {
+        var n = Math.min(state.crew.count, between(rnd(state, "hands"), e.min, e.max));
+        if (n) PC.hunt.takeHands(state, n);
+        return n + " hands lost";
+      },
+      chip: function (state, e) { return { icon: "cond", text: e.min + "-" + e.max + " hands lost", ink: "bad" }; },
+    });
+    // Twopenny's rung, with a floor ("at least Friendly").
+    F_.addHook("sp1_twopenny", {
+      apply: function (state, e) {
+        PC.npcs.moveRung(state, "twopenny", e.delta || 0);
+        if (e.atLeast) { var floor = PC.npcs.RUNG_VALUE[e.atLeast], now = PC.npcs.rung(state, "twopenny"); if (now < floor) PC.npcs.moveRung(state, "twopenny", floor - now); }
+        return null;
+      },
+      chip: function (state, e) { return { icon: "person", text: "Twopenny " + (e.delta > 0 ? "warms to you" : "cools toward you"), ink: e.delta > 0 ? "good" : "bad" }; },
+    });
+    // Out to the Hatteras Banks (the exits at sea).
+    F_.addHook("sp1_to", {
+      apply: function (state, e) {
+        state.location = { node: e.node, place: null, queue: [] };
+        PC.node.initNode(state, e.node);
+        return null;
+      },
+    });
+    // Hurricane 1754's strike, with the battle (D10).
+    F_.addHook("sp1_strike", {
+      apply: function (state) {
+        if (state.flags.sp1_storm_struck) return null;
+        state.flags.sp1_storm_struck = true;
+        var out = { lines: [], chips: [] };
+        PC.weather.strike(state, "north", out, { fixed: true });
+        (out.lines || []).forEach(function (l) { PC.state.addLog(state, l); });
+        return null;
+      },
+    });
+    // Freddy's joining fails A Wanted Man with the bounty held (P3).
+    F_.addHook("sp1_wm_fail", {
+      apply: function (state) { state.flags.a_wanted_man_failed = true; PC.state.addLog(state, "A Wanted Man: failed (Freddy fights beside you)."); return null; },
+      chip: function () { return { icon: "tag", text: "A Wanted Man: failed", ink: "bad" }; },
+    });
+    // Ocracoke's prosperity after the battle (the effects tables).
+    F_.addHook("sp1_prosperity", {
+      apply: function (state, e) { var n = state.nodes.ocracoke; if (n) n.prosperity = Math.max(0, (n.prosperity || 0) + e.delta); return null; },
+    });
+    // Too few hands to work her: she drifts for days until a sail tows her
+    // in (the stranded loop, §21.8). DEFAULT: 2 actions pass, then a tow to
+    // Ocracoke, the nearest port to the Banks.
+    F_.addHook("sp1_stranded", {
+      apply: function (state) {
+        var need = 2;
+        while (need > 0 && state.ap.left > 0) { state.ap.left -= 1; need -= 1; }
+        state.location = { node: "ocracoke", place: null, queue: [] };
+        PC.node.initNode(state, "ocracoke");
+        PC.state.addLog(state, "Adrift short-handed, then towed in to Ocracoke.");
+        return null;
+      },
+      chip: function () { return { icon: "ap", text: "Adrift: 2 actions, then a tow to Ocracoke", ink: "bad" }; },
+    });
+    // She founders (§44.7). With a fleet the survivors cross to a fleet
+    // ship; alone the captain can't die here: he's set ashore shipless and
+    // Wounded. Nassau isn't live, so the stand-in is Ocracoke (Post-Setpiece
+    // §1.5).
+    F_.addHook("sp1_founder", {
+      apply: function (state) {
+        var FD = PC.data.voyageEvents.FOUNDER, r = rnd(state, "founder");
+        var fleetShip = (state.fleet || []).filter(function (f) { return f.kind === "fleet" && !f.out && !f.ally; })[0];
+        if (fleetShip) {
+          var lost = Math.round(state.crew.count * (FD.fleetCrewLost[0] + r() * (FD.fleetCrewLost[1] - FD.fleetCrewLost[0])));
+          if (lost) PC.hunt.takeHands(state, Math.min(lost, state.crew.count));
+          (state.officers || []).forEach(function (o) { if (!o.gone && (o.aboard || "flagship") === "flagship" && r() < FD.fleetOfficerLost) { o.gone = true; o.goneHow = "lost at sea"; } });
+          if (PC.items) PC.items.loseCabin(state);
+          PC.hunt.promoteFleetShip(state, fleetShip);
+          state.flags.sp1_foundered_fleet = true;
+          PC.state.addLog(state, "The flagship foundered; the survivors crossed to the " + state.ship.name + ".");
+          return null;
+        }
+        var keep = FD.aloneCrewSurvive[0] + r() * (FD.aloneCrewSurvive[1] - FD.aloneCrewSurvive[0]);
+        var drown = state.crew.count - Math.round(state.crew.count * keep);
+        if (drown > 0) PC.hunt.takeHands(state, drown);
+        state.crew.wounded = 0; state.crew.woundedTiers = {};
+        (state.officers || []).forEach(function (o) { if (!o.gone && r() >= FD.aloneOfficerSurvive) { o.gone = true; o.goneHow = "lost at sea"; } });
+        state.cargo = { treasure: { clean: 0, dirty: 0 }, goods: {} };
+        state.money.purse = 0; state.money.crew = 0;
+        if (PC.items) PC.items.loseCabin(state);
+        if (state.captain.tags.indexOf("Wounded") < 0) PC.scenes.applyEffect(state, { tag: "Wounded", untilSeasonEnd: true });
+        state.flags.sp1_foundered = true;
+        state.shipless = true;
+        state.location = { node: "ocracoke", place: null, queue: [] };
+        PC.node.initNode(state, "ocracoke");
+        PC.state.addLog(state, "The flagship foundered in the storm. Set ashore at Ocracoke, shipless.");
+        return null;
+      },
+      chip: function () { return { icon: "hull", text: "Your flagship founders", ink: "bad" }; },
+    });
+  }
+
+  // The Tavern's setpiece marker: the battle (Hurricane 1754) or the
+  // reveal (Spring or Summer 1754) is waiting there.
+  function pending(state) {
+    if (!state.location || state.location.node !== "ocracoke" || !PC.data.scenes.sp1_pir_speech) return null;
+    if (PC.scenes.canEnter(state, "sp1_pir_speech").ok) return "The Battle of Ocracoke";
+    if (PC.scenes.canEnter(state, "sp1_pir_reveal").ok) return "Something's brewing";
+    return null;
+  }
+
+  PC.setpiece = { pending: pending,
+    freddyPresent: freddyPresent, planKnown: planKnown, noDue: noDue, beforeSeasonEnd: beforeSeasonEnd, launch: launch, triggered: triggered,
+  };
+  if (PC.sceneFns) hooks();
 })();
 </script>
   <script>
@@ -27437,6 +27740,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     tags: { formerMarines: false, irishGunners: false, nativeScouts: false },
     professions: { soldier: false, thief: false },
     flankersRevealed: false,
+    // From the game's scene (M10 PR 5): the scene asked between the barrages (b4: its choice) and said "Fire!".
+    fromScene: false, b4: 0,
   };
 
   D.DEFAULT_BEAT_TEXT = {
@@ -27553,6 +27858,578 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     struck: { title: "Colors Down", text: "PLACEHOLDER: There's nothing left to fight with. Your colors come down, and the sloops close in." },
     sunk: { title: "Under", text: "PLACEHOLDER: Your ship goes down beneath you. The navy fishes you out of the water and claps you in irons." },
   };
+})();
+</script>
+  <script>
+/* Pirate Chronicle — the Battle of Ocracoke, pirate side (§39.2; the
+ * Ocracoke Setpiece Scene Records Part 1; Milestone 10, PR 5).
+ *
+ * The author's language is final (with the agreed fixes); the effects and
+ * numbers are the records' placeholders. Bracketed variant lines are text
+ * pieces shown under a condition (js/scenes.js textOf). The engine side
+ * (firing, the battles, the storm's effects) is js/setpiece.js.
+ *
+ *   P1 Revealing the Attack   sp1_pir_reveal, _out, _keeper, _keeper2
+ *   P2 Twopenny's Speech      sp1_pir_speech, sp1_pir_speech_2
+ *   P3 Variant 1              sp1_pir_escape, sp1_pir_ra_beach (1A), sp1_pir_or_ship (1B)
+ *   the storm                 sp1_pir_storm, sp1_pir_storm_breaking, sp1_pir_ra_end, sp1_pir_or_end
+ *   P4 Variant 2              sp1_pir_council, sp1_pir_prep, sp1_pir_position, sp1_pir_barrage,
+ *                             sp1_pir_woods, sp1_pir_woods_wait, sp1_pir_land_end
+ *
+ * Tokens: {keeper.first} is the tavern keeper ([Keeper] in the records),
+ * [Ship Name], [Ship Type], [Quartermaster], [Brother], {captain.last}.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  PC.data = PC.data || {};
+  PC.data.scenes = PC.data.scenes || {};
+
+  function P() { return Array.prototype.slice.call(arguments).join("\n\n"); }
+  function W(when, text) { return { when: when, text: text }; }
+  var fl = function (n) { return { flag: n }; }, nf = function (n) { return { notFlag: n }; }, fn = function (n) { return { fn: n }; };
+  var FREDDY = fn("sp1_freddyPresent"), BROTHER = fl("brother_present"), PLAN = fn("sp1_planKnown"), WARNED = fn("sp1_warned");
+  var WOMAN = { gender: "f" }, MAN = { not: { gender: "f" } };
+  var HURRICANE_1754 = [{ season: "Hurricane" }, { minYear: 1754 }, { maxYear: 1754 }];
+  var BEACH = { not: fn("sp1_woods") };
+  var T = function (delta, atLeast) { return { hook: "sp1_twopenny", delta: delta, atLeast: atLeast }; };
+  var TO_BANKS = { hook: "sp1_to", node: "hatteras" };
+
+  // ---- Shared blocks (stored once; Part 1 §2) -------------------------------------
+  var NECKLACE = [
+    "“I’ll pay you back in full one day, but for now, I’d like you to have this.”",
+  ];
+  var RUBY_GIVE = P(
+    "“I’ve been holding onto that since Amber Jack and I sacked New Orleans. I was saving it for the girl of my dreams. But since it seems like I ain’t going to find her anytime soon, it’s yours now.”");
+  var RUBY_STAMMER = [
+    W(MAN, "“Not that you’re the girl of my dreams,” he stammers. “Go sell it or something. I don’t care. Just… thanks, Captain.”"),
+    W(WOMAN, "“Not that—I mean, I’m not saying you’re—” he stammers. “Go sell it or something. I don’t care. Just… thanks, Captain.”"),
+  ];
+  // The three replies to Twopenny's thanks (1A, 2A, 2B): approval Honor / Glory / Defiance.
+  function thanks(effects, text, exit) {
+    return [
+      { id: "team", label: "Thanks, Twopenny. We make a good team.", approval: ["Honor"], result: { text: text, effects: effects, exit: exit } },
+      { id: "recognized", label: "Glad my contribution is being recognized.", approval: ["Glory"], result: { text: text, effects: effects, exit: exit } },
+      { id: "run", label: "Ugh, I should have run when I had the chance.", approval: ["Defiance"], result: { text: text, effects: effects, exit: exit } },
+    ];
+  }
+  // The storm's success text, first paragraph (both paths); sp1_storm's
+  // partial line follows it.
+  var STORM_PARA1 = ["You fight the storm for the next two days as it smashes your battle-worn [Ship Type]. Your crew works heroically to pump water from the hold, patch up any holes, and keep her afloat.",
+    W(fl("freddy_aboard"), " Freddy Fearless proves his name, as he takes on the most dangerous jobs atop the rigging without a second thought.")];
+  var STORM_PARTIAL = "The [Ship Name] comes out the other side with a cracked mast, knee-deep seawater in the hold, and two fewer hands than she went in with.";
+  var STRANDED = "With too few hands left to work the sails, the [Ship Name] drifts helplessly for several days before spotting sails on the horizon.";
+  // Where the storm's survivors go next: the Rearguard's reunion, or the run's end.
+  var AFTER_STORM = [{ when: fl("rearguard"), to: "sp1_pir_ra_end" }, "sp1_pir_or_end"];
+
+  var S = {};
+
+  // ==== P1: Revealing the Attack (Spring or Summer 1754) ============================
+  S.sp1_pir_reveal = {
+    id: "sp1_pir_reveal", kind: "choice", title: "Revealing the Attack", where: "Ocracoke, the Tavern", ap: 0, repeat: "once",
+    firesWhen: { all: [{ season: ["Spring", "Summer"] }, { minYear: 1754 }, { maxYear: 1754 }, PLAN] },
+    cast: ["twopenny"],
+    auto: { type: "Read People", dr: 2, flag: "sp1_rp" },
+    setup: [
+      P("You enter the tavern to find the Beach Captain, Arthur Twopenny, leaning on the bar in a heated argument with the tavern keeper. Despite the heat, Twopenny still wears his long black coat and trademark gull-feathered hat. The argument does appear to be somewhat one-sided, with Twopenny red-faced and steaming, and {keeper.first} appearing bored.",
+        "“...the rum! Why is the rum gone?” Twopenny accuses the tavern keeper as you stride in. {keeper.first} shrugs, before Twopenny turns and notices you."),
+      "\n\n",
+      W({ not: fn("sp1_twopennyRival") }, "“Ah, Captain {captain.last}!” Twopenny greets you, adjusting his eyepatch. “I regret to inform you that this joke of a tavern keeper has lost two entire barrels of rum, so if you were hoping for a drink, you’d best look elsewhere.”"),
+      W(fn("sp1_twopennyRival"), "“Just perfect. More fools to keep me company,” Twopenny remarks. “I regret to inform you that this joke of a tavern keeper has lost two entire barrels of rum. I hope you’re better behaved when you’re sober.”"),
+      "\n\n“The rum was stolen,” {keeper.first} corrects him.",
+      W(fl("sp1_rp_clean"), " From the tavern keeper’s nonchalant demeanor, it seems like there may be more to the story."),
+    ],
+    choices: [
+      { id: "outside", label: "Twopenny, there’s something I need to tell you. Preferably not here.",
+        result: { text: "He raises an eyebrow above his eyepatch and glances around nervously, before clearing his throat. “Ah yes, important business I’m sure. Let’s talk outside.” He throws a poisonous glance in the tavern keeper’s direction as you leave.", exit: "sp1_pir_reveal_out", carry: true } },
+      { id: "insult", label: "You’re a short man with a shorter temper. My business is with {keeper.first}.",
+        result: { text: "Twopenny huffs and storms out the door. As soon as he leaves, {keeper.first} leans in and whispers, “The rum isn’t really gone. Me and a few of the boys just wanted to see how red his face can get. Now, what can I do for you?”", exit: "sp1_pir_reveal_keeper", carry: true } },
+      { id: "rum", label: "Is the rum really stolen, or was it given away?",
+        result: { text: P("“Some ruffians probably ran away with it into the woods overnight. Probably drank it all by now.” Twopenny huffs and storms out the door, seemingly aware he won’t be getting the answers he’s looking for.",
+          "As soon as he leaves, {keeper.first} leans in and whispers, “The rum isn’t really gone. Me and a few of the boys just wanted to see how red his face can get. Now, what can I do for you?”"), exit: "sp1_pir_reveal_keeper", carry: true } },
+    ],
+  };
+  S.sp1_pir_reveal_out = {
+    id: "sp1_pir_reveal_out", kind: "choice", title: "Revealing the Attack", where: "Ocracoke, outside the Tavern", ap: 0, repeat: "once", cast: ["twopenny"],
+    setup: "“Now, what’s so important?” he asks quietly once you’re clear of the tavern.",
+    choices: [
+      { id: "prepare", label: "The navy is planning to attack Ocracoke. We need to prepare.",
+        result: { text: "Twopenny strokes his rough brown beard thoughtfully. “If what you say is true, we’ve got a lot of work to do. Come back after the end of summer, once I’ve gathered more crews. Thank you for telling me. The advance notice means we can be better prepared for the battle to come.”",
+          effects: [T(1), { flag: "ocr_warned_twopenny" }, { flag: "ocr_warned" }], exit: "hub" } },
+      { id: "evacuate", label: "Admiral Key is sending a squadron to attack Ocracoke. We need to evacuate.",
+        result: { text: P("Twopenny’s face goes red at once. “Evacuate? Evacuate?! I should have you hanged for cowardice. If the navy is coming, we’ll be here to meet them, and we’ll fight tenaciously for every inch of the beach.”",
+          "He glances over at the ragged pirates lounging on the beach. “Of course, I’ll need to whip the boys back into shape. Come back after the end of summer once we’re ready.”"),
+          effects: [{ flag: "ocr_warned_evac" }], exit: "hub" } },
+      { id: "nevermind", label: "Actually, never mind.",
+        result: { text: "“Oh, wasting my time, then? Get out of here before I put you in the stocks!”", effects: [T(-1)], exit: "hub" } },
+    ],
+  };
+  S.sp1_pir_reveal_keeper = {
+    id: "sp1_pir_reveal_keeper", kind: "choice", title: "Revealing the Attack", where: "Ocracoke, the Tavern", ap: 0, repeat: "once",
+    setup: "{keeper.first} wipes down the bar.",
+    choices: [
+      { id: "tell", label: "“The navy is planning to attack the island.”",
+        result: { text: "{keeper.first} winces. “Well, that’s bad news. Guess I should start packing up. It was a good run.”", exit: "sp1_pir_reveal_keeper2", carry: true } },
+    ],
+  };
+  var KEEPER_REGARDLESS_P = "“Regardless, I’ll share the news with the lads. Some of them may stick around after the end of summer to die with you.”";
+  S.sp1_pir_reveal_keeper2 = {
+    id: "sp1_pir_reveal_keeper2", kind: "check", title: "Revealing the Attack", where: "Ocracoke, the Tavern", ap: 0, repeat: "once",
+    setup: "",
+    choices: [
+      { id: "defense", label: "What are you talking about? We should be preparing a defense!",
+        result: { text: "He shrugs. “If you say so. I’ll share the news with the lads and see what they want to do. Come back after the end of the summer, once we’ve gathered a few more crews.”", exit: "hub" } },
+      { id: "persuade", label: "I know all about their plan. We can defend the island.", check: { type: "Persuade", dr: 2 },
+        outcomes: {
+          clean: { text: "He seems pleasantly surprised. “Well, in that case, I’ll let the lads know. Come back after the end of summer, once we’ve gathered a few more crews.”", effects: [{ flag: "ocr_warned_keeper" }, { flag: "ocr_warned" }], exit: "hub" },
+          partial: { text: P("He furrows his brow. “I won’t ask how you acquired that information. But good luck convincing the others. Come back after the end of summer to make your case.”", KEEPER_REGARDLESS_P), exit: "hub" },
+          setback: { text: P("“Good luck with that. I plan to be halfway to Nassau by the time the navy gets here.”", KEEPER_REGARDLESS_P), exit: "hub" },
+        } },
+      { id: "intimidate", label: "We’ll be defending the island with our lives. If you run, I’ll smash those bottles over your head until I get bored.", check: { type: "Intimidate", dr: 2 },
+        outcomes: {
+          clean: { text: "His eyes widen and he steps back from the bar, throwing his hands up. “Okay, okay, calm down. I’ll let the lads know. Come back after the end of summer once we’ve gathered a few more crews.”", effects: [{ flag: "ocr_warned_keeper" }, { flag: "ocr_warned" }, { dread: 3 }], exit: "hub" },
+          partial: { text: P("He furrows his brow. “I’ll hold off on packing for now, I suppose. But good luck convincing any of this lot to join you.”", "“Regardless, I’ll share the news with the boys. Come back after the end of summer, once we’ve gathered a few more crews.”"), exit: "hub" },
+          setback: { text: P("He rolls his eyes. “Guess I’ll pack up the bottles first.”", "“Regardless, I’ll tell the lads so they’ve got a chance to pack up too. Who knows, some of them might even stick around after the end of summer to die with you.”"), exit: "hub" },
+        } },
+      { id: "nohope", label: "You’re right. This sorry lot has no hope of winning.",
+        result: { text: P("He nods in agreement. “Sad but true. It was different when Amber Jack was around.”", "“Regardless, come back after the end of the summer if you want to say your goodbyes to our little pirate paradise.”"), exit: "hub" } },
+    ],
+  };
+
+  // ==== P2: Twopenny's Speech (Hurricane 1754) ========================================
+  var START = { hook: "sp1_start" };
+  S.sp1_pir_speech = {
+    id: "sp1_pir_speech", kind: "choice", title: "Twopenny’s Speech", where: "Ocracoke, the Tavern", ap: 0, repeat: "once",
+    firesWhen: { all: HURRICANE_1754.concat([nf("sp1_key_joined"), nf("sp1_started")]) },
+    cast: ["twopenny"], setpiece: true,
+    setup: [
+      P("Rain spits across an empty harbor. The pirates’ sloops bob up and down with nobody aboard. The beach seems deserted. You hear a commotion coming from the tavern.",
+        "As you approach the tavern, you hear a man’s muffled shouting carrying through the doors. You push open the doors to a gust of swelteringly hot air, and find that every pirate in town seems to be here. A colorful crowd of thieves, corsairs, and swashbucklers is packed wall-to-wall, the sweaty mass of pirates radiating all its corresponding smells.",
+        "Most sit casually, facing away from the door, listening to an aggressive speech from the red-faced Beach Captain, Arthur Twopenny. He’s standing on a table on the far side of the room, a second gull feather in his hat now, still wearing his long black coat despite the oppressive heat. You walk into what appears to be a rant in progress."),
+      "\n\n“...shameful! Disgraceful!” Twopenny points an accusatory finger out at the room. ",
+      W({ not: WARNED }, "“Cowards, all of you! You aren’t fit to fly the black!"),
+      W(WARNED, "“Cowards, all of you! I dragged you all here and now you just want to run? You aren’t fit to fly the black!"),
+      " And when Jack comes back, he’ll hang every one of you!”\n\n",
+      P("“Jack ain’t coming back,” responds a voice from amongst the pirates. A murmur spreads across the crowd. Twopenny only seems to become more agitated.",
+        "“I’ll tell you right now, if you think Amber Jack isn’t coming back, you are dead wrong!” he bellows. “None of you - none of you - know him like I do. He is coming back! And when he does, you’ll all have to answer for your cowardice!” His voice dips into a slight quiver at the end. It seems that he’s attempting to convince himself as much as the assembled buccaneers.",
+        "Then, he notices you.",
+        "“Captain {captain.last}!” he shouts over at you. “You’re just in time. Talk some sense into these cowards!” Every face in the tavern turns to look at you."),
+      W(BROTHER, " At the back of the tavern, [Brother] catches your eye. He looks frightened."),
+    ],
+    choices: [
+      { id: "what", label: "Uh, what is this about?", hiddenUnless: { not: WARNED },
+        result: { text: "Twopenny furrows his brow. “You haven’t heard?”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+      { id: "right", label: "He’s right, Amber Jack will come back.",
+        result: { text: "Twopenny smiles. “See? I’m not the only one who knows the truth.”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+      { id: "nevermet", label: "Don’t ask me. Never met the guy.",
+        result: { text: "Twopenny’s face turns sour. “If you had, you’d know he’d do anything for his men.”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+      { id: "whocares", label: "Who cares?",
+        result: { text: "“Who cares?! I care!” shouts Twopenny, now incandescent with anger. “We all should care!”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+    ],
+  };
+  // The rally's results: clean 4 crews, partial 3 → Variant 2; setback → Variant 1, sided.
+  function rally(clean, partial, setback, cleanFx) {
+    return {
+      clean: { text: clean, effects: [{ flag: "ocr_crews_4" }, { flag: "sided_with_twopenny" }].concat(cleanFx || []), exit: "sp1_pir_council" },
+      partial: { text: partial, effects: [{ flag: "ocr_crews_3" }, { flag: "sided_with_twopenny" }], exit: "sp1_pir_council" },
+      setback: { text: setback, effects: [{ flag: "sided_with_twopenny" }], exit: "sp1_pir_escape" },
+    };
+  }
+  S.sp1_pir_speech_2 = {
+    id: "sp1_pir_speech_2", kind: "check", title: "Twopenny’s Speech", where: "Ocracoke, the Tavern", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
+      "“The navy is coming to take the island,” Twopenny tells you. “And this lily-livered lot wants to pack up and run!” Some of the assembled pirates appear unmoved, while others cast their eyes dejectedly at the floor.",
+      W({ all: [fn("sp1_sawFleet"), { not: PLAN }] }, "\n\nYou’ve seen the fleet at anchor in Norfolk. If any part of it comes here in force, these pirates are in for the fight of their lives."),
+      W(PLAN, "\n\nYou know what Admiral Key is planning. One ship of the line, a squadron of support ships, and two hundred marines. But their commander struck you as rather lacking."),
+      W({ all: [{ not: fn("sp1_sawFleet") }, { not: PLAN }] }, "\n\nYou’ve heard that the fleet that’s just arrived in Norfolk is fearsome. At the same time, the Scottish navy isn’t exactly known for its competence."),
+    ],
+    choices: [
+      { id: "beat", label: "I know all about their plan, and what’s coming. Admiral Key told me himself. It’s a strong force, but their commander is nothing special. They wouldn’t have the stomach for a hard fight.",
+        hiddenUnless: PLAN, check: { type: "Persuade", dr: 1, easierWhen: WARNED },
+        outcomes: rally(
+          "The pirates seem heartened by your words. Twopenny appears surprised, then grins. “See?” he says. “We’ve had a man on the inside the whole time! We know all about their plan, and we’ll be ready for them.”",
+          "Some of the pirates grumble, but most seem heartened to know what they’d be facing. “Fortune favors us, lads!” Twopenny shouts, drawing the crowd back in. “Captain {captain.last} knows what they’re planning, and we can throw them back into the sea!”",
+          "The pirates appear skeptical. “And why would Key tell you his plans?” one of them shouts. “You’re full of shit,” yells another. The pirates begin to get up and brush past you as they walk out of the tavern.") },
+      { id: "doomed", label: "I’ve been to Norfolk, and I know all about their plan. The island is doomed. We should leave while we can.", hiddenUnless: PLAN,
+        result: { text: "“Liar!” Twopenny shouts at you. “You’re just a coward like the rest of them!” One by one at first, then in large groups, the pirates get up and walk out of the tavern as Twopenny continues shouting after them.", effects: [T(-1)], exit: "sp1_pir_escape" } },
+      { id: "threaten", label: "You’re all weak. Once we finish with the navy, I’ll find any man who ran and strangle him myself.",
+        check: { type: "Intimidate", dr: 2, easierWhen: WARNED },
+        outcomes: rally(
+          "None of the pirates want to make eye contact with you. But none of them move. Twopenny smiles at you and nods.",
+          "You spot a few of the pirates whispering to each other, and a handful of eye rolls, but many seem suitably intimidated.",
+          "Your threat is met by incredulous laughter, as the pirates get up and begin to walk out the door. Twopenny begins shouting again, but they don’t seem to care.", [{ dread: 3 }]) },
+      { id: "together", label: "Think about it—if we run, they’ll just hunt us down one by one and we’ll have nowhere to go. If we fight together, we may have a chance.",
+        check: { type: "Persuade", dr: 2, orType: "Leadership", easierWhen: WARNED },
+        outcomes: rally(
+          "A gentle murmur of agreement runs through the crowd. “{captain.He}’s right,” you hear one of the pirates say. “If we scatter now, we’ll just be cut to pieces later,” another pipes up. Twopenny nods his thanks at you.",
+          "The pirates seem uncertain, but it’s clear your words have swayed some. A handful of pirates get up and leave, but most stay.",
+          "The mass of pirates begins shouting back at you. “We don’t stand a chance,” one of the pirates cries. Before you can get another word in, the pirates start to walk out the door.") },
+      { id: "evacuate", label: "They’re right. There’s no hope of resisting the navy. We should evacuate the island.",
+        result: { text: "A murmur spreads across the room as many of the pirates begin to get up and leave. Twopenny starts shouting again. “Any man who leaves here is a traitor! I’ll give Jack every single one of your names!” His threats don’t seem to have an effect. Nevertheless, he shouts himself hoarse, until he’s left completely alone in the tavern.", effects: [T(-1)], exit: "sp1_pir_escape" } },
+      { id: "leaving", label: "I don’t care what happens. I’m leaving.",
+        result: { text: "You’re followed by most of the pirates, as Twopenny begins shouting again.", exit: "sp1_pir_escape" } },
+    ],
+  };
+
+  // ==== P3: Variant 1, Escaping Ocracoke ===============================================
+  function info(id, label, text) { return { id: id, label: label, info: true, result: { text: text, exit: "sp1_pir_escape" } }; }
+  S.sp1_pir_escape = {
+    id: "sp1_pir_escape", kind: "choice", title: "Escaping Ocracoke", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
+      P("You and the crowd of pirates stop in your tracks just outside the tavern as you look out at the sea. The navy is already here.",
+        "Approaching from the northeast are several large sets of white sails under a sheet of dark clouds. There look to be around a dozen ships in all, and they’re heading toward you, small in the distance for now, but soon to be pouring cannonfire into the harbor and any ships attempting to leave it.",
+        "Panic immediately sets in as the pirates run to their ships, desperate to leave before the enemy arrives. The chaotic mass of pirates careens down the beach, stumbling over and crashing into each other like a herd of trapped buffalo.",
+        "In the commotion, you turn and see that Twopenny has run out onto the beach next to you. He’s seeing what everyone else is seeing, but if he’s afraid, he doesn’t show it. Instead, his face is fixed in steely determination as he stares at the ships on the horizon and a light rain begins to fall."),
+      "\n\n",
+      W(fl("sided_with_twopenny"), P("“Thanks for your help in there,” he says gently. His anger appears to have evaporated, replaced by an eerie calm.",
+        "He scans the panicked herd of pirates scattering across the beach. “Look at them. They may appear pathetic now, but you should have seen them when Jack was around.” A note of sadness enters his voice. “When they had a purpose, they were fearsome. Now, they’re hopeless.”")),
+      W(nf("sided_with_twopenny"), "“Too late to run now,” he says through gritted teeth, before turning to look at you. “You should join those gutless cowards running down the beach. You’d fit right in.”"),
+      "\n\n",
+      P("“They’re not going to make it far,” he says coldly. “By the time they make it out of the shoals, the fastest of those warships will be pouring fire on them. Then the heavy ships will arrive and rip apart any of our boys who haven’t made it out. They don’t stand a chance.”",
+        "“Unless I lead the fleet away.”"),
+    ],
+    choices: [
+      info("why", "Why would they go after you?", "He starts to speak, then stops himself. “They have orders to take me alive. I’m sure of it,” he says carefully."),
+      info("help", "None of them listened to you. Why would you help them?", "“It’s something Jack said to me once. ‘Take care of them when I’m gone,’ he told me. He loved those boys, and they’re in my care now. So I’m going to do everything I can to keep ‘em alive, even if they don’t deserve it.”"),
+      info("alone", "You’re going to take on that fleet by yourself?", "“There are still a few men who’d listen to me. Not enough to make a difference back there in the tavern, but enough to crew my sloop.”"),
+      info("crazy", "Are you crazy?", "He shrugs. “Maybe. But I’d rather die helping my men than running like a coward.”"),
+      { id: "letme", label: "Let me help you.",
+        result: { text: "A smile creeps across his face, then he nods. “Let’s make a name for ourselves, then.”",
+          effects: [{ flag: "ocr_rearguard_agreed" }, { flag: "freddy_aboard", when: FREDDY }, { hook: "sp1_wm_fail", when: { all: [FREDDY, fn("sp1_bountyHeld")] } }], exit: "sp1_pir_ra_beach" } },
+      { id: "goodluck", label: "Good luck with that, then.",
+        result: { text: "He nods solemnly as you run back down the beach to rejoin your crew.", exit: "sp1_pir_or_ship" } },
+    ],
+  };
+
+  var RUN_SOUTH = P("A strong northerly wind immediately catches in your sails and drives you south. Unfortunately, the navy is using that same wind to close in.",
+    "As you and the other pirates sail in the opposite direction, you see a single, small sloop sailing directly past the fleet. The two-coin flag atop its mast indicates that it’s Arthur Twopenny’s ship, heading into the teeth of the Scottish navy. You see several of the largest ships turn away from you to chase him.",
+    "As Twopenny’s ship fades from view in the thickening rain and the rest of the pirates scatter, you look behind you to find two royal sloops bearing down.");
+
+  // 1A: the Rearguard.
+  S.sp1_pir_ra_beach = {
+    id: "sp1_pir_ra_beach", kind: "choice", title: "Rearguard Action", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
+      W(FREDDY, [
+        "As you and Twopenny head down the beach, you see crews frantically jumping into their skiffs and rowing out to the assorted sloops anchored just offshore. In the midst of the chaos, however, a scarred, heavily-tattooed pirate with a clean bald head and golden hoop earrings is smoking a fat cigar, seemingly unbothered by the scene unfolding around him. Twopenny seems to recognize him.\n\n",
+        "“Ah! Freddy Fearless,” Twopenny addresses him. “Just the man I was hoping to see. Freddy, this is Captain {captain.last}.” ",
+        W({ not: fn("sp1_freddyMet") }, "Freddy grunts a greeting."), W(fn("sp1_freddyMet"), "“We’ve met,” Freddy grunts."), "\n\n",
+        P("“Where’s your crew?” Twopenny asks.",
+          "“They ran,” Freddy says matter-of-factly. “Took the boat with ’em.”",
+          "Twopenny scrunches his face. “Well, Captain {captain.last} and I are preparing to mount a heroic rearguard action, if you’d like to join us.”",
+          "“Aye,” Freddy says quickly. “I’d relish the chance.”"), "\n\n"]),
+      "“I’ll rally as many men as I can and head out to my sloop,” Twopenny says. “Captain {captain.last}, ", W(FREDDY, "take Freddy, "), "join your crew and follow me out of the shallows. Then we’ll lead that fleet away into open water.”\n\n",
+      "He gives you one last word of advice. “Don’t get too close to the warships, and don’t get tangled up. We just need to buy time.”\n\n",
+      "You reach your ship as a light rain starts to fall, the sky above seeming to blacken by the minute. ",
+      W(BROTHER, "[Brother] is already on deck when you climb aboard, helping the hands haul in the anchor. "),
+      "The first pirate sloops begin to escape the shallows through narrow channels as the fleet of warships continues to bear down.\n\n",
+      P("The increasingly choppy waves make it difficult to see where the sandbars end and the channels begin. As one unfortunate schooner runs aground, you realize that the experienced captains who know these waters are at a distinct advantage.",
+        "You spy Twopenny barking orders aboard his sloop, which is beginning to move. His distinct flag—two coins, one red and one white, on a black field—flutters with purpose in the strengthening wind.",
+        "Twopenny quickly cuts a path through the shallows, separate from the main channel into the harbor where the other pirates are beginning to bunch up, and you follow him out easily. Other ships seem to notice and try to turn around to follow you, which just makes the pileup worse. By the time you and Twopenny emerge into open water, only about half the pirates’ ships have managed to escape the shallows.",
+        "You hear the first, faint booms of cannonfire as the warships at the front of the naval column open fire at distance. The cannonballs splash harmlessly into the water ahead of you. Range-finding shots, for now.",
+        "The unfortunate ships still stuck behind you seem like they’ll take a while yet to work their way out of the shallows. On your right, the lucky pirates that escaped first are making a beeline south with the help of a strong northerly wind. But the fleet ahead of you is making use of that same wind to rapidly close in, led by a handful of sloops, with two larger frigates behind them. Lurking at the tail-end of the column is a huge ship of the line, its outline a pale grey against the black clouds overhead.",
+        "Twopenny’s sloop charges east at an angle to the approaching fleet, hoping to turn the column away from the ships stuck in the shallows to follow him into the open sea."),
+    ],
+    choices: [
+      { id: "follow", label: "Follow Twopenny and order your men to prepare for battle.", approval: ["Glory", "Risk"],
+        result: { text: "", effects: [{ minigame: { sea: "1A" } }], exit: "hub" } },
+      { id: "flee", label: "Never mind, I’m out of here. Flee south with the other pirates.", approval: ["Caution"],
+        result: { text: RUN_SOUTH, effects: [T(-1), { flag: "sp1_left_twopenny" }, { minigame: { sea: "1B", shoals: "clean" } }], exit: "hub" } },
+    ],
+  };
+
+  // 1B: Outrunning the Fleet, through the shoals.
+  S.sp1_pir_or_ship = {
+    id: "sp1_pir_or_ship", kind: "check", title: "Outrunning the Fleet", where: "Ocracoke, the harbor", ap: 0, repeat: "once", setpiece: true,
+    setup: P("You reach your ship as a light rain starts to fall, the sky above seeming to blacken by the minute. The first pirate sloops begin to escape the shallows through narrow channels as the fleet of warships continues to bear down.",
+      "The increasingly choppy waves make it difficult to see where the sandbars end and the channels begin. As one unfortunate schooner runs aground, you realize that the experienced captains who know these waters are at a distinct advantage."),
+    choices: [
+      { id: "sailor", label: "Read the channel by the water’s color.", hiddenUnless: { profession: "Sailor" },
+        result: { text: P("Your years at sea pay off. You determine where the water is darkest and thread your way through it cleanly.", RUN_SOUTH), effects: [{ minigame: { sea: "1B", shoals: "clean" } }], exit: "hub" } },
+      { id: "shoals", label: "Find a way through the shoals.", check: { type: "Small Boat Handling", dr: 2 },
+        outcomes: {
+          clean: { text: P("You find a channel separate from where the other pirates are beginning to pile up and squirt out onto the open ocean.", RUN_SOUTH), effects: [{ minigame: { sea: "1B", shoals: "clean" } }], exit: "hub" },
+          partial: { text: P("The [Ship Name] jolts as you skid over a sandbar, but you manage to make it out onto the open sea.", RUN_SOUTH), effects: [{ minigame: { sea: "1B", shoals: "partial" } }], exit: "hub" },
+          setback: { text: P("You get stuck in a narrow channel as the pirate ships pile up around you. You attempt to maneuver for what seems like ages, until the navy’s cannonfire begins pouring in. Finally, a large wave carries you and the other pirates over the sandbar onto the open sea.", RUN_SOUTH), effects: [{ minigame: { sea: "1B", shoals: "setback" } }], exit: "hub" },
+        } },
+    ],
+  };
+
+  // ==== The shared storm (sp1_storm, Part 1 §2) ==========================================
+  var LEFT_1A = fl("ocr_rearguard_fled"), LEFT_1B = fl("sp1_left_twopenny");
+  S.sp1_pir_storm = {
+    id: "sp1_pir_storm", kind: "check", title: "The Storm", where: "At sea, off Ocracoke", ap: 0, repeat: "once", setpiece: true, conditions: ["Storm"],
+    setup: [
+      W(fl("rearguard"), "A torrential rain pours down as you and Twopenny crash over the heaving waves, away from the fleet of warships that’s rapidly disappearing behind you. You’ve lost sight of the rest of the pirates, but you can only hope they made it out.\n\n"),
+      W(LEFT_1A, "You leave Twopenny behind to fight the warships alone. You’ve done what you can. He’s on his own now.\n\n"),
+      W({ all: [LEFT_1B, { not: LEFT_1A }] }, "You leave Twopenny behind to face the warships on his own. You’ve done enough.\n\n"),
+      "With the battle behind you, the storm is now your enemy.",
+    ],
+    choices: [
+      { id: "ride", label: "Ride out the storm.", check: { type: "Ride Out Storm", dr: 3, bonusWhen: [{ when: fl("freddy_aboard"), label: "Freddy Fearless", value: 1 }] },
+        outcomes: {
+          clean: { text: STORM_PARA1, effects: [{ hook: "sp1_hull", pct: 0.05 }], exit: AFTER_STORM },
+          partial: { text: STORM_PARA1.concat(["\n\n" + STORM_PARTIAL]), effects: [{ hook: "sp1_hull", pct: 0.10 }, { hook: "sp1_hands", min: 1, max: 3 }], exit: AFTER_STORM },
+          setback: { text: "", exit: "sp1_pir_storm_breaking" },
+        } },
+    ],
+  };
+  // "She's breaking up" (§44.7, VE-W02's step): a second roll, three approaches.
+  function breakingUp(id, label, type, small) {
+    var survived = { text: STORM_PARA1.concat([W(fn("sp1_shortHanded"), "\n\n" + STRANDED)]),
+      effects: [{ hook: "sp1_hull", lo: 0.15, hi: 0.25 }, { hook: "sp1_hands", min: 2, max: 5 }], exit: AFTER_STORM };
+    return { id: id, label: label, check: { type: type, dr: 3, smallShipDr: small ? 1 : 0, bonusWhen: [{ when: fl("freddy_aboard"), label: "Freddy Fearless", value: 1 }] },
+      outcomes: { clean: survived, partial: survived, setback: { text: "", exit: [{ when: fn("sp1_hasFleet"), to: "sp1_pir_founder_fleet" }, "sp1_pir_founder"] } } };
+  }
+  S.sp1_pir_storm_breaking = {
+    id: "sp1_pir_storm_breaking", kind: "check", title: "She’s Breaking Up", where: "At sea, off Ocracoke", ap: 0, repeat: "once", setpiece: true, conditions: ["Storm"],
+    setup: "", // VE-W02's step text, filled in below from content/voyage_events.js
+    choices: [
+      breakingUp("hold", "Hold her together.", "Ride Out Storm", true),
+      breakingUp("shore", "Shore her up from below.", "Repair & Refit", false),
+      breakingUp("pumps", "Keep the men at the pumps.", "Leadership", false),
+    ],
+  };
+  // She founders. With a fleet: the survivors cross over, and the path's
+  // last line follows ([WRITE: one line, optional]: PLACEHOLDER).
+  S.sp1_pir_founder_fleet = {
+    id: "sp1_pir_founder_fleet", kind: "choice", title: "She Founders", where: "At sea, off Ocracoke", ap: 0, repeat: "once", setpiece: true,
+    setup: "PLACEHOLDER: She goes down at last. Your men scramble across to your fleet as the sea takes your flagship.",
+    choices: [{ id: "on", label: "Continue", result: { text: "", effects: [{ hook: "sp1_founder" }], exit: AFTER_STORM } }],
+  };
+  S.sp1_pir_founder = {
+    id: "sp1_pir_founder", kind: "choice", title: "She Founders", where: "At sea, off Ocracoke", ap: 0, repeat: "once", setpiece: true,
+    setup: P("The storm tosses the [Ship Name] violently for two days and suffers immense damage as colossal waves smash over the deck and the roaring wind buffets you and your men. You and your crew struggle desperately to bail water out of the hold and keep her head-on against the waves, while every hour it seems the call of “man overboard!” rings out. Little by little, she begins to sink deeper into the water, until finally, a gigantic wave as high as her mast collides with her hull, ripping apart her mainmast, and tosses the [Ship Name] sideways.",
+      "You’re thrown from the deck, along with the rest of your crew, and plunge into the murky depths. As you’re tossed in all directions by the waves, you manage to grab onto a large wooden plank from the shattered deck, and hold on for dear life, taking every opportunity to get your head above water and take a deep breath.",
+      "For what seems like days, you’re at the mercy of the storm. All you can do is hold onto your plank and try to remain afloat.",
+      "Finally, the storm clears, the winds die down, and the sea calms. You are alive, but alone. Climbing aboard your shattered plank, you float aimlessly across the blue-green sea for another full day, throat caking with thirst and skin beginning to blister and crack under the bright sun.",
+      "At last, you spot a pair of sails on the horizon. You wave your arms frantically as they come closer, and the ship seems to spot you. She’s a Frisian-flagged merchantman, and her crew haul you aboard and provide you with desperately needed food and water. They’re headed to Nassau and resolve to drop you there upon arrival."),
+    choices: [{ id: "ashore", label: "Continue",
+      // Nassau isn't live: the stand-in sets him ashore at Ocracoke (Post-Setpiece §1.5), with a placeholder last line.
+      result: { text: "PLACEHOLDER: The merchantman puts in at Ocracoke on her way south, and her captain sets you ashore there with a few of your men who were pulled from the water.", effects: [{ hook: "sp1_founder" }], exit: "hub" } }],
+  };
+
+  // The Rearguard's end: Twopenny's reunion, the Ruby, the goodbyes.
+  var RA_GOODBYE = [
+    W(fl("freddy_aboard"), P("At that moment, Freddy Fearless walks up. “I don’t mean to interrupt this sickening performance, but I’ve got a score to settle with my old crew. Twopenny, can I hitch a ride with you?”",
+      "Twopenny shrugs. “Don’t see why not. I feel sorry for those cowards.”") + "\n\n"),
+    W(BROTHER, "“A life at sea isn’t for me, {captain.first},” says [Brother]. “Twopenny says he can find work for me in Nassau. Find me there. Hopefully I’ll be back on my feet in no time.” He climbs down into Twopenny’s boat.\n\n"),
+    "You say your goodbyes to Arthur Twopenny and go your separate ways, for now.",
+  ];
+  S.sp1_pir_ra_end = {
+    id: "sp1_pir_ra_end", kind: "choice", title: "Rearguard Action", where: "At sea, off the Hatteras Banks", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
+      P("When the storm finally clears and the water calms, the [Ship Name] is intact, and you’ve survived. Off in the distance, you spot Twopenny’s two-coin flag still flying strong atop his sloop. You let out the sail and close the distance.",
+        "His crew is as battered as yours, but they’ve survived. Twopenny is all smiles as he rows over to the [Ship Name] in his ship’s boat.",
+        "“We made it! Of course we did!” He slaps you hard on the shoulder. “I couldn’t have done it without you. Well, I could have. But I’m glad I didn’t!”",
+        "“I’ll never forget this, Captain {captain.last}. I’ll pay you back in full one day, but for now, I’d like you to have this.”",
+        "He hands you a magnificent jeweled necklace, glittering with diamonds, with a large ruby inlaid in its center.", RUBY_GIVE) + "\n\n",
+    ].concat(RUBY_STAMMER),
+    choices: thanks([{ item: "The New Orleans Ruby" }, { flag: "freddy_with_twopenny", when: fl("freddy_aboard") }, TO_BANKS], RA_GOODBYE, "hub"),
+  };
+  // Outrunning the fleet (or leaving Twopenny early): the run's end.
+  S.sp1_pir_or_end = {
+    id: "sp1_pir_or_end", kind: "choice", title: "Outrunning the Fleet", where: "At sea, off the Hatteras Banks", ap: 0, repeat: "once", setpiece: true,
+    setup: [
+      "When the storm finally clears and the water calms, the [Ship Name] is intact, and you’ve survived.",
+      W(fl("freddy_aboard"), "\n\nFreddy Fearless approaches you, seething with anger. “I’ve known very few captains who were as weak as you. Let me off at the next port and hope that you never see me again.” He storms off."),
+      W(BROTHER, "\n\n“A life at sea isn’t for me, {captain.first},” says [Brother] at the rail. “Twopenny says he can find work for me in Nassau. Find me there. Hopefully I’ll be back on my feet in no time.”"),
+    ],
+    choices: [{ id: "on", label: "Continue", result: { text: "",
+      effects: [{ flag: "freddy_left_angry", when: fl("freddy_aboard") }, { flag: "brother_to_nassau", when: BROTHER },
+        { hook: "sp1_stranded", when: fn("sp1_shortHanded") }, { hook: "sp1_to", node: "hatteras", when: { not: fn("sp1_shortHanded") } }], exit: "hub" } }],
+  };
+
+  // ==== P4: Variant 2, the Landing Beaches ================================================
+  var AGREED = "With you and Twopenny in agreement, the other captains sign on to the plan. You all decide to move your ships to the opposite side of the island, to allow for escape should the island be overrun.";
+  S.sp1_pir_council = {
+    id: "sp1_pir_council", kind: "choice", title: "The Landing Beaches", where: "Ocracoke, the Tavern", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    auto: { type: "Read Weather", dr: 3, flag: "sp1_rw" },
+    setup: [
+      "You’ve managed to get enough of the pirates to stay to mount a defense. ",
+      W(fl("ocr_crews_4"), "Four"), W(nf("ocr_crews_4"), "Three"), " crews in total, including ",
+      W({ not: FREDDY }, "yours and Twopenny’s."), W(FREDDY, "yours, Twopenny’s, and a particularly experienced crew led by a bald, tattooed pirate with a scarred face called Freddy Fearless."),
+      "\n\nThe captains and quartermasters of each crew gather later in the day in the tavern to discuss how best to repel the impending attack.",
+      W(PLAN, " You inform the assembled pirates that the navy is sending a squadron led by the ship of the line Resolute and carrying two hundred marines, meaning that you’ll be outnumbered approximately two to one. You add that they’re expecting the defenders to run away at the first sight of the flagship and that their commander doesn’t seem prepared for a tough fight."),
+      "\n\nTwopenny gives a short, animated speech about the importance of unity in the face of danger. He then lays out multiple plans for the defense of the island and asks for your opinion.\n\n",
+      W(fl("sp1_rw_clean"), "You’ve seen the clouds darkening outside and sense that there’s a bad storm coming. They won’t be able to remain near the shallows for long without risking disaster."),
+      W(fl("sp1_rw_partial"), "You expect the weather to be poor, possibly affecting the accuracy of their gunners."),
+      W(fl("sp1_rw_setback"), "You reckon the clouds will blow over by morning. On a clear day, the fleet will be able to pour cannonfire on the beach."),
+    ],
+    choices: [
+      { id: "soldier", label: "Dig the firing line in a reverse “V” shape to funnel the marines into the middle.", hiddenUnless: { all: [{ profession: "Soldier" }, nf("sp1_soldier")] }, info: true,
+        result: { text: "Twopenny nods. “Glad we’ve got a real soldier with us.”", effects: [{ flag: "sp1_soldier" }], exit: "sp1_pir_council" } },
+      { id: "hold", label: "The enemy will be exposed as they navigate their boats through the shoals. We should contest the landings and fight for the beach, even under fire from their fleet.",
+        result: { text: AGREED, effects: [{ flag: "sp1_plan_hold" }], exit: "sp1_pir_prep" } },
+      { id: "ambush", label: "We know this island better than they do. We should let the marines land on the beach, then ambush them in the woods, where their fleet can’t help them.",
+        result: { text: AGREED, effects: [{ flag: "sp1_plan_ambush" }], exit: "sp1_pir_woods" } },
+      { id: "storm", label: "A storm is coming, making the shallows dangerous for large ships. We just need to hold the beach long enough for them to retreat or be shipwrecked.", hiddenUnless: fl("sp1_rw_clean"),
+        result: { text: AGREED, effects: [{ flag: "sp1_plan_storm" }], exit: "sp1_pir_prep" } },
+      { id: "feigned", label: "The enemy is expecting us to run. We should pretend to retreat, then ambush them in the woods.", hiddenUnless: PLAN,
+        result: { text: AGREED, effects: [{ flag: "sp1_plan_feigned" }], exit: "sp1_pir_prep" } },
+    ],
+  };
+  var FEIGNED = fl("sp1_plan_feigned"), HOLDING = { not: FEIGNED };
+  // 2A: Ocracoke Beach (holding the beach, the storm plan, or feigning retreat).
+  S.sp1_pir_prep = {
+    id: "sp1_pir_prep", kind: "choice", title: "Ocracoke Beach", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
+      W(HOLDING, "You and the other pirates spend the remainder of the day preparing the beach."),
+      W(FEIGNED, "You and the other pirates spend the remainder of the day preparing your defensive positions in the woods. Twopenny’s men dig a series of spike-bottomed pits along the deer track that cuts across the island, hiding them well with leaves and brush."),
+      "\n\nWith a significant amount of effort, Twopenny and his crew manage to offload two heavy guns from their sloop and move them ",
+      W(HOLDING, "back into the treeline."), W(FEIGNED, "back into the woods."),
+      " The other captains distribute muskets to their crews, along with all the powder and ammunition they can find. Most of the men fill sandbags and stack them in firing lines.",
+      W(FREDDY, " Freddy Fearless and his crew sharpen their swords and axes, along with breaking open a cask of rum."),
+    ],
+    choices: [
+      { id: "close", label: "Prepare your men for hand-to-hand combat.", result: { text: "Your men sharpen their weapons and practice sparring with one another in preparation for a bloody close-quarters battle.", effects: [{ flag: "sp1_prep_close" }], exit: "sp1_pir_position", carry: true } },
+      { id: "muskets", label: "Make sure your men are equipped with muskets, and know how to use them", result: { text: "Your men ensure that their muskets are working and sighted, and practice reloading all afternoon.", effects: [{ flag: "sp1_prep_muskets" }], exit: "sp1_pir_position", carry: true } },
+      { id: "guns", label: "Bring as many of your guns as possible onto the beach", result: { text: "With great effort, your men haul two guns onto the beach to join Twopenny’s in the tree line.", effects: [{ flag: "sp1_prep_guns" }], exit: "sp1_pir_position", carry: true } },
+    ],
+  };
+  S.sp1_pir_position = {
+    id: "sp1_pir_position", kind: "choice", title: "Ocracoke Beach", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
+      P("You and the other pirates catch what little sleep you can overnight as a light rain begins to fall on the island.",
+        "You awake to the call: Sails!",
+        "Approaching from the northeast are several large sets of white sails under a sheet of dark clouds. There look to be around a dozen ships in all, and they’re heading directly for the beach. Around you, the pirates assemble behind their firing lines as the gunners load up the cannons at the edge of the treeline."),
+      W(BROTHER, " [Brother] grabs a musket from the pile and settles in next to you, compulsively checking his powder horn and flint over and over again."),
+      W(FREDDY, " Freddy Fearless’ crew lies in wait on the far right flank of the beach, their faces painted with dark mud."),
+    ],
+    choices: [
+      { id: "musket", label: "Grab a musket and get into position behind the sandbags", result: { text: "", effects: [{ flag: "sp1_pos_musket" }], exit: "sp1_pir_barrage" } },
+      { id: "guns", label: "Join the gunners behind the cannons", hiddenUnless: HOLDING, result: { text: "", effects: [{ flag: "sp1_pos_guns" }], exit: "sp1_pir_barrage" } },
+      { id: "freddy", label: "Hide with Freddy’s crew", hiddenUnless: FREDDY, result: { text: "", effects: [{ flag: "sp1_pos_freddy" }], exit: "sp1_pir_barrage" } },
+    ],
+  };
+  var POS_M = fl("sp1_pos_musket"), POS_G = fl("sp1_pos_guns"), POS_F = fl("sp1_pos_freddy");
+  var SECOND_BARRAGE = [
+    "You watch as the larger frigates and that tremendous ship of the line begin lowering boats into the water, and filling those boats with gold-coated marines.\n\n",
+    "Once filled to the brim, the boats begin rowing in formation through the shoals toward the beach as the fleet’s guns open up once more, sailing over the top of the marines and screaming again into your positions along the beach.\n\n",
+    W(POS_M, "More men die around you as you wait the agonizingly long time it takes for the marines to get close enough to fire upon. You peek above your sandbags and see that the marines are now clear of the shoals and rowing into the harbor. The packed boats are now ripe for your return fire."),
+    W(POS_G, "The navy’s gunners appear to spot your now-exposed cannons and concentrate fire on your position. As the marine-filled boats wind their way through the wrecks littering the shallows, the hail of fire doesn’t let up. However, not even one of the navy’s shots hits the cannons, you, Twopenny, or any of your gunners, with most sailing high into the woods behind you. The barrage lets up slightly as the small boats filled with marines clear the shoals and row into the harbor."),
+    W(POS_F, "Again, you watch as the fire pours onto the beach, particularly toward the now-exposed cannons. However, the navy doesn’t manage to hit much more than it did the first time, with most shots sailing high into the woods or burying themselves in the sand. The naval guns finally fall silent to avoid friendly fire as the small boats filled with marines clear the shoals and row into the harbor."),
+    "\n\n“Fire!”\n\nTwopenny gives the order, and your firing line opens up with a crackling volley.",
+  ];
+  S.sp1_pir_barrage = {
+    id: "sp1_pir_barrage", kind: "choice", title: "Ocracoke Beach", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
+      P("The warships line up in a long column as they begin their approach to the beach. The first in the column, a frigate, turns and opens fire. The first shots are low, dropping harmlessly into the shallow water. The next volley sails high and crashes into the woods.",
+        "But as the following ships form up and pour more fire upon the beach, the smattering of inaccurate shots turns into a torrential downpour of iron. The final ship in the column is a huge, three-masted ship of the line, and when it adds its thirty-gun broadside to the chorus, the beach itself appears to explode in high plumes of sand and splintered wood.",
+        "For several minutes, the beach churns and erupts as the shacks along the shore are obliterated by the oppressive fire. Several of your defenders are blown to bits, one after another, as the hail of cannonfire marches ceaselessly up and down the line. The warehouse along the docks falls into the harbor with a sickening crunch of wood and metal.") + "\n\n",
+      W(POS_M, "You and the other pirates lie helplessly behind the sandbags, praying that one of the cannonballs annihilating the beach doesn’t find you. Several balls smash through the bags above you, spraying sand everywhere but not otherwise causing any harm."),
+      W(POS_G, "You and Twopenny wait with the hidden cannons on the left side of the beach as cannonfire rakes the treeline. You dive onto your bellies when cannonballs begin smashing into the nearby trees, sending them thundering down all around you. Fortunately, none of the trees fall on you."),
+      W(POS_F, "You and Freddy’s crew hide in the woods to the far side of the beach as the navy focuses its fire on the firing lines in the center. You watch as the town is torn to shreds. Next to you, a buccaneer with a serrated axe and a crazed look begins twitching uncomfortably. You do your best to avoid eye contact."),
+      "\n\nFinally, the cannons grow silent, and the devastated town sits still. The treeline has been pushed back several feet, as the trees along its edge have been torn down. Nothing remains of the shacks that once littered the beach, save sad piles of rubble. The wailing of dying men carries along the beach as their comrades attempt to pull them back into the woods and tend their wounds.\n\n",
+      "However, most of the defenders appear to be unharmed, if ", W(FEIGNED, "shaken."), W(HOLDING, "shaken, and your two cannons remain intact, though now exposed due to the felling of the trees."),
+      " Scattered, heavy raindrops begin to fall, as if to wash the beach of its carnage.",
+      W(FEIGNED, "\n\n“Fall back!” Twopenny yells, and, without being asked twice, the pirates take off running back into the woods. As you look over your shoulder, you see the larger frigates and that tremendous ship of the line begin lowering boats into the water, and filling those boats with gold-coated marines."),
+    ],
+    choices: [
+      // Between the barrages (B4): Caution / Honor / Glory.
+      { id: "dry", label: [W(POS_G, "Ensure your cannon is dry"), W({ not: POS_G }, "Ensure your musket is dry")], hiddenUnless: HOLDING, approval: ["Caution"],
+        result: { text: SECOND_BARRAGE, effects: [{ minigame: { land: true, b4: 0 } }], exit: "hub" } },
+      { id: "repair", label: "Repair your defenses", hiddenUnless: HOLDING, approval: ["Honor"],
+        result: { text: SECOND_BARRAGE, effects: [{ minigame: { land: true, b4: 1 } }], exit: "hub" } },
+      { id: "rally", label: "Rally the men", hiddenUnless: HOLDING, approval: ["Glory"],
+        result: { text: SECOND_BARRAGE, effects: [{ minigame: { land: true, b4: 2 } }], exit: "hub" } },
+      // The feigned retreat picks up in Variant 2B.
+      { id: "fallback", label: "Continue", hiddenUnless: FEIGNED, result: { text: "", exit: "sp1_pir_woods_wait" } },
+    ],
+  };
+
+  // 2B: Ambush.
+  S.sp1_pir_woods = {
+    id: "sp1_pir_woods", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: "You and the other pirates spend the remainder of the day setting a variety of devious traps in the forest behind the beach, including hidden pits filled with sharp wooden stakes, tripwire-triggered falling logs, and camouflaged firing lines on either side of the deer track running through the woods.",
+    choices: [
+      { id: "thief", label: "Rig the traps yourself.", hiddenUnless: { all: [{ profession: "Thief" }, nf("sp1_thief")] }, info: true,
+        result: { text: "You’ve got some expertise in laying traps, and you bring that knowledge to bear in crafting devious devices for use against the invading marines.", effects: [{ flag: "sp1_thief" }], exit: "sp1_pir_woods" } },
+      { id: "on", label: "Continue", result: { text: "", exit: "sp1_pir_woods_wait" } },
+    ],
+  };
+  S.sp1_pir_woods_wait = {
+    id: "sp1_pir_woods_wait", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
+      W(HOLDING, P("You and the other pirates catch what little sleep you can overnight as a light rain begins to fall on the island.",
+        "“Sails!” You awake to the call, and you and the pirates quickly evacuate the town and melt back into the woods to wait for the arrival of the marines.",
+        "You wait in your hidden positions for the better part of the morning as your advance scouts bring back a steady drumbeat of news of the enemy fleet’s approach. Finally, the booming of an intense coordinated cannonade echoes across the island to signal the fleet’s arrival. You can only wonder what’s happening to the empty shacks on the beach as the fire continues unabated for several minutes.",
+        "When the cannonfire stops, your scouts bring back news that the marines are loading onto their boats and rowing into the harbor. The final preparations are made, the traps checked, the muskets loaded, and the men take up their hidden positions, clutching their weapons tightly in anticipation.",
+        "You hear the cracking of brush as the first of the gold-coated marines appears down the track. They’re marching carefully in a single-file column, eyes darting nervously in all directions. They must be wondering where you are.")),
+      W(FEIGNED, P("You and the other defenders take up your agreed-upon positions in the woods to wait for the Scottish marines.",
+        "You hear the cracking of brush as the first of the gold-coated marines appears down the track. They’re marching slowly in a single-file column, bunched closely together, at relative ease, thinking you’ve fled.")),
+      "\n\nAs the front of the column passes the ambush point, the call rings out.",
+    ],
+    choices: [
+      { id: "fire", label: "Continue", result: { text: "“Fire!” Twopenny shouts, and the forest erupts with gunfire as your men reveal themselves on either side of the surprised marines.", effects: [{ minigame: { land: true } }], exit: "hub" } },
+    ],
+  };
+
+  // After the land battle (2A and 2B): the retreat, or the celebration.
+  var WON = fn("sp1_won"), LOST = { not: fn("sp1_won") }, WOODS = fn("sp1_woods");
+  var HARD = fn("sp1_band:Hard Win"), DISASTER = fn("sp1_band:Disaster");
+  // Ocracoke's prosperity after the battle is PR 7's (Post-Setpiece §1.1 sets it to 10,
+  // which supersedes the records' -15 / -25).
+  var LOSS_FX = [{ flag: "defended_ocracoke" }, { flag: "ocr_fell" }, { standing: { faction: "pirates", delta: 5 } }, { heat: { faction: "avalon", delta: 15 } },
+    { hook: "sp1_strike" }, TO_BANKS];
+  var WIN_FX = [{ tag: "Held the Bar", when: { not: HARD } }, { flag: "held_the_bar", when: { not: HARD } }, { flag: "defended_ocracoke" }, { flag: "ocr_pirate_victory" },
+    { standing: { faction: "pirates", delta: 20 }, when: { not: HARD } }, { standing: { faction: "pirates", delta: 10 }, when: HARD },
+    T(1, "Friendly"), { item: "The New Orleans Ruby" }, { flag: "twopenny_owes" }, { heat: { faction: "avalon", delta: 15 } },
+    { hook: "sp1_strike" }];
+  var CELEBRATE = [W(WOODS, "With the battle concluded and the structures on the beach lying in ruins, you"), W({ not: WOODS }, "With the battle concluded, you"),
+    " and the other pirates pitch tents back in the woods to wait out the storm. For all the damage the navy brought to Ocracoke, the rum mercifully survived, and despite a night of pouring rain and fierce winds whipping at your tents, you all manage to celebrate properly."];
+  S.sp1_pir_land_end = {
+    id: "sp1_pir_land_end", kind: "check", title: "The Landing Beaches", where: "Ocracoke", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
+      // The retreat (shared; lead-ins as variants).
+      W({ all: [LOST, DISASTER] }, "You don’t remember the panicked retreat. You wake up on the beach on the opposite side of the island, with [Quartermaster] pressing a wet rag against a gash on your forehead.\n\n"),
+      W({ all: [LOST, { not: DISASTER }, { not: WOODS }] }, "Beaten, you and the remaining pirates fall back into the woods. The exhausted marines, however, don’t appear keen to pursue after such a hard-fought battle, allowing you to escape into the dense thickets beyond the beach.\n\n"),
+      W({ all: [LOST, { not: DISASTER }, WOODS] }, "Beaten, you and the remaining pirates fall back through the woods. The exhausted marines, however, don’t appear keen to pursue after such a hard-fought battle, allowing you to escape into the dense thickets beyond the beach.\n\n"),
+      W(LOST, ["You emerge on the opposite end of the island to find your ships sitting there, right where you placed them for this eventuality. ",
+        W({ not: WOODS }, "As the men begin to row out to their ships"), W(WOODS, "As the men begin to row out to them"), ", you notice Twopenny, bloodied and bruised, sitting on the beach with his head in his hands."]),
+      // The victory (shared; lead-ins as variants).
+      W({ all: [WON, { not: WOODS }] }, "A cheer goes up as the marines clamber onto their boats and row back out to the fleet through the rough waters. The pouring rain engulfs you, but none of the victorious defenders seem to care. Many exhausted pirates collapse on the beach among the dead and dying."),
+      W({ all: [WON, { not: WOODS }, HARD] }, " The cheer is small and thin. Too many of the island’s defenders lie dead on the beach."),
+      W({ all: [WON, WOODS] }, P("A cheer goes up as the battered marines flee, dragging their wounded back toward the beach.",
+        "The rain is pouring through the dense canopy now, but none of the victorious defenders seem to care. Many exhausted pirates collapse along the path, among the dead and dying.")),
+      W({ all: [WON, WOODS, HARD] }, " The cheer is small and thin. Too many of the island’s defenders lie dead in the woods."),
+      W({ all: [WON, WOODS] }, "\n\nYou and a small band follow the marines back to the beach to find them rowing back to their ships across the rough waters of the harbor. The large warships beyond the shoals toss and turn violently as the storm picks up. They’ll need to depart soon, or risk being dashed against the shallows."),
+      W(WON, ["\n\n", W({ not: WOODS }, "Twopenny finds you watching the marines row away, and throws an arm around your shoulder."), W(WOODS, "Twopenny finds you watching at the edge of the treeline, and throws an arm around your shoulder."), "\n\n",
+        P("“We did it. The navy landed on our shores, and we drove them back. I can’t wait to tell this story to Jack when he returns.”",
+          "He looks over at you with a childish grin under his ragged brown beard. “We couldn’t have done it without you, Captain {captain.last}. I won’t forget it.”",
+          "He drops his arm from your shoulder and reaches it under his shirt.", NECKLACE[0],
+          "He pulls out a magnificent jeweled necklace, glittering with diamonds, with a large ruby inlaid in its center, and hands it to you.", RUBY_GIVE), "\n\n"].concat(RUBY_STAMMER)),
+    ],
+    choices: thanks(WIN_FX, CELEBRATE, "hub").map(function (c) { c.hiddenUnless = WON; return c; }).concat([
+      { id: "comfort", label: "Comfort Twopenny", hiddenUnless: LOST,
+        result: { text: P("You sit next to Twopenny on the beach for a long while and try to raise his spirits. He did the best he could, despite the difficult circumstances. He finally looks up at you and wipes his tear-filled eyes.",
+          "“You’re right, after all. We’ve lost the battle, not the war. Jack will be back soon.” He looks out wistfully over the open sea. “Thank you for your help. I won’t forget it.”",
+          "You give him a pat on the shoulder, and head out to your ship to rejoin your crew."), effects: LOSS_FX.concat([T(1)]), exit: "hub" } },
+      { id: "inspire", label: "Inspire the men—it’s a temporary setback, not a total defeat", hiddenUnless: LOST, check: { type: "Rally Crew", dr: 2 },
+        outcomes: {
+          clean: { text: "Your words seem to hearten the defeated pirates, and they hold their heads higher as they return to their ships.", effects: LOSS_FX.concat([{ flag: "ocr_defeat_rallied" }]), exit: "hub" },
+          partial: { text: "A few of the exhausted pirates nod, but most ignore you as they row out to their ships.", effects: LOSS_FX.concat([{ flag: "ocr_defeat_rallied" }]), exit: "hub" },
+          setback: { text: "If any of the pirates heard you, they don’t show it, instead rowing out solemnly to their ships.", effects: LOSS_FX, exit: "hub" },
+        } },
+      { id: "row", label: "Row out and board your ship", hiddenUnless: LOST,
+        result: { text: "You leave Ocracoke Island behind as you sail away, wondering what you could have done differently.", effects: LOSS_FX, exit: "hub" } },
+    ]),
+  };
+
+  Object.keys(S).forEach(function (k) { PC.data.scenes[k] = S[k]; });
+
+  // "She's breaking up": VE-W02's step text (§44 appendix).
+  if (PC.data.voyageEvents && PC.data.voyageEvents.breakingUp) S.sp1_pir_storm_breaking.setup = PC.data.voyageEvents.breakingUp.setup;
+
+  // The Tavern fires the setpiece (Part 1 §1): the speech in Hurricane 1754,
+  // the reveal in Spring or Summer. They go ahead of the Tavern's own
+  // first-entry scenes.
+  PC.data.nodes = PC.data.nodes || {};
+  if (PC.data.nodes.ocracoke) {
+    var FE = (PC.data.nodes.ocracoke.firstEntry = PC.data.nodes.ocracoke.firstEntry || {});
+    FE.tavern = ["sp1_pir_speech", "sp1_pir_reveal"].concat(FE.tavern || []);
+  }
+
+  PC.data.setpiece = { RUBY: "The New Orleans Ruby" };
 })();
 </script>
   <script>
@@ -29468,7 +30345,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var lead = state.current.lead;
       if (lead) body += resultBits(lead, true);
       var fresh = state.current.again == null && !lead;
-      body += '<div class="prose' + (fresh ? " dropcap" : "") + '">' + prose(v.setup) + "</div>" + DIVIDER;
+      body += '<div class="prose' + (fresh ? " dropcap" : "") + '">' + prose(v.setup) + "</div>";
+      // An automatic check as the scene opened (M10 PR 5): Read People, Read Weather.
+      if (v.auto && state.current.again == null) body += '<p class="note autochk">' + esc(v.auto.type) + " (automatic): " + badge(v.auto.outcome) + "</p>";
+      body += DIVIDER;
       body += opts(v.choices.map(function (c) {
         return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: c.label, check: c.check, lock: c.status === "locked" ? c.reason : null,
           meta: c.cost && c.cost.gold ? "Costs " + gold(c.cost.gold) + " gold from " + (c.cost.pot === "purse" ? "your purse" : "crew gold") : null, opener: c.opener });
@@ -29729,6 +30609,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var pl = pres.places[p.id] || p.pres || {};
       var hint = pl.hint ? pl.hint + (p.id === "merchant" && N().fenceOpen(state) && pl.hintFence ? ", " + pl.hintFence : "") : null;
       var label = placeIcon(p.id) + esc(pl.heading || p.name);
+      // The setpiece's icon (§39.2): crossed swords and its name.
+      if (p.setpiece) { label += ' <span class="sptag" title="A setpiece">⚔ ' + esc(p.setpiece) + "</span>"; }
       if (p.id === "ship") return opt({ act: "openmenu", attrs: 'data-menu="ship"', html: label, meta: hint ? esc(hint) : null });
       return opt({ act: "goplace", attrs: 'data-place="' + p.id + '"', html: label, meta: hint ? esc(hint) : null, lock: p.locked ? p.why : null });
     };
@@ -32575,6 +33457,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     "hsailon": function (el) { PC.hunt.sailOn(state, state.minigame, el.dataset.dest); PC.minigames.leave(state); },
     "endseason": function (el) {
       if (!state.location) { PC.scenes.endSeason(state); return; }
+      // Hurricane 1754 at Ocracoke, not yet gone in: the battle comes to you first, free (§39.2).
+      if (PC.setpiece && PC.setpiece.beforeSeasonEnd(state)) { toast("The Battle of Ocracoke can't wait"); return; }
       if (state.ap.left > 0 && confirmFirst(el, endSeasonLabel() + "?", "You still have " + plural(state.ap.left, "action") + " this season. They don't carry over.", endSeasonLabel())) return;
       seasonTurn(PC.world.endSeason(state));
     },
