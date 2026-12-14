@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 22;
+  var SAVE_VERSION = 23;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -351,6 +351,13 @@
       data.stash = data.stash || { node: null, gold: 0, skimStamp: null, hinted: false, bPrompted: false };
       data.impounded = data.impounded || [];
       data.saveVersion = 22;
+    }
+    if (data.saveVersion === 22) {
+      // M10 PR 3: a land battle rides in the save (state.landBattle), and the
+      // last one's result waits for the scene after it.
+      data.landBattle = data.landBattle || null;
+      data.world.lastLandBattle = data.world.lastLandBattle || null;
+      data.saveVersion = 23;
     }
     return data;
   }

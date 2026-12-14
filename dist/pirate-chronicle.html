@@ -899,6 +899,13 @@ button.toggle.on { background: rgba(138,100,20,.18); border-color: #5e4528; font
 /* Long choice buttons on the board and its cards read in plain text, not small caps. */
 .lb-acts button.act, .lb-card .lb-acts button[data-c] { font-variant: normal; text-transform: none; letter-spacing: normal; font-family: inherit; }
 .lb-acts button .d, .lb-acts button .mods { font-variant: normal; text-transform: none; letter-spacing: normal; }
+/* The muster (M10 PR 3). */
+.lb-muster .svc { margin-bottom: 10px; }
+.lb-cos { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.lb-seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.lb-row2 { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; } .lb-row2 label { display: grid; gap: 2px; flex: 1 1 140px; font-size: 14px; }
+.lb-row2 select { min-height: 40px; font: inherit; }
+.lb-probs { color: #b0281a; }
 </style>
 </head>
 <body>
@@ -1913,7 +1920,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 22;
+  var SAVE_VERSION = 23;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -2256,6 +2263,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       data.stash = data.stash || { node: null, gold: 0, skimStamp: null, hinted: false, bPrompted: false };
       data.impounded = data.impounded || [];
       data.saveVersion = 22;
+    }
+    if (data.saveVersion === 22) {
+      // M10 PR 3: a land battle rides in the save (state.landBattle), and the
+      // last one's result waits for the scene after it.
+      data.landBattle = data.landBattle || null;
+      data.world.lastLandBattle = data.world.lastLandBattle || null;
+      data.saveVersion = 23;
     }
     return data;
   }
@@ -17907,9 +17921,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
 
   // ---------- setup ----------
-  let UID = 0;
   function mkUnit(S, o) {
-    const u = Object.assign({ id: 'u' + (++UID), side: 'P', own: false, ally: false, name: '', short: '', type: 'boarders', men: 20, edge: 0, morale: 7, officers: [], leaders: [], guns: 0, x: -1, y: -1, hidden: false, inBoat: false, routing: false, gone: false, routedOff: false, moved: false, acted: false, pistolUsed: false, firstClash: true, firstVolley: true, firstHit: true, landedRound: -99, revealed: true, flanker: false, command: false, rallyEdge: null, hitDirs: [] }, o);
+    // Unit ids count on the battle, so a battle resumed from a save keeps them unique.
+    const u = Object.assign({ id: 'u' + (S.uid = (S.uid || 0) + 1), side: 'P', own: false, ally: false, name: '', short: '', type: 'boarders', men: 20, edge: 0, morale: 7, officers: [], leaders: [], guns: 0, x: -1, y: -1, hidden: false, inBoat: false, routing: false, gone: false, routedOff: false, moved: false, acted: false, pistolUsed: false, firstClash: true, firstVolley: true, firstHit: true, landedRound: -99, revealed: true, flanker: false, command: false, rallyEdge: null, hitDirs: [] }, o);
     u.maxHp = u.hp = Math.max(1, Math.round(u.men));
     if (u.type === 'battery') u.pistolUsed = true;
     u.morale = Math.max(0, Math.min(10, u.morale));
@@ -18447,6 +18461,164 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     aiStep, aiEnd, musterInfo, validCounts, splitMen, defaultMuster, musterProblems, coverAt,
   };
   })();
+})();
+</script>
+  <script>
+/* Pirate Chronicle — Land Battles in the game (§45.3, §45.7; the Land
+ * Battles Handoff (Bench rulings) §3; Milestone 10, PR 3).
+ *
+ * The bridge between the save and the battle engine (js/landbattle.js):
+ *   begin()    builds the battle's scenario from the save (crew, morale,
+ *              Dread, officers, the captain's skills) plus what the scene
+ *              that starts it decides (side, plan, Freddy, the brother,
+ *              the prep, the captain's position...), and opens the muster.
+ *   deploy()   turns the muster into a battle (seeded from PC.rng).
+ *   finish()   writes the aftermath back: the dead leave the crew, the
+ *              wounded join the wounded ledger, crew morale moves, officers
+ *              and the captain can come out Wounded; the result is kept in
+ *              state.world.lastLandBattle for the scene that comes next.
+ *
+ * state.landBattle: { setup, scn, muster, battle, back } while a battle is
+ * on (save 23): the battle is plain data, so a save made mid-fight resumes.
+ * Engine file: no DOM.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  function LB() { return PC.landbattle; }
+
+  // The game's morale bands onto the battle's (§24.2 → §45.3).
+  var BAND = { Mutinous: "Mutinous", Sullen: "Low", Steady: "Steady", Eager: "High", Devoted: "Devoted" };
+  // The captain's battle skills, by check type (§11): stat + training.
+  var SKILLS = { Swordsmanship: "Swordsmanship", Marksmanship: "Marksmanship", Leadership: "Leadership", Endure: "Endure", ReadPeople: "Read People" };
+
+  function skillOf(state, type) {
+    var cap = state.captain, ct = PC.data.checkTypes[type];
+    if (!ct) return 0;
+    return ((cap.stats || {})[ct.stat] || 0) + ((cap.training || {})[type] || 0);
+  }
+  // The crew's quality as one tier: its average edge, nearest tier (DEFAULT).
+  function crewTier(state, T) {
+    var tiers = state.crew.tiers || {}, n = 0, sum = 0;
+    Object.keys(tiers).forEach(function (t) { var k = tiers[t] || 0; n += k; sum += k * (T.edge[t] || 0); });
+    if (!n) return "Seasoned";
+    var avg = sum / n, best = "Seasoned", d = 99;
+    Object.keys(T.edge).forEach(function (t) { var dd = Math.abs(T.edge[t] - avg); if (dd < d) { d = dd; best = t; } });
+    return best;
+  }
+  function aboardOfficers(state) {
+    // On the flagship (an officer captaining a fleet ship stays with her).
+    return PC.officers.aboard(state).filter(function (o) { return !o.aboard || o.aboard === "flagship"; });
+  }
+  function hasTag(state, t) { return (state.captain.tags || []).indexOf(t) >= 0 || ((state.crew && state.crew.tags) || []).indexOf(t) >= 0; }
+
+  // setup: { id, side, plan, speech, readWeather, freddy, brother, prep,
+  //   position, doubleAgent, keepWatch, shipGunnery, wantedManLie,
+  //   professions: { soldier, thief }, flankersRevealed, dev, next }
+  function scenario(state, setup) {
+    setup = setup || {};
+    var T = LB().DEFAULT_TUNING, offs = aboardOfficers(state);
+    var cap = { Grit: (state.captain.stats || {}).Grit || 0, Gunnery: PC.combat && PC.combat.playerGunnery ? PC.combat.playerGunnery(state) : 0 };
+    Object.keys(SKILLS).forEach(function (k) { cap[k] = skillOf(state, SKILLS[k]); });
+    var prof = state.captain.profession;
+    var scn = {
+      side: setup.side === "navy" ? "navy" : "pirate",
+      plan: setup.side === "navy" ? "navy" : setup.plan || "hold",
+      crewMen: state.crew.count, crewTier: crewTier(state, T),
+      moraleBand: BAND[PC.crew.band(state.crew.morale)] || "Steady",
+      dread: (state.meters && state.meters.dread) || 0,
+      officers: offs.map(function (o) { return o.type; }),
+      captain: cap,
+      tags: { formerMarines: hasTag(state, "Former Marines"), irishGunners: hasTag(state, "Irish Gunners"), nativeScouts: hasTag(state, "Native Scouts") },
+      // The hidden profession choices belong to the scenes (PR 5); a test
+      // battle takes them from the captain's profession.
+      professions: setup.professions || (setup.dev ? { soldier: prof === "Soldier", thief: prof === "Thief" } : { soldier: false, thief: false }),
+    };
+    ["speech", "readWeather", "freddy", "brother", "prep", "position", "doubleAgent", "keepWatch", "shipGunnery", "wantedManLie", "flankersRevealed"].forEach(function (k) {
+      if (setup[k] !== undefined) scn[k] = setup[k];
+    });
+    if (scn.shipGunnery === undefined) scn.shipGunnery = cap.Gunnery;
+    return { scn: LB().merge(LB().DEFAULT_SCENARIO, scn), officerNames: offs.map(function (o) { return o.full || ((o.first || "") + " " + (o.last || "")).trim(); }), officerIds: offs.map(function (o) { return o.id; }) };
+  }
+
+  function begin(state, setup) {
+    var sc = scenario(state, setup);
+    var T = LB().DEFAULT_TUNING;
+    state.landBattle = { setup: setup || {}, scn: sc.scn, officerNames: sc.officerNames, officerIds: sc.officerIds,
+      muster: LB().defaultMuster(sc.scn, T), battle: null, back: state.current && state.current.screen !== "landbattle" ? state.current : { screen: "node" } };
+    state.current = { screen: "landbattle" };
+    PC.state.addLog(state, "Mustered for a land battle: " + LB().planName(sc.scn.plan) + ".");
+    return state.landBattle;
+  }
+  function musterCheck(state) {
+    var lb = state.landBattle;
+    return LB().musterProblems(lb.muster, lb.scn, LB().DEFAULT_TUNING);
+  }
+  function deploy(state) {
+    var lb = state.landBattle;
+    if (!lb || lb.battle) throw new Error("No muster to deploy.");
+    var pr = musterCheck(state);
+    if (pr.problems.length) throw new Error(pr.problems[0]);
+    var seed = [state.world.seed, PC.state.stamp(state), "landbattle", lb.setup.id || lb.scn.plan, (state.rolls.landbattle = (state.rolls.landbattle || 0) + 1)].join("|");
+    lb.battle = LB().newBattle(lb.scn, {}, lb.muster, seed);
+    // Officers show by name on the board (their jobs stay the engine's).
+    lb.battle.officerNames = lb.officerNames;
+    return lb.battle;
+  }
+
+  // The aftermath written back (§45.7). Killed hands leave the crew, the
+  // greenest first (DEFAULT, as hands move between ships); the wounded go on
+  // the wounded ledger until the next port (§24.9). Crew morale moves by the
+  // battle's casualty and result numbers. A wounded officer (the engine
+  // names the type) is the first of that type aboard. The captain wounded or
+  // carried off is Wounded until the season ends, as after a boarding.
+  function finish(state) {
+    var lb = state.landBattle;
+    if (!lb || !lb.battle || !lb.battle.over) throw new Error("The battle isn't over.");
+    var S = lb.battle, A = LB().aftermath(S), out = { band: A.band, won: S.over.won, lines: [], chips: [], dev: !!lb.setup.dev };
+    if (!lb.setup.dev) {
+      var killed = Math.min(A.killedT, state.crew.count), wounded = Math.min(A.woundedT, state.crew.count - killed);
+      if (killed) PC.hunt.takeHands(state, killed);
+      if (wounded) {
+        var wt = PC.hunt.takeHands(state, wounded);
+        state.crew.wounded = (state.crew.wounded || 0) + wounded;
+        state.crew.woundedTiers = state.crew.woundedTiers || {};
+        Object.keys(wt).forEach(function (k) { state.crew.woundedTiers[k] = (state.crew.woundedTiers[k] || 0) + wt[k]; });
+      }
+      if (killed) out.chips.push({ icon: "cond", text: killed + " killed", ink: "bad" });
+      if (wounded) out.chips.push({ icon: "cond", text: wounded + " wounded (aboard until the next port)", ink: "mid" });
+      if (A.morale) { PC.crew.addMorale(state, A.morale); out.chips.push({ icon: "morale", text: "Morale " + (A.morale > 0 ? "+" : "") + A.morale, ink: A.morale > 0 ? "good" : "bad" }); }
+      var hurt = [];
+      (A.officerWounds || []).forEach(function (type) {
+        var o = aboardOfficers(state).filter(function (x) { return x.type === type && !x.wounded && hurt.indexOf(x) < 0; })[0];
+        if (o) { o.wounded = true; hurt.push(o); out.chips.push({ icon: "cond", text: o.name + " wounded", ink: "bad" }); }
+      });
+      if (A.captainFallen || A.captainWounded) {
+        PC.scenes.applyEffect(state, { tag: "Wounded", untilSeasonEnd: true });
+        out.chips.push({ icon: "cond", text: "You're Wounded", ink: "bad" });
+      }
+      PC.state.addLog(state, "Land battle (" + LB().planName(lb.scn.plan) + "): " + A.band + ". " + killed + " killed, " + wounded + " wounded.");
+    }
+    // What the next scene reads (B17): the band, who won, the losses as a
+    // share of HP, and the battle's own flags (brother saved, Twopenny
+    // escaped, Freddy exposed...).
+    state.world.lastLandBattle = { id: lb.setup.id || null, plan: lb.scn.plan, side: lb.scn.side, band: A.band, won: S.over.won, round: S.over.round,
+      lostFrac: S.over.lostFrac, killed: A.killedT, wounded: A.woundedT, captainFallen: !!A.captainFallen, flags: JSON.parse(JSON.stringify(S.flags || {})), dev: !!lb.setup.dev };
+    var next = lb.setup.next || lb.back || { screen: "node" };
+    state.landBattle = null;
+    state.current = next;
+    return out;
+  }
+  // Leave a test battle without a result (Developer only).
+  function abandon(state) {
+    var lb = state.landBattle;
+    if (!lb) return;
+    if (!lb.setup.dev) throw new Error("Only a test battle can be abandoned.");
+    state.current = lb.back || { screen: "node" };
+    state.landBattle = null;
+  }
+
+  PC.landgame = { scenario: scenario, begin: begin, musterCheck: musterCheck, deploy: deploy, finish: finish, abandon: abandon, crewTier: crewTier, BAND: BAND };
 })();
 </script>
   <script>
@@ -27362,16 +27534,16 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
  * Ported from the bench's own screen. The game's draw() puts an empty
  * <div id="lb-root"> on the "landbattle" screen and calls mount(); from then
  * on this file redraws only its own box, so animations aren't cut off.
- * PC.uiLand.start(opts) begins a battle; opts.onExit(result) hands control
- * back to the game. PR 2 has only the Developer's test battle; the muster
- * screen and the setpiece's own battles come in PR 3.
+ * The battle lives in the save (state.landBattle, js/landgame.js): before
+ * it's deployed this box shows the muster (PR 3); hooks.save() keeps the
+ * save current after every move, and hooks.done() hands the result back.
  */
 (function () {
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
   var LB = function () { return PC.landbattle; };
 
-  var S = null, ctx = null, root = null;
+  var S = null, ctx = null, root = null, game = null, hooks = {};
   var sel = null, target = null, mode = null, tileInfo = null, busy = false, skipAi = false, usePistols = true, actingId = null;
 
   var TYPE_NAME = { boarders: "Boarders", marksmen: "Marksmen", battery: "Cannon battery", marines: "Marines" };
@@ -27393,31 +27565,27 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function sign(n) { return (n > 0 ? "+" : "") + n; }
   function unit(id) { return S.units.find(function (u) { return u.id === id; }); }
   function tokens(t) {
-    var g = ctx && ctx.state, b = g && g.captain && g.captain.brother;
-    return String(t || "").replace(/\[Brother\]/g, b && b.name ? b.name : "your brother").replace(/\[Quartermaster\]/g, ctx && ctx.qmName ? ctx.qmName : "your Quartermaster");
+    var b = game && game.captain && game.captain.brother, qm = game && PC.officers && PC.officers.quartermaster ? PC.officers.quartermaster(game) : null;
+    return String(t || "").replace(/\[Brother\]/g, b && (b.first || b.name) ? (b.first || b.name) : "your brother").replace(/\[Quartermaster\]/g, qm && qm.first ? qm.first : "your Quartermaster");
   }
+  function save() { if (hooks.save) hooks.save(); }
 
-  // ---- Starting and leaving ------------------------------------------------
-  // opts: { scenario, tuning, muster, seed, state, qmName, onExit(result) }
-  function start(opts) {
-    var L = LB(), scn = L.merge(L.DEFAULT_SCENARIO, opts.scenario || {});
-    if (opts.scenario && opts.scenario.officers) scn.officers = opts.scenario.officers.slice();
-    var T = L.merge(L.DEFAULT_TUNING, opts.tuning || {});
-    var m = opts.muster && !L.musterProblems(opts.muster, scn, T).problems.length ? opts.muster : L.defaultMuster(scn, T);
-    S = L.newBattle(scn, T, m, opts.seed);
-    ctx = opts;
-    sel = target = mode = tileInfo = null; busy = false; actingId = null;
-    return S;
-  }
-  function active() { return !!S; }
+  // ---- Mounting and leaving ----------------------------------------------
   function panel() { return '<div class="lb" id="lb-root"></div>'; }
-  function mount(el) {
-    root = el;
-    if (!S) {
+  // hooks: { save(), done(), abandon() } from js/ui.js.
+  function mount(el, st, h) {
+    root = el; game = st; hooks = h || {};
+    var lb = st && st.landBattle;
+    ctx = lb ? { dev: !!lb.setup.dev, exitLabel: lb.setup.dev ? "Back to the game" : "Continue" } : null;
+    if (!lb) {
+      S = null;
       root.innerHTML = '<p class="note">No battle in progress.</p><div class="actions"><button class="secondary" data-lb="exit">Back</button></div>';
-      root.onclick = function (e) { if (e.target.closest("[data-lb=exit]")) exit(); };
+      root.onclick = function (e) { if (e.target.closest("[data-lb=exit]") && hooks.abandon) hooks.abandon(); };
       return;
     }
+    if (!lb.battle) { S = null; return renderMuster(lb); }
+    if (S !== lb.battle) { S = lb.battle; sel = target = mode = tileInfo = null; busy = false; actingId = null; }
+    root.onclick = null;
     root.innerHTML = ICONS +
       '<div class="lb-wrap"><div class="lb-left"><div class="lb-top" id="lb-top"></div>' +
       '<div class="lb-boardwrap"><div class="lb-board" id="lb-board" role="grid" aria-label="Battle map"></div><div class="lb-layer" id="lb-units"></div><div class="lb-layer" id="lb-fx"></div></div>' +
@@ -27429,15 +27597,94 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     $("panel").addEventListener("click", panelClick);
     $("panel").addEventListener("change", function (e) { if (e.target.id === "lb-pistols") { usePistols = e.target.checked; render(); } });
     render();
-    // A remount (the game redrew the page) mid-card or mid-turn picks up again.
+    // A remount (the game redrew the page, or a save was loaded) mid-card or
+    // mid-turn picks up again.
     if (!busy && (S.pendingBeats.length || S.phase === "ai")) after();
     else if (S.over && S.shownAfter) showAftermath();
   }
   function exit() {
-    var result = S && S.over ? { band: S.over.band, reason: S.over.reason, aftermath: LB().aftermath(S), battle: S } : null;
-    var c = ctx;
-    S = null; ctx = null; root = null;
-    if (c && c.onExit) c.onExit(result);
+    S = null; root = null;
+    if (hooks.done) hooks.done();
+  }
+
+  // ---- The muster (§45.3; the Bench rulings §3) ------------------------------
+  var TYPE_JOB = { Raider: "+1 in melee", Gunner: "+1 with guns", Navigator: "shows the enemy's opening plan", Carpenter: "a barricade (or 2 more traps in the woods)",
+    Cooper: "a rum ration, +2 morale once", Surgeon: "a quarter of the dead become wounded afterwards" };
+  function renderMuster(lb) {
+    var L = LB(), T = L.DEFAULT_TUNING, scn = lb.scn, m = lb.muster, info = L.musterInfo(scn, T);
+    var counts = L.validCounts(info.available, T), pr = L.musterProblems(m, scn, T);
+    var used = {};
+    m.companies.forEach(function (c) { c.officers.forEach(function (i) { if (i >= 0) used[i] = 1; }); });
+    m.batteryOfficers.forEach(function (i) { if (i >= 0) used[i] = 1; });
+    var offName = function (i) { return (lb.officerNames[i] || "") + " (" + scn.officers[i] + ")"; };
+    var offOpts = function (cur) {
+      return ['<option value="-1">No officer</option>'].concat(scn.officers.map(function (t, i) {
+        return t && (!used[i] || i === cur) ? '<option value="' + i + '"' + (i === cur ? " selected" : "") + ">" + esc(offName(i)) + "</option>" : "";
+      })).join("");
+    };
+    var capChoice = scn.side === "navy" || scn.position === "musket";
+    var where = { guns: "on the guns", freddy: "with Freddy" }[scn.position];
+    var h = ICONS + '<div class="lb-muster"><div class="where">' + esc(L.planName(scn.plan)) + '</div><h2 class="title">Muster</h2>' +
+      '<p class="small">' + scn.crewMen + " hands" + (info.gunners ? " · " + info.gunners + " to the guns" : "") + " · <b>" + info.available + " to split into companies</b> of " + T.muster.minCompany + "–" + T.muster.maxCompany + " men.</p>";
+    if (info.guns) h += '<div class="svc"><h4>' + icon("battery").replace("<svg", '<svg class="lb-ico"') + ' Your guns</h4><p class="small">' + info.guns + " of your guns go ashore to the treeline beside Twopenny's, crewed by " + info.gunners + ' men.</p>' +
+      '<div class="lb-row2"><label>Officer <select data-b="0">' + offOpts(m.batteryOfficers[0]) + '</select></label><label>Second officer <select data-b="1">' + offOpts(m.batteryOfficers[1]) + "</select></label></div></div>";
+    h += '<div class="lb-seg" role="group" aria-label="Companies"><span>Companies:</span>' + [1, 2, 3].map(function (n) {
+      return '<button class="' + (m.companies.length === n ? "primary" : "secondary") + '" data-n="' + n + '"' + (counts.indexOf(n) >= 0 ? "" : " disabled") + ">" + n + "</button>";
+    }).join("") + "</div>" + '<p class="note">' + (counts.length === 1 ? "Your crew fills " + counts[0] + " compan" + (counts[0] === 1 ? "y" : "ies") + "." : "A greyed count would leave companies outside the size limits.") + "</p>";
+    h += '<div class="lb-cos">';
+    m.companies.forEach(function (c, i) {
+      h += '<div class="svc"><h4>' + icon(c.type).replace("<svg", '<svg class="lb-ico"') + " " + ["First", "Second", "Third"][i] + " company</h4>" +
+        '<div class="buyrow"><span class="stepper"><button type="button" data-dec="' + i + '" aria-label="Fewer men">−</button><input type="number" data-men="' + i + '" value="' + c.men + '" min="1" max="' + T.muster.maxCompany + '"><button type="button" data-inc="' + i + '" aria-label="More men">+</button></span> men</div>' +
+        '<div class="lb-seg"><button class="' + (c.type === "boarders" ? "primary" : "secondary") + '" data-type="' + i + ':boarders">Boarders</button><button class="' + (c.type === "marksmen" ? "primary" : "secondary") + '" data-type="' + i + ':marksmen">Marksmen</button></div>' +
+        '<div class="lb-row2"><label>Officer <select data-o="' + i + ':0">' + offOpts(c.officers[0]) + '</select></label><label>Second officer <select data-o="' + i + ':1">' + offOpts(c.officers[1]) + "</select></label></div>" +
+        (capChoice ? '<label class="lb-tog"><input type="radio" name="lbcap" data-cap="' + i + '"' + (m.captainCompany === i ? " checked" : "") + "> You lead this company</label>" : "") + "</div>";
+    });
+    h += "</div>";
+    if (!capChoice) h += '<p class="small">You stand ' + where + ", as you chose before the battle.</p>";
+    var jobs = scn.officers.map(function (t, i) { return t && TYPE_JOB[t] ? "<b>" + esc(lb.officerNames[i] || t) + "</b> (" + esc(t) + "): " + TYPE_JOB[t] : ""; }).filter(Boolean);
+    h += '<p class="small">' + (jobs.length ? "Your officers' jobs: " + jobs.join(" · ") + ". Any officer lets a unit rally." : "No officers aboard: your companies can't rally once they break.") + "</p>";
+    h += "<p>" + (pr.aboard ? "<b>" + pr.aboard + " men</b> stay aboard as a ship's guard." : "Every man goes ashore.") + "</p>";
+    if (pr.problems.length) h += '<ul class="lb-probs">' + pr.problems.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
+    h += '<div class="actions"><button class="primary" data-m="go"' + (pr.problems.length ? " disabled" : "") + '>To the field</button><button class="secondary" data-m="even">Even split</button><button class="secondary" data-m="reset">Start over</button>' +
+      (lb.setup.dev ? '<button class="link" data-m="abandon">Abandon the test</button>' : "") + "</div></div>";
+    root.innerHTML = h;
+    root.onclick = musterClick;
+    root.onchange = musterChange;
+  }
+  function setCount(lb, n) {
+    var L = LB(), T = L.DEFAULT_TUNING, m = lb.muster, info = L.musterInfo(lb.scn, T);
+    var sizes = L.splitMen(info.available, n, T), old = m.companies;
+    var types = n === 1 ? ["boarders"] : n === 2 ? ["boarders", "marksmen"] : ["boarders", "marksmen", "marksmen"];
+    var freed = [];
+    old.slice(n).forEach(function (c) { c.officers.forEach(function (i) { if (i >= 0) freed.push(i); }); });
+    m.companies = sizes.map(function (men, i) { return old[i] ? Object.assign({}, old[i], { men: men }) : { men: men, type: types[i], officers: [-1, -1] }; });
+    freed.forEach(function (o) { var c = m.companies.filter(function (c) { return c.officers.indexOf(-1) >= 0; })[0]; if (c) c.officers[c.officers.indexOf(-1)] = o; });
+    if (m.captainCompany >= n) m.captainCompany = 0;
+  }
+  function musterClick(e) {
+    var lb = game && game.landBattle; if (!lb || lb.battle) return;
+    var b = e.target.closest("button,input[type=radio]"); if (!b || b.disabled) return;
+    var m = lb.muster, T = LB().DEFAULT_TUNING;
+    if (b.dataset.n) setCount(lb, +b.dataset.n);
+    else if (b.dataset.dec) { var c = m.companies[+b.dataset.dec]; c.men = Math.max(1, c.men - 1); }
+    else if (b.dataset.inc) { var c2 = m.companies[+b.dataset.inc]; c2.men = Math.min(T.muster.maxCompany, c2.men + 1); }
+    else if (b.dataset.type) { var p = b.dataset.type.split(":"); m.companies[+p[0]].type = p[1]; }
+    else if (b.dataset.cap) m.captainCompany = +b.dataset.cap;
+    else if (b.dataset.m === "even") setCount(lb, m.companies.length);
+    else if (b.dataset.m === "reset") lb.muster = LB().defaultMuster(lb.scn, T);
+    else if (b.dataset.m === "abandon") { root.onclick = root.onchange = null; if (hooks.abandon) hooks.abandon(); return; }
+    else if (b.dataset.m === "go") { root.onclick = root.onchange = null; PC.landgame.deploy(game); save(); mount(root, game, hooks); return; }
+    else return;
+    save(); renderMuster(lb);
+  }
+  function musterChange(e) {
+    var lb = game && game.landBattle; if (!lb || lb.battle) return;
+    var el = e.target, m = lb.muster;
+    if (el.dataset.men) m.companies[+el.dataset.men].men = Math.max(1, +el.value || 1);
+    else if (el.dataset.o) { var p = el.dataset.o.split(":").map(Number); m.companies[p[0]].officers[p[1]] = +el.value; }
+    else if (el.dataset.b) m.batteryOfficers[+el.dataset.b] = +el.value;
+    else return;
+    save(); renderMuster(lb);
   }
 
   // ---- Drawing ---------------------------------------------------------------
@@ -27576,6 +27823,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       if (S.mapId === "woods") acts.push(btn("trap", mode === "trap" ? "primary" : "secondary", "Lay traps (" + S.trapsToPlace + " left" + (S.traps.length ? ", tap one to lift it" : "") + ")"));
       if (S.barricades > 0) acts.push(btn("barr", mode === "barr" ? "primary" : "secondary", "Carpenter's barricade: one sandbag tile in rows 3–5"));
       acts.push(btn("start", "primary", "Start the battle"));
+      if (ctx && ctx.dev) acts.push(btn("abandon", "secondary", "Abandon the test"));
       P.innerHTML = h + '<div class="lb-acts">' + acts.join("") + "</div>"; return;
     }
     if (S.phase === "over") {
@@ -27641,6 +27889,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var x = +t.dataset.x, y = +t.dataset.y, u = LB().unitAt(S, x, y), vis = u && LB().isVisibleTo(S, S.ps, u);
     if (S.phase === "deploy") {
       tileInfo = [x, y];
+      setTimeout(save, 0); // placements ride in the save
       if (mode === "trap") { LB().placeTrap(S, x, y); render(); return; }
       if (mode === "barr") { if (LB().placeBarricade(S, x, y)) mode = null; render(); return; }
       if (sel && vis && u.id === sel) { sel = null; render(); return; }
@@ -27665,6 +27914,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (a === "skip") { skipAi = true; return; }
     if (busy) return;
     if (a === "start") { sel = null; mode = null; LB().startBattle(S); after(); return; }
+    if (a === "abandon") { if (hooks.abandon) { S = null; hooks.abandon(); } return; }
     if (a === "trap") { mode = mode === "trap" ? null : "trap"; render(); return; }
     if (a === "barr") { mode = mode === "barr" ? null : "barr"; render(); return; }
     if (a === "after") { showAftermath(); return; }
@@ -27698,6 +27948,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     }
     return loop(0).then(function () {
       busy = false; actingId = null;
+      save();
       if (S !== mine || !root) return;
       render(); drainFx();
       if (S.over && !S.shownAfter) { S.shownAfter = true; return sleep(700).then(showAftermath); }
@@ -27758,6 +28009,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       rows.map(function (r) { return "<tr><td>" + esc(r.name) + "</td><td>" + r.men + "</td><td>" + r.lost + " (" + r.killed + " / " + r.wounded + ")</td><td>" + esc(r.status) + "</td></tr>"; }).join("") + "</tbody></table>";
   }
   function showAftermath() {
+    if (!S || !root || !$("card")) return; // left already
     var A = LB().aftermath(S), et = A.enemyTotal;
     openModal("<h2>" + esc(A.band) + "</h2><p>" + esc(S.over.reason) + " Round " + S.over.round + ".</p><h3>Your side</h3>" + table(A.friends) +
       "<p>Your crew: " + A.lostTotal + " lost (" + A.killedT + " killed, " + A.woundedT + " wounded" + (A.surgeon ? ", after the Surgeon" : "") + "). Crew morale " + sign(A.casualty) + " for casualties, " + sign(A.bandMod) + " for the result: <b>" + sign(A.morale) + "</b>.</p>" +
@@ -27773,7 +28025,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     };
   }
 
-  PC.uiLand = { start: start, active: active, panel: panel, mount: mount, exit: exit, battle: function () { return S; } };
+  PC.uiLand = { panel: panel, mount: mount, battle: function () { return S; } };
 })();
 </script>
   <script>
@@ -28261,18 +28513,28 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       '<div class="cols"><aside class="strip">' + strip() + '</aside><main class="stage">' + content + "</main></div>" + tabBar()) +
       popupHtml() + menuHtml();
     wire();
-    // The land battle draws its own box (js/ui_land.js; M10 PR 2).
-    if (screen === "landbattle" && PC.uiLand) PC.uiLand.mount(root.querySelector("#lb-root"));
+    // The land battle draws its own box (js/ui_land.js; M10 PR 2-3).
+    if (screen === "landbattle" && PC.uiLand) PC.uiLand.mount(root.querySelector("#lb-root"), state, LAND_HOOKS);
   }
 
-  // A Developer test battle (M10 PR 2): the bench's dev scenario with this
-  // captain's crew size; nothing comes back to the save.
+  // The land battle's hooks back into the game (M10 PR 3): keep the save
+  // current, write the aftermath back, or drop a test battle.
+  var LAND_HOOKS = {
+    save: function () { if (state) PC.state.saveToBrowser(state); },
+    done: function () {
+      var r = PC.landgame.finish(state);
+      if (r.dev) toast("Test battle: " + r.band + ". Nothing changed in your save.");
+      else if (state.location && (r.chips.length || r.lines.length)) state.location.popup = { title: "After the battle: " + r.band, text: r.lines.join("\n\n"), lines: r.lines, chips: r.chips };
+      PC.state.saveToBrowser(state); draw();
+    },
+    abandon: function () { if (state.landBattle) PC.landgame.abandon(state); else state.current = { screen: "node" }; PC.state.saveToBrowser(state); draw(); },
+  };
+
+  // A Developer test battle (M10 PR 2-3): the muster and the battle as the
+  // setpiece will run them, from this captain's crew; nothing comes back.
   function startTestBattle(opts) {
-    var back = state.current;
-    PC.uiLand.start({ dev: true, state: state, exitLabel: "Back to the game", seed: [state.world.seed, PC.state.stamp(state), "landbattle-test", (state.rolls.lbtest = (state.rolls.lbtest || 0) + 1)].join("|"),
-      scenario: { side: opts.plan === "navy" ? "navy" : "pirate", plan: opts.plan, freddy: opts.freddy, brother: opts.brother, crewMen: Math.max(30, state.crew.count) },
-      onExit: function () { state.current = back && back.screen !== "landbattle" ? back : { screen: "node" }; PC.state.saveToBrowser(state); draw(); } });
-    state.current = { screen: "landbattle", back: back };
+    PC.landgame.begin(state, { dev: true, id: "test", side: opts.plan === "navy" ? "navy" : "pirate", plan: opts.plan, freddy: opts.freddy, brother: opts.brother,
+      prep: opts.plan === "hold" || opts.plan === "storm" ? "guns" : "muskets", readWeather: opts.plan === "storm" ? "clean" : "partial" });
   }
 
   // ---- Imprisonment (§43; Milestone 8, PR 6) ----
@@ -31306,7 +31568,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       (state.location && PC.uiLand ? grp("Land battle (test)", '<p class="small">Plan: <select class="devlbplan">' +
         [["hold", "Hold the beach"], ["storm", "Storm plan (beach)"], ["ambush", "Ambush (woods)"], ["feigned", "Feigned retreat (woods)"], ["navy", "Key's side (beach)"]].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; }).join("") +
         '</select> <label><input type="checkbox" class="devlbfreddy" checked> Freddy</label> <label><input type="checkbox" class="devlbbrother"> Your brother</label> ' + b("devlandbattle", "Fight it") + "</p>" +
-        '<p class="note">The bench\'s scenario with your crew\'s size. A test only: nothing comes back to your save.</p>') : "") +
+        '<p class="note">Your own crew, officers and skills, through the muster. A test only: nothing comes back to your save.</p>') : "") +
       (state.location ? grp("Story", (PC.devtools && PC.devtools.skipQuests ? '<div class="actions">' + b("devskip", "Skip the mandatory quests") + "</div>" : "") +
         '<p class="small">Loss variant: ' + ["A", "B", "C"].map(function (x) { return '<button class="' + (state.captain.loss === x ? "primary" : "secondary") + '" data-act="devloss" data-loss="' + x + '">' + x + "</button>"; }).join(" ") +
         " · Frisian posture: " + PC.state.POSTURES.map(function (p) { return '<button class="' + (state.world.posture === p ? "primary" : "secondary") + '" data-act="devposture" data-posture="' + p + '">' + p + "</button>"; }).join(" ") + "</p>" +

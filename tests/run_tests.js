@@ -6,7 +6,7 @@
 var path = require("path");
 var root = path.join(__dirname, "..");
 [
-  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/devtools.js",
+  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/devtools.js",
   "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
   "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js",
 ].forEach(function (f) { require(path.join(root, f)); });
@@ -5500,7 +5500,7 @@ test("save 22: an old save gains an empty stash and no impounded ships", functio
   var s = huntReady("sv22"), old = JSON.parse(PC.state.serialize(s));
   old.saveVersion = 21; delete old.stash; delete old.impounded;
   var back = PC.state.deserialize(JSON.stringify(old));
-  eq(back.saveVersion, 22); eq(back.stash.gold, 0); eq(back.impounded, []);
+  eq(back.saveVersion, PC.state.SAVE_VERSION); eq(back.stash.gold, 0); eq(back.impounded, []);
 });
 
 // ---- Milestone 10, PR 2: the Land Battles engine (§45; ported from the bench) ----
@@ -5561,6 +5561,68 @@ test("the muster splits the crew into 1-3 companies of 15-40, gunners first", fu
   eq(LB.validCounts(33, T).join(), "1,2"); eq(LB.validCounts(80, T).join(), "2,3");
   var m = LB.defaultMuster(LB.merge(LB.DEFAULT_SCENARIO, { crewMen: 80 }), T);
   ok(m.companies.length >= 1 && m.companies.every(function (c) { return c.men >= 15 && c.men <= 40; }), JSON.stringify(m.companies));
+});
+
+// ---- Milestone 10, PR 3: land battles in the game (§45.3, §45.7) ----
+console.log("Milestone 10, PR 3: land battles in the game");
+function lbRun(s, policy) {
+  var LB = PC.landbattle, S = s.landBattle.battle;
+  LB.startBattle(S);
+  for (var g = 0; g < 3000 && !S.over; g++) {
+    if (S.pendingBeats.length) { var ch = LB.beatChoices(S, S.pendingBeats[0].id); LB.resolveBeat(S, Math.max(0, ch.findIndex(function (c) { return c.ok; }))); LB.advance(S); continue; }
+    if (S.phase === "ai") { var u; while ((u = LB.aiStep(S)) && !S.pendingBeats.length) {} if (!u) LB.aiEnd(S); LB.advance(S); continue; }
+    if (S.phase === "player") { if (policy) policy(S); LB.endPlayerTurn(S); LB.advance(S); continue; }
+    LB.advance(S);
+  }
+  return S;
+}
+test("the battle's scenario comes from the save: crew, morale band, officers, the captain's skills", function () {
+  var s = huntReady("lg1");
+  var o = PC.officers.aboard(s)[0];
+  var sc = PC.landgame.scenario(s, { plan: "ambush", freddy: false }).scn;
+  eq(sc.crewMen, s.crew.count); eq(sc.plan, "ambush"); eq(sc.freddy, false);
+  eq(sc.moraleBand, PC.landgame.BAND[PC.crew.band(s.crew.morale)]);
+  ok(o ? sc.officers.indexOf(o.type) >= 0 : sc.officers.length === 0, JSON.stringify(sc.officers));
+  eq(sc.captain.Swordsmanship, (s.captain.stats.Daring || 0) + ((s.captain.training || {}).Swordsmanship || 0));
+  s.crew.tiers = { Green: 30, Seasoned: 0, Veteran: 0 }; eq(PC.landgame.crewTier(s, PC.landbattle.DEFAULT_TUNING), "Green");
+  eq(PC.landgame.scenario(s, { side: "navy" }).scn.plan, "navy");
+});
+test("begin opens the muster; deploy makes a seeded battle that rides in the save", function () {
+  var s = huntReady("lg2"); s.current = { screen: "node" };
+  PC.landgame.begin(s, { id: "t", plan: "hold", prep: "guns" });
+  eq(s.current.screen, "landbattle"); ok(s.landBattle.muster.companies.length >= 1); eq(s.landBattle.battle, null);
+  var threw = false; s.landBattle.muster.companies[0].men = 999; try { PC.landgame.deploy(s); } catch (e) { threw = true; } ok(threw, "a broken muster won't deploy");
+  s.landBattle.muster = PC.landbattle.defaultMuster(s.landBattle.scn, PC.landbattle.DEFAULT_TUNING);
+  PC.landgame.deploy(s); ok(s.landBattle.battle);
+  var back = PC.state.deserialize(PC.state.serialize(s));
+  eq(back.landBattle.battle.rngA, s.landBattle.battle.rngA); eq(back.landBattle.battle.units.length, s.landBattle.battle.units.length);
+});
+test("finish writes the aftermath back: the dead leave, the wounded go on the ledger, morale moves, the result waits for the next scene", function () {
+  var s = huntReady("lg3"); s.current = { screen: "node" };
+  var n0 = s.crew.count, w0 = s.crew.wounded || 0, m0 = s.crew.morale;
+  PC.landgame.begin(s, { id: "t3", plan: "hold" }); PC.landgame.deploy(s);
+  lbRun(s, lbFight);
+  var A = PC.landbattle.aftermath(s.landBattle.battle);
+  var r = PC.landgame.finish(s);
+  eq(s.landBattle, null); eq(s.current.screen, "node");
+  eq(s.crew.count, n0 - A.killedT - A.woundedT); eq(s.crew.wounded, w0 + A.woundedT);
+  eq(s.crew.morale, Math.max(0, Math.min(100, m0 + A.morale)));
+  eq(s.world.lastLandBattle.band, r.band); eq(s.world.lastLandBattle.plan, "hold");
+  if (A.captainFallen || A.captainWounded) ok(s.captain.tags.indexOf("Wounded") >= 0);
+});
+test("a test battle changes nothing in the save, and can be abandoned", function () {
+  var s = huntReady("lg4"); s.current = { screen: "node" };
+  var n0 = s.crew.count, m0 = s.crew.morale;
+  PC.landgame.begin(s, { dev: true, plan: "ambush" }); PC.landgame.deploy(s); lbRun(s, lbFight);
+  var r = PC.landgame.finish(s); ok(r.dev); eq(s.crew.count, n0); eq(s.crew.morale, m0);
+  PC.landgame.begin(s, { dev: true, plan: "hold" }); PC.landgame.abandon(s); eq(s.landBattle, null); eq(s.current.screen, "node");
+  var t = huntReady("lg5"); PC.landgame.begin(t, { plan: "hold" }); var threw = false; try { PC.landgame.abandon(t); } catch (e) { threw = true; } ok(threw, "a real battle can't be abandoned");
+});
+test("save 23: an old save gains no land battle", function () {
+  var s = huntReady("sv23"), old = JSON.parse(PC.state.serialize(s));
+  old.saveVersion = 22; delete old.landBattle; delete old.world.lastLandBattle;
+  var back = PC.state.deserialize(JSON.stringify(old));
+  eq(back.saveVersion, PC.state.SAVE_VERSION); eq(back.landBattle, null); eq(back.world.lastLandBattle, null);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

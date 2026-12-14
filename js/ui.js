@@ -482,18 +482,28 @@
       '<div class="cols"><aside class="strip">' + strip() + '</aside><main class="stage">' + content + "</main></div>" + tabBar()) +
       popupHtml() + menuHtml();
     wire();
-    // The land battle draws its own box (js/ui_land.js; M10 PR 2).
-    if (screen === "landbattle" && PC.uiLand) PC.uiLand.mount(root.querySelector("#lb-root"));
+    // The land battle draws its own box (js/ui_land.js; M10 PR 2-3).
+    if (screen === "landbattle" && PC.uiLand) PC.uiLand.mount(root.querySelector("#lb-root"), state, LAND_HOOKS);
   }
 
-  // A Developer test battle (M10 PR 2): the bench's dev scenario with this
-  // captain's crew size; nothing comes back to the save.
+  // The land battle's hooks back into the game (M10 PR 3): keep the save
+  // current, write the aftermath back, or drop a test battle.
+  var LAND_HOOKS = {
+    save: function () { if (state) PC.state.saveToBrowser(state); },
+    done: function () {
+      var r = PC.landgame.finish(state);
+      if (r.dev) toast("Test battle: " + r.band + ". Nothing changed in your save.");
+      else if (state.location && (r.chips.length || r.lines.length)) state.location.popup = { title: "After the battle: " + r.band, text: r.lines.join("\n\n"), lines: r.lines, chips: r.chips };
+      PC.state.saveToBrowser(state); draw();
+    },
+    abandon: function () { if (state.landBattle) PC.landgame.abandon(state); else state.current = { screen: "node" }; PC.state.saveToBrowser(state); draw(); },
+  };
+
+  // A Developer test battle (M10 PR 2-3): the muster and the battle as the
+  // setpiece will run them, from this captain's crew; nothing comes back.
   function startTestBattle(opts) {
-    var back = state.current;
-    PC.uiLand.start({ dev: true, state: state, exitLabel: "Back to the game", seed: [state.world.seed, PC.state.stamp(state), "landbattle-test", (state.rolls.lbtest = (state.rolls.lbtest || 0) + 1)].join("|"),
-      scenario: { side: opts.plan === "navy" ? "navy" : "pirate", plan: opts.plan, freddy: opts.freddy, brother: opts.brother, crewMen: Math.max(30, state.crew.count) },
-      onExit: function () { state.current = back && back.screen !== "landbattle" ? back : { screen: "node" }; PC.state.saveToBrowser(state); draw(); } });
-    state.current = { screen: "landbattle", back: back };
+    PC.landgame.begin(state, { dev: true, id: "test", side: opts.plan === "navy" ? "navy" : "pirate", plan: opts.plan, freddy: opts.freddy, brother: opts.brother,
+      prep: opts.plan === "hold" || opts.plan === "storm" ? "guns" : "muskets", readWeather: opts.plan === "storm" ? "clean" : "partial" });
   }
 
   // ---- Imprisonment (§43; Milestone 8, PR 6) ----
@@ -3527,7 +3537,7 @@
       (state.location && PC.uiLand ? grp("Land battle (test)", '<p class="small">Plan: <select class="devlbplan">' +
         [["hold", "Hold the beach"], ["storm", "Storm plan (beach)"], ["ambush", "Ambush (woods)"], ["feigned", "Feigned retreat (woods)"], ["navy", "Key's side (beach)"]].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; }).join("") +
         '</select> <label><input type="checkbox" class="devlbfreddy" checked> Freddy</label> <label><input type="checkbox" class="devlbbrother"> Your brother</label> ' + b("devlandbattle", "Fight it") + "</p>" +
-        '<p class="note">The bench\'s scenario with your crew\'s size. A test only: nothing comes back to your save.</p>') : "") +
+        '<p class="note">Your own crew, officers and skills, through the muster. A test only: nothing comes back to your save.</p>') : "") +
       (state.location ? grp("Story", (PC.devtools && PC.devtools.skipQuests ? '<div class="actions">' + b("devskip", "Skip the mandatory quests") + "</div>" : "") +
         '<p class="small">Loss variant: ' + ["A", "B", "C"].map(function (x) { return '<button class="' + (state.captain.loss === x ? "primary" : "secondary") + '" data-act="devloss" data-loss="' + x + '">' + x + "</button>"; }).join(" ") +
         " · Frisian posture: " + PC.state.POSTURES.map(function (p) { return '<button class="' + (state.world.posture === p ? "primary" : "secondary") + '" data-act="devposture" data-posture="' + p + '">' + p + "</button>"; }).join(" ") + "</p>" +
