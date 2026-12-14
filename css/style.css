@@ -892,3 +892,10 @@ button.toggle.on { background: rgba(138,100,20,.18); border-color: #5e4528; font
 /* Long choice buttons on the board and its cards read in plain text, not small caps. */
 .lb-acts button.act, .lb-card .lb-acts button[data-c] { font-variant: normal; text-transform: none; letter-spacing: normal; font-family: inherit; }
 .lb-acts button .d, .lb-acts button .mods { font-variant: normal; text-transform: none; letter-spacing: normal; }
+/* The muster (M10 PR 3). */
+.lb-muster .svc { margin-bottom: 10px; }
+.lb-cos { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.lb-seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.lb-row2 { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; } .lb-row2 label { display: grid; gap: 2px; flex: 1 1 140px; font-size: 14px; }
+.lb-row2 select { min-height: 40px; font: inherit; }
+.lb-probs { color: #b0281a; }

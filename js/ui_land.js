@@ -11,16 +11,16 @@
  * Ported from the bench's own screen. The game's draw() puts an empty
  * <div id="lb-root"> on the "landbattle" screen and calls mount(); from then
  * on this file redraws only its own box, so animations aren't cut off.
- * PC.uiLand.start(opts) begins a battle; opts.onExit(result) hands control
- * back to the game. PR 2 has only the Developer's test battle; the muster
- * screen and the setpiece's own battles come in PR 3.
+ * The battle lives in the save (state.landBattle, js/landgame.js): before
+ * it's deployed this box shows the muster (PR 3); hooks.save() keeps the
+ * save current after every move, and hooks.done() hands the result back.
  */
 (function () {
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
   var LB = function () { return PC.landbattle; };
 
-  var S = null, ctx = null, root = null;
+  var S = null, ctx = null, root = null, game = null, hooks = {};
   var sel = null, target = null, mode = null, tileInfo = null, busy = false, skipAi = false, usePistols = true, actingId = null;
 
   var TYPE_NAME = { boarders: "Boarders", marksmen: "Marksmen", battery: "Cannon battery", marines: "Marines" };
@@ -42,31 +42,27 @@
   function sign(n) { return (n > 0 ? "+" : "") + n; }
   function unit(id) { return S.units.find(function (u) { return u.id === id; }); }
   function tokens(t) {
-    var g = ctx && ctx.state, b = g && g.captain && g.captain.brother;
-    return String(t || "").replace(/\[Brother\]/g, b && b.name ? b.name : "your brother").replace(/\[Quartermaster\]/g, ctx && ctx.qmName ? ctx.qmName : "your Quartermaster");
+    var b = game && game.captain && game.captain.brother, qm = game && PC.officers && PC.officers.quartermaster ? PC.officers.quartermaster(game) : null;
+    return String(t || "").replace(/\[Brother\]/g, b && (b.first || b.name) ? (b.first || b.name) : "your brother").replace(/\[Quartermaster\]/g, qm && qm.first ? qm.first : "your Quartermaster");
   }
+  function save() { if (hooks.save) hooks.save(); }
 
-  // ---- Starting and leaving ------------------------------------------------
-  // opts: { scenario, tuning, muster, seed, state, qmName, onExit(result) }
-  function start(opts) {
-    var L = LB(), scn = L.merge(L.DEFAULT_SCENARIO, opts.scenario || {});
-    if (opts.scenario && opts.scenario.officers) scn.officers = opts.scenario.officers.slice();
-    var T = L.merge(L.DEFAULT_TUNING, opts.tuning || {});
-    var m = opts.muster && !L.musterProblems(opts.muster, scn, T).problems.length ? opts.muster : L.defaultMuster(scn, T);
-    S = L.newBattle(scn, T, m, opts.seed);
-    ctx = opts;
-    sel = target = mode = tileInfo = null; busy = false; actingId = null;
-    return S;
-  }
-  function active() { return !!S; }
+  // ---- Mounting and leaving ----------------------------------------------
   function panel() { return '<div class="lb" id="lb-root"></div>'; }
-  function mount(el) {
-    root = el;
-    if (!S) {
+  // hooks: { save(), done(), abandon() } from js/ui.js.
+  function mount(el, st, h) {
+    root = el; game = st; hooks = h || {};
+    var lb = st && st.landBattle;
+    ctx = lb ? { dev: !!lb.setup.dev, exitLabel: lb.setup.dev ? "Back to the game" : "Continue" } : null;
+    if (!lb) {
+      S = null;
       root.innerHTML = '<p class="note">No battle in progress.</p><div class="actions"><button class="secondary" data-lb="exit">Back</button></div>';
-      root.onclick = function (e) { if (e.target.closest("[data-lb=exit]")) exit(); };
+      root.onclick = function (e) { if (e.target.closest("[data-lb=exit]") && hooks.abandon) hooks.abandon(); };
       return;
     }
+    if (!lb.battle) { S = null; return renderMuster(lb); }
+    if (S !== lb.battle) { S = lb.battle; sel = target = mode = tileInfo = null; busy = false; actingId = null; }
+    root.onclick = null;
     root.innerHTML = ICONS +
       '<div class="lb-wrap"><div class="lb-left"><div class="lb-top" id="lb-top"></div>' +
       '<div class="lb-boardwrap"><div class="lb-board" id="lb-board" role="grid" aria-label="Battle map"></div><div class="lb-layer" id="lb-units"></div><div class="lb-layer" id="lb-fx"></div></div>' +
@@ -78,15 +74,94 @@
     $("panel").addEventListener("click", panelClick);
     $("panel").addEventListener("change", function (e) { if (e.target.id === "lb-pistols") { usePistols = e.target.checked; render(); } });
     render();
-    // A remount (the game redrew the page) mid-card or mid-turn picks up again.
+    // A remount (the game redrew the page, or a save was loaded) mid-card or
+    // mid-turn picks up again.
     if (!busy && (S.pendingBeats.length || S.phase === "ai")) after();
     else if (S.over && S.shownAfter) showAftermath();
   }
   function exit() {
-    var result = S && S.over ? { band: S.over.band, reason: S.over.reason, aftermath: LB().aftermath(S), battle: S } : null;
-    var c = ctx;
-    S = null; ctx = null; root = null;
-    if (c && c.onExit) c.onExit(result);
+    S = null; root = null;
+    if (hooks.done) hooks.done();
+  }
+
+  // ---- The muster (§45.3; the Bench rulings §3) ------------------------------
+  var TYPE_JOB = { Raider: "+1 in melee", Gunner: "+1 with guns", Navigator: "shows the enemy's opening plan", Carpenter: "a barricade (or 2 more traps in the woods)",
+    Cooper: "a rum ration, +2 morale once", Surgeon: "a quarter of the dead become wounded afterwards" };
+  function renderMuster(lb) {
+    var L = LB(), T = L.DEFAULT_TUNING, scn = lb.scn, m = lb.muster, info = L.musterInfo(scn, T);
+    var counts = L.validCounts(info.available, T), pr = L.musterProblems(m, scn, T);
+    var used = {};
+    m.companies.forEach(function (c) { c.officers.forEach(function (i) { if (i >= 0) used[i] = 1; }); });
+    m.batteryOfficers.forEach(function (i) { if (i >= 0) used[i] = 1; });
+    var offName = function (i) { return (lb.officerNames[i] || "") + " (" + scn.officers[i] + ")"; };
+    var offOpts = function (cur) {
+      return ['<option value="-1">No officer</option>'].concat(scn.officers.map(function (t, i) {
+        return t && (!used[i] || i === cur) ? '<option value="' + i + '"' + (i === cur ? " selected" : "") + ">" + esc(offName(i)) + "</option>" : "";
+      })).join("");
+    };
+    var capChoice = scn.side === "navy" || scn.position === "musket";
+    var where = { guns: "on the guns", freddy: "with Freddy" }[scn.position];
+    var h = ICONS + '<div class="lb-muster"><div class="where">' + esc(L.planName(scn.plan)) + '</div><h2 class="title">Muster</h2>' +
+      '<p class="small">' + scn.crewMen + " hands" + (info.gunners ? " · " + info.gunners + " to the guns" : "") + " · <b>" + info.available + " to split into companies</b> of " + T.muster.minCompany + "–" + T.muster.maxCompany + " men.</p>";
+    if (info.guns) h += '<div class="svc"><h4>' + icon("battery").replace("<svg", '<svg class="lb-ico"') + ' Your guns</h4><p class="small">' + info.guns + " of your guns go ashore to the treeline beside Twopenny's, crewed by " + info.gunners + ' men.</p>' +
+      '<div class="lb-row2"><label>Officer <select data-b="0">' + offOpts(m.batteryOfficers[0]) + '</select></label><label>Second officer <select data-b="1">' + offOpts(m.batteryOfficers[1]) + "</select></label></div></div>";
+    h += '<div class="lb-seg" role="group" aria-label="Companies"><span>Companies:</span>' + [1, 2, 3].map(function (n) {
+      return '<button class="' + (m.companies.length === n ? "primary" : "secondary") + '" data-n="' + n + '"' + (counts.indexOf(n) >= 0 ? "" : " disabled") + ">" + n + "</button>";
+    }).join("") + "</div>" + '<p class="note">' + (counts.length === 1 ? "Your crew fills " + counts[0] + " compan" + (counts[0] === 1 ? "y" : "ies") + "." : "A greyed count would leave companies outside the size limits.") + "</p>";
+    h += '<div class="lb-cos">';
+    m.companies.forEach(function (c, i) {
+      h += '<div class="svc"><h4>' + icon(c.type).replace("<svg", '<svg class="lb-ico"') + " " + ["First", "Second", "Third"][i] + " company</h4>" +
+        '<div class="buyrow"><span class="stepper"><button type="button" data-dec="' + i + '" aria-label="Fewer men">−</button><input type="number" data-men="' + i + '" value="' + c.men + '" min="1" max="' + T.muster.maxCompany + '"><button type="button" data-inc="' + i + '" aria-label="More men">+</button></span> men</div>' +
+        '<div class="lb-seg"><button class="' + (c.type === "boarders" ? "primary" : "secondary") + '" data-type="' + i + ':boarders">Boarders</button><button class="' + (c.type === "marksmen" ? "primary" : "secondary") + '" data-type="' + i + ':marksmen">Marksmen</button></div>' +
+        '<div class="lb-row2"><label>Officer <select data-o="' + i + ':0">' + offOpts(c.officers[0]) + '</select></label><label>Second officer <select data-o="' + i + ':1">' + offOpts(c.officers[1]) + "</select></label></div>" +
+        (capChoice ? '<label class="lb-tog"><input type="radio" name="lbcap" data-cap="' + i + '"' + (m.captainCompany === i ? " checked" : "") + "> You lead this company</label>" : "") + "</div>";
+    });
+    h += "</div>";
+    if (!capChoice) h += '<p class="small">You stand ' + where + ", as you chose before the battle.</p>";
+    var jobs = scn.officers.map(function (t, i) { return t && TYPE_JOB[t] ? "<b>" + esc(lb.officerNames[i] || t) + "</b> (" + esc(t) + "): " + TYPE_JOB[t] : ""; }).filter(Boolean);
+    h += '<p class="small">' + (jobs.length ? "Your officers' jobs: " + jobs.join(" · ") + ". Any officer lets a unit rally." : "No officers aboard: your companies can't rally once they break.") + "</p>";
+    h += "<p>" + (pr.aboard ? "<b>" + pr.aboard + " men</b> stay aboard as a ship's guard." : "Every man goes ashore.") + "</p>";
+    if (pr.problems.length) h += '<ul class="lb-probs">' + pr.problems.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
+    h += '<div class="actions"><button class="primary" data-m="go"' + (pr.problems.length ? " disabled" : "") + '>To the field</button><button class="secondary" data-m="even">Even split</button><button class="secondary" data-m="reset">Start over</button>' +
+      (lb.setup.dev ? '<button class="link" data-m="abandon">Abandon the test</button>' : "") + "</div></div>";
+    root.innerHTML = h;
+    root.onclick = musterClick;
+    root.onchange = musterChange;
+  }
+  function setCount(lb, n) {
+    var L = LB(), T = L.DEFAULT_TUNING, m = lb.muster, info = L.musterInfo(lb.scn, T);
+    var sizes = L.splitMen(info.available, n, T), old = m.companies;
+    var types = n === 1 ? ["boarders"] : n === 2 ? ["boarders", "marksmen"] : ["boarders", "marksmen", "marksmen"];
+    var freed = [];
+    old.slice(n).forEach(function (c) { c.officers.forEach(function (i) { if (i >= 0) freed.push(i); }); });
+    m.companies = sizes.map(function (men, i) { return old[i] ? Object.assign({}, old[i], { men: men }) : { men: men, type: types[i], officers: [-1, -1] }; });
+    freed.forEach(function (o) { var c = m.companies.filter(function (c) { return c.officers.indexOf(-1) >= 0; })[0]; if (c) c.officers[c.officers.indexOf(-1)] = o; });
+    if (m.captainCompany >= n) m.captainCompany = 0;
+  }
+  function musterClick(e) {
+    var lb = game && game.landBattle; if (!lb || lb.battle) return;
+    var b = e.target.closest("button,input[type=radio]"); if (!b || b.disabled) return;
+    var m = lb.muster, T = LB().DEFAULT_TUNING;
+    if (b.dataset.n) setCount(lb, +b.dataset.n);
+    else if (b.dataset.dec) { var c = m.companies[+b.dataset.dec]; c.men = Math.max(1, c.men - 1); }
+    else if (b.dataset.inc) { var c2 = m.companies[+b.dataset.inc]; c2.men = Math.min(T.muster.maxCompany, c2.men + 1); }
+    else if (b.dataset.type) { var p = b.dataset.type.split(":"); m.companies[+p[0]].type = p[1]; }
+    else if (b.dataset.cap) m.captainCompany = +b.dataset.cap;
+    else if (b.dataset.m === "even") setCount(lb, m.companies.length);
+    else if (b.dataset.m === "reset") lb.muster = LB().defaultMuster(lb.scn, T);
+    else if (b.dataset.m === "abandon") { root.onclick = root.onchange = null; if (hooks.abandon) hooks.abandon(); return; }
+    else if (b.dataset.m === "go") { root.onclick = root.onchange = null; PC.landgame.deploy(game); save(); mount(root, game, hooks); return; }
+    else return;
+    save(); renderMuster(lb);
+  }
+  function musterChange(e) {
+    var lb = game && game.landBattle; if (!lb || lb.battle) return;
+    var el = e.target, m = lb.muster;
+    if (el.dataset.men) m.companies[+el.dataset.men].men = Math.max(1, +el.value || 1);
+    else if (el.dataset.o) { var p = el.dataset.o.split(":").map(Number); m.companies[p[0]].officers[p[1]] = +el.value; }
+    else if (el.dataset.b) m.batteryOfficers[+el.dataset.b] = +el.value;
+    else return;
+    save(); renderMuster(lb);
   }
 
   // ---- Drawing ---------------------------------------------------------------
@@ -225,6 +300,7 @@
       if (S.mapId === "woods") acts.push(btn("trap", mode === "trap" ? "primary" : "secondary", "Lay traps (" + S.trapsToPlace + " left" + (S.traps.length ? ", tap one to lift it" : "") + ")"));
       if (S.barricades > 0) acts.push(btn("barr", mode === "barr" ? "primary" : "secondary", "Carpenter's barricade: one sandbag tile in rows 3–5"));
       acts.push(btn("start", "primary", "Start the battle"));
+      if (ctx && ctx.dev) acts.push(btn("abandon", "secondary", "Abandon the test"));
       P.innerHTML = h + '<div class="lb-acts">' + acts.join("") + "</div>"; return;
     }
     if (S.phase === "over") {
@@ -290,6 +366,7 @@
     var x = +t.dataset.x, y = +t.dataset.y, u = LB().unitAt(S, x, y), vis = u && LB().isVisibleTo(S, S.ps, u);
     if (S.phase === "deploy") {
       tileInfo = [x, y];
+      setTimeout(save, 0); // placements ride in the save
       if (mode === "trap") { LB().placeTrap(S, x, y); render(); return; }
       if (mode === "barr") { if (LB().placeBarricade(S, x, y)) mode = null; render(); return; }
       if (sel && vis && u.id === sel) { sel = null; render(); return; }
@@ -314,6 +391,7 @@
     if (a === "skip") { skipAi = true; return; }
     if (busy) return;
     if (a === "start") { sel = null; mode = null; LB().startBattle(S); after(); return; }
+    if (a === "abandon") { if (hooks.abandon) { S = null; hooks.abandon(); } return; }
     if (a === "trap") { mode = mode === "trap" ? null : "trap"; render(); return; }
     if (a === "barr") { mode = mode === "barr" ? null : "barr"; render(); return; }
     if (a === "after") { showAftermath(); return; }
@@ -347,6 +425,7 @@
     }
     return loop(0).then(function () {
       busy = false; actingId = null;
+      save();
       if (S !== mine || !root) return;
       render(); drainFx();
       if (S.over && !S.shownAfter) { S.shownAfter = true; return sleep(700).then(showAftermath); }
@@ -407,6 +486,7 @@
       rows.map(function (r) { return "<tr><td>" + esc(r.name) + "</td><td>" + r.men + "</td><td>" + r.lost + " (" + r.killed + " / " + r.wounded + ")</td><td>" + esc(r.status) + "</td></tr>"; }).join("") + "</tbody></table>";
   }
   function showAftermath() {
+    if (!S || !root || !$("card")) return; // left already
     var A = LB().aftermath(S), et = A.enemyTotal;
     openModal("<h2>" + esc(A.band) + "</h2><p>" + esc(S.over.reason) + " Round " + S.over.round + ".</p><h3>Your side</h3>" + table(A.friends) +
       "<p>Your crew: " + A.lostTotal + " lost (" + A.killedT + " killed, " + A.woundedT + " wounded" + (A.surgeon ? ", after the Surgeon" : "") + "). Crew morale " + sign(A.casualty) + " for casualties, " + sign(A.bandMod) + " for the result: <b>" + sign(A.morale) + "</b>.</p>" +
@@ -422,5 +502,5 @@
     };
   }
 
-  PC.uiLand = { start: start, active: active, panel: panel, mount: mount, exit: exit, battle: function () { return S; } };
+  PC.uiLand = { panel: panel, mount: mount, battle: function () { return S; } };
 })();

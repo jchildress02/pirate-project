@@ -629,9 +629,9 @@
   }
 
   // ---------- setup ----------
-  let UID = 0;
   function mkUnit(S, o) {
-    const u = Object.assign({ id: 'u' + (++UID), side: 'P', own: false, ally: false, name: '', short: '', type: 'boarders', men: 20, edge: 0, morale: 7, officers: [], leaders: [], guns: 0, x: -1, y: -1, hidden: false, inBoat: false, routing: false, gone: false, routedOff: false, moved: false, acted: false, pistolUsed: false, firstClash: true, firstVolley: true, firstHit: true, landedRound: -99, revealed: true, flanker: false, command: false, rallyEdge: null, hitDirs: [] }, o);
+    // Unit ids count on the battle, so a battle resumed from a save keeps them unique.
+    const u = Object.assign({ id: 'u' + (S.uid = (S.uid || 0) + 1), side: 'P', own: false, ally: false, name: '', short: '', type: 'boarders', men: 20, edge: 0, morale: 7, officers: [], leaders: [], guns: 0, x: -1, y: -1, hidden: false, inBoat: false, routing: false, gone: false, routedOff: false, moved: false, acted: false, pistolUsed: false, firstClash: true, firstVolley: true, firstHit: true, landedRound: -99, revealed: true, flanker: false, command: false, rallyEdge: null, hitDirs: [] }, o);
     u.maxHp = u.hp = Math.max(1, Math.round(u.men));
     if (u.type === 'battery') u.pistolUsed = true;
     u.morale = Math.max(0, Math.min(10, u.morale));
