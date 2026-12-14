@@ -141,7 +141,7 @@
   // (§21.8, §21.10).
   function fleetSpeed(state, b) {
     var sp = ship(state, b, "flagship").speed;
-    fleet(state).forEach(function (f) { if (!f.out) sp = Math.min(sp, ship(state, b, f.id).speed); });
+    fleet(state).forEach(function (f) { if (!f.out && !f.ally) sp = Math.min(sp, ship(state, b, f.id).speed); }); // a scripted ally (S3) never slows you
     return sp;
   }
 
@@ -194,6 +194,8 @@
   function hit(state, game, b, attId, tgtId, heavy, shot) {
     var a = ship(state, b, attId), t = ship(state, b, tgtId);
     if (!a || !t || a.guns <= 0) return 0;
+    // The Rearguard's long range (S5 partial): light hits only this round.
+    if (heavy && b.lightOnlyNow) heavy = false;
     // A Storm halves every gun hit and its crew losses, both ways (§42.4;
     // R2, ruled December 4; D4: the Rearguard appendix's scope).
     var storm = b.condition === "Storm" ? (H().STORM_DMG || 0.5) : 1;
@@ -212,7 +214,7 @@
       loseGuns(state, b, tgtId, Math.max(1, Math.floor(dmg / 10)));
       if (shot === "chain" || shot === "rigging") b.speedLoss[tgtId] = (b.speedLoss[tgtId] || 0) + 1;
       if (shot === "rudder") b.rudder[tgtId] = true;
-      if (tgtId === "flagship") breakPorcelain(state);
+      if (tgtId === "flagship") { breakPorcelain(state); b.heavyHitsTaken = (b.heavyHitsTaken || 0) + 1; } // cards read it (S3 appendix: your brother)
       else { var e = enemyRec(b, tgtId); if (e) e.heavyHits = (e.heavyHits || 0) + 1; }
     }
     return dmg;
@@ -375,7 +377,7 @@
       if (e.crew < H().CREW_LINE * e.startCrew) knockOut(state, game, b, e, "captured");
     });
     fleet(state).forEach(function (f) {
-      if (f.kind === "fleet" && !f.out && f.crew < H().CREW_LINE * (b.startCrew[f.id] || f.crew)) finishEnemyOrMine(state, game, b, f.id, "captured");
+      if (f.kind === "fleet" && !f.out && !f.ally && f.crew < H().CREW_LINE * (b.startCrew[f.id] || f.crew)) finishEnemyOrMine(state, game, b, f.id, "captured");
     });
   }
 
@@ -518,7 +520,7 @@
   function enemyFleePre(state, game) {
     var b = game.battle;
     var foes = fightingEnemies(b);
-    if (foes.some(function (e) { return e.hunter || e.escort || e.neverRuns; })) return startRound(state, game);
+    if (foes.some(function (e) { return e.hunter || e.escort || e.neverRuns || e.noFleePre || e.warFleet; })) return startRound(state, game);
     if (b.condition === "Fog") return startRound(state, game); // a ship met in fog gets no pre-battle flee roll (§42.4)
     // Warships stand and fight (Playtest Pins 0.10, 2-33; D3): a navy or
     // privateer warship runs before the battle only when she's plainly
@@ -599,6 +601,7 @@
     if (pk) extra.push({ label: "Support", value: pk });
     if (b.posBonus) extra.push({ label: b.posBonus > 0 ? "Caught on your terms" : "They caught you", value: b.posBonus });
     if (b.rudder[en.id]) extra.push({ label: "Her rudder", value: 1 });
+    if (b.script && b.script.posMod) extra.push({ label: b.script.posModLabel || "Pressure", value: b.script.posMod }); // the frigates (S4)
     extra = extra.concat(weatherParts(state, b, "position"));
     return { type: "Maneuver", dr: clamp(en.rating, 0, 8), extra: extra.filter(function (x) { return x.value; }) };
   }
@@ -624,6 +627,9 @@
   function choosePosition(state, game, what) {
     var b = game.battle;
     if (b.step !== "posChoice") throw new Error("Not the moment for that.");
+    // Keep your distance (the Rearguard, S5): no Exchange this round; the
+    // background fights (Twopenny) still roll.
+    if (what === "keep") { if (!(b.script && b.script.keepDistance)) throw new Error("Not an option here."); b.kept = true; afterBeat(state, game); if (!b.over && b.step !== "retarget") b.step = "decision"; return; }
     if (what === "rake") b.exMod = 2;
     else if (what === "open") { b.exMod = 0; b.openRange = true; }
     // Closing for boarding rolls the grapple at once (B37 of the M5 playtest).
@@ -684,9 +690,11 @@
     M().setRollEffect(game, { clean: "your heavy hit lands", partial: "light hits both ways", setback: "her heavy hit lands" }[r.outcome]);
     say(state, game, L().exchange[r.outcome] + " (" + L().theirShot[theirs] + ")");
     var before = { me: sideSnap(state, b, "flagship"), her: sideSnap(state, b, en.id) };
+    b.lightOnlyNow = !!(b.script && b.script.keepDistance && b.pos === "partial"); // S5: long range
     if (r.outcome === "clean") hit(state, game, b, "flagship", en.id, true, shot);
     else if (r.outcome === "partial") { hit(state, game, b, "flagship", en.id, false, shot); hit(state, game, b, en.id, "flagship", false, theirs); }
     else hit(state, game, b, en.id, "flagship", true, theirs);
+    b.lightOnlyNow = false;
     // P14: what the Exchange did, both sides, as chips under the result.
     if (game.lastRoll) game.lastRoll.chips = exchangeChips(before.her, sideSnap(state, b, en.id), "Her", "good")
       .concat(exchangeChips(before.me, sideSnap(state, b, "flagship"), "Your", "bad"));
@@ -701,10 +709,11 @@
     if (b.over) return;
     if (!skipBackground) background(state, game);
     b.enemies.forEach(function (e) { if (!e.out) { fateCheck(state, game, b, e.id); checkHalfCrew(state, b, e); } });
-    fleet(state).forEach(function (f) { if (f.kind === "fleet" && !f.out) fateCheck(state, game, b, f.id); });
+    fleet(state).forEach(function (f) { if (f.kind === "fleet" && !f.out && !f.ally) fateCheck(state, game, b, f.id); });
     var mine = fateCheck(state, game, b, "flagship");
     if (mine === "sunk") return flagshipLost(state, game, "sunk");
-    if (mine === "out") return flagshipLost(state, game, "out");
+    // In the setpiece the crew never strike on their own (S10): knocked out, she fights on.
+    if (mine === "out" && !(b.script && b.script.crewNeverStrikes)) return flagshipLost(state, game, "out");
     crewLines(state, game, b);
     disarmedChecks(state, game, b);
     if (!fightingEnemies(b).length) return endBattle(state, game);
@@ -720,13 +729,16 @@
       var enId = b.pairs[myId], e = enemyRec(b, enId), f = fleetShip(state, myId);
       if (!e || e.out || !f || f.out) return;
       var off = (state.officers || []).filter(function (o) { return o.aboard === myId && !o.gone; })[0];
-      var sc = H().SUPPORT.supportCaptain[(off && off.level) || 1] || 0;
+      // A scripted ally (S3) rolls once a round, with her own captain's bonus.
+      if (f.ally && b.script && b.script.allyOncePerRound) { if (b.allyRolled === b.round) return; b.allyRolled = b.round; }
+      var sc = f.captainBonus != null ? f.captainBonus : (H().SUPPORT.supportCaptain[(off && off.level) || 1] || 0);
+      var AL = (f.ally && b.script && b.script.allyLines) || {};
       var r = rawRoll(state, game, "background", pairCA(state, b, myId, enId) + sc);
       var map = { ship: f.name || f.cls, enemy: e.name || e.cls };
       noteRaw(game, map.ship + " against the " + map.enemy, r, { clean: "a heavy hit on her", partial: "light hits both ways", setback: "a heavy hit on your ship" }[r.outcome]);
-      if (r.outcome === "clean") { hit(state, game, b, myId, enId, true, "round"); say(state, game, fill(L().backgroundYou, map)); }
+      if (r.outcome === "clean") { hit(state, game, b, myId, enId, true, "round"); say(state, game, AL.clean || fill(L().backgroundYou, map)); }
       else if (r.outcome === "partial") { hit(state, game, b, myId, enId, false, "round"); hit(state, game, b, enId, myId, false, "round"); say(state, game, fill(L().backgroundBoth, map)); }
-      else { hit(state, game, b, enId, myId, true, "round"); say(state, game, fill(L().backgroundThem, map)); }
+      else { hit(state, game, b, enId, myId, true, "round"); say(state, game, AL.setback || fill(L().backgroundThem, map)); }
     });
   }
 
@@ -740,6 +752,9 @@
     var adv = caBand(s.crew / Math.max(1, me.crew)), myLost = hullLost(me);
     var row = { board: false, flee: false, strike: 0 };
     if (e.neverRuns) { row.board = true; return row; } // Freddy never runs (§3)
+    // The setpiece's war fleet (S1) never strikes or flees on its own; in the
+    // Rearguard it boards only after one of your Position setbacks (S6).
+    var warFleet = function (r) { if (e.warFleet) { r.flee = false; r.strike = 0; } if (b.script && b.script.boardOnlyAfterSetback && b.pos !== "setback") r.board = false; return r; };
     if (e.hunter) { row.board = adv >= 1 || myLost >= 0.5; row.flee = !row.board && hl >= 0.75; }
     else if (e.flag === "Pirate") { row.board = adv >= 0; row.flee = !row.board && hl >= 0.5 && s.speed >= fleetSpeed(state, b); }
     else if (e.role === "War") {
@@ -751,11 +766,12 @@
     }
     else if (e.role === "Hybrid") { row.strike = lost >= 0.75 ? 0.5 : lost >= 0.5 ? 0.25 : 0; row.flee = lost >= 0.5; }
     else { row.strike = lost >= 0.75 ? 0.75 : lost >= 0.5 ? 0.5 : lost >= 0.25 ? 0.25 : 0; row.flee = lost >= 0.25; }
+    row = warFleet(row);
     if (row.strike && !e.hunter && e.flag !== "Pirate") {
       var p = row.strike + 0.10 * (3 - e.resolve) + H().SHAKEN_STRIKE_PCT * (e.shaken || 0);
       if (chance(state, game, "enstrike", p)) return "strike";
     }
-    if (e.guns <= 0 && !e.hunter) return "flee"; // a disarmed ship always runs (§21.13)
+    if (e.guns <= 0 && !e.hunter && !e.warFleet) return "flee"; // a disarmed ship always runs (§21.13), but not the war fleet (S1)
     if (row.board) return "board";
     if (row.flee) {
       var fp = fleeChance(s.speed - fleetSpeed(state, b), pairCA(state, b, "flagship", e.id)) + (e.role === "Trade" ? 0.15 : 0);
@@ -817,6 +833,7 @@
     if (onFlagship(state, "Navigator")) extra.push({ label: "Navigator", value: 1 });
     var fleeing = b.chaseMode === "flee" || (b.chase && b.chase.mode === "flee");
     if (fleeing) extra = extra.concat(weatherParts(state, b, "flee"));
+    if (fleeing && b.script && b.script.fleeBonus) extra.push({ label: b.script.fleeBonusLabel || "The window", value: b.script.fleeBonus }); // S7
     // A fleeing ship may run into the storm (§42.4): Ride Out Storm in
     // place of Outrun.
     var type = fleeing && b.condition === "Storm" ? "Ride Out Storm" : "Outrun";
@@ -873,7 +890,7 @@
     if (outcome === "partial" && en) hit(state, game, b, en.id, "flagship", false, "round");
     // Fleet ships flee by the speed table; those that fail are taken (DEFAULT).
     fleet(state).forEach(function (f) {
-      if (f.kind !== "fleet" || f.out) return;
+      if (f.kind !== "fleet" || f.out || f.ally) return; // a scripted ally leaves on her own (S3)
       var p = 1 - fleeChance((en ? ship(state, b, en.id).speed : 0) - ship(state, b, f.id).speed, 0);
       if (!chance(state, game, "fleetflee", p)) finishEnemyOrMine(state, game, b, f.id, "captured");
     });
@@ -1135,7 +1152,8 @@
       { label: "Raider aboard", value: onFlagship(state, "Raider") ? 1 : 0 },
       { label: "Ships alongside", value: perk(state, b, "board") - enemyPerk(state, b, "board", e.id) },
       { label: "Your action", value: mod }, { label: "Rallied", value: bd.rallyNext },
-      { label: "Strike First", value: bd.clash === 1 ? bd.sf : 0 }, { label: "Their captain's blood", value: -bd.enemyNext },
+      { label: "Strike First", value: bd.clash === 1 ? bd.sf : 0 },
+      { label: "Freddy leads the boarders", value: bd.clash === 1 && b.script && b.script.freddyBoard ? 1 : 0 }, { label: "Their captain's blood", value: -bd.enemyNext },
     ].filter(function (x) { return x.value; });
     bd.rallyNext = 0; bd.enemyNext = 0;
     var edge = parts.reduce(function (a, x) { return a + x.value; }, 0);
@@ -1198,6 +1216,8 @@
   function flagshipLost(state, game, how) {
     var b = game.battle;
     b.over = "lost"; b.lostHow = how;
+    // No death roll in the setpiece (S11): the navy fishes everyone out to hang them.
+    if (how === "sunk" && b.script && b.script.noDeath) { say(state, game, L().sinking); b.step = "over"; game.gameOver = { how: "captured", sunk: true }; return; }
     if (how === "sunk" || (how === "out" && sinksAnyway(state, game, b))) {
       say(state, game, L().sinking);
       b.step = "endure";
@@ -1343,6 +1363,6 @@
     setFleetOrder: function (state, game, o) { game.battle.fleetOrder = o === "sink" ? "sink" : "take"; },
     retarget: function (state, game, id) { var b = game.battle; if (b.step !== "retarget") throw new Error("Not the moment for that."); setTarget(state, game, id); startRound(state, game); },
     // exposed for tests
-    _hit: hit, _strikeRoll: strikeRoll, _enemyIntent: enemyIntent, _clash: clash, _lead: lead,
+    _hit: hit, _loseCrew: loseCrew, _strikeRoll: strikeRoll, _enemyIntent: enemyIntent, _clash: clash, _lead: lead,
   };
 })();

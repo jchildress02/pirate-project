@@ -43,7 +43,7 @@
   function unit(id) { return S.units.find(function (u) { return u.id === id; }); }
   function tokens(t) {
     var b = game && game.captain && game.captain.brother, qm = game && PC.officers && PC.officers.quartermaster ? PC.officers.quartermaster(game) : null;
-    return String(t || "").replace(/\[Brother\]/g, b && (b.first || b.name) ? (b.first || b.name) : "your brother").replace(/\[Quartermaster\]/g, qm && qm.first ? qm.first : "your Quartermaster");
+    return String(t || "").replace(/(^|[.!?]["\u201d]?\s+)\[Brother\]/g, function (m, pre) { return pre + (b && (b.first || b.name) ? (b.first || b.name) : "Your brother"); }).replace(/\[Brother\]/g, b && (b.first || b.name) ? (b.first || b.name) : "your brother").replace(/\[Quartermaster\]/g, qm && qm.first ? qm.first : "your Quartermaster");
   }
   function save() { if (hooks.save) hooks.save(); }
 

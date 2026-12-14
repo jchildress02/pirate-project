@@ -6,9 +6,9 @@
 var path = require("path");
 var root = path.join(__dirname, "..");
 [
-  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/devtools.js",
+  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/devtools.js",
   "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js",
+  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
@@ -5623,6 +5623,73 @@ test("save 23: an old save gains no land battle", function () {
   old.saveVersion = 22; delete old.landBattle; delete old.world.lastLandBattle;
   var back = PC.state.deserialize(JSON.stringify(old));
   eq(back.saveVersion, PC.state.SAVE_VERSION); eq(back.landBattle, null); eq(back.world.lastLandBattle, null);
+});
+
+// ---- Milestone 10, PR 4: the Rearguard (§21.17, the Rearguard appendix) ----
+console.log("Milestone 10, PR 4: the Rearguard");
+function rgPlay(s, g, policy) { var k = 0; while (g.phase === "battle" || g.script.cards.length) { if (++k > 600) throw new Error("runaway"); PC.seaScript.autoStep(s, g, policy); } return g.script.outcome; }
+test("the Rearguard sets up: two royal sloops that won't strike or run, Twopenny alongside, the Condemned charge", function () {
+  var s = huntReady("rg1"), g = PC.seaScript.start(s, { mode: "1A" }), b = g.battle;
+  eq(b.enemies.length, 2); ok(b.enemies.every(function (e) { return e.warFleet && e.cls === "Royal Sloop"; }));
+  ok(s.fleet.some(function (f) { return f.id === "twopenny" && f.ally; })); eq(g.charge, "Condemned");
+  ok(b.script.keepDistance && b.script.noDeath && b.script.crewNeverStrikes); eq(b.condition, "Rough");
+  eq(g.script.cards[0], "rgOpen", "the opening card waits");
+});
+test("the Rearguard's rounds: frigates, the storm, the window, the Resolute", function () {
+  var s = huntReady("rg2"), g = PC.seaScript.start(s, { mode: "1A" }), seen = [], b, k = 0;
+  // Keep your distance every round and never run: the script's clock runs out the rounds.
+  while (g.phase === "battle" && k++ < 400) {
+    b = g.battle;
+    if (g.script.cards.length) { seen.push(g.script.cards[0]); PC.seaScript.cardChoice(s, g, 0); continue; }
+    if (b.step === "decision") { if (b.round >= 8) break; PC.seaScript.decide(s, g, "fire"); continue; }
+    PC.seaScript.autoStep(s, g);
+  }
+  if (g.phase === "battle") {
+    ["rgFrigate1", "rgFrigate2", "rgStorm", "rgBreak", "rgResolute"].forEach(function (c) { ok(seen.indexOf(c) >= 0, c); });
+    eq(g.battle.condition, "Storm"); eq(g.battle.script.posMod, -2);
+    ok(!s.fleet.some(function (f) { return f.id === "twopenny"; }), "Twopenny is gone after the window");
+  }
+});
+test("fleeing before the window asks first; staying goes back to the Decision", function () {
+  var s = huntReady("rg3"), g = PC.seaScript.start(s, { mode: "1A" }), k = 0;
+  while (!(g.battle.step === "decision" && !g.script.cards.length) && k++ < 50) PC.seaScript.autoStep(s, g);
+  PC.seaScript.decide(s, g, "flee"); eq(g.script.cards[0], "rgLeave");
+  PC.seaScript.cardChoice(s, g, 1); eq(g.battle.step, "decision");
+  PC.seaScript.decide(s, g, "board"); eq(g.script.cards[0], "rgBoardWarn");
+});
+test("the Rearguard's escape: the tag, Standing, Twopenny at least Friendly, Heat, back to the node", function () {
+  var s, g, o, i = 0;
+  do { s = huntReady("rg4-" + i++); s.ship.hull = s.ship.hullMax; g = PC.seaScript.start(s, { mode: "1A" }); o = rgPlay(s, g); } while (o.kind !== "escaped" && i < 40);
+  eq(o.kind, "escaped");
+  PC.minigames.leave(s);
+  ok(s.captain.tags.indexOf("Rearguard") >= 0); ok(s.flags.rearguard && s.flags.twopenny_owes);
+  ok(PC.npcs.rung(s, "twopenny") >= PC.npcs.RUNG_VALUE.Friendly); eq(s.minigame, null); eq(s.current.screen, "node");
+  ok(!s.fleet.some(function (f) { return f.ally; })); eq(s.world.lastSeaBattle.kind, "escaped");
+});
+test("a capture in the Rearguard goes to the cells, Condemned, with Twopenny owing you", function () {
+  var s, g, o, i = 0;
+  do { s = huntReady("rg5-" + i++); s.ship.hull = Math.round(s.ship.hullMax * 0.3); g = PC.seaScript.start(s, { mode: "1A", freddy: true }); o = rgPlay(s, g); } while (o.kind !== "struck" && o.kind !== "sunk" && i < 60);
+  ok(o.kind === "struck" || o.kind === "sunk", o.kind); ok(o.extra.length >= 1, "Freddy's line");
+  PC.minigames.leave(s);
+  ok(s.jail, "jailed"); eq(s.jail.charge, "Condemned"); ok(s.flags.twopenny_owes); ok(s.flags.freddy_with_twopenny);
+});
+test("1B: no Twopenny, the lead sloop's fall ends it; a test battle puts the ship back", function () {
+  var s = huntReady("rg6"), g = PC.seaScript.start(s, { mode: "1B", shoals: "setback" });
+  ok(!(s.fleet || []).some(function (f) { return f.ally; })); ok(g.battle.enemies[0].flagship); ok(s.ship.hull < s.ship.hullMax);
+  var t = huntReady("rg7"), hull = t.ship.hull, n = t.crew.count;
+  var tg = PC.seaScript.start(t, { mode: "1A", dev: true }); rgPlay(t, tg);
+  PC.minigames.leave(t); eq(t.ship.hull, hull); eq(t.crew.count, n); ok(!t.flags.rearguard && !t.jail); eq(t.current.screen, "node");
+});
+test("the Rearguard's numbers stay near the bench's loss rate", function () {
+  var lost = 0, n = 60;
+  for (var i = 0; i < n; i++) {
+    var s = huntReady("rgl" + i), c = PC.data.hunt.CLASSES.Sloop;
+    s.ship.type = "Sloop"; s.ship.hull = s.ship.hullMax = c.hull; s.ship.guns = s.ship.gunsMax = c.guns; s.ship.size = c.size; s.ship.speed = c.speed; s.ship.handling = c.handling;
+    s.captain.stats.Seamanship = 2; s.captain.training.Maneuver = 1; s.captain.training.Outrun = 1;
+    var o = rgPlay(s, PC.seaScript.start(s, { mode: "1A" }));
+    if (o.kind === "struck" || o.kind === "sunk") lost++;
+  }
+  ok(lost / n < 0.4, "lost " + lost + " of " + n);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

@@ -266,6 +266,14 @@
   // Called after every battle action: has the battle ended?
   function checkBattleOver(state, game) {
     var b = game.battle;
+    // A scripted setpiece battle (js/scripted_sea.js, M10 PR 4) runs its
+    // round hooks and cards after every move. The Rearguard ends on its own
+    // outcome screen (no prizes, S12); 1B goes through the ordinary after
+    // the battle, and its exit hands back to the scene.
+    if (game.script && PC.seaScript) {
+      PC.seaScript.tick(state, game);
+      if (b && game.phase === "battle" && b.step === "over" && (game.script.rear || game.gameOver)) { game.phase = "scripted"; game.over = true; return; }
+    }
     if (!b || game.phase !== "battle" || b.step !== "over") return;
     if (game.gameOver) { game.phase = "gameover"; game.over = true; return; }
     afterBattle(state, game);
@@ -817,6 +825,8 @@
     if (!game.after.repairDone) throw new Error("Make your repairs first.");
     if (currentPrize(state, game)) throw new Error("Settle the prize first.");
     if (!game.after.treatDone) treat(state, game);
+    // A scripted battle (1B) ends here: no more sightings, back to the scene.
+    if (game.script) { game.after = null; game.phase = "scripted"; game.over = true; return; }
     game.battle = null; game.after = null; game.sighting = null;
     reveal(state, game);
   }
@@ -851,6 +861,7 @@
   // the port fee), back on the open sea at an ocean node, or sailing on to
   // another place from the hunting grounds (§4, §22.1).
   function exit(state, game) {
+    if (game.script && PC.seaScript) { PC.seaScript.finish(state, game); return null; }
     if (game.phase === "gameover") {
       // Taken at sea: the cells or a marooning (§43.3, Milestone 8 PR 6).
       if (game.gameOver && game.gameOver.how === "captured" && PC.prison) { PC.prison.captureAtSea(state, game); return null; }
