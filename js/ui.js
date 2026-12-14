@@ -2559,7 +2559,7 @@
         break;
       case "hunterChoice":
         qm = qmSays(A.hunter, H); html += bopts([O("hunterChoice", "fight", "Fight her", null, "She won't strike or run before the battle."),
-          O("hunterChoice", "flee", "Run for it", chk({ type: "Outrun", dr: en ? 3 : 3 }), "Morale −15. Clean: escaped. Partial: escaped with a parting hit. Setback: she catches you, +1 to her Position.")]);
+          O("hunterChoice", "flee", "Run for it", chk({ type: "Outrun", dr: en ? 3 : 3 }), "Clean: escaped. Partial: escaped with a parting hit. Setback: she catches you, +1 to her Position. Morale −15 if you get away.")]);
         break;
       case "chase": case "press":
         var fleeing = b.chaseMode === "flee";
@@ -2587,7 +2587,7 @@
         qm = qmSays(hurt ? A.run : me.crew >= 0.75 * (en ? en.crew : 1) ? A.board : A.fire, H); html += bopts([
           O("decide", "fire", "Fire again", null, "A new round, starting with Position."),
           O("decide", "board", "Board her", chk(b.grappleCheck), "The grapple rolls at once. Clean: you're aboard. Partial: aboard, but she sweeps your deck with grape. Setback: they cut your grapples. Then up to three clashes."),
-          O("decide", "flee", "Break off and run", null, "Morale −15. " + (b.openRange ? "You opened the range: no roll needed." : "A chase: Outrun."))]) +
+          O("decide", "flee", "Break off and run", null, (b.openRange ? "You opened the range: no roll needed." : "A chase: Outrun.") + " Morale −15 if you get away.")]) +
           // Strike your colors sits apart, smaller and muted: it ends the game (#26).
           '<div class="bstrike">' + opts([O("decide", "strike", "Strike your colors", null, "The battle is lost, and your story ends here.")]) + "</div>";
         break;

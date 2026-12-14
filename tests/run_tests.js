@@ -4055,12 +4055,13 @@ console.log("Post-M8 playtest, PR D: compact boxes and the rest");
 
 test("#46: Replace a prize ship: the old prize's crew move across, she's let go, the new one is the prize", function () {
   var s = huntReady("rp"); s.crew.count = 40; s.crew.tiers = { Green: 10, Able: 20, Seasoned: 10, Veteran: 0 }; s.ship.crewMax = 60;
-  var first = aShip(s, "Sloop", "Trade", "Pirate"), g = huntWith(s, { ships: [first], shape: "single", hunter: false });
+  // Spanish traders: a pirate now strikes at -2 at the outset (3-20).
+  var first = aShip(s, "Sloop", "Trade", "Spain"), g = huntWith(s, { ships: [first], shape: "single", hunter: false });
   withDice([6, 6], function () { PC.hunt.engage(s, g); });
   PC.hunt.settlePrize(s, g, { hull: "prize", crew: "release", captives: "free" });
   var old = s.fleet.filter(function (f) { return f.kind === "prize"; })[0]; ok(old, "a prize ship");
   var crewAll = s.crew.count + old.crew;
-  var second = aShip(s, "Brig", "Trade", "Pirate"); second.id = "brig2";
+  var second = aShip(s, "Brig", "Trade", "Spain"); second.id = "brig2";
   var g2 = huntWith(s, { ships: [second], shape: "single", hunter: false });
   withDice([6, 6], function () { PC.hunt.engage(s, g2); });
   var opt = PC.hunt.hullOptions(s, g2).filter(function (o) { return o.id === "replace"; })[0];
@@ -5081,6 +5082,100 @@ test("3-6: the favor actions end with a period", function () {
     PC.data.scenes[id].choices.forEach(function (c) { if (/^\*.*[^.!?]\*$/.test(c.label)) bad.push(id + ": " + c.label); });
   });
   eq(bad.length, 0, bad.join("; "));
+});
+
+
+// ---- Build 0.11, PR B1: the battle engine (Playtest Pins 0.10) -------------
+
+function battleWith(seed, cls, role, flag, dice) {
+  var s = huntReady(seed); s.crew.count = 40; s.crew.tiers = { Green: 10, Able: 20, Seasoned: 10, Veteran: 0 }; s.ship.crewMax = 60;
+  var e = aShip(s, cls, role, flag), g = huntWith(s, { ships: [e], shape: "single", hunter: false });
+  withDice(dice || [1, 1], function () { PC.hunt.engage(s, g); });
+  return { s: s, g: g };
+}
+
+test("2-12: breaking off costs morale only once she gets away", function () {
+  var t = battleWith("b212", "Brig", "Hybrid", "Spain");
+  if (!t.g.battle || t.g.battle.over) return;
+  var b = t.g.battle; b.step = "decision"; t.s.crew.morale = 60;
+  withDice([6, 6], function () { PC.hunt.battle(t.s, t.g, "decide", "flee"); });
+  eq(t.s.crew.morale, 60, "no cost while the chase is on");
+  forced("setback", function () { PC.hunt.battle(t.s, t.g, "doChase"); if (t.g.pending) PC.minigames.settle(t.s); });
+  eq(t.s.crew.morale, 60, "caught: no cost");
+});
+
+test("2-12: a clean escape costs the 15", function () {
+  var t = battleWith("b212b", "Brig", "Hybrid", "Spain");
+  if (!t.g.battle || t.g.battle.over) return;
+  var b = t.g.battle; b.step = "decision"; t.s.crew.morale = 60;
+  withDice([6, 6], function () { PC.hunt.battle(t.s, t.g, "decide", "flee"); });
+  forced("clean", function () { PC.hunt.battle(t.s, t.g, "doChase"); if (t.g.pending) PC.minigames.settle(t.s); });
+  eq(b.over, "fled"); eq(t.s.crew.morale, 45);
+});
+
+test("2-13: repairs at sea are automatic after the battle", function () {
+  var t = battleWith("b213", "Sloop", "Trade", "Spain", [6, 6]);
+  var s = t.s, g = t.g;
+  if (!g.after) return;
+  ok(g.after.repairDone, "no button to press");
+  // A battle that cost hull: the roll and the chip come with the report.
+  var s2 = huntReady("b213b"), e = aShip(s2, "Sloop", "Trade", "Spain"), g2 = huntWith(s2, { ships: [e], shape: "single", hunter: false });
+  withDice([1, 1], function () { PC.hunt.engage(s2, g2); });
+  if (!g2.battle || g2.battle.over) return;
+  g2.battle.startHull.flagship = s2.ship.hull + 6;
+  PC.combat._knockOut(s2, g2, g2.battle, g2.battle.enemies[0], "struck");
+  PC.hunt.checkBattleOver(s2, g2);
+  if (!g2.after) return;
+  ok(g2.after.repairDone);
+  ok(g2.after.battleChips.some(function (c) { return /repairs at sea/i.test(c.text); }), "the repair chip");
+});
+
+test("2-33: a warship doesn't run before the battle below Strongly favorable", function () {
+  var ran = 0;
+  for (var i = 0; i < 20; i++) {
+    var t = battleWith("b233-" + i, "Royal Sloop", "War", "Avalon", [1, 1]);
+    if (t.g.battle && t.g.battle.chase && t.g.battle.chase.mode === "chase") ran++;
+  }
+  eq(ran, 0);
+  eq(PC.data.hunt.WAR_STAND.breakOff, 0.5);
+});
+
+test("3-14: grapeshot casualties spread around the figure", function () {
+  var seen = {};
+  for (var i = 0; i < 40; i++) {
+    var t = battleWith("b314-" + i, "Brig", "Hybrid", "Spain");
+    if (!t.g.battle || t.g.battle.over) continue;
+    var en = t.g.battle.enemies[0], sh = PC.combat.ship(t.s, t.g.battle, en.id), c0 = sh.crew;
+    PC.combat._hit(t.s, t.g, t.g.battle, "flagship", en.id, true, "grape");
+    seen[c0 - PC.combat.ship(t.s, t.g.battle, en.id).crew] = true;
+  }
+  ok(Object.keys(seen).length >= 2, "more than one casualty count: " + Object.keys(seen).join(","));
+});
+
+test("R2: a Storm halves a gun hit's damage", function () {
+  var t = battleWith("br2", "Brig", "Hybrid", "Spain");
+  if (!t.g.battle || t.g.battle.over) return;
+  var b = t.g.battle, en = b.enemies[0];
+  b.condition = "Fair";
+  var fair = PC.combat._hit(t.s, t.g, b, "flagship", en.id, true, "round");
+  b.condition = "Storm";
+  var storm = PC.combat._hit(t.s, t.g, b, "flagship", en.id, true, "round");
+  ok(Math.abs(storm - fair / 2) < 1e-9, fair + " then " + storm);
+  eq(PC.combat.weatherParts(t.s, b, "exchange").length, 0, "no Storm Exchange modifier");
+});
+
+test("3-20 and 3-28: pirates strike at -2; the show of force rolls itself", function () {
+  var edgeFor = function (flag) {
+    var s = huntReady("b320"), e = aShip(s, "Sloop", "Trade", "Spain", { flag: flag }), g = huntWith(s, { ships: [e], shape: "single", hunter: false });
+    withDice([3, 3], function () { PC.hunt.engage(s, g); });
+    return g.battle.preStrike.edge;
+  };
+  eq(edgeFor("Pirate"), edgeFor("Spain") - 2, "the same ship under a black flag: -2");
+  var s = huntReady("b328"); s.records = { prizes: 10, duels: 0 }; s.captain.tags.push("Prize Taker");
+  var e = aShip(s, "Sloop", "Trade", "Spain"), g = huntWith(s, { ships: [e], shape: "single", hunter: false });
+  withDice([3, 3], function () { PC.hunt.engage(s, g); });
+  ok(g.battle.step !== "showOfForce", "no button");
+  ok((g.rollList || []).some(function (r) { return r.label === "A show of force"; }), "rolled and listed");
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

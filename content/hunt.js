@@ -197,6 +197,16 @@
     CREW_LINE: 0.25,
     FATE: [[1, "sunk"], [0.75, 0.5], [0.5, 0.25]],
     FLAGSHIP_FATE_FROM: 0.75,
+    // Warships stand and fight (Playtest Pins 0.10, 2-33; D3; for the
+    // rebalancing list): no pre-battle run below this whole-fleet CA, and
+    // they break off at this share of hull or crew lost.
+    WAR_STAND: { fleePreMinCA: 2, breakOff: 0.5 },
+    // Grapeshot casualties spread around the figure (3-14; default).
+    GRAPE_SPREAD: [0.5, 1.5],
+    // Pirates and pirate hunters at the outset (3-20; D7).
+    OUTSET_PIRATE_HUNTER: -2,
+    // A Storm halves every gun hit and its crew losses, both ways (R2; D4).
+    STORM_DMG: 0.5,
     TAKE_PRIZES_CAPTURE: 0.8,   // DEFAULT: "mostly captured" under Take Prizes
     SINK_THEM_CAPTURE: 0.2,     // DEFAULT: "mostly sunk" under Sink Them
     SHOT_WEIGHTS: {
