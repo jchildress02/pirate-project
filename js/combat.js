@@ -360,7 +360,7 @@
     var f = fleetShip(state, id);
     if (f) {
       f.out = how === "sunk" ? "sunk" : "taken";
-      say(state, game, "PLACEHOLDER: Your " + f.cls + (f.name ? " " + f.name : "") + (how === "sunk" ? " goes down." : " strikes her colors."));
+      say(state, game, "Your " + f.cls + (f.name ? " " + f.name : "") + (how === "sunk" ? " goes down." : " strikes her colors."));
       // Her officer-captain is lost with her (DEFAULT: the imprisonment chat).
       (state.officers || []).forEach(function (o) { if (o.aboard === id) { o.gone = true; o.goneWhy = how === "sunk" ? "lost with her ship" : "captured"; } });
       delete b.pairs[id]; delete b.support[id];
@@ -408,7 +408,7 @@
     fleet(state).forEach(function (f) { b.startCrew[f.id] = f.crew; b.startHull[f.id] = f.hull; });
     game.battle = b; game.winBanner = null; // #31: one banner a battle
     // Pirates fly a black flag, and the battle opens saying so (P6).
-    if (enemies[0] && enemies[0].flag === "Pirate" && PC.minigames) PC.minigames.say(state, game, (PC.data.huntLines.blackFlag || "PLACEHOLDER: She runs up the black flag."));
+    if (enemies[0] && enemies[0].flag === "Pirate" && PC.minigames) PC.minigames.say(state, game, (PC.data.huntLines.blackFlag || "She runs up the black flag."));
     // A Named opponent's hail (the boarding-dialogue slots, §3).
     if (PC.wanted && enemies[0] && enemies[0].named) { var hb = PC.wanted.bark(state, enemies[0], "hail"); if (hb) PC.minigames.say(state, game, hb); }
     // Default pairings: the flagship takes the escort or the first ship.

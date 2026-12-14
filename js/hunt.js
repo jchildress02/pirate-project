@@ -178,8 +178,8 @@
     if (game.phase !== "vote" || !game.vote || game.vote.step !== "result") throw new Error("Not the moment for that.");
     var c = VOTE_REACT[choice] || VOTE_REACT.silent;
     var w = game.vote.winner.name;
-    M().say(state, game, { congratulate: "PLACEHOLDER: You congratulate " + w + ". The crew made the right choice.", silent: "PLACEHOLDER: You watch, and keep your own counsel.",
-      sulk: "PLACEHOLDER: You retire to your cabin and sulk.", disagree: "PLACEHOLDER: You tell the crew, loudly, that they got it wrong." }[choice] || "");
+    M().say(state, game, { congratulate: "You congratulate " + w + ". The crew made the right choice.", silent: "You watch but keep silent.",
+      sulk: "You retire to your cabin and sulk.", disagree: "You tell the crew, loudly, that they got it wrong." }[choice] || "");
     game.lastApproval = { label: c[0], approval: [c[1]], at: game.log.length };
     game.vote = null;
     reveal(state, game);
@@ -190,7 +190,7 @@
   function reveal(state, game) {
     if (game.encounter) { // a ship met on a voyage (§44.4): one sighting, then the voyage runs on
       game.phase = "encounterEnd"; game.over = true; game.sighting = null;
-      M().say(state, game, "PLACEHOLDER: You put her astern and carry on with your voyage.");
+      M().say(state, game, "You put her behind you and carry on with your voyage.");
       return;
     }
     var b = game.batch, r = M().rand(state, game, "sighting");
@@ -225,7 +225,7 @@
 
   function next(state, game) {
     if (game.phase !== "empty" && game.phase !== "scout") throw new Error("Not the moment for that.");
-    if (game.phase === "scout") M().say(state, game, "PLACEHOLDER: You let her pass.");
+    if (game.phase === "scout") M().say(state, game, "You let her pass.");
     reveal(state, game);
   }
 
@@ -558,7 +558,7 @@
       chips.push(mchip("dread", "dread", H().EXECUTE_DREAD, "Dread {+n}", "bad"));
       chips.push(mchip("standing", "standing:pirates", 1, "Pirates Standing {+n}", "pirates"));
       if (!ex.legal) { PC.crew.addMorale(state, -20); state.crew.pressure = (state.crew.pressure || 0) + 2; chips.push(Object.assign(mchip("morale", "morale", -20, "Crew morale {+n}"), { why: "for breaking the Articles" })); chips.push(mchip("pressure", "pressure", 2, "Pressure {+n}: you broke the Articles", "bad")); }
-      M().say(state, game, "PLACEHOLDER: Her crew go over the side. Nobody will report this one.");
+      M().say(state, game, "Her crew go over the side. Nobody will report this one.");
     }
     // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
     if (e.wanted && PC.wanted) PC.wanted.settleCaptain(state, e, ch.captain).forEach(function (c) { chips.push(c); });
@@ -835,7 +835,7 @@
     fleet(state).forEach(function (f) { if (f.wounded) { state.crew.wounded += f.wounded; state.crew.woundedTiers = state.crew.woundedTiers || {}; state.crew.woundedTiers.Green = (state.crew.woundedTiers.Green || 0) + f.wounded; f.wounded = 0; } });
     // Ocracoke's own line; elsewhere the port's return line (§17.4.9).
     var hn = PC.node.nodeData(game.home);
-    M().say(state, game, game.home === "ocracoke" ? L().home : hn.kind === "ocean" ? "PLACEHOLDER: You call off the hunt and heave to on the open sea." : (hn.lines.arrival || {}).back || L().home);
+    M().say(state, game, game.home === "ocracoke" ? L().home : hn.kind === "ocean" ? "You call off the hunt and head back for port." : (hn.lines.arrival || {}).back || L().home);
     game.phase = "home"; game.over = true;
     M().say(state, game, provisionsLine(state, game.provEaten || 0, game.provTaken || 0));
     PC.state.addLog(state, "Back at " + PC.node.nodeData(game.home).name + " from the hunt: " + plural(game.prizesTaken, "prize") + " taken.");
@@ -868,7 +868,7 @@
       return null; // the voyage has set the screen
     }
     if (PC.node.isOcean(game.home)) {
-      state.location.popup = { title: PC.node.nodeData(game.home).title, lines: [], chips: [{ icon: "port", text: "PLACEHOLDER: The hunt is over. You're still out on " + PC.node.nodeData(game.home).name + "." }] };
+      state.location.popup = { title: PC.node.nodeData(game.home).title, lines: [], chips: [{ icon: "port", text: "The hunt is over. You're still out on " + PC.node.nodeData(game.home).name + "." }] };
       return "node";
     }
     // The leg back (§44.2): one event slot before the arrival.
@@ -1107,7 +1107,7 @@
     if (first) { game.phase = "hunter"; game.attackFirst = first; M().say(state, game, PC.data.meterRules.lines[first === "navy" ? "navyAttacks" : "pirateAttacks"]); return game; }
     if (!grp.hunter && grp.ships[0].flag === "Pirate") {
       var sv = scoutView(state, game);
-      if (sv && sv.ca <= 0) { game.phase = "hunter"; game.pirateFirst = true; M().say(state, game, "PLACEHOLDER: She's a pirate, and she likes her odds. She's coming for you."); return game; }
+      if (sv && sv.ca <= 0) { game.phase = "hunter"; game.pirateFirst = true; M().say(state, game, "She's a pirate, and she likes her odds. She's coming for you."); return game; }
     }
     M().say(state, game, grp.hunter ? L().hunter : L().sail);
     return game;

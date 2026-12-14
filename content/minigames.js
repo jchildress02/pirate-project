@@ -92,8 +92,8 @@
       // The giant shark's own lines belong with the cryptid scenes (§35); the
       // dive uses Ollie's "Shark seen" line and the relic line until then.
       cryptid: { draw: "A chill runs up your spine. You're not alone here. You look down and watch a massive shadow passing underneath.",
-        clean: "PLACEHOLDER (cryptid scene, §35): the shadow passes.", partial: "PLACEHOLDER (cryptid scene, §35): you hold still until it's gone.",
-        setback: "PLACEHOLDER (cryptid scene, §35): the shadow blots out the wreck, and the world goes dark.",
+        clean: "The shadow passes.", partial: "You hold still until it's gone.",
+        setback: "The shadow blots out the wreck, and the world goes dark.",
         relic: "You dive to the bottom in the creature's wake, and pick up what fell to the sea floor." },
       junkPrefix: "You surface with ",
       junkGrab: "{Junk}.", // just the object, after the grab line (Playtest Pins 0.10, 2-7)
@@ -187,7 +187,7 @@
       under: "The room goes black, and you fall straight backward. You wake to the tavern keeper standing above you, demanding you pay the tab.",
       oneMore: "A second competitor drops onto the warm stool. \"My turn.\"",
       hangover: "You wake with a bone-dry mouth and a headache that could kill an elephant.",
-      timidQuits: "PLACEHOLDER (drinking line): he pushes his cup away and calls it a night.",
+      timidQuits: "He pushes his cup away and calls it a night.",
     },
   };
 
@@ -223,7 +223,7 @@
       caught: "He slams his hand on the table. \"Cheater!\" he cries, and the whole tavern hears it.",
       // The caught line names the cause (B25 of the M5 playtest).
       caughtWhy: { setback: "Setback: he saw it.", marks: "Second mark: he's had enough." },
-      forfeit: "PLACEHOLDER: You push back your stool mid-game. He sweeps your stake into his pile without a word.",
+      forfeit: "You push back your stool mid-game. He sweeps your stake into his pile without a word.",
       win: "He groans and pushes the coins across.",
       lose: "He sweeps up the coins with a grin. \"I'd love to take more of your coin. Another?\"",
       broke: "\"Come back when you've got more gold.\"",

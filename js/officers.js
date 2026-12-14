@@ -392,7 +392,7 @@
   }
   function commissionLine(o, f) {
     var name = (o.first + " " + (o.last || "")).trim(), ship = f.name || f.cls;
-    var said = (L().commission || {})[o.voice] || "PLACEHOLDER: \"I'll bring her home, Captain.\"";
+    var said = (L().commission || {})[o.voice] || "\"I'll bring her home, Captain.\"";
     return "You hand " + name + " the " + ship + "'s papers. " + said;
   }
   // Applies the promotion to a ship already in the fleet (kind becomes fleet).

@@ -1240,12 +1240,12 @@
     if (state.captives && nd.freePort) {
       var reward = state.captives * PC.data.hunt.CAPTIVE_REWARD;
       state.money.crew += reward;
-      lines.push("PLACEHOLDER: You set " + state.captives + " captive" + (state.captives === 1 ? "" : "s") + " ashore, free. Their thanks come with " + reward + " gold.");
+      lines.push("You free " + state.captives + " captive" + (state.captives === 1 ? "" : "s") + ". They thank you with " + reward + " gold.");
       state.captives = 0;
     }
     // The trade ship's earnings (§27.7) and the holdings' ledger (§27.5) are collected here.
     var ledger = PC.world ? PC.world.collectLedger(state, id) : null;
-    if (ledger) lines.push("PLACEHOLDER: The Trade Master hands over your trade ship's earnings: " + ledger + " gold, into your purse.");
+    if (ledger) lines.push("The Trade Master hands over your trade ship's earnings: " + ledger + " gold, into your purse.");
     var hl = PC.holdings ? PC.holdings.collect(state, id) : null;
     if (hl) lines.push(hl);
     if (firstScene) {

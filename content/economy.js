@@ -67,8 +67,8 @@
   // Drinks share the toast; a store that isn't a drink gets its own line.
   PC.data.storesLines = {
     drink: "The crew drink to your health.",
-    "Tobacco": "PLACEHOLDER: The crew light their pipes.",
-    other: "PLACEHOLDER: The crew share out the stores.",
+    "Tobacco": "The crew light their pipes.",
+    other: "The crew distribute the stores amongst themselves.",
   };
 
   // §20.9 Special goods with a base price. stores: the morale a unit gives
@@ -122,8 +122,8 @@
   PC.data.economy.LAYUP = {
     UP: 0.10, SEASON: 0.03, SLOTS: 1,
     lines: {
-      laidUp: "PLACEHOLDER: The yard's boatmen tow her out to the anchorage and set a watchman aboard.",
-      recovered: "PLACEHOLDER: Your hands row out, the watchman climbs down, and she's yours again.",
+      laidUp: "The yard's boatmen tow her out to the anchorage and set a watchman aboard.",
+      recovered: "Your hands row out, the watchman climbs down, and she's yours again.",
     },
   };
 
@@ -144,11 +144,11 @@
     // One journal line when regard crosses into a band (§39.6). PLACEHOLDERs.
     regardLines: {
       key: {
-        "Sworn enemy": "PLACEHOLDER: Admiral Key has sworn to see you hanged.",
-        "Distrusted": "PLACEHOLDER: Admiral Key doesn't trust you.",
-        "Neutral": "PLACEHOLDER: Admiral Key has no strong opinion of you.",
-        "Respected": "PLACEHOLDER: Admiral Key seems to respect you.",
-        "Trusted": "PLACEHOLDER: Admiral Key trusts you.",
+        "Sworn enemy": "Admiral Key has sworn to see you hanged.",
+        "Distrusted": "Admiral Key doesn't trust you.",
+        "Neutral": "Admiral Key has no strong opinion of you.",
+        "Respected": "Admiral Key seems to respect you.",
+        "Trusted": "Admiral Key trusts you.",
       },
     },
   };
@@ -189,8 +189,8 @@
       heatBand: "{faction} Heat cools to {band}.",
       standingBand: "{faction} Standing mends to {band}.",
       dreadBand: "Your reputation fades a little: Dread bonus now +{bonus}.",
-      navyAttacks: "PLACEHOLDER: She runs out her guns and turns toward you. A navy captain who knows your name doesn't wait to be asked.",
-      pirateAttacks: "PLACEHOLDER: She hoists the black and comes straight for you. Word of you has spread among the Brethren.",
+      navyAttacks: "She runs out her guns and turns toward you. A navy captain who knows your name doesn't wait to be asked.",
+      pirateAttacks: "She hoists the black and comes straight for you. Word of you has clearly spread among those who fly the black.",
     },
   };
 })();

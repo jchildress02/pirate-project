@@ -45,11 +45,12 @@
 
     lines: {
       // §42.7 (PLACEHOLDER, PH4: the author writes them).
-      hit: "PLACEHOLDER: A hurricane tore through [Waters] as the season turned. The [Ship] rode it out at anchor, but she'll need the shipwright.",
-      spared: "PLACEHOLDER: A hurricane tore through [Waters]. Snug in the shallows, the [Ship] barely felt it.",
-      elsewhere: "PLACEHOLDER: Word comes of a hurricane in [Waters].",
-      hitStart: "PLACEHOLDER: A hurricane tore through [Waters] as the season opened. The [Ship] rode it out at anchor, but she'll need the shipwright.",
-      stormBatch: { clean: "PLACEHOLDER: The storm howls, but she rides it out.", partial: "PLACEHOLDER: A sea comes aboard and stoves in part of the rail.", setback: "PLACEHOLDER: The storm batters her for hours. The crew are soaked, sick and sullen." },
+      hit: "A hurricane tore through [Waters] at season's end. You took in the [Ship]'s sails and rode it out at anchor, but she'll need repairs.",
+      spared: "A hurricane tore through [Waters] at season's end. Safely ensconced in the shallows, the [Ship] barely felt it.",
+      elsewhere: "Word comes of a hurricane in [Waters].",
+      // Hurricane 1754's fixed strike uses the season-end line (the author, December 2026).
+      hitStart: "A hurricane tore through [Waters] at season's end. You took in the [Ship]'s sails and rode it out at anchor, but she'll need repairs.",
+      stormBatch: { clean: "The storm howls, but she rides it out.", partial: "The sea crashes across your deck, causing some damage. Nothing that can't be fixed.", setback: "The storm batters the {ship} for hours. The crew are soaked, sick and sullen." },
       // Ollie's line, the first Graveyard visit each Winter (§42.8; the author's line, final).
       ollieWinter: "Some new wrecks washed up with the latest storm. Should be some good finds out there.",
     },

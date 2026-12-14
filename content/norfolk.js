@@ -202,7 +202,7 @@
         newStock: "\"New stock this season, fresh off the boat.\"",
         soldOut: "\"I'm cleaned out, I'm afraid. Come back next season.\"",
         broke: "\"I'm afraid that's beyond your purse, Captain.\"",
-        sold: "PLACEHOLDER: \"I'll give you a fair price for it.\"",
+        sold: "\"I'll give you a fair price for it.\"",
       },
       trademaster: {
         greet: "\"Captain. Here about putting a ship to work?\"",
@@ -218,7 +218,7 @@
         duePaid: "The official counts your coin closely, then waves you ashore.",
         dueShort: "Since you've come up short on the port fee, a few soldiers come aboard and carry off [what they take].",
         // D3 (ruled for M7): with nothing left to take, a night in the cells and 1 AP lost.
-        stocks: "PLACEHOLDER: With nothing left to take, the soldiers march you to the Admiralty House cells for the night. They turn you loose in the morning.",
+        stocks: "With nothing left to take, the soldiers march you to the Admiralty House cells for the night. They turn you loose in the morning.",
         turnedAway: "A frigate fires a warning shot across your bow. It's clear you're not welcome here.",
         recovered: null, maimed: null, captives: null, // Ocracoke's role lines (below)
       },

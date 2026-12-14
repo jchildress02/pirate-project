@@ -545,7 +545,7 @@
       ["Wounded", "Fevered", "Hangover"].forEach(function (tg) { var i = state.captain.tags.indexOf(tg); if (i >= 0) state.captain.tags.splice(i, 1); });
       chips.push({ icon: "person", text: "Wounds, fever and hangovers cleared", ink: "good" });
     }
-    sp.spent = { id: id, label: o.label, line: o.line, chips: chips };
+    sp.spent = { id: id, label: o.label, line: PC.text.render(o.line, state), chips: chips };
     sp.step = "done";
     PC.state.addLog(state, "Spent the Winter: " + o.label + ".");
     return sp.spent;
@@ -650,7 +650,7 @@
     var heat = Math.max(state.meters.heat.avalon || 0, state.meters.heat.frisia || 0);
     var p = (seasonName(state) === "Hurricane" ? TRADE.LOSS_HURRICANE : TRADE.LOSS) + (heat >= TRADE.HEAT_AT ? TRADE.LOSS_HEAT : 0);
     if (rng(state, "trade-loss")() < p) {
-      out.lines.push("PLACEHOLDER (PH8): Word comes that the " + (ts.ship.name || ts.ship.cls) + " has been lost at sea. Everything you put into her, and her earnings waiting at " + placeName(ts.node) + ", are gone.");
+      out.lines.push("You learn that your trade ship, the " + (ts.ship.name || ts.ship.cls) + ", has been lost at sea. Your investment, and her earnings waiting at " + placeName(ts.node) + " are gone.");
       out.chips.push({ icon: "hull", text: "Trade ship lost" + (ts.ledger ? " · " + ts.ledger + " gold uncollected" : ""), ink: "bad" });
       PC.state.addLog(state, "The trade ship " + (ts.ship.name || ts.ship.cls) + " was lost at sea.");
       state.tradeShip = null;

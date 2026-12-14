@@ -72,7 +72,7 @@
       steps: {
         invited: "Return to the Admiralty House in Norfolk during Hurricane season to join the attack on Ocracoke.",
         // PLACEHOLDER: for the author's approval.
-        undecided: "PLACEHOLDER: The Admiral asked you to join the attack on Ocracoke. You said you'd think about it. If you decide to join, return to the Admiralty House in Norfolk during Hurricane season.",
+        undecided: "The Admiral asked you to join the attack on Ocracoke. You said you'd think about it. If you decide to join, return to the Admiralty House in Norfolk during Hurricane season.",
       },
       undecidedNote: "Undecided",
     },
