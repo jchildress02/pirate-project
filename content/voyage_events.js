@@ -218,7 +218,7 @@
         { label: "Throw it back. Dead men's letters are bad luck.", approval: ["Faith"], result: { text: "[Officer:warm] looks crushed. A few of the older hands nod approvingly.", fx: [] } },
       ],
       results: {
-        wreck: { text: "\"...and if anyone finds this, the [Wreck Ship] went down at Lilyhook's Graveyard with her hold full.\"", fx: [{ flag: "bottle_wreck_double" }, { rumorLine: "PLACEHOLDER: A wreck at Lilyhook's Graveyard, her hold still full. The next dive there pays double." }] },
+        wreck: { text: "\"...and if anyone finds this, the [Wreck Ship] went down at Lilyhook's Graveyard with her hold full.\"", fx: [{ flag: "bottle_wreck_double" }, { rumorLine: "A wreck at Lilyhook's Graveyard, her hold still full. The next dive there pays double." }] },
         love: { text: "A love letter, very badly spelled.", aloud: [{ morale: 2 }] },
         fool: { text: "\"IF YOU ARE READING THIS YOU ARE A BLOODY FOOL.\"", aloud: [{ morale: 2 }] },
         map: { check: { type: "Decipher & Research", dr: 2 }, text: "A treasure map.",
@@ -271,9 +271,9 @@
 
   // ---- Ships met at sea: the encounter's card (§44.4); the battle is the hunt's.
   var encounters = {
-    hunter: { reg: "VE-S02", name: "Pirate Hunter Closing", text: "PLACEHOLDER (VE-S02): A pirate hunter closes in on you, flying her colors and running out her guns." },
-    ship: { reg: "VE-S01", name: "Sail on the Horizon", text: "PLACEHOLDER (VE-S01): The lookout calls a sail on the horizon. Engage, or let her pass." },
-    pirate: { reg: "VE-S01", name: "Sail on the Horizon", text: "PLACEHOLDER (VE-S01): A pirate! She's seen you, and she doesn't like the odds for you." },
+    hunter: { reg: "VE-S02", name: "Pirate Hunter Closing", text: "A pirate hunter closes in on you, flying her colors and running out her guns." },
+    ship: { reg: "VE-S01", name: "Sail on the Horizon", text: "The lookout calls a sail on the horizon. Engage, or let her pass." },
+    pirate: { reg: "VE-S01", name: "Sail on the Horizon", text: "A pirate! She's seen you, and she likes her odds." },
   };
 
   // ---- The registry: every approved event not written yet (§44.12). ----
@@ -355,16 +355,16 @@
   // writes both (PLACEHOLDER lines until then).
   var afterEscape = [
     { id: "ve_escape_officer", reg: "VE-X01", name: "Away with a New Officer", mandatory: true,
-      setup: "PLACEHOLDER: The harbor lights fall away astern. [Name], who shared your cell only hours ago, joins you at the rail.",
+      setup: "The harbor lights fall away behind you. [Name], who shared your cell only hours ago, joins you at the rail.",
       choices: [
-        { label: "PLACEHOLDER: Welcome [Name] aboard properly", result: { text: "PLACEHOLDER: [Name] grins and shakes your hand.", fx: [] } },
-        { label: "PLACEHOLDER: Ask [Name] what landed them in that cell", result: { text: "PLACEHOLDER: [Name] tells you, and you listen.", fx: [] } },
+        { label: "Welcome [Name] aboard properly", result: { text: "[Name] grins and shakes your hand.", fx: [] } },
+        { label: "Ask [Name] what landed them in that cell", result: { text: "[Name] tells you, and you listen.", fx: [] } },
       ] },
     { id: "ve_escape_crew", reg: "VE-X02", name: "Away with the Crew", mandatory: true,
-      setup: "PLACEHOLDER: The harbor lights fall away astern. The crew gather on deck, waiting to hear from their captain.",
+      setup: "The harbor lights fall away behind you. The crew gather on deck, waiting to hear from their captain.",
       choices: [
-        { label: "PLACEHOLDER: Thank them for waiting", result: { text: "PLACEHOLDER: A cheer goes up from the deck.", fx: [] } },
-        { label: "PLACEHOLDER: Tell them to make sail and keep quiet", result: { text: "PLACEHOLDER: The crew go to their work without a word.", fx: [] } },
+        { label: "Thank them for waiting", result: { text: "A cheer goes up from the deck.", fx: [] } },
+        { label: "Tell them to make sail and keep quiet", result: { text: "The crew go to their work without a word.", fx: [] } },
       ] },
   ];
 

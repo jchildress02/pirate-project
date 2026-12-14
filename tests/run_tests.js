@@ -2206,7 +2206,7 @@ test("a Developer fleet ship fights beside the flagship: her pairing rolls in th
     if (g.battle.step === "position") PC.hunt.battle(s, g, "doPosition");
     if (g.battle.step === "posChoice") PC.hunt.battle(s, g, "choosePosition", "rake");
   });
-  ok(g.log.slice(before).some(function (l) { return /PLACEHOLDER: (Your .* (rakes|and)|The .* hammers)/.test(l); }), "a background line: " + g.battle.step + " " + JSON.stringify(g.log.slice(before)));
+  ok(g.log.slice(before).some(function (l) { return /^(Your .* (rakes|and)|The .* hammers)/.test(l); }), "a background line: " + g.battle.step + " " + JSON.stringify(g.log.slice(before)));
 });
 
 test("selling a prize hull: 8% for a dirty hull at Ocracoke's no-control yard, her guns at 30%", function () {
@@ -5121,6 +5121,18 @@ test("2-8: the dive's haul sums like a reward", function () {
   eq(out.join(" | "), "8 treasure and 196 gold | 5 Rum | Brass Sextant");
 });
 
+test("text fill: the author's lines are in, and the {ship} token renders", function () {
+  var s = huntReady("tf1");
+  eq(PC.text.render(PC.data.weather.lines.stormBatch.setback, s), "The storm batters the " + s.ship.name + " for hours. The crew are soaked, sick and sullen.");
+  ok(/haul the .+ up on the beach/.test(PC.text.render(PC.data.world.winterOptions.filter(function (o) { return o.id === "careening"; })[0].line, s)), "careening names her");
+  eq(PC.data.officerLines.commission["Old Salt"], "\u201cAye, she's a beauty.\u201d");
+  eq(Object.keys(PC.data.officerLines.commission).length, 24);
+  // The two old endings (captured, jailed) stay as unused fallbacks.
+  var hl = JSON.parse(JSON.stringify(PC.data.huntLines)); delete hl.gameOver.captured; delete hl.gameOver.jailed;
+  ok(!/PLACEHOLDER/.test(JSON.stringify(hl)), "the hunt lines have no PLACEHOLDER marks left");
+  ok(!/PLACEHOLDER/.test(JSON.stringify(PC.data.mutiny)), "the mutiny has no PLACEHOLDER marks left");
+});
+
 test("1-3: Liar's Dice knows which raises are legal", function () {
   var g = { myN: 5, hisN: 5, bid: { q: 3, f: 4 } };
   ok(!PC.liarsdice.valid(g, 3, 2), "a lower face at the same number is illegal");
@@ -5189,7 +5201,7 @@ test("2-10: a voyage event's purse cost shows on its result", function () {
 });
 
 test("2-31: tobacco gets its own stores line; drinks keep the toast", function () {
-  ok(/PLACEHOLDER/.test(PC.data.storesLines.Tobacco));
+  eq(PC.data.storesLines.Tobacco, "The crew light their pipes.");
   eq(PC.data.storesLines.drink, "The crew drink to your health.");
 });
 

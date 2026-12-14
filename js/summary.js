@@ -12,7 +12,7 @@
     var go = state.gameOver || null;
     state.ended = { how: how || (go ? (go.how === "died" ? "died" : "captured") : "stopped"), from: state.current, at: { year: state.time.year, season: state.time.season } };
     state.current = { screen: "end" };
-    PC.state.addLog(state, state.ended.how === "stopped" ? "— The end of the prototype. —" : state.ended.how === "year" ? "— The end of the year. —" : "— Your story ends here. —");
+    PC.state.addLog(state, state.ended.how === "stopped" ? "— The end of the prototype. —" : state.ended.how === "year" ? "— The end of the year. —" : "— Your story ends here.. —");
     return state.ended;
   }
 

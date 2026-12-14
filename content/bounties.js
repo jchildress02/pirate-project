@@ -61,11 +61,11 @@
       stragglerCaptured: "The French captain is hauled aboard, cursing you in his own language.",
       stragglerDelivered: "Howe signs a receipt with a flourish. \"Another one of those slimy bastards. Three hundred, as promised.\"",
       stragglerParting: "\"Vive la France!\" he shouts as the soldiers lead him away.",
-      prisonerReleased: "PLACEHOLDER: You put [NPC] ashore in the ship's boat and watch {target.him} row away.",
-      prisonerKilled: "PLACEHOLDER: [NPC] goes over the side, and the sea takes {target.him}.",
+      prisonerReleased: "You put [NPC] ashore in the ship's boat and watch {target.him} row away.",
+      prisonerKilled: "[NPC] goes over the side, and the sea takes {target.him}.",
       // The scouting card (PLACEHOLDER cues).
-      cueBounty: "PLACEHOLDER: Her captain matches the sketch on the Admiralty's notice: [NPC].",
-      cueFrench: "PLACEHOLDER: She flies a black flag, but the shouts across the water are French.",
+      cueBounty: "Her captain matches the sketch on the Admiralty's notice: [NPC].",
+      cueFrench: "She flies a black flag, but the shouts across the water are French.",
       // Journal objectives (Part 4, approved).
       jTaken: "Bring in [NPC], wanted for piracy near [Node]. Last seen in [Waters] aboard the *[Ship]*. Alive pays better.",
       jCaptured: "Return to Norfolk and turn in [NPC] to Lieutenant Howe.",

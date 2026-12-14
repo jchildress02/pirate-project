@@ -21,7 +21,7 @@
   PC.data.nodes.hatteras = {
     id: "hatteras", name: "the Hatteras Banks", title: "The Hatteras Banks", kind: "ocean", zone: "north", waters: "north",
     control: "Open water", faction: null,
-    blurb: "PLACEHOLDER: Open water off the Outer Banks, the graveyard of the Atlantic. Nothing here but the sea, the sandbars and whatever ships are passing.",
+    blurb: "Open water off the Outer Banks. Nothing here but the sea, the sandbars, and whatever ships pass by.",
     locations: { ship: { name: "The Ship", blurb: "Your ship rides the swell, out of sight of land." } },
     placeOrder: ["ship"],
     present: { places: { town: { heading: "The Hatteras Banks", banner: "open water off the Outer Banks" }, ship: { heading: "The Ship", hint: "Your ship, crew and cargo" } }, huntHint: "Hunt the Banks for prizes" },
@@ -30,7 +30,7 @@
   PC.data.nodes.bahama = {
     id: "bahama", name: "the Bahama Channel", title: "The Bahama Channel", kind: "ocean", zone: "south", waters: "south",
     control: "Open water", faction: null,
-    blurb: "PLACEHOLDER: The warm blue channel between Florida and the Bahamas, where every ship bound for Europe from the Caribbean has to pass.",
+    blurb: "The warm blue channel between Florida and the Bahamas, where every ship bound for Europe from the Caribbean has to pass.",
     locations: { ship: { name: "The Ship", blurb: "Your ship rides the swell under a hot sun, out of sight of land." } },
     placeOrder: ["ship"],
     present: { places: { town: { heading: "The Bahama Channel", banner: "the Bahama Channel" }, ship: { heading: "The Ship", hint: "Your ship, crew and cargo" } }, huntHint: "Hunt the Channel for prizes" },
@@ -84,11 +84,11 @@
 
     // ---- Lines --------------------------------------------------------------
     lines: {
-      uncharted: "Uncharted. Not on your charts yet.", // PH9, Claude's stand-in
+      uncharted: "Uncharted.", // PH9, Claude's stand-in
       sailFor: "You weigh anchor and set sail for [Place].",
       reachOcean: "You reach [Place].",
-      hungry: "PLACEHOLDER: The provisions run out at sea. The hands go hungry, and they grumble about it.",
-      sick: "PLACEHOLDER: Hunger turns to sickness. [number] hands take to their hammocks.",
+      hungry: "Your provisions run out at sea. The men begin to go hungry, and they grumble about it.",
+      sick: "Hunger turns to sickness. [number] hands are unable to work.",
       // The Quartermaster's mutiny warning at Pressure 3 or more (§24.14, the
       // S25 appendix's lines); the Acting Quartermaster uses the neutral one (P7c).
       mutinyWarning: {
@@ -98,8 +98,8 @@
       },
       // The season's end at a low band (P7d, PH31 for the author).
       seasonCrew: {
-        Sullen: "PLACEHOLDER: The crew go about their work in sullen silence as the season turns.",
-        Mutinous: "PLACEHOLDER: As the season turns, the crew stop talking whenever you come near.",
+        Sullen: "The crew work in sullen silence as the season turns.",
+        Mutinous: "As the season turns, the crew stop talking whenever you come near.",
       },
       // The morale band changed (P7b): one line, as the meters do.
       moraleBand: "The crew's mood is now {band}.",
@@ -110,34 +110,34 @@
     // ---- The Winter split (§26.9, §26.10). All text PLACEHOLDER (PH5).
     split: {
       title: "The start of Winter",
-      ask: "PLACEHOLDER: Winter is here, and the crew want to know if there'll be a split. A split shares out the crew's gold and takes the whole Winter: no voyages, no port business, all seven actions.",
+      ask: "Winter is here, and the crew want to know if there'll be a split. A split shares out the crew's gold and takes the whole Winter: no voyages, no port business, all seven actions.",
       // The Quartermaster's reading (§26.9), by projected Pressure if the
       // captain holds. Three versions by his warmth are pinned for the
       // author (PH5); one stands in for all three.
-      reading: { hold: "PLACEHOLDER: \"The men will hold.\"", grumbling: "PLACEHOLDER: \"There's grumbling.\"", trouble: "PLACEHOLDER: \"Trouble's coming.\"" },
-      forced: "PLACEHOLDER: The crew won't wait any longer. They want their shares, and they want them now.",
-      held: "PLACEHOLDER: You tell the crew there'll be no split this Winter. They take it about as well as you'd expect.",
-      payout: "PLACEHOLDER: The prize ships are sold off and the crew's chest is opened on the deck. The Quartermaster counts out every man's share.",
+      reading: { hold: "\"The men will hold.\"", grumbling: "\"There's grumbling.\"", trouble: "\"Trouble's coming.\"" },
+      forced: "The crew won't wait any longer. They want their shares, and they want them now.",
+      held: "You tell the crew there'll be no split this winter.",
+      payout: "The prize ships are sold off and the crew's chest is opened on the deck. The Quartermaster counts out every man's share.",
       // Each hand's take and the mood word (Playtest Pins 0.8, #25; D1, placeholders).
       perHand: "Each hand takes away {gold} gold, and the hands are {mood}.",
       MOOD_BANDS: [{ min: 0, word: "grumbling" }, { min: 50, word: "content" }, { min: 150, word: "pleased" }, { min: 300, word: "delighted" }],
       // The skeleton crew stays; the rest go or come back (#26).
       crewLine: "{skeleton} stay aboard as the skeleton crew. {left} leave with their shares and {back} sign on again: {aboard} aboard.",
-      departures: "PLACEHOLDER: With their shares in their pockets, most of the hands go ashore for good. A few come back to sign on again.",
-      resign: "PLACEHOLDER: The skeleton crew and the men who came back gather to sign the Articles again.",
-      vote: "PLACEHOLDER: The crew vote on their Quartermaster again.",
+      departures: "With their shares in their pockets, most of the hands go ashore for good. A few come back to sign on again.",
+      resign: "Your reformed crew gathers to sign the Articles again.",
+      vote: "The crew vote on their Quartermaster again.",
       winter: "How did you spend the Winter?",
-      done: "PLACEHOLDER: The Winter passes. Come Spring, you'll need a crew again.",
+      done: "The winter passes.",
     },
     // §26.10, one pick. Each plays a short line in the node's flavor (PH5).
     winterOptions: [
-      { id: "carousing", label: "Carousing", needs: "tavern", line: "PLACEHOLDER: You and the crew drink the Winter away. Nobody remembers much of it, which is probably for the best." },
-      { id: "careening", label: "Careening", needs: "shallow", line: "PLACEHOLDER: You haul her up on the beach, scrape her bottom clean and patch every seam. She'll be quick come Spring." },
-      { id: "officers", label: "Officers' Company", line: "PLACEHOLDER: You spend the long nights in your cabin with your officers, swapping stories over a bottle." },
-      { id: "ear", label: "Ear to the Ground", line: "PLACEHOLDER: You spend the Winter listening. Come Spring, you'll have heard something worth knowing." },
-      { id: "courting", label: "Courting Favor", needs: "faction", line: "PLACEHOLDER: You spend the Winter making yourself useful to the right people." },
-      { id: "gaming", label: "The Gaming Tables", needs: "tavern", line: "PLACEHOLDER: You find a table, a cup of dice and an opponent with a full purse." },
-      { id: "rest", label: "Rest and Recovery", line: "PLACEHOLDER: You sleep late, eat well and let your body mend." },
+      { id: "carousing", label: "Carousing", needs: "tavern", line: "You and the crew drink the Winter away. Nobody remembers much of it, which is probably for the best." },
+      { id: "careening", label: "Careening", needs: "shallow", line: "You haul the {ship} up on the beach, scrape her bottom clean, and cover the hull with a fresh coat of tar. She'll be quicker come Spring." },
+      { id: "officers", label: "Officers' Company", line: "You spend the long nights in your cabin with your officers, swapping stories over a bottle." },
+      { id: "ear", label: "Ear to the Ground", line: "You spend the Winter keeping an ear out for any interesting news." },
+      { id: "courting", label: "Courting Favor", needs: "faction", line: "You spend the Winter making yourself useful to the right people." },
+      { id: "gaming", label: "The Gaming Tables", needs: "tavern", line: "You spend the winter gambling your share, partying a few deep-pocketed sailors from their gold." },
+      { id: "rest", label: "Rest and Recovery", line: "You sleep late, eat well and let your body mend." },
       { id: "home", label: "Home and Hearth", needs: "home", line: "" }, // hidden until romance and homes exist
     ],
     // Re-signers by the morale band before the split (§26.9).
@@ -147,7 +147,7 @@
 
     // ---- The year-end screen (N6, PH7) ---------------------------------------
     yearEnd: {
-      title: "PLACEHOLDER: The End of 1754",
+      title: "The End of [year]",
       note: "PLACEHOLDER (N6): the author writes the end-of-year titles and notes after the next playthrough. This is where Milestone 7 ends: a full year in the Carolinas.",
     },
   };

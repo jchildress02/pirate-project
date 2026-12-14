@@ -683,7 +683,7 @@
     var c = state.captain, pic = PC.creator.captainPortrait(c);
     var L = PC.data.endLines;
     var Y = PC.data.world.yearEnd;
-    var head = v.how === "year" ? Y.title : v.how === "stopped" ? L.title : L.overTitle;
+    var head = v.how === "year" ? Y.title.replace(/\[year\]/g, state.time.year) : v.how === "stopped" ? L.title : L.overTitle;
     var meter = function (n) { return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n); };
     var st = v.standing || {}, ht = v.heat || {};
     var rows = [
@@ -2383,7 +2383,7 @@
   function scoutCard(s, v) {
     if (v && v.condition === "Fog") {
       return '<div class="scout">' + shipArtHtml(s.cls) + '<div><h4 style="margin:0">A ' + esc(s.cls) + ' <span class="note">· half-seen in the fog</span></h4>' +
-        '<p class="small" style="margin:4px 0"><i>The lookout: PLACEHOLDER: "Can\'t make out her colors in this murk, Captain."</i></p></div></div>';
+        '<p class="small" style="margin:4px 0"><i>The lookout: "Can\'t make out her colors in this murk, Captain."</i></p></div></div>';
     }
     var rows = [["Guns", s.guns + " (" + s.gunsRange + ")"], ["Crew", s.crewRange], ["Hull", s.hull],
       ["Speed", s.speed + " · " + s.handling], ["Loot", s.loot]]; // Draft and Carries are off the small card (R4)

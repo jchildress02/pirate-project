@@ -214,9 +214,9 @@
       equipLocked: "Not now: equipment can't be changed in a battle or a scene.",
       lockerCutlass: "From the ship's arms locker, you take a plain cutlass.",
       lockerPistol: "From the ship's arms locker, you take a plain pistol.",
-      elixir: "PLACEHOLDER: You drink the elixir down. The pain fades, and your wound closes.",
-      cordial: "PLACEHOLDER: The Surgeon's Cordial works wonders on the wounded.",
-      grenade: "PLACEHOLDER: You light the fuse and hurl the grenade into the press of men.",
+      elixir: "You drink the elixir down. The pain quickly fades.",
+      cordial: "The Surgeon's Cordial works wonders on the wounded.",
+      grenade: "You light the fuse and hurl the grenade onto the enemy's deck.",
     },
   };
 

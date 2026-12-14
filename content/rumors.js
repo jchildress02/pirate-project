@@ -30,7 +30,7 @@
       { id: "legend_voice", node: "ocracoke", type: "Legend", text: "\"Fisherman swears he heard a voice coming from the Graveyard last night. Said it kept saying the same thing over and over again. Wouldn't tell me what.\"" },
       // Scourge of the Coast starts a Legend rumor about the captain (3-24, §30). PLACEHOLDER: the author's line.
       { id: "legend_scourge", type: "Legend", when: { any: [{ tag: "Scourge of the Coast" }, { tag: "Terror of the Seas" }] }, tier: "B",
-        text: "\"PLACEHOLDER: They say [Player] has taken a hundred ships, and that merchantmen strike their colors at the sight of the [Ship]'s topsails.\"" },
+        text: "\"They say [Player] has taken a hundred ships, and that merchantmen strike their colors at the sight of the [Ship]'s topsails.\"" },
       { id: "legend_giant_shark", node: "ocracoke", type: "Legend", text: "\"Heard some sailors say they saw a shark the length of a frigate. Sharks can't grow that big, can they?\"" },
 
       // Danger (they name a real danger spot this season, §30.9)

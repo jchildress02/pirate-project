@@ -29,7 +29,7 @@
     JAIL_ABOVE: { admiralty: 1500, governor: 3000 },  // fence value of the goods found
     HEAT_CONFISCATED: 5,
     lines: {
-      clean: "PLACEHOLDER: Customs men come aboard and poke through your hold. They find nothing worth their time.",
+      clean: "Customs inspectors come aboard and poke through your hold. They find nothing worth their time.",
     },
   };
 
@@ -47,66 +47,66 @@
   }
   function C(label, approval, result, more) { return Object.assign({ label: label, approval: approval, result: result }, more || {}); }
 
-  var LEAVE = "PLACEHOLDER: The officer tucks his ledger under his arm and leads his men back down the gangplank.";
-  var PAID = "PLACEHOLDER: The pouch disappears into his coat. \"Everything appears to be in order, Captain.\"";
+  var LEAVE = "The officer tucks his ledger under his arm and leads his men back down the gangplank.";
+  var PAID = "The pouch disappears into his coat. \"Everything appears to be in order, Captain.\"";
   var afford = function (what, mult) { return { lockedUnless: { fn: "inspAfford:" + what + ":" + mult }, lockedReason: "Not enough gold" }; };
   var take = C("Take it, then.", ["Retreat"], R("{insp_take_line}", [{ hook: "insp_take" }]),
     { lockedUnless: { fn: "inspUnder" }, lockedReason: "Too much to walk away from" });
-  var bribeFound = K("PLACEHOLDER: Surely there's a fee for the paperwork. ({insp_found})", ["Caution"], { type: "Bribe", dr: 3 },
+  var bribeFound = K("Surely there's a fee for the paperwork. ({insp_found})", ["Caution"], { type: "Bribe", dr: 3 },
     R(PAID, [{ hook: "insp_pay", what: "found", mult: 1 }]),
-    R("PLACEHOLDER: He lowers his voice. \"Double.\"", [], "insp_double_found", { carry: true }),
+    R("He lowers his voice. \"Double.\"", [], "insp_double_found", { carry: true }),
     R("", [], "insp_setback"),
     afford("found", 1));
 
   S("insp_search", {
-    setup: "PLACEHOLDER: Customs officers come down the dock as your crew makes fast. Their officer opens his ledger. \"Orders from the Admiralty, Captain. We'll be searching your hold.\"",
+    setup: "The customs official comes down the dock, flanked by several soldiers. \"Orders from up above, Captain. We'll be searching your hold.\"",
     manyChoices: true,
     choices: [
       C("Search away.", ["Caution"], R("", [], "insp_found")),
-      K("PLACEHOLDER: I think I owe a little more on the port fee. ({insp_before})", ["Caution"], { type: "Bribe", dr: 2 },
+      K("I think I owe a little more on the port fee. ({insp_before})", ["Caution"], { type: "Bribe", dr: 2 },
         R(PAID, [{ hook: "insp_pay", what: "before", mult: 1 }]),
-        R("PLACEHOLDER: He lowers his voice. \"Double.\"", [], "insp_double_before", { carry: true }),
-        R("PLACEHOLDER: \"Put your purse away, Captain.\" His men head for your hatch.", [], "insp_found"),
+        R("He lowers his voice. \"Double.\"", [], "insp_double_before", { carry: true }),
+        R("\"Put your purse away, Captain.\" His men head for your hatch.", [], "insp_found"),
         afford("before", 1)),
-      K("PLACEHOLDER: We've been searched twice this month. Surely you have better uses for your men.", ["Deceit"], { type: "Persuade", dr: 2 },
+      K("We've been searched twice this month. Surely you have better uses for your men.", ["Deceit"], { type: "Persuade", dr: 2 },
         R(LEAVE),
-        R("PLACEHOLDER: \"Nice try.\" His men head for your hatch.", [], "insp_found"),
-        R("PLACEHOLDER: \"Now I'm curious.\" His men head for your hatch.", [], "insp_found")),
-      K("PLACEHOLDER: Cast off before they reach the gangplank.", ["Risk"], { type: "Ship Concealment", dr: 2 },
-        R("PLACEHOLDER: By the time they reach your berth, you're halfway across the harbor with another ship between you. They don't bother coming after you."),
-        R("PLACEHOLDER: They catch your lines before you're clear, and come aboard red-faced.", [], "insp_found"),
-        R("PLACEHOLDER: A guard boat cuts you off. They come aboard red-faced.", [], "insp_found")),
+        R("\"Nice try.\" His men head for your hatch.", [], "insp_found"),
+        R("\"Oh? Now I'm curious.\" His men head for your hatch.", [], "insp_found")),
+      K("Cast off before they reach the gangplank.", ["Risk"], { type: "Ship Concealment", dr: 2 },
+        R("By the time they reach your berth, you're halfway across the harbor with another ship between you. They don't bother coming after you."),
+        R("They catch your lines before you're clear, and come aboard briskly.", [], "insp_found"),
+        R("A guard boat cuts you off. They come aboard, despite your best efforts.", [], "insp_found")),
     ],
   });
 
   S("insp_double_before", {
-    setup: "PLACEHOLDER: He lowers his voice. \"Double.\"",
+    setup: "He lowers his voice. \"Double.\"",
     choices: [
       C("Deal. ({insp_before_2})", ["Caution"], R(PAID, [{ hook: "insp_pay", what: "before", mult: 2 }]), afford("before", 2)),
-      C("That's too much.", ["Defiance"], R("PLACEHOLDER: \"Then we search.\"", [], "insp_found")),
+      C("That's too much.", ["Defiance"], R("\"Then we'll be taking a look.\"", [], "insp_found")),
     ],
   });
 
   S("insp_found", {
     manyChoices: true,
-    setup: "PLACEHOLDER: His men come up from your hold carrying a crate of {insp_crate}. \"No customs seal on this, Captain.\"",
+    setup: "His men come up from your hold carrying a crate of {insp_crate}. \"No customs seal on this, Captain.\"",
     choices: [
       take,
       bribeFound,
-      K("PLACEHOLDER: That's a clerk's mistake, nothing more. Check your ledger again.", ["Deceit"], { type: "Persuade", dr: 3 },
-        R("PLACEHOLDER: He frowns at his ledger for a long moment, then waves his men off. \"Keep it below decks.\""),
-        R("PLACEHOLDER: He glances along the dock. \"I might be persuaded.\"", [], "insp_limited", { carry: true }),
+      K("That's a clerk's mistake, nothing more. Check your ledger again.", ["Deceit"], { type: "Persuade", dr: 3 },
+        R("He frowns at his ledger for a long moment, then waves his men off. \"Just keep it below decks and we won't have a problem.\""),
+        R("He glances along the dock. \"I might be persuaded.\"", [], "insp_limited", { carry: true }),
         R("", [], "insp_setback")),
     ],
   });
 
   S("insp_limited", {
-    setup: "PLACEHOLDER: He glances along the dock. \"I might be persuaded.\"",
+    setup: "He glances along the dock. \"I might be persuaded.\"",
     choices: [take, bribeFound],
   });
 
   S("insp_double_found", {
-    setup: "PLACEHOLDER: He lowers his voice. \"Double.\"",
+    setup: "He lowers his voice. \"Double.\"",
     choices: [
       C("Deal. ({insp_found_2})", ["Caution"], R(PAID, [{ hook: "insp_pay", what: "found", mult: 2 }]), afford("found", 2)),
       take,
@@ -119,8 +119,8 @@
   S("insp_setback", {
     kind: "beat",
     setup: [
-      { when: { fn: "inspUnder" }, text: "PLACEHOLDER: \"Smuggling is a serious matter, Captain.\" His men haul the goods away, and he writes out a fine." },
-      { when: { not: { fn: "inspUnder" } }, text: "PLACEHOLDER: \"This much contraband? You're coming with us, Captain.\" Soldiers seize you by the arms as your crew looks on." },
+      { when: { fn: "inspUnder" }, text: "\"Smuggling is a serious matter, Captain.\" His men haul the goods away, and he writes out a fine." },
+      { when: { not: { fn: "inspUnder" } }, text: "\"This is a serious haul of contraband. You're coming with us, Captain.\" Soldiers seize you by the arms as your crew looks on." },
     ],
     choices: [C("Continue", [], R("", [{ hook: "insp_setback" }], [{ when: { fn: "inspUnder" }, to: "hub" }, "end"]))], // the exit is read before the effects land
   });

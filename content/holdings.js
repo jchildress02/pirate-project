@@ -26,8 +26,8 @@
     UPGRADE_INCOME: [1, 1.75, 3.25],
     // Upgrade names are placeholders (PH34; the author writes them).
     UPGRADE_NAMES: {
-      warehouse: ["PLACEHOLDER: New Roof", "PLACEHOLDER: Second Floor"],
-      tavern: ["PLACEHOLDER: A Bigger Cellar", "PLACEHOLDER: The Back Room (+1 rumor)"],
+      warehouse: ["New Roof", "Second Floor"],
+      tavern: ["A Bigger Cellar", "The Back Room (+1 rumor)"],
     },
     SELL_BACK: 0.5,             // 50% of everything put in, at the current tier (§27.5)
     FRIENDSHIP: { "-1": 0.05, "0": 0, "1": -0.05, "2": -0.10, "3": -0.15 }, // the seller's Service Level
@@ -41,9 +41,9 @@
     },
 
     lines: {
-      ledger: "PLACEHOLDER: Your holdings here have earned {gold} gold since your last visit. It goes into your purse.",
-      warn: "PLACEHOLDER: Word reaches you from {node}: with your Standing so low, your holdings there will be seized if nothing changes by next season.",
-      seized: "PLACEHOLDER: Your holdings at {node} have been seized. Everything you put into them is gone.",
+      ledger: "Your holdings here have earned {gold} gold since your last visit. It goes into your purse.",
+      warn: "Word reaches you from {node}: with your Standing so low, your holdings there will be seized if nothing changes by next season.",
+      seized: "Your holdings at {node} have been seized. Everything you put into them is gone.",
     },
   };
 
@@ -52,17 +52,17 @@
   // Ocracoke's harbor clerk (the author's ruling, M9 PR 7): the Official there.
   // Twopenny's planned tent becomes his. PLACEHOLDER lines throughout.
   O.lines.clerk = {
-    greet: { "-1": "PLACEHOLDER: \"Oh. You. What is it?\"", "0": "PLACEHOLDER: \"Harbor business? I keep the books here, such as they are.\"", "1": "PLACEHOLDER: \"Captain! Come in, mind the ink.\"", "2": "PLACEHOLDER: \"Captain! Come in, mind the ink.\"", "3": "PLACEHOLDER: \"My best customer. Sit, sit.\"" },
-    refuse: "PLACEHOLDER: \"I've got nothing for you. Out.\"",
-    offered: "PLACEHOLDER: \"There's a roof or two for sale, if you don't mind the leaks.\"",
-    bought: { warehouse: "PLACEHOLDER: \"The warehouse is yours. Try not to let the tide in.\"", home: "PLACEHOLDER: \"A home on Ocracoke. Brave of you.\"" },
-    upgraded: "PLACEHOLDER: \"I'll get the work started. It'll be done by next season.\"",
-    soldBack: "PLACEHOLDER: \"Half of what you put in. That's the going rate.\"",
-    locked: "PLACEHOLDER: \"The Beach Captain's men wouldn't like me selling to you.\"",
-    broke: "PLACEHOLDER: \"Come back with the gold.\"",
-    allSold: "PLACEHOLDER: \"You own everything I've got to sell.\"",
+    greet: { "-1": "\"Oh. You. What is it?\"", "0": "\"Harbor business? I keep the books here, for whatever that's worth.\"", "1": "\"Captain! Come in.\"", "2": "\"Captain! Come in.\"", "3": "\"My best customer. Sit, sit.\"" },
+    refuse: "\"I've got nothing for you. Out.\"",
+    offered: "\"There's a roof or two for sale, if you don't mind the leaks.\"",
+    bought: { warehouse: "\"The warehouse is yours. Try not to let the tide in.\"", home: "\"A home on Ocracoke. Brave of you.\"" },
+    upgraded: "\"I'll get the work started. It'll be done by next season.\"",
+    soldBack: "\"Half of what you put in. That's the going rate.\"",
+    locked: "\"I can't sell to you.\"",
+    broke: "\"Come back with the gold.\"",
+    allSold: "\"You own everything I've got to sell.\"",
   };
-  O.locations.clerk = { name: "Harbor Clerk's Tent", blurb: "PLACEHOLDER: A patched canvas tent above the dock, stacked with ledgers and damp maps. The harbor clerk keeps Ocracoke's books, such as they are." };
+  O.locations.clerk = { name: "Harbor Clerk's Tent", blurb: "A patched canvas tent above the dock, stacked with ledgers and damp maps. The harbor clerk keeps Ocracoke's books, such as they are." };
   O.present.places.clerk = { heading: "The Harbor Clerk's Tent", banner: "the harbor clerk's tent", hint: "A warehouse and a home for sale" };
   O.slots.push({ key: "official", id: "ocr_clerk", role: "Official", label: "the harbor clerk", place: "clerk", node: "ocracoke" });
   O.placeOrder = ["tavern", "docks", "merchant", "clerk", "graveyard", "ship"];
@@ -74,8 +74,8 @@
     refuse: "\"I'm afraid you'll need to look elsewhere.\"",
     offered: "\"Oh, yes. We've got a few places for sale.\"",
     bought: { warehouse: "\"A fine warehouse. It's dry, at the very least.\"", home: "\"A house of your own. Respectable, I suppose.\"" },
-    upgraded: "PLACEHOLDER: \"The work will be done by next season. Don't hover.\"",
-    soldBack: "PLACEHOLDER: \"Half what you paid. Take it or leave it.\"",
+    upgraded: "\"The work will be done by next season. Don't hover.\"",
+    soldBack: "\"Half what you paid. Take it or leave it.\"",
     locked: "\"I'm afraid you'll need to look elsewhere.\"",
     broke: "\"The price is firm. Any more talking, and I'll call the guard.\"",
     allSold: "\"You've bought everything I have. Pity. I was enjoying spending your gold.\"",
@@ -83,12 +83,12 @@
   };
   // The tavern keepers' share lines (PH34: Horace's to write; Ocracoke's too).
   var share = {
-    offered: "PLACEHOLDER: \"A share in the place? For the right price, I could part with a piece.\"",
-    bought: { tavern: "PLACEHOLDER: \"Welcome aboard, partner. Your cut comes every season.\"" },
-    upgraded: "PLACEHOLDER: \"I'll have it done by next season.\"",
-    soldBack: "PLACEHOLDER: \"Buying you out at half. No hard feelings.\"",
-    locked: "PLACEHOLDER: \"Not with your name what it is around here.\"",
-    broke: "PLACEHOLDER: \"You're a little short, friend.\"",
+    offered: "\"A share in the place? For the right price, I could part with a piece.\"",
+    bought: { tavern: "\"Welcome aboard, partner. Your cut comes every season.\"" },
+    upgraded: "\"I'll have it done by next season.\"",
+    soldBack: "\"Buying you out at half. No hard feelings.\"",
+    locked: "\"Not with your name what it is around here.\"",
+    broke: "\"You're a little short, friend.\"",
     refuse: null, // the keeper's own refusal line serves
   };
   O.lines.keeperShare = share;

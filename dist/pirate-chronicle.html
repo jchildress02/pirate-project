@@ -4574,12 +4574,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (state.captives && nd.freePort) {
       var reward = state.captives * PC.data.hunt.CAPTIVE_REWARD;
       state.money.crew += reward;
-      lines.push("PLACEHOLDER: You set " + state.captives + " captive" + (state.captives === 1 ? "" : "s") + " ashore, free. Their thanks come with " + reward + " gold.");
+      lines.push("You free " + state.captives + " captive" + (state.captives === 1 ? "" : "s") + ". They thank you with " + reward + " gold.");
       state.captives = 0;
     }
     // The trade ship's earnings (§27.7) and the holdings' ledger (§27.5) are collected here.
     var ledger = PC.world ? PC.world.collectLedger(state, id) : null;
-    if (ledger) lines.push("PLACEHOLDER: The Trade Master hands over your trade ship's earnings: " + ledger + " gold, into your purse.");
+    if (ledger) lines.push("The Trade Master hands over your trade ship's earnings: " + ledger + " gold, into your purse.");
     var hl = PC.holdings ? PC.holdings.collect(state, id) : null;
     if (hl) lines.push(hl);
     if (firstScene) {
@@ -5807,7 +5807,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
   function commissionLine(o, f) {
     var name = (o.first + " " + (o.last || "")).trim(), ship = f.name || f.cls;
-    var said = (L().commission || {})[o.voice] || "PLACEHOLDER: \"I'll bring her home, Captain.\"";
+    var said = (L().commission || {})[o.voice] || "\"I'll bring her home, Captain.\"";
     return "You hand " + name + " the " + ship + "'s papers. " + said;
   }
   // Applies the promotion to a ship already in the fleet (kind becomes fleet).
@@ -9022,7 +9022,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var f = fleetShip(state, id);
     if (f) {
       f.out = how === "sunk" ? "sunk" : "taken";
-      say(state, game, "PLACEHOLDER: Your " + f.cls + (f.name ? " " + f.name : "") + (how === "sunk" ? " goes down." : " strikes her colors."));
+      say(state, game, "Your " + f.cls + (f.name ? " " + f.name : "") + (how === "sunk" ? " goes down." : " strikes her colors."));
       // Her officer-captain is lost with her (DEFAULT: the imprisonment chat).
       (state.officers || []).forEach(function (o) { if (o.aboard === id) { o.gone = true; o.goneWhy = how === "sunk" ? "lost with her ship" : "captured"; } });
       delete b.pairs[id]; delete b.support[id];
@@ -9070,7 +9070,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     fleet(state).forEach(function (f) { b.startCrew[f.id] = f.crew; b.startHull[f.id] = f.hull; });
     game.battle = b; game.winBanner = null; // #31: one banner a battle
     // Pirates fly a black flag, and the battle opens saying so (P6).
-    if (enemies[0] && enemies[0].flag === "Pirate" && PC.minigames) PC.minigames.say(state, game, (PC.data.huntLines.blackFlag || "PLACEHOLDER: She runs up the black flag."));
+    if (enemies[0] && enemies[0].flag === "Pirate" && PC.minigames) PC.minigames.say(state, game, (PC.data.huntLines.blackFlag || "She runs up the black flag."));
     // A Named opponent's hail (the boarding-dialogue slots, §3).
     if (PC.wanted && enemies[0] && enemies[0].named) { var hb = PC.wanted.bark(state, enemies[0], "hail"); if (hb) PC.minigames.say(state, game, hb); }
     // Default pairings: the flagship takes the escort or the first ship.
@@ -10190,8 +10190,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (game.phase !== "vote" || !game.vote || game.vote.step !== "result") throw new Error("Not the moment for that.");
     var c = VOTE_REACT[choice] || VOTE_REACT.silent;
     var w = game.vote.winner.name;
-    M().say(state, game, { congratulate: "PLACEHOLDER: You congratulate " + w + ". The crew made the right choice.", silent: "PLACEHOLDER: You watch, and keep your own counsel.",
-      sulk: "PLACEHOLDER: You retire to your cabin and sulk.", disagree: "PLACEHOLDER: You tell the crew, loudly, that they got it wrong." }[choice] || "");
+    M().say(state, game, { congratulate: "You congratulate " + w + ". The crew made the right choice.", silent: "You watch but keep silent.",
+      sulk: "You retire to your cabin and sulk.", disagree: "You tell the crew, loudly, that they got it wrong." }[choice] || "");
     game.lastApproval = { label: c[0], approval: [c[1]], at: game.log.length };
     game.vote = null;
     reveal(state, game);
@@ -10202,7 +10202,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function reveal(state, game) {
     if (game.encounter) { // a ship met on a voyage (§44.4): one sighting, then the voyage runs on
       game.phase = "encounterEnd"; game.over = true; game.sighting = null;
-      M().say(state, game, "PLACEHOLDER: You put her astern and carry on with your voyage.");
+      M().say(state, game, "You put her behind you and carry on with your voyage.");
       return;
     }
     var b = game.batch, r = M().rand(state, game, "sighting");
@@ -10237,7 +10237,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
   function next(state, game) {
     if (game.phase !== "empty" && game.phase !== "scout") throw new Error("Not the moment for that.");
-    if (game.phase === "scout") M().say(state, game, "PLACEHOLDER: You let her pass.");
+    if (game.phase === "scout") M().say(state, game, "You let her pass.");
     reveal(state, game);
   }
 
@@ -10570,7 +10570,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       chips.push(mchip("dread", "dread", H().EXECUTE_DREAD, "Dread {+n}", "bad"));
       chips.push(mchip("standing", "standing:pirates", 1, "Pirates Standing {+n}", "pirates"));
       if (!ex.legal) { PC.crew.addMorale(state, -20); state.crew.pressure = (state.crew.pressure || 0) + 2; chips.push(Object.assign(mchip("morale", "morale", -20, "Crew morale {+n}"), { why: "for breaking the Articles" })); chips.push(mchip("pressure", "pressure", 2, "Pressure {+n}: you broke the Articles", "bad")); }
-      M().say(state, game, "PLACEHOLDER: Her crew go over the side. Nobody will report this one.");
+      M().say(state, game, "Her crew go over the side. Nobody will report this one.");
     }
     // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
     if (e.wanted && PC.wanted) PC.wanted.settleCaptain(state, e, ch.captain).forEach(function (c) { chips.push(c); });
@@ -10847,7 +10847,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     fleet(state).forEach(function (f) { if (f.wounded) { state.crew.wounded += f.wounded; state.crew.woundedTiers = state.crew.woundedTiers || {}; state.crew.woundedTiers.Green = (state.crew.woundedTiers.Green || 0) + f.wounded; f.wounded = 0; } });
     // Ocracoke's own line; elsewhere the port's return line (§17.4.9).
     var hn = PC.node.nodeData(game.home);
-    M().say(state, game, game.home === "ocracoke" ? L().home : hn.kind === "ocean" ? "PLACEHOLDER: You call off the hunt and heave to on the open sea." : (hn.lines.arrival || {}).back || L().home);
+    M().say(state, game, game.home === "ocracoke" ? L().home : hn.kind === "ocean" ? "You call off the hunt and head back for port." : (hn.lines.arrival || {}).back || L().home);
     game.phase = "home"; game.over = true;
     M().say(state, game, provisionsLine(state, game.provEaten || 0, game.provTaken || 0));
     PC.state.addLog(state, "Back at " + PC.node.nodeData(game.home).name + " from the hunt: " + plural(game.prizesTaken, "prize") + " taken.");
@@ -10880,7 +10880,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       return null; // the voyage has set the screen
     }
     if (PC.node.isOcean(game.home)) {
-      state.location.popup = { title: PC.node.nodeData(game.home).title, lines: [], chips: [{ icon: "port", text: "PLACEHOLDER: The hunt is over. You're still out on " + PC.node.nodeData(game.home).name + "." }] };
+      state.location.popup = { title: PC.node.nodeData(game.home).title, lines: [], chips: [{ icon: "port", text: "The hunt is over. You're still out on " + PC.node.nodeData(game.home).name + "." }] };
       return "node";
     }
     // The leg back (§44.2): one event slot before the arrival.
@@ -11119,7 +11119,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (first) { game.phase = "hunter"; game.attackFirst = first; M().say(state, game, PC.data.meterRules.lines[first === "navy" ? "navyAttacks" : "pirateAttacks"]); return game; }
     if (!grp.hunter && grp.ships[0].flag === "Pirate") {
       var sv = scoutView(state, game);
-      if (sv && sv.ca <= 0) { game.phase = "hunter"; game.pirateFirst = true; M().say(state, game, "PLACEHOLDER: She's a pirate, and she likes her odds. She's coming for you."); return game; }
+      if (sv && sv.ca <= 0) { game.phase = "hunter"; game.pirateFirst = true; M().say(state, game, "She's a pirate, and she likes her odds. She's coming for you."); return game; }
     }
     M().say(state, game, grp.hunter ? L().hunter : L().sail);
     return game;
@@ -11172,7 +11172,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var go = state.gameOver || null;
     state.ended = { how: how || (go ? (go.how === "died" ? "died" : "captured") : "stopped"), from: state.current, at: { year: state.time.year, season: state.time.season } };
     state.current = { screen: "end" };
-    PC.state.addLog(state, state.ended.how === "stopped" ? "— The end of the prototype. —" : state.ended.how === "year" ? "— The end of the year. —" : "— Your story ends here. —");
+    PC.state.addLog(state, state.ended.how === "stopped" ? "— The end of the prototype. —" : state.ended.how === "year" ? "— The end of the year. —" : "— Your story ends here.. —");
     return state.ended;
   }
 
@@ -11789,7 +11789,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       ["Wounded", "Fevered", "Hangover"].forEach(function (tg) { var i = state.captain.tags.indexOf(tg); if (i >= 0) state.captain.tags.splice(i, 1); });
       chips.push({ icon: "person", text: "Wounds, fever and hangovers cleared", ink: "good" });
     }
-    sp.spent = { id: id, label: o.label, line: o.line, chips: chips };
+    sp.spent = { id: id, label: o.label, line: PC.text.render(o.line, state), chips: chips };
     sp.step = "done";
     PC.state.addLog(state, "Spent the Winter: " + o.label + ".");
     return sp.spent;
@@ -11894,7 +11894,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var heat = Math.max(state.meters.heat.avalon || 0, state.meters.heat.frisia || 0);
     var p = (seasonName(state) === "Hurricane" ? TRADE.LOSS_HURRICANE : TRADE.LOSS) + (heat >= TRADE.HEAT_AT ? TRADE.LOSS_HEAT : 0);
     if (rng(state, "trade-loss")() < p) {
-      out.lines.push("PLACEHOLDER (PH8): Word comes that the " + (ts.ship.name || ts.ship.cls) + " has been lost at sea. Everything you put into her, and her earnings waiting at " + placeName(ts.node) + ", are gone.");
+      out.lines.push("You learn that your trade ship, the " + (ts.ship.name || ts.ship.cls) + ", has been lost at sea. Your investment, and her earnings waiting at " + placeName(ts.node) + " are gone.");
       out.chips.push({ icon: "hull", text: "Trade ship lost" + (ts.ledger ? " · " + ts.ledger + " gold uncollected" : ""), ink: "bad" });
       PC.state.addLog(state, "The trade ship " + (ts.ship.name || ts.ship.cls) + " was lost at sea.");
       state.tradeShip = null;
@@ -13417,7 +13417,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   PC.text.vars.insp_found_2 = function (state) { return bribeFound(state) * 2 + " gold"; };
   PC.text.vars.insp_crate = function (state) { return crate(state); };
   PC.text.vars.insp_port = function (state) { return nd(here(state)).name; };
-  PC.text.vars.insp_take_line = function (state) { return ((nd(here(state)).lines || {}).inspection || {}).takeIt || "PLACEHOLDER: His men carry the goods off as he writes your name in his ledger."; };
+  PC.text.vars.insp_take_line = function (state) { return ((nd(here(state)).lines || {}).inspection || {}).takeIt || "His men carry the goods off as he writes your name in his ledger."; };
 
   PC.inspections = {
     kind: kind, chance: chance, onArrival: onArrival, dirtyStacks: dirtyStacks, foundValue: foundValue,
@@ -17268,9 +17268,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       equipLocked: "Not now: equipment can't be changed in a battle or a scene.",
       lockerCutlass: "From the ship's arms locker, you take a plain cutlass.",
       lockerPistol: "From the ship's arms locker, you take a plain pistol.",
-      elixir: "PLACEHOLDER: You drink the elixir down. The pain fades, and your wound closes.",
-      cordial: "PLACEHOLDER: The Surgeon's Cordial works wonders on the wounded.",
-      grenade: "PLACEHOLDER: You light the fuse and hurl the grenade into the press of men.",
+      elixir: "You drink the elixir down. The pain quickly fades.",
+      cordial: "The Surgeon's Cordial works wonders on the wounded.",
+      grenade: "You light the fuse and hurl the grenade onto the enemy's deck.",
     },
   };
 
@@ -17883,8 +17883,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // Drinks share the toast; a store that isn't a drink gets its own line.
   PC.data.storesLines = {
     drink: "The crew drink to your health.",
-    "Tobacco": "PLACEHOLDER: The crew light their pipes.",
-    other: "PLACEHOLDER: The crew share out the stores.",
+    "Tobacco": "The crew light their pipes.",
+    other: "The crew distribute the stores amongst themselves.",
   };
 
   // §20.9 Special goods with a base price. stores: the morale a unit gives
@@ -17938,8 +17938,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   PC.data.economy.LAYUP = {
     UP: 0.10, SEASON: 0.03, SLOTS: 1,
     lines: {
-      laidUp: "PLACEHOLDER: The yard's boatmen tow her out to the anchorage and set a watchman aboard.",
-      recovered: "PLACEHOLDER: Your hands row out, the watchman climbs down, and she's yours again.",
+      laidUp: "The yard's boatmen tow her out to the anchorage and set a watchman aboard.",
+      recovered: "Your hands row out, the watchman climbs down, and she's yours again.",
     },
   };
 
@@ -17960,11 +17960,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // One journal line when regard crosses into a band (§39.6). PLACEHOLDERs.
     regardLines: {
       key: {
-        "Sworn enemy": "PLACEHOLDER: Admiral Key has sworn to see you hanged.",
-        "Distrusted": "PLACEHOLDER: Admiral Key doesn't trust you.",
-        "Neutral": "PLACEHOLDER: Admiral Key has no strong opinion of you.",
-        "Respected": "PLACEHOLDER: Admiral Key seems to respect you.",
-        "Trusted": "PLACEHOLDER: Admiral Key trusts you.",
+        "Sworn enemy": "Admiral Key has sworn to see you hanged.",
+        "Distrusted": "Admiral Key doesn't trust you.",
+        "Neutral": "Admiral Key has no strong opinion of you.",
+        "Respected": "Admiral Key seems to respect you.",
+        "Trusted": "Admiral Key trusts you.",
       },
     },
   };
@@ -18005,8 +18005,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       heatBand: "{faction} Heat cools to {band}.",
       standingBand: "{faction} Standing mends to {band}.",
       dreadBand: "Your reputation fades a little: Dread bonus now +{bonus}.",
-      navyAttacks: "PLACEHOLDER: She runs out her guns and turns toward you. A navy captain who knows your name doesn't wait to be asked.",
-      pirateAttacks: "PLACEHOLDER: She hoists the black and comes straight for you. Word of you has spread among the Brethren.",
+      navyAttacks: "She runs out her guns and turns toward you. A navy captain who knows your name doesn't wait to be asked.",
+      pirateAttacks: "She hoists the black and comes straight for you. Word of you has clearly spread among those who fly the black.",
     },
   };
 })();
@@ -21411,7 +21411,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       steps: {
         invited: "Return to the Admiralty House in Norfolk during Hurricane season to join the attack on Ocracoke.",
         // PLACEHOLDER: for the author's approval.
-        undecided: "PLACEHOLDER: The Admiral asked you to join the attack on Ocracoke. You said you'd think about it. If you decide to join, return to the Admiralty House in Norfolk during Hurricane season.",
+        undecided: "The Admiral asked you to join the attack on Ocracoke. You said you'd think about it. If you decide to join, return to the Admiralty House in Norfolk during Hurricane season.",
       },
       undecidedNote: "Undecided",
     },
@@ -21482,7 +21482,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       { id: "legend_voice", node: "ocracoke", type: "Legend", text: "\"Fisherman swears he heard a voice coming from the Graveyard last night. Said it kept saying the same thing over and over again. Wouldn't tell me what.\"" },
       // Scourge of the Coast starts a Legend rumor about the captain (3-24, §30). PLACEHOLDER: the author's line.
       { id: "legend_scourge", type: "Legend", when: { any: [{ tag: "Scourge of the Coast" }, { tag: "Terror of the Seas" }] }, tier: "B",
-        text: "\"PLACEHOLDER: They say [Player] has taken a hundred ships, and that merchantmen strike their colors at the sight of the [Ship]'s topsails.\"" },
+        text: "\"They say [Player] has taken a hundred ships, and that merchantmen strike their colors at the sight of the [Ship]'s topsails.\"" },
       { id: "legend_giant_shark", node: "ocracoke", type: "Legend", text: "\"Heard some sailors say they saw a shark the length of a frigate. Sharks can't grow that big, can they?\"" },
 
       // Danger (they name a real danger spot this season, §30.9)
@@ -21644,6 +21644,35 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       "Lonesome": "and he’s been sitting alone since you arrived.",
       "Grudge-Keeper": "and he’s cut a long row of notches into the edge of the table.",
     },
+    // The Commission (§25.11; build 0.11, 3-15): what an officer says on
+    // taking a fleet ship, after "You hand [Name] the [Ship]'s papers." The
+    // author's lines (Placeholder Fill-In Sheet Part 3).
+    commission: {
+      "Jovial": "“I promise to be on my best behavior. Most of the time.”",
+      "Kindly": "“I'll prove worthy of your generosity, Captain.”",
+      "Yarn-Spinner": "“Together, we'll write a fantastical tale!”",
+      "Shanty-Singer": "“It's going to take me ages to name her. What rhymes with ‘heroic’?”",
+      "Eager": "“I couldn't be more excited to prove my worth!”",
+      "Prankster": "“You're not joking, are you?”",
+      "Sot": "“Has anybody checked the hold for rum yet?”",
+      "Gossip": "“Everybody is going to hear about this!”",
+      "Daredevil": "“I swear to lead her into battle valiantly!”",
+      "Old Salt": "“Aye, she's a beauty.”",
+      "Devout": "“May God be with us.”",
+      "By-the-Book": "“I'll keep her crew in tip-top shape.”",
+      "Penny-Pincher": "“I'll run a tight ship, Captain.”",
+      "Ambitious": "“How it was meant to be. Onwards and upwards!”",
+      "Proud": "“I'm pleased you've finally recognized my talents.”",
+      "Superstitious": "“Those birds I saw this morning must have been a good omen.”",
+      "Godless": "“Straight to work, then. No need to get sentimental.”",
+      "Paranoid": "“Have we checked to make sure she's seaworthy?”",
+      "Secretive": "“Plenty of places to hide aboard her, I'd imagine.”",
+      "Frightening": "“She'll be a terror on the seas.”",
+      "Bloodthirsty": "“Load as many guns as you can on her. We'll rip our enemies to shreds.”",
+      "Schemer": "“This is all going according to plan…”",
+      "Lonesome": "“If you need me, I'll be in the captain's cabin.”",
+      "Grudge-Keeper": "“I'll finally be able to get my revenge on everyone who's wronged me.”",
+    },
     dismissal: {
       "Jovial": "“But…I thought we were having fun?”",
       "Kindly": "“You’re a good man, Captain. I don’t take it personally.”",
@@ -21800,8 +21829,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       // The giant shark's own lines belong with the cryptid scenes (§35); the
       // dive uses Ollie's "Shark seen" line and the relic line until then.
       cryptid: { draw: "A chill runs up your spine. You're not alone here. You look down and watch a massive shadow passing underneath.",
-        clean: "PLACEHOLDER (cryptid scene, §35): the shadow passes.", partial: "PLACEHOLDER (cryptid scene, §35): you hold still until it's gone.",
-        setback: "PLACEHOLDER (cryptid scene, §35): the shadow blots out the wreck, and the world goes dark.",
+        clean: "The shadow passes.", partial: "You hold still until it's gone.",
+        setback: "The shadow blots out the wreck, and the world goes dark.",
         relic: "You dive to the bottom in the creature's wake, and pick up what fell to the sea floor." },
       junkPrefix: "You surface with ",
       junkGrab: "{Junk}.", // just the object, after the grab line (Playtest Pins 0.10, 2-7)
@@ -21895,7 +21924,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       under: "The room goes black, and you fall straight backward. You wake to the tavern keeper standing above you, demanding you pay the tab.",
       oneMore: "A second competitor drops onto the warm stool. \"My turn.\"",
       hangover: "You wake with a bone-dry mouth and a headache that could kill an elephant.",
-      timidQuits: "PLACEHOLDER (drinking line): he pushes his cup away and calls it a night.",
+      timidQuits: "He pushes his cup away and calls it a night.",
     },
   };
 
@@ -21931,7 +21960,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       caught: "He slams his hand on the table. \"Cheater!\" he cries, and the whole tavern hears it.",
       // The caught line names the cause (B25 of the M5 playtest).
       caughtWhy: { setback: "Setback: he saw it.", marks: "Second mark: he's had enough." },
-      forfeit: "PLACEHOLDER: You push back your stool mid-game. He sweeps your stake into his pile without a word.",
+      forfeit: "You push back your stool mid-game. He sweeps your stake into his pile without a word.",
       win: "He groans and pushes the coins across.",
       lose: "He sweeps up the coins with a grin. \"I'd love to take more of your coin. Another?\"",
       broke: "\"Come back when you've got more gold.\"",
@@ -22198,110 +22227,110 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // ---- Placeholder lines (PLACEHOLDER: Claude's, for the author) ----------
   PC.data.huntLines = {
     // The battle with a pirate opens on her black flag (P6; PH32 for the author).
-    blackFlag: "PLACEHOLDER: She runs up the black flag.",
-    setOut: "PLACEHOLDER: You weigh anchor and stand out past the bar into the Hatteras Banks, every eye on the horizon.",
+    blackFlag: "She runs up the black flag.",
+    setOut: "You weigh anchor and sail into the open sea, keeping your eyes on the horizon.",
     empty: [
-      "PLACEHOLDER: Nothing but grey water and a gull or two.",
-      "PLACEHOLDER: The lookout calls a sail, then takes it back. Just a whitecap.",
-      "PLACEHOLDER: An empty horizon. The hands mutter and go back to their work.",
+      "Nothing but grey water and a gull or two.",
+      "The lookout calls out a sail, then takes it back. Just a whitecap.",
+      "An empty horizon. The hands mutter and go back to their work.",
     ],
-    sail: "PLACEHOLDER: \"Sail ho!\" The lookout points off the bow.",
-    hunter: "PLACEHOLDER: She's already coming about to meet you. A hunter, and she's seen you.",
+    sail: "\"Sail ho!\" The lookout points off the bow.",
+    hunter: "She's already coming about to meet you. A hunter, and she's seen you.",
     // The lookout's cue about the captain and crew (§22.3): by Resolve.
     cue: {
-      1: ["PLACEHOLDER: the master keeps glancing at your gunports. He looks nervous.", "PLACEHOLDER: hands are already looking at the boats."],
-      2: ["PLACEHOLDER: steady enough, going about their business.", "PLACEHOLDER: a few men at the rail, watching you closely."],
-      3: ["PLACEHOLDER: guns run out, crew at quarters.", "PLACEHOLDER: she holds her course like she means it."],
-      4: ["PLACEHOLDER: a disciplined crew, and an officer pacing the quarterdeck.", "PLACEHOLDER: drums beating to quarters across the water."],
-      5: ["PLACEHOLDER: every gun run out and every man at his station. She's spoiling for it.", "PLACEHOLDER: a hard crew under a hard captain."],
+      1: ["The captain keeps glancing at your gunports. He looks nervous.", "Her hands are already looking at the boats."],
+      2: ["They look steady and are going about their business.", "A few men stand at the rail, watching you closely."],
+      3: ["She runs her guns out, ready for a fight.", "She holds her course like she means it."],
+      4: ["A disciplined crew, with an officer pacing the quarterdeck.", "You hear drums beating across the water."],
+      5: ["She runs out every gun she has and her crew mans their stations.", "A hard crew under a hard captain."],
     },
     hull: { sound: "sound", damaged: "damaged", low: "low in the water" },
-    struckPre: "PLACEHOLDER: Her colors come fluttering down before a shot is fired.",
-    noStrike: "PLACEHOLDER: She holds her colors.",
-    wavers: "PLACEHOLDER: Her colors dip, then go back up. Her crew is wavering.",
-    runs: "PLACEHOLDER: She crowds on sail and runs.",
-    stays: "PLACEHOLDER: She makes no move to run.",
-    caught: { clean: "PLACEHOLDER: You run her down and take the weather gauge.", partial: "PLACEHOLDER: You run her down, but she keeps the wind.", setback: "PLACEHOLDER: She outruns you. The gap opens and she's gone." },
-    fled: { clean: "PLACEHOLDER: You crowd on sail and leave her behind.", partial: "PLACEHOLDER: You get away, but not before she rakes your stern.", setback: "PLACEHOLDER: She runs you down. There's no escaping this fight." },
-    pressed: "PLACEHOLDER: You keep after her, giving up time you could spend searching.",
-    position: { clean: "PLACEHOLDER: You take the wind and come about across her bow.", partial: "PLACEHOLDER: You edge into a decent firing position.", setback: "PLACEHOLDER: She outmaneuvers you and you take the worse angle." },
-    exchange: { clean: "PLACEHOLDER: Your broadside tears into her and she answers with nothing worth the name.", partial: "PLACEHOLDER: The two ships trade broadsides, both taking hits.", setback: "PLACEHOLDER: Her broadside slams into you before your guns can bear." },
+    struckPre: "Her colors come fluttering down before a shot is fired.",
+    noStrike: "She holds her colors.",
+    wavers: "Her colors dip, then go back up. Her crew is wavering.",
+    runs: "She crowds on sail and runs.",
+    stays: "She makes no move to run.",
+    caught: { clean: "You run her down and take the weather gauge.", partial: "You run her down, but she keeps the wind.", setback: "She outruns you. The gap opens and she's gone." },
+    fled: { clean: "The wind fills your sails as you leave your enemy behind.", partial: "You get away, but not before she lands a parting shot on your stern.", setback: "She runs you down. There's no escaping this fight." },
+    pressed: "You stay close behind, giving up time you could spend searching.",
+    position: { clean: "You take the wind and come about across her bow.", partial: "You edge into a decent firing position.", setback: "She outmaneuvers you and you take the worse angle." },
+    exchange: { clean: "Your broadside tears into her and her answer falls short.", partial: "The two ships trade broadsides, both taking hits.", setback: "Her broadside slams into you before you can get off a shot." },
     theirShot: { round: "they're firing round shot", chain: "they're loading chain!", grape: "they're loading grape!" },
-    disarmed: "PLACEHOLDER: Her last gun falls silent.",
-    struck: "PLACEHOLDER: Her colors come down. She's yours.",
-    crewBroken: "PLACEHOLDER: Her crew throws down their arms. She's yours.",
-    knockedOut: { captured: "PLACEHOLDER: She's a wreck, wallowing and helpless. Her colors come down.", sunk: "PLACEHOLDER: She rolls over and goes down, taking her cargo with her." },
-    enemyBoards: "PLACEHOLDER: She swings alongside and grapples! They're coming over the rail.",
-    grapple: { clean: "PLACEHOLDER: The grapples bite and your crew pours over her rail.", partial: "PLACEHOLDER: You get across, but she sweeps your deck with a parting volley.", setback: "PLACEHOLDER: They cut your grapples and the ships drift apart." },
-    repel: { clean: "PLACEHOLDER: You cut her grapples and give her a parting volley as she sheers off.", partial: "PLACEHOLDER: They make it aboard, but your gunners take a few with them.", setback: "PLACEHOLDER: They're over the rail before your guns can bear." },
-    clash: { clean: "PLACEHOLDER: Your crew drives them back across their own deck.", partial: "PLACEHOLDER: The fighting surges back and forth; both sides lose men.", setback: "PLACEHOLDER: They push your crew back to the rail." },
-    fallBack: "PLACEHOLDER: Both crews fall back to their own decks, and the grapples are cut.",
-    repelled: "PLACEHOLDER: Your boarding party is thrown back.",
-    overrun: "PLACEHOLDER: They've taken your deck.",
-    lead: { clean: "PLACEHOLDER: You lead the charge and the men follow you like madmen.", partial: "PLACEHOLDER: You lead the charge and carve out a foothold.", setback: "PLACEHOLDER: A blade finds you as you lead the charge." },
-    rally: { clean: "PLACEHOLDER: Your crew roars back at you.", partial: "PLACEHOLDER: The men steady at your shout.", setback: "PLACEHOLDER: Your shout is lost in the din." },
-    hold: { clean: "PLACEHOLDER: Your crew locks shoulders and holds.", partial: "PLACEHOLDER: Your crew gives ground slowly.", setback: "PLACEHOLDER: The line buckles." },
-    duel: { clean: "PLACEHOLDER: You beat their captain to his knees. His crew sees it.", partial: "PLACEHOLDER: You trade cuts with their captain until the melee pulls you apart.", setback: "PLACEHOLDER: Their captain's blade opens your arm, and his crew cheers." },
+    disarmed: "Her last gun falls silent.",
+    struck: "Her colors come down. She's yours.",
+    crewBroken: "Her crew throws down their arms. She's yours.",
+    knockedOut: { captured: "She's a wreck, wallowing and helpless. Her colors come down.", sunk: "She rolls over and goes down, taking her cargo with her." },
+    enemyBoards: "She swings alongside and grapples! They're coming over the rail.",
+    grapple: { clean: "The grapples bite and your crew pours over her rail.", partial: "You get across, but she sweeps your deck with a parting volley.", setback: "They cut your grapples and the ships drift apart." },
+    repel: { clean: "You cut her grapples and give her a parting volley as she veers off.", partial: "They make it aboard, but your swivel gunners take a few down as they do.", setback: "They're over the rail before you can fire off a volley." },
+    clash: { clean: "Your crew drives them back.", partial: "The fighting surges back and forth; both sides lose men.", setback: "They push your crew back to the rail." },
+    fallBack: "Both crews fall back to their own decks, and the grapples are cut.",
+    repelled: "Your boarding party is thrown back.",
+    overrun: "They've taken your deck.",
+    lead: { clean: "You lead the charge and your men pile in behind you.", partial: "You lead the charge and carve out a foothold.", setback: "A blade finds you as you lead the charge." },
+    rally: { clean: "Your crew roars back at you.", partial: "The men steady at your shout.", setback: "Your shout is lost in the din." },
+    hold: { clean: "Your crew locks shoulders and holds.", partial: "Your crew gives ground slowly.", setback: "The line buckles." },
+    duel: { clean: "You beat their captain to his knees. His crew sees it.", partial: "You trade cuts with their captain until the melee pulls you apart.", setback: "Their captain's blade opens your arm, and his crew cheers." },
     // The Quartermaster's vote (§25.9, §25.15): the result is the S25 appendix's text.
-    votePre: "PLACEHOLDER: The crew want a Quartermaster of their own choosing. They'll vote before the day is out.",
+    votePre: "The crew want a Quartermaster of their own choosing. They'll vote before the day is out.",
     voteResult: "The crew gathers to elect a new Quartermaster. After deliberating for some time, they select [Officer] to represent their interests.",
-    demand: { clean: "PLACEHOLDER: \"Throw down your arms!\" They do. Her colors come down, and she's yours.", partial: "PLACEHOLDER: \"Throw down your arms!\" Some of them hesitate.", setback: "PLACEHOLDER: \"Throw down your arms!\" They laugh at you." },
+    demand: { clean: "\"Throw down your arms!\" They do. Her colors come down, and she's yours.", partial: "\"Throw down your arms!\" Some of them hesitate.", setback: "\"Throw down your arms!\" They laugh at you." },
     // #27 of the build 0.9 pins: the line names the weapon ({weapon}: the captain's best gun, lowercase).
-    shot: { clean: "PLACEHOLDER: You fire your {weapon} and a man drops.", partial: "PLACEHOLDER: You fire your {weapon}, but the shot goes wide.", setback: "PLACEHOLDER: You fire your {weapon}, but it misfires." },
+    shot: { clean: "You fire your {weapon} and a man drops.", partial: "You fire your {weapon}, but the shot goes wide.", setback: "You fire your {weapon}, but it misfires." },
     // #31: the win, unmistakable. A banner across the result when she strikes or is taken.
     winBanner: { struck: "She strikes her colors!", captured: "She's yours!" },
     strikeFirst: { clean: "You strike first: +1 on the first clash.", partial: "Neither side gets the jump.", setback: "They strike first: +1 to them on the first clash." },
-    flee: "PLACEHOLDER: You break off and run.",
-    youStrike: "PLACEHOLDER: You haul down your colors.",
-    lost: "PLACEHOLDER: Your flagship is taken.",
-    sinking: "PLACEHOLDER: Your flagship is going down.",
-    repair: { clean: "PLACEHOLDER: The crew patches her up well.", partial: "PLACEHOLDER: You stop the worst of the leaks.", setback: "PLACEHOLDER: The patches won't hold. She'll need a yard." },
-    treat: { clean: "PLACEHOLDER: The surgeon stitches you up properly. You'll live.", partial: "PLACEHOLDER: The surgeon does what he can. It'll hold until port.", setback: "PLACEHOLDER: The surgeon shakes his head. The wound will have to heal on its own." }, // #5: the author rewords these
-    backgroundYou: "PLACEHOLDER: Your {ship} rakes the {enemy}.",
-    backgroundBoth: "PLACEHOLDER: Your {ship} and the {enemy} trade broadsides.",
-    backgroundThem: "PLACEHOLDER: The {enemy} hammers your {ship}.",
-    home: "PLACEHOLDER: You bring her back across the bar into Ocracoke.",
+    flee: "You break off and run.",
+    youStrike: "You haul down your colors.",
+    lost: "Your flagship is taken.",
+    sinking: "Your flagship is going down.",
+    repair: { clean: "The crew patches her up well.", partial: "You stop the worst of the leaks.", setback: "The patches won't hold. She'll need a real shipwright." },
+    treat: { clean: "The surgeon stitches you up properly. You'll live.", partial: "The surgeon does what he can. It'll hold until port.", setback: "The surgeon shakes his head. The wound will have to heal on its own." }, // #5: the author rewords these
+    backgroundYou: "Your {ship} rakes the {enemy}.",
+    backgroundBoth: "Your {ship} and the {enemy} trade broadsides.",
+    backgroundThem: "The {enemy} hammers your {ship}.",
+    home: "You bring her back across the sandbar into Ocracoke.",
     gameOver: {
       captured: "PLACEHOLDER: Irons, a dark hold and a long voyage to a gallows or a prison hulk. Your story ends here, for now.",
-      died: "PLACEHOLDER: The sea closes over you. Your story ends here.",
+      died: "You sink down to the murky depths, claimed by the sea.",
       // Milestone 7: the Norfolk cells (until §43, Milestone 8) and the sea (§44.7).
       jailed: "PLACEHOLDER: The cell door slams shut behind you. Imprisonment comes with Milestone 8; until then, your story ends here.",
-      drowned: "PLACEHOLDER: The sea takes your ship, and then it takes you. Your story ends here.",
+      drowned: "The sea takes you, and your story ends.",
       // Milestone 8, PR 6 (§43): the gallows and retiring (D4d: the end screen until inheritance).
-      hanged: "PLACEHOLDER: The crowd falls silent as the trapdoor opens. Your story ends here.",
-      retired: "PLACEHOLDER: You hang up your cutlass. Your story ends here.",
-      shipwrecked: "PLACEHOLDER: You wash ashore with nothing but the clothes on your back. A captain with no ship comes in a later milestone; for now, your story ends here.",
+      hanged: "The crowd falls silent as the trapdoor opens. Your story ends here.",
+      retired: "You hang up your cutlass. Your story ends here.",
+      shipwrecked: "You wash ashore with nothing but the clothes on your back. A captain with no ship comes in a later milestone; for now, your story ends here.",
     },
     // The Quartermaster's advice (§24.14): {qm} is his first name.
     advice: {
-      warship: "PLACEHOLDER: \"That's a warship, Captain. At these odds she'll tear us apart. Let her go.\"",
-      good: "PLACEHOLDER: \"She's a fat one and she's no match for us. I say we take her.\"",
-      even: "PLACEHOLDER: \"It'd be a fair fight. Your call, Captain.\"",
-      bad: "PLACEHOLDER: \"She's more than a match for us, Captain. I'd think hard before taking her on.\"",
+      warship: "\"That's a warship, Captain. At these odds she'll tear us apart. Let her go.\"",
+      good: "\"She's a fat one and she's no match for us. I say we take her.\"",
+      even: "\"It'd be a fair fight. Your call, Captain.\"",
+      bad: "\"She's more than a match for us, Captain. I'd think hard before taking her on.\"",
       // P12a: the bad-odds line names what puts her ahead (Battle Rating's
       // guns, hull or crew).
       badBy: {
-        guns: "PLACEHOLDER: \"She outguns us, Captain. I'd think hard before taking her on.\"",
-        hull: "PLACEHOLDER: \"She's built stout, Captain. Our guns will take a long while to hurt her. I'd think hard before taking her on.\"",
-        crew: "PLACEHOLDER: \"She's got more hands than we do, Captain. I'd think hard before taking her on.\"",
+        guns: "\"She outguns us, Captain. I'd think hard before taking her on.\"",
+        hull: "\"She's built stout, Captain. Our guns will take a long while to hurt her. I'd think hard before taking her on.\"",
+        crew: "\"She's got more hands than we do, Captain. I'd think hard before taking her on.\"",
       },
-      hunter: "PLACEHOLDER: \"She's here for us, Captain. Fight or run, but decide quick.\"",
+      hunter: "\"She's here for us, Captain. Fight or run, but decide quick.\"",
       // A ship outside the letter, or under the issuer's own flag (2-24).
-      uncovered: "PLACEHOLDER: \"Our letter doesn't cover her, Captain. Take her and we're pirates in their eyes.\"",
-      board: "PLACEHOLDER: \"We've the numbers for it. Get us alongside and we'll take her deck.\"",
-      fire: "PLACEHOLDER: \"Keep her at range and pound her. We don't have the men to board.\"",
-      run: "PLACEHOLDER: \"We're taking a beating, Captain. It might be time to cut and run.\"",
-      grape: "PLACEHOLDER: \"Grape'll thin her crew before we board.\"",
-      chain: "PLACEHOLDER: \"Chain will slow her down if she tries to run.\"",
+      uncovered: "\"Our letter doesn't cover her, Captain. Taking her is an act of piracy.\"",
+      board: "\"We've the numbers for it. Get us alongside and we'll take her deck.\"",
+      fire: "\"Keep her at range and pound her. We don't have the men to board.\"",
+      run: "\"We're taking a beating, Captain. It might be time to cut and run.\"",
+      grape: "\"Grapeshot will thin her crew before we board.\"",
+      chain: "\"Chain will slow her down if she tries to run.\"",
     },
   };
   // The end-of-prototype screen (§37.1; the M6 chat's R5). PLACEHOLDERs.
   PC.data.endLines = {
-    title: "PLACEHOLDER: The end of the prototype",
-    overTitle: "PLACEHOLDER: Your story ends here",
-    note: "PLACEHOLDER: That's as far as the prototype goes. Thanks for playing. More of the Carolinas, and the seasons after Spring, come in later builds.",
-    overNote: "PLACEHOLDER: This is the end of the run for the prototype. Imprisonment and heirs come in later builds.",
-    nobody: "PLACEHOLDER: \"Nobody in Ocracoke is talking about you. Yet.\"",
+    title: "The end of the prototype",
+    overTitle: "Your story ends here.",
+    note: "That's as far as the prototype goes. Thanks for playing!",
+    overNote: "This is the end of the run for the prototype. Imprisonment and heirs come in later builds.",
+    nobody: "Nobody is talking about you. Yet.",
   };
 })();
 </script>
@@ -22329,7 +22358,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   PC.data.nodes.hatteras = {
     id: "hatteras", name: "the Hatteras Banks", title: "The Hatteras Banks", kind: "ocean", zone: "north", waters: "north",
     control: "Open water", faction: null,
-    blurb: "PLACEHOLDER: Open water off the Outer Banks, the graveyard of the Atlantic. Nothing here but the sea, the sandbars and whatever ships are passing.",
+    blurb: "Open water off the Outer Banks. Nothing here but the sea, the sandbars, and whatever ships pass by.",
     locations: { ship: { name: "The Ship", blurb: "Your ship rides the swell, out of sight of land." } },
     placeOrder: ["ship"],
     present: { places: { town: { heading: "The Hatteras Banks", banner: "open water off the Outer Banks" }, ship: { heading: "The Ship", hint: "Your ship, crew and cargo" } }, huntHint: "Hunt the Banks for prizes" },
@@ -22338,7 +22367,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   PC.data.nodes.bahama = {
     id: "bahama", name: "the Bahama Channel", title: "The Bahama Channel", kind: "ocean", zone: "south", waters: "south",
     control: "Open water", faction: null,
-    blurb: "PLACEHOLDER: The warm blue channel between Florida and the Bahamas, where every ship bound for Europe from the Caribbean has to pass.",
+    blurb: "The warm blue channel between Florida and the Bahamas, where every ship bound for Europe from the Caribbean has to pass.",
     locations: { ship: { name: "The Ship", blurb: "Your ship rides the swell under a hot sun, out of sight of land." } },
     placeOrder: ["ship"],
     present: { places: { town: { heading: "The Bahama Channel", banner: "the Bahama Channel" }, ship: { heading: "The Ship", hint: "Your ship, crew and cargo" } }, huntHint: "Hunt the Channel for prizes" },
@@ -22392,11 +22421,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
     // ---- Lines --------------------------------------------------------------
     lines: {
-      uncharted: "Uncharted. Not on your charts yet.", // PH9, Claude's stand-in
+      uncharted: "Uncharted.", // PH9, Claude's stand-in
       sailFor: "You weigh anchor and set sail for [Place].",
       reachOcean: "You reach [Place].",
-      hungry: "PLACEHOLDER: The provisions run out at sea. The hands go hungry, and they grumble about it.",
-      sick: "PLACEHOLDER: Hunger turns to sickness. [number] hands take to their hammocks.",
+      hungry: "Your provisions run out at sea. The men begin to go hungry, and they grumble about it.",
+      sick: "Hunger turns to sickness. [number] hands are unable to work.",
       // The Quartermaster's mutiny warning at Pressure 3 or more (§24.14, the
       // S25 appendix's lines); the Acting Quartermaster uses the neutral one (P7c).
       mutinyWarning: {
@@ -22406,8 +22435,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       },
       // The season's end at a low band (P7d, PH31 for the author).
       seasonCrew: {
-        Sullen: "PLACEHOLDER: The crew go about their work in sullen silence as the season turns.",
-        Mutinous: "PLACEHOLDER: As the season turns, the crew stop talking whenever you come near.",
+        Sullen: "The crew work in sullen silence as the season turns.",
+        Mutinous: "As the season turns, the crew stop talking whenever you come near.",
       },
       // The morale band changed (P7b): one line, as the meters do.
       moraleBand: "The crew's mood is now {band}.",
@@ -22418,34 +22447,34 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // ---- The Winter split (§26.9, §26.10). All text PLACEHOLDER (PH5).
     split: {
       title: "The start of Winter",
-      ask: "PLACEHOLDER: Winter is here, and the crew want to know if there'll be a split. A split shares out the crew's gold and takes the whole Winter: no voyages, no port business, all seven actions.",
+      ask: "Winter is here, and the crew want to know if there'll be a split. A split shares out the crew's gold and takes the whole Winter: no voyages, no port business, all seven actions.",
       // The Quartermaster's reading (§26.9), by projected Pressure if the
       // captain holds. Three versions by his warmth are pinned for the
       // author (PH5); one stands in for all three.
-      reading: { hold: "PLACEHOLDER: \"The men will hold.\"", grumbling: "PLACEHOLDER: \"There's grumbling.\"", trouble: "PLACEHOLDER: \"Trouble's coming.\"" },
-      forced: "PLACEHOLDER: The crew won't wait any longer. They want their shares, and they want them now.",
-      held: "PLACEHOLDER: You tell the crew there'll be no split this Winter. They take it about as well as you'd expect.",
-      payout: "PLACEHOLDER: The prize ships are sold off and the crew's chest is opened on the deck. The Quartermaster counts out every man's share.",
+      reading: { hold: "\"The men will hold.\"", grumbling: "\"There's grumbling.\"", trouble: "\"Trouble's coming.\"" },
+      forced: "The crew won't wait any longer. They want their shares, and they want them now.",
+      held: "You tell the crew there'll be no split this winter.",
+      payout: "The prize ships are sold off and the crew's chest is opened on the deck. The Quartermaster counts out every man's share.",
       // Each hand's take and the mood word (Playtest Pins 0.8, #25; D1, placeholders).
       perHand: "Each hand takes away {gold} gold, and the hands are {mood}.",
       MOOD_BANDS: [{ min: 0, word: "grumbling" }, { min: 50, word: "content" }, { min: 150, word: "pleased" }, { min: 300, word: "delighted" }],
       // The skeleton crew stays; the rest go or come back (#26).
       crewLine: "{skeleton} stay aboard as the skeleton crew. {left} leave with their shares and {back} sign on again: {aboard} aboard.",
-      departures: "PLACEHOLDER: With their shares in their pockets, most of the hands go ashore for good. A few come back to sign on again.",
-      resign: "PLACEHOLDER: The skeleton crew and the men who came back gather to sign the Articles again.",
-      vote: "PLACEHOLDER: The crew vote on their Quartermaster again.",
+      departures: "With their shares in their pockets, most of the hands go ashore for good. A few come back to sign on again.",
+      resign: "Your reformed crew gathers to sign the Articles again.",
+      vote: "The crew vote on their Quartermaster again.",
       winter: "How did you spend the Winter?",
-      done: "PLACEHOLDER: The Winter passes. Come Spring, you'll need a crew again.",
+      done: "The winter passes.",
     },
     // §26.10, one pick. Each plays a short line in the node's flavor (PH5).
     winterOptions: [
-      { id: "carousing", label: "Carousing", needs: "tavern", line: "PLACEHOLDER: You and the crew drink the Winter away. Nobody remembers much of it, which is probably for the best." },
-      { id: "careening", label: "Careening", needs: "shallow", line: "PLACEHOLDER: You haul her up on the beach, scrape her bottom clean and patch every seam. She'll be quick come Spring." },
-      { id: "officers", label: "Officers' Company", line: "PLACEHOLDER: You spend the long nights in your cabin with your officers, swapping stories over a bottle." },
-      { id: "ear", label: "Ear to the Ground", line: "PLACEHOLDER: You spend the Winter listening. Come Spring, you'll have heard something worth knowing." },
-      { id: "courting", label: "Courting Favor", needs: "faction", line: "PLACEHOLDER: You spend the Winter making yourself useful to the right people." },
-      { id: "gaming", label: "The Gaming Tables", needs: "tavern", line: "PLACEHOLDER: You find a table, a cup of dice and an opponent with a full purse." },
-      { id: "rest", label: "Rest and Recovery", line: "PLACEHOLDER: You sleep late, eat well and let your body mend." },
+      { id: "carousing", label: "Carousing", needs: "tavern", line: "You and the crew drink the Winter away. Nobody remembers much of it, which is probably for the best." },
+      { id: "careening", label: "Careening", needs: "shallow", line: "You haul the {ship} up on the beach, scrape her bottom clean, and cover the hull with a fresh coat of tar. She'll be quicker come Spring." },
+      { id: "officers", label: "Officers' Company", line: "You spend the long nights in your cabin with your officers, swapping stories over a bottle." },
+      { id: "ear", label: "Ear to the Ground", line: "You spend the Winter keeping an ear out for any interesting news." },
+      { id: "courting", label: "Courting Favor", needs: "faction", line: "You spend the Winter making yourself useful to the right people." },
+      { id: "gaming", label: "The Gaming Tables", needs: "tavern", line: "You spend the winter gambling your share, partying a few deep-pocketed sailors from their gold." },
+      { id: "rest", label: "Rest and Recovery", line: "You sleep late, eat well and let your body mend." },
       { id: "home", label: "Home and Hearth", needs: "home", line: "" }, // hidden until romance and homes exist
     ],
     // Re-signers by the morale band before the split (§26.9).
@@ -22455,7 +22484,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
     // ---- The year-end screen (N6, PH7) ---------------------------------------
     yearEnd: {
-      title: "PLACEHOLDER: The End of 1754",
+      title: "The End of [year]",
       note: "PLACEHOLDER (N6): the author writes the end-of-year titles and notes after the next playthrough. This is where Milestone 7 ends: a full year in the Carolinas.",
     },
   };
@@ -22509,11 +22538,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
     lines: {
       // §42.7 (PLACEHOLDER, PH4: the author writes them).
-      hit: "PLACEHOLDER: A hurricane tore through [Waters] as the season turned. The [Ship] rode it out at anchor, but she'll need the shipwright.",
-      spared: "PLACEHOLDER: A hurricane tore through [Waters]. Snug in the shallows, the [Ship] barely felt it.",
-      elsewhere: "PLACEHOLDER: Word comes of a hurricane in [Waters].",
-      hitStart: "PLACEHOLDER: A hurricane tore through [Waters] as the season opened. The [Ship] rode it out at anchor, but she'll need the shipwright.",
-      stormBatch: { clean: "PLACEHOLDER: The storm howls, but she rides it out.", partial: "PLACEHOLDER: A sea comes aboard and stoves in part of the rail.", setback: "PLACEHOLDER: The storm batters her for hours. The crew are soaked, sick and sullen." },
+      hit: "A hurricane tore through [Waters] at season's end. You took in the [Ship]'s sails and rode it out at anchor, but she'll need repairs.",
+      spared: "A hurricane tore through [Waters] at season's end. Safely ensconced in the shallows, the [Ship] barely felt it.",
+      elsewhere: "Word comes of a hurricane in [Waters].",
+      // Hurricane 1754's fixed strike uses the season-end line (the author, December 2026).
+      hitStart: "A hurricane tore through [Waters] at season's end. You took in the [Ship]'s sails and rode it out at anchor, but she'll need repairs.",
+      stormBatch: { clean: "The storm howls, but she rides it out.", partial: "The sea crashes across your deck, causing some damage. Nothing that can't be fixed.", setback: "The storm batters the {ship} for hours. The crew are soaked, sick and sullen." },
       // Ollie's line, the first Graveyard visit each Winter (§42.8; the author's line, final).
       ollieWinter: "Some new wrecks washed up with the latest storm. Should be some good finds out there.",
     },
@@ -22725,7 +22755,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         newStock: "\"New stock this season, fresh off the boat.\"",
         soldOut: "\"I'm cleaned out, I'm afraid. Come back next season.\"",
         broke: "\"I'm afraid that's beyond your purse, Captain.\"",
-        sold: "PLACEHOLDER: \"I'll give you a fair price for it.\"",
+        sold: "\"I'll give you a fair price for it.\"",
       },
       trademaster: {
         greet: "\"Captain. Here about putting a ship to work?\"",
@@ -22741,7 +22771,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         duePaid: "The official counts your coin closely, then waves you ashore.",
         dueShort: "Since you've come up short on the port fee, a few soldiers come aboard and carry off [what they take].",
         // D3 (ruled for M7): with nothing left to take, a night in the cells and 1 AP lost.
-        stocks: "PLACEHOLDER: With nothing left to take, the soldiers march you to the Admiralty House cells for the night. They turn you loose in the morning.",
+        stocks: "With nothing left to take, the soldiers march you to the Admiralty House cells for the night. They turn you loose in the morning.",
         turnedAway: "A frigate fires a warning shot across your bow. It's clear you're not welcome here.",
         recovered: null, maimed: null, captives: null, // Ocracoke's role lines (below)
       },
@@ -23069,7 +23099,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         { label: "Throw it back. Dead men's letters are bad luck.", approval: ["Faith"], result: { text: "[Officer:warm] looks crushed. A few of the older hands nod approvingly.", fx: [] } },
       ],
       results: {
-        wreck: { text: "\"...and if anyone finds this, the [Wreck Ship] went down at Lilyhook's Graveyard with her hold full.\"", fx: [{ flag: "bottle_wreck_double" }, { rumorLine: "PLACEHOLDER: A wreck at Lilyhook's Graveyard, her hold still full. The next dive there pays double." }] },
+        wreck: { text: "\"...and if anyone finds this, the [Wreck Ship] went down at Lilyhook's Graveyard with her hold full.\"", fx: [{ flag: "bottle_wreck_double" }, { rumorLine: "A wreck at Lilyhook's Graveyard, her hold still full. The next dive there pays double." }] },
         love: { text: "A love letter, very badly spelled.", aloud: [{ morale: 2 }] },
         fool: { text: "\"IF YOU ARE READING THIS YOU ARE A BLOODY FOOL.\"", aloud: [{ morale: 2 }] },
         map: { check: { type: "Decipher & Research", dr: 2 }, text: "A treasure map.",
@@ -23122,9 +23152,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
   // ---- Ships met at sea: the encounter's card (§44.4); the battle is the hunt's.
   var encounters = {
-    hunter: { reg: "VE-S02", name: "Pirate Hunter Closing", text: "PLACEHOLDER (VE-S02): A pirate hunter closes in on you, flying her colors and running out her guns." },
-    ship: { reg: "VE-S01", name: "Sail on the Horizon", text: "PLACEHOLDER (VE-S01): The lookout calls a sail on the horizon. Engage, or let her pass." },
-    pirate: { reg: "VE-S01", name: "Sail on the Horizon", text: "PLACEHOLDER (VE-S01): A pirate! She's seen you, and she doesn't like the odds for you." },
+    hunter: { reg: "VE-S02", name: "Pirate Hunter Closing", text: "A pirate hunter closes in on you, flying her colors and running out her guns." },
+    ship: { reg: "VE-S01", name: "Sail on the Horizon", text: "The lookout calls a sail on the horizon. Engage, or let her pass." },
+    pirate: { reg: "VE-S01", name: "Sail on the Horizon", text: "A pirate! She's seen you, and she likes her odds." },
   };
 
   // ---- The registry: every approved event not written yet (§44.12). ----
@@ -23206,16 +23236,16 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // writes both (PLACEHOLDER lines until then).
   var afterEscape = [
     { id: "ve_escape_officer", reg: "VE-X01", name: "Away with a New Officer", mandatory: true,
-      setup: "PLACEHOLDER: The harbor lights fall away astern. [Name], who shared your cell only hours ago, joins you at the rail.",
+      setup: "The harbor lights fall away behind you. [Name], who shared your cell only hours ago, joins you at the rail.",
       choices: [
-        { label: "PLACEHOLDER: Welcome [Name] aboard properly", result: { text: "PLACEHOLDER: [Name] grins and shakes your hand.", fx: [] } },
-        { label: "PLACEHOLDER: Ask [Name] what landed them in that cell", result: { text: "PLACEHOLDER: [Name] tells you, and you listen.", fx: [] } },
+        { label: "Welcome [Name] aboard properly", result: { text: "[Name] grins and shakes your hand.", fx: [] } },
+        { label: "Ask [Name] what landed them in that cell", result: { text: "[Name] tells you, and you listen.", fx: [] } },
       ] },
     { id: "ve_escape_crew", reg: "VE-X02", name: "Away with the Crew", mandatory: true,
-      setup: "PLACEHOLDER: The harbor lights fall away astern. The crew gather on deck, waiting to hear from their captain.",
+      setup: "The harbor lights fall away behind you. The crew gather on deck, waiting to hear from their captain.",
       choices: [
-        { label: "PLACEHOLDER: Thank them for waiting", result: { text: "PLACEHOLDER: A cheer goes up from the deck.", fx: [] } },
-        { label: "PLACEHOLDER: Tell them to make sail and keep quiet", result: { text: "PLACEHOLDER: The crew go to their work without a word.", fx: [] } },
+        { label: "Thank them for waiting", result: { text: "A cheer goes up from the deck.", fx: [] } },
+        { label: "Tell them to make sail and keep quiet", result: { text: "The crew go to their work without a word.", fx: [] } },
       ] },
   ];
 
@@ -23922,7 +23952,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     JAIL_ABOVE: { admiralty: 1500, governor: 3000 },  // fence value of the goods found
     HEAT_CONFISCATED: 5,
     lines: {
-      clean: "PLACEHOLDER: Customs men come aboard and poke through your hold. They find nothing worth their time.",
+      clean: "Customs inspectors come aboard and poke through your hold. They find nothing worth their time.",
     },
   };
 
@@ -23940,66 +23970,66 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
   function C(label, approval, result, more) { return Object.assign({ label: label, approval: approval, result: result }, more || {}); }
 
-  var LEAVE = "PLACEHOLDER: The officer tucks his ledger under his arm and leads his men back down the gangplank.";
-  var PAID = "PLACEHOLDER: The pouch disappears into his coat. \"Everything appears to be in order, Captain.\"";
+  var LEAVE = "The officer tucks his ledger under his arm and leads his men back down the gangplank.";
+  var PAID = "The pouch disappears into his coat. \"Everything appears to be in order, Captain.\"";
   var afford = function (what, mult) { return { lockedUnless: { fn: "inspAfford:" + what + ":" + mult }, lockedReason: "Not enough gold" }; };
   var take = C("Take it, then.", ["Retreat"], R("{insp_take_line}", [{ hook: "insp_take" }]),
     { lockedUnless: { fn: "inspUnder" }, lockedReason: "Too much to walk away from" });
-  var bribeFound = K("PLACEHOLDER: Surely there's a fee for the paperwork. ({insp_found})", ["Caution"], { type: "Bribe", dr: 3 },
+  var bribeFound = K("Surely there's a fee for the paperwork. ({insp_found})", ["Caution"], { type: "Bribe", dr: 3 },
     R(PAID, [{ hook: "insp_pay", what: "found", mult: 1 }]),
-    R("PLACEHOLDER: He lowers his voice. \"Double.\"", [], "insp_double_found", { carry: true }),
+    R("He lowers his voice. \"Double.\"", [], "insp_double_found", { carry: true }),
     R("", [], "insp_setback"),
     afford("found", 1));
 
   S("insp_search", {
-    setup: "PLACEHOLDER: Customs officers come down the dock as your crew makes fast. Their officer opens his ledger. \"Orders from the Admiralty, Captain. We'll be searching your hold.\"",
+    setup: "The customs official comes down the dock, flanked by several soldiers. \"Orders from up above, Captain. We'll be searching your hold.\"",
     manyChoices: true,
     choices: [
       C("Search away.", ["Caution"], R("", [], "insp_found")),
-      K("PLACEHOLDER: I think I owe a little more on the port fee. ({insp_before})", ["Caution"], { type: "Bribe", dr: 2 },
+      K("I think I owe a little more on the port fee. ({insp_before})", ["Caution"], { type: "Bribe", dr: 2 },
         R(PAID, [{ hook: "insp_pay", what: "before", mult: 1 }]),
-        R("PLACEHOLDER: He lowers his voice. \"Double.\"", [], "insp_double_before", { carry: true }),
-        R("PLACEHOLDER: \"Put your purse away, Captain.\" His men head for your hatch.", [], "insp_found"),
+        R("He lowers his voice. \"Double.\"", [], "insp_double_before", { carry: true }),
+        R("\"Put your purse away, Captain.\" His men head for your hatch.", [], "insp_found"),
         afford("before", 1)),
-      K("PLACEHOLDER: We've been searched twice this month. Surely you have better uses for your men.", ["Deceit"], { type: "Persuade", dr: 2 },
+      K("We've been searched twice this month. Surely you have better uses for your men.", ["Deceit"], { type: "Persuade", dr: 2 },
         R(LEAVE),
-        R("PLACEHOLDER: \"Nice try.\" His men head for your hatch.", [], "insp_found"),
-        R("PLACEHOLDER: \"Now I'm curious.\" His men head for your hatch.", [], "insp_found")),
-      K("PLACEHOLDER: Cast off before they reach the gangplank.", ["Risk"], { type: "Ship Concealment", dr: 2 },
-        R("PLACEHOLDER: By the time they reach your berth, you're halfway across the harbor with another ship between you. They don't bother coming after you."),
-        R("PLACEHOLDER: They catch your lines before you're clear, and come aboard red-faced.", [], "insp_found"),
-        R("PLACEHOLDER: A guard boat cuts you off. They come aboard red-faced.", [], "insp_found")),
+        R("\"Nice try.\" His men head for your hatch.", [], "insp_found"),
+        R("\"Oh? Now I'm curious.\" His men head for your hatch.", [], "insp_found")),
+      K("Cast off before they reach the gangplank.", ["Risk"], { type: "Ship Concealment", dr: 2 },
+        R("By the time they reach your berth, you're halfway across the harbor with another ship between you. They don't bother coming after you."),
+        R("They catch your lines before you're clear, and come aboard briskly.", [], "insp_found"),
+        R("A guard boat cuts you off. They come aboard, despite your best efforts.", [], "insp_found")),
     ],
   });
 
   S("insp_double_before", {
-    setup: "PLACEHOLDER: He lowers his voice. \"Double.\"",
+    setup: "He lowers his voice. \"Double.\"",
     choices: [
       C("Deal. ({insp_before_2})", ["Caution"], R(PAID, [{ hook: "insp_pay", what: "before", mult: 2 }]), afford("before", 2)),
-      C("That's too much.", ["Defiance"], R("PLACEHOLDER: \"Then we search.\"", [], "insp_found")),
+      C("That's too much.", ["Defiance"], R("\"Then we'll be taking a look.\"", [], "insp_found")),
     ],
   });
 
   S("insp_found", {
     manyChoices: true,
-    setup: "PLACEHOLDER: His men come up from your hold carrying a crate of {insp_crate}. \"No customs seal on this, Captain.\"",
+    setup: "His men come up from your hold carrying a crate of {insp_crate}. \"No customs seal on this, Captain.\"",
     choices: [
       take,
       bribeFound,
-      K("PLACEHOLDER: That's a clerk's mistake, nothing more. Check your ledger again.", ["Deceit"], { type: "Persuade", dr: 3 },
-        R("PLACEHOLDER: He frowns at his ledger for a long moment, then waves his men off. \"Keep it below decks.\""),
-        R("PLACEHOLDER: He glances along the dock. \"I might be persuaded.\"", [], "insp_limited", { carry: true }),
+      K("That's a clerk's mistake, nothing more. Check your ledger again.", ["Deceit"], { type: "Persuade", dr: 3 },
+        R("He frowns at his ledger for a long moment, then waves his men off. \"Just keep it below decks and we won't have a problem.\""),
+        R("He glances along the dock. \"I might be persuaded.\"", [], "insp_limited", { carry: true }),
         R("", [], "insp_setback")),
     ],
   });
 
   S("insp_limited", {
-    setup: "PLACEHOLDER: He glances along the dock. \"I might be persuaded.\"",
+    setup: "He glances along the dock. \"I might be persuaded.\"",
     choices: [take, bribeFound],
   });
 
   S("insp_double_found", {
-    setup: "PLACEHOLDER: He lowers his voice. \"Double.\"",
+    setup: "He lowers his voice. \"Double.\"",
     choices: [
       C("Deal. ({insp_found_2})", ["Caution"], R(PAID, [{ hook: "insp_pay", what: "found", mult: 2 }]), afford("found", 2)),
       take,
@@ -24012,8 +24042,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   S("insp_setback", {
     kind: "beat",
     setup: [
-      { when: { fn: "inspUnder" }, text: "PLACEHOLDER: \"Smuggling is a serious matter, Captain.\" His men haul the goods away, and he writes out a fine." },
-      { when: { not: { fn: "inspUnder" } }, text: "PLACEHOLDER: \"This much contraband? You're coming with us, Captain.\" Soldiers seize you by the arms as your crew looks on." },
+      { when: { fn: "inspUnder" }, text: "\"Smuggling is a serious matter, Captain.\" His men haul the goods away, and he writes out a fine." },
+      { when: { not: { fn: "inspUnder" } }, text: "\"This is a serious haul of contraband. You're coming with us, Captain.\" Soldiers seize you by the arms as your crew looks on." },
     ],
     choices: [C("Continue", [], R("", [{ hook: "insp_setback" }], [{ when: { fn: "inspUnder" }, to: "hub" }, "end"]))], // the exit is read before the effects land
   });
@@ -24309,96 +24339,96 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       RESCUE_MORALE: 70,        // the crew's rescue at the gallows (§43.12)
       lines: {
         plan: {
-          study: { clean: "PLACEHOLDER: You learn the guards' rounds to the minute.", partial: "PLACEHOLDER: You learn a little of the guards' habits.", setback: "PLACEHOLDER: A guard catches you watching him." },
-          lock: { clean: "PLACEHOLDER: The lock gives with a soft click. You leave it looking shut.", partial: "PLACEHOLDER: The lock nearly gives.", setback: "PLACEHOLDER: The pick snaps in the lock, and the noise brings a guard." },
-          dog: { clean: "PLACEHOLDER: The dog licks your hand through the bars.", partial: "PLACEHOLDER: The dog stops growling, mostly.", setback: "PLACEHOLDER: The dog barks the whole jail awake." },
-          grease: { clean: "PLACEHOLDER: The jailer pockets your coin and tells you what's upstairs.", partial: "PLACEHOLDER: The jailer takes the coin and says little.", setback: "PLACEHOLDER: The jailer laughs and reports you." },
+          study: { clean: "You learn the guards' rounds to the minute.", partial: "You learn a little of the guards' habits.", setback: "A guard catches you watching him." },
+          lock: { clean: "The lock gives with a soft click. You leave it looking shut.", partial: "The lock nearly gives.", setback: "The pick snaps in the lock, and the noise brings a guard." },
+          dog: { clean: "The dog licks your hand through the bars.", partial: "The dog stops growling, mostly.", setback: "The dog barks the whole jail awake." },
+          grease: { clean: "The jailer pockets your coin and tells you what's upstairs.", partial: "The jailer takes the coin and says little.", setback: "The jailer takes your coin and laughs. Then he walks off." },
         },
-        cellmatesCrew: "PLACEHOLDER: [number] of the men in the next cell will come with you, if you can get them out.",
-        cellmatesOfficer: "PLACEHOLDER: [Name], a [Type] by trade, wants in on whatever you're planning.",
-        beat1: { lock: "PLACEHOLDER: The lock you worked on gives, and the cell door swings open.", dog: "PLACEHOLDER: The dog wags its tail as you slip past.", watch: "PLACEHOLDER: You wait for the change of watch." },
-        beat1Done: "PLACEHOLDER: You're out of the cell.",
-        beat1Fail: "PLACEHOLDER: The door won't give, and a lantern swings your way.",
+        cellmatesCrew: "[number] of the men in the next cell will come with you, if you can get them out.",
+        cellmatesOfficer: "[Name], a [Type] by trade, wants in on whatever you're planning.",
+        beat1: { lock: "The cell door that you worked on swings open.", dog: "The dog wags its tail as you slip past.", watch: "You wait for the change of watch." },
+        beat1Done: "You're out of the cell.",
+        beat1Fail: "The door won't budge.",
         beat: {
-          sneak: { clean: "PLACEHOLDER: You slip past unseen.", partial: "PLACEHOLDER: Someone shouts. Run!", setback: "PLACEHOLDER: A guard steps right into your path." },
-          run: { clean: "PLACEHOLDER: You run, and nobody can catch you.", partial: "PLACEHOLDER: You make it, but not everyone does.", setback: "PLACEHOLDER: They cut you off." },
-          fight: { clean: "PLACEHOLDER: You fight your way through.", partial: "PLACEHOLDER: You fight your way through, but it costs you.", setback: "PLACEHOLDER: A club catches you across the head." },
+          sneak: { clean: "You slip past unseen.", partial: "Someone shouts. Run!", setback: "A guard steps right into your path." },
+          run: { clean: "You run, and nobody can catch you.", partial: "You make it, but not everyone does.", setback: "They cut you off." },
+          fight: { clean: "You fight your way through.", partial: "You fight your way through, but it costs you.", setback: "A club catches you across the head." },
         },
-        caught: "PLACEHOLDER: They drag you back to the cell.",
+        caught: "They drag you back to the cell.",
         escaped: "PLACEHOLDER: You're out, and the night swallows you.",
-        ownShip: "PLACEHOLDER: Your ship is waiting. You cut her cable and slip out on the tide.",
-        cutter: "PLACEHOLDER: You steal a cutter from the harbor and sail for [Place].",
-        fever: "PLACEHOLDER: Jail fever runs through the cells.",
+        ownShip: "Your ship is waiting. You cut her cable and slip out on the tide.",
+        cutter: "You steal a cutter from the harbor and sail for [Place].",
+        fever: "Jail fever runs through the cells.",
         freedom: {
-          setup: "PLACEHOLDER: [Name] leans close. \"I've a way out of here, Captain. Trust me.\"",
+          setup: "[Name] leans close. \"I know a way out of here, Captain. Trust me.\"",
           trust: "You nod your head, and [Name] puts his plan into motion.",
           wait: "[Name] seems disappointed, but doesn't press the matter further.",
-          better: "PLACEHOLDER: [Name] nods. \"Your plan, then, Captain.\"",
+          better: "[Name] nods. \"Your plan, then, Captain.\"",
         },
         captivity: {
-          setup: "PLACEHOLDER: [Name] is pacing the cell, shouting at the walls.",
+          setup: "[Name] is pacing the cell, shouting at the walls.",
           calm: "You grab [Name] in a bear hug until he calms down.",
           calmFail: "You grab [Name] in a bear hug, but he continues shouting. He shuts up when the guards come down to investigate the noise.",
           shut: "[Name] stops sobbing and instead just whimpers softly for the next few hours.",
           knock: "You grab a loose chunk of brick and smash it over [Name]'s head. He hits the cold floor of the cell, unconscious. When he wakes up, he remains completely silent, huddled in the corner of the cell.",
         },
-        twopenny: "PLACEHOLDER: That night, a familiar voice at the window: Twopenny, with a rope and a grin.",
-        crewRescue: "PLACEHOLDER: One by one, your crewmen push through the crowd. They cut you free and fight their way back to the docks.",
-        keyReprieve: "PLACEHOLDER: A rider in Admiralty blue pushes through the crowd with a letter. The Admiral has reprieved you.",
+        twopenny: "That night, you hear a familiar voice at the window. It's Twopenny, with a rope and a grin.",
+        crewRescue: "One by one, your crewmen push through the crowd. They cut you free and fight their way back to the docks.",
+        keyReprieve: "A rider arrives at the last second and holds a letter aloft. You've been granted a reprieve.",
       },
     },
 
     lines: {
       // The ways in
-      capturedSea: "PLACEHOLDER: Your ship is taken. They put you in irons with what's left of your crew.",
-      capturedPort: "PLACEHOLDER: The soldiers march you off to the cells.",
-      marooned: "PLACEHOLDER: They row you to a spit of sand and leave you there with nothing but the clothes on your back.",
-      maroonedOfficers: "PLACEHOLDER: [Officers] wade ashore beside you.",
+      capturedSea: "Your ship is taken. They put you in irons with what's left of your crew.",
+      capturedPort: "The soldiers march you off to the cells.",
+      marooned: "They row you to a spit of sand and leave you there with nothing but the clothes on your back.",
+      maroonedOfficers: "[Officers] wade ashore beside you.",
       // The charge (§43.4)
       charge: {
-        Held: "PLACEHOLDER: \"You'll cool your heels here a while, then pay what you owe.\"",
-        Imprisoned: "PLACEHOLDER: \"You'll stand trial for your crimes.\"",
-        Condemned: "PLACEHOLDER: \"Piracy on the high seas. You'll hang for it, if the court agrees.\"",
+        Held: "\"You'll cool your heels here a while, then pay what you owe.\"",
+        Imprisoned: "\"You'll stand trial for your crimes.\"",
+        Condemned: "\"Piracy on the high seas. You'll hang for it, if the court agrees.\"",
       },
       // Interrogation (§43.5)
-      interrogation: "PLACEHOLDER: They take you to a windowless room. A man with a ledger wants names.",
-      noSecrets: "PLACEHOLDER: You've nothing worth telling them, and after a while even they believe it.",
-      resist: { clean: "PLACEHOLDER: You give them nothing.", partial: "PLACEHOLDER: You let one small thing slip, to make them stop.", setback: "PLACEHOLDER: They get something out of you." },
-      talkOffer: { free: "PLACEHOLDER: \"Tell us everything, and you walk out of here.\"", drop: "PLACEHOLDER: \"Tell us everything, and we'll go easier on you.\"", laugh: "PLACEHOLDER: They laugh. What you know isn't worth a lighter sentence." },
+      interrogation: "They take you to a windowless room. A man with a ledger wants names.",
+      noSecrets: "You don't know anything worthwhile, and after a while they even believe it.",
+      resist: { clean: "You give them nothing.", partial: "You let one small thing slip, to make them stop.", setback: "They get something out of you." },
+      talkOffer: { free: "\"Tell us everything, and you walk out of here.\"", drop: "\"Tell us everything, and we'll go easier on you.\"", laugh: "They laugh. What you know isn't worth a lighter sentence." },
       talkWarning: "Talking freely exposes every secret you hold, and every exposure has its cost. You'll be known as a snitch.",
-      talked: "PLACEHOLDER: You tell them everything. The clerk's pen scratches for an hour.",
+      talked: "You tell them everything. The clerk's pen scratches for an hour.",
       // The cell
-      cellWait: "PLACEHOLDER: The hours crawl by in the dark.",
+      cellWait: "The hours crawl by in the dark.",
       // The trial (§43.6)
-      trialOpen: "PLACEHOLDER: They bring you up to the court in chains.",
-      confidant: "PLACEHOLDER: [Name] stands up in the gallery to speak for you.",
+      trialOpen: "They bring you up to the court in chains.",
+      confidant: "[Name] stands up in the gallery to speak for you.",
       verdict: {
-        Condemned: { clean: "PLACEHOLDER: \"You've got the wrong man!\" And somehow, they believe you.", partial: "PLACEHOLDER: The court spares your neck: [n] seasons in prison.", setback: "PLACEHOLDER: The judge pronounces the sentence: you'll hang at the end of next season." },
-        Imprisoned: { clean: "PLACEHOLDER: The court lets you go, with a fine to remember them by.", partial: "PLACEHOLDER: [n] seasons in prison.", setback: "PLACEHOLDER: [n] seasons in prison." },
+        Condemned: { clean: "\"You've got the wrong man!\" And somehow, they believe you.", partial: "The court spares your neck: [n] seasons in prison.", setback: "The judge pronounces the sentence: you'll hang at the end of next season." },
+        Imprisoned: { clean: "The court lets you go, with a fine to remember them by.", partial: "[n] seasons in prison.", setback: "[n] seasons in prison." },
       },
       // The outside (§43.10)
       outsideMorale: "Your crew wait for you in port. Morale −5.",
-      crewScattered: "PLACEHOLDER: Your crew have given up on you and scattered along the waterfront.",
-      crewSailed: "PLACEHOLDER: Your crew gave up waiting. The [Ship] has sailed without you.",
-      impounded: "PLACEHOLDER: The Admiralty has impounded the [Ship].",
+      crewScattered: "Your crew have given up on you and scattered along the waterfront.",
+      crewSailed: "Your crew gave up waiting. The [Ship] has sailed without you.",
+      impounded: "Your ship has been impounded.",
       // Release
-      released: "PLACEHOLDER: The door swings open. You're free.",
+      released: "The door swings open. You're free.",
       servedHeat: "Your debt to [Faction] is paid: Heat with them falls to 0.",
       fined: "Fined [gold] gold.",
-      hanged: "PLACEHOLDER: The trapdoor opens.",
+      hanged: "The trapdoor opens.",
       // The stranded-rescue loop (§21.8)
-      drift: "PLACEHOLDER: The days drag on. You watch the horizon for a sail.",
-      rescueSail: "PLACEHOLDER: A sail! An Avalon merchantman heaves to and puts a boat in the water.",
-      rescue: { clean: "PLACEHOLDER: They take you aboard, no questions asked.", partial: "PLACEHOLDER: They'll take you, for a price.", setback: "PLACEHOLDER: They take one look at you and sail on." },
-      towed: "PLACEHOLDER: They land you at [Place].",
-      barred: "PLACEHOLDER: They hand you straight to the harbor guard.",
+      drift: "The days drag on. You watch the horizon for a sail.",
+      rescueSail: "A sail! An Avalon merchantman heaves to and puts a boat in the water.",
+      rescue: { clean: "They take you aboard, no questions asked.", partial: "They'll take you, for a price.", setback: "They take one look at you and sail on." },
+      towed: "They drop you off at [Place].",
+      barred: "They hand you straight to the harbor guard.",
       // The shipless popup (§43.13)
-      shipless: "PLACEHOLDER: You're free, but you've no ship and precious little else.",
-      boughtCutter: "PLACEHOLDER: You count out the gold, and a battered little cutter is yours.",
-      steal: { clean: "PLACEHOLDER: Four grubby urchins lead you down to the docks after dark. By morning a cutter is yours.", partial: "PLACEHOLDER: You get the cutter out, but the harbor watch sees you go.", setback: "PLACEHOLDER: The watch catches you halfway up the gangplank." },
-      stocks: "PLACEHOLDER: You spend a night in the stocks.",
-      worked: "PLACEHOLDER: A season of hard work buys you a shabby little cutter.",
-      retired: "PLACEHOLDER: You hang up your cutlass.",
+      shipless: "You're free, but you've got no ship and very little else.",
+      boughtCutter: "You count out the gold, and a battered little cutter is yours.",
+      steal: { clean: "Four grubby urchins lead you down to the docks after dark. Before long, you're sailing off aboard a small cutter.", partial: "You get the cutter out, but the harbor watch sees you go.", setback: "The watch catches you halfway up the gangplank." },
+      stocks: "You spend a night in the stocks.",
+      worked: "A season of hard work buys you a shabby little cutter. It's not much, but she'll sail.",
+      retired: "You hang up your cutlass.",
     },
   };
 })();
@@ -24449,38 +24479,38 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
     lines: {
       fires: {
-        departure: "PLACEHOLDER: The men don't go to the capstan. They stand on the deck in a body, and nobody meets your eye.",
-        season: "PLACEHOLDER: You wake to voices on deck. The crew have gathered at the mast, and the talk stops when you climb the ladder.",
+        departure: "The men form in a semicircle around you with menace in their eyes.",
+        season: "You wake to voices on deck. The crew have gathered at the mast, and the talk stops when you climb the ladder.",
       },
-      ringleaderSpeaks: "PLACEHOLDER: [Name] steps out of the crowd. \"We're done, Captain. The men have had enough, and they've chosen me to say so.\"",
-      crewSpeaks: "PLACEHOLDER: A hand at the front speaks for the rest. \"We're done, Captain. The men have had enough.\"",
-      loyal: "PLACEHOLDER: [Names] [stand] at your shoulder.",
+      ringleaderSpeaks: "[Name] steps out of the crowd. \"We're done, Captain. The men have had enough, and they've chosen me to say so.\"",
+      crewSpeaks: "A hand at the front speaks for the rest. \"We're done, Captain. The men have had enough.\"",
+      loyal: "[Names] [stand] at your shoulder.",
       approaches: {
-        reason: { clean: "PLACEHOLDER: They listen. By the end, the grumbling has turned to nods.", partial: "PLACEHOLDER: They let you talk, and they go back to work. For now.", setback: "PLACEHOLDER: They've heard enough of your words." },
-        payoff: { clean: "PLACEHOLDER: The chest comes up on deck, and the grumbling stops at the first chink of gold.", partial: "PLACEHOLDER: They take the gold, and more of it than you'd hoped. But they take it.", setback: "PLACEHOLDER: They take the gold, and they take the ship too." },
-        example: { clean: "PLACEHOLDER: You drag the loudest of them to the mast. Nobody else says a word.", partial: "PLACEHOLDER: The example is made. The men obey, but they hate you for it.", setback: "PLACEHOLDER: You reach for the loudest of them, and the crowd closes around him." },
-        strikeFirst: { clean: "PLACEHOLDER: You strike before they're ready. The ringleaders are in irons before the rest know what's happening.", partial: "PLACEHOLDER: It's bloody work, and there are bodies on the deck when it's done. But it's done.", setback: "PLACEHOLDER: They were ready for you." },
-        callOut: { clean: "PLACEHOLDER: [Name] goes down on the deck, your blade at his throat.", partial: "PLACEHOLDER: [Name] drops his blade. \"I'll go at the next port,\" he says. \"I'm done with you.\"", setback: "PLACEHOLDER: [Name]'s blade opens your side, and the crew roar." },
+        reason: { clean: "They listen. By the end, the grumbling has turned to nods.", partial: "They let you talk, and they go back to work. For now.", setback: "They've heard enough. It's time for action." },
+        payoff: { clean: "The chest comes up on deck, and the grumbling stops at the first chink of gold.", partial: "They take the gold, and more of it than you'd hoped. But they take it.", setback: "They take the gold, and they take the ship too." },
+        example: { clean: "You drag the loudest of them to the mast. Nobody else says a word.", partial: "The example is made. The men obey, but they hate you for it.", setback: "You reach for the loudest of them, and the crowd closes around him." },
+        strikeFirst: { clean: "You strike before they're ready. The ringleaders are in irons before the rest know what's happening.", partial: "It's bloody work, and there are bodies on the deck when it's done. But it's done.", setback: "They were ready for you." },
+        callOut: { clean: "[Name] goes down on the deck, your blade at his throat.", partial: "[Name] drops his blade. \"You win,\" he says. \"I'll leave at the next port. I'm done.\"", setback: "[Name]'s blade opens your side, and the crew roar." },
       },
       ringleaderFate: {
-        kill: "PLACEHOLDER: [Name] goes down and doesn't get up.",
-        ashore: "PLACEHOLDER: [Name] will go ashore at the next port, with nothing but the clothes on his back.",
-        plank: "PLACEHOLDER: The crew bind [Name]'s hands and run a plank out over the side. He walks it.",
+        kill: "[Name] goes down and doesn't get up.",
+        ashore: "[Name] will go ashore at the next port, with nothing but the clothes on his back.",
+        plank: "The crew bind [Name]'s hands and run a plank out over the side. You tie a weight to his ankle and he walks off, disappearing into the abyss below.",
       },
-      officersKilled: "PLACEHOLDER: [Names] [lie] dead on the deck.",
-      setbackPlea: "PLACEHOLDER: The crew have the deck, and the guns, and you. There's one chance left: to talk your way out of this alive.",
-      verdict: "PLACEHOLDER: The crew are past talking. They'll give you their verdict, and you may plead your case first.",
-      plea: { clean: "PLACEHOLDER: They'll set you ashore, alive.", partial: "PLACEHOLDER: They'll put you off the ship, but not where you'd like.", setback: "PLACEHOLDER: Nobody is listening any more." },
-      lastStand: "PLACEHOLDER: They come for you. You draw your blade.",
-      lastStandResult: { clean: "PLACEHOLDER: You cut your way to the boat and pull for the shore, bleeding.", partial: "PLACEHOLDER: You fight until they overwhelm you, and wake in a boat with no oars.", setback: "PLACEHOLDER: There are too many of them." },
+      officersKilled: "[Names] [lie] dead on the deck.",
+      setbackPlea: "The crew have the deck, and the guns, and you. There's one chance left to talk your way out of this alive.",
+      verdict: "The crew are past talking. They'll give you their verdict, but you may plead your case first.",
+      plea: { clean: "They'll set you ashore, alive.", partial: "They'll put you off the ship, but not where you'd like.", setback: "Nobody is listening any more." },
+      lastStand: "They come for you. You draw your blade.",
+      lastStandResult: { clean: "You cut your way to the boat and row toward the shore, bleeding heavily.", partial: "You fight until they overwhelm you. Your vision goes black, and you wake in a boat with no oars on the endless blue expanse of the sea.", setback: "There are too many of them." },
       sacrifice: "Suddenly, [Name] throws himself between you and the killing blow. With a cry, he falls at your feet.",
-      killed: "PLACEHOLDER: The crew you led cut you down on your own deck.",
-      ashore: "PLACEHOLDER: The ship's boat sets you on the beach at [Place]. Your ship stands out to sea without you.",
-      marooned: "PLACEHOLDER: They leave you on a spit of sand with a cask of water and a pistol with one shot.",
-      pickedUp: "PLACEHOLDER: Before the day is out, the [Ship] comes about and picks you up. [Name] meets you at the rail.",
-      lost: "PLACEHOLDER: The mutineers sail off with every ship, all the cargo, the crew's gold and your purse.",
+      killed: "The crew you led cut you down on your own deck.",
+      ashore: "The ship's boat sets you on the beach at [Place]. Your ship sails off without you.",
+      marooned: "They leave you on a spit of sand with a cask of water and a pistol with one shot.",
+      pickedUp: "Before the day is out, the [Ship] comes about and picks you up. [Name] meets you at the rail.",
+      lost: "The mutineers sail off with every ship, all the cargo, the crew's gold and your purse.",
       quelled: "The mutiny is over.",
-      again: "PLACEHOLDER: The men go back to work, but nothing is settled. They'll be back.",
+      again: "The men go back to work, but nothing is settled. They'll be back.",
       // Desertion (§24.10, §25.13).
       deserted: "[n] slipped away in the night, and the hands who stayed are glad to see the back of them.",
       officerDeserted: "[Name]'s hammock is empty, and his sea chest is gone.",
@@ -24554,11 +24584,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       stragglerCaptured: "The French captain is hauled aboard, cursing you in his own language.",
       stragglerDelivered: "Howe signs a receipt with a flourish. \"Another one of those slimy bastards. Three hundred, as promised.\"",
       stragglerParting: "\"Vive la France!\" he shouts as the soldiers lead him away.",
-      prisonerReleased: "PLACEHOLDER: You put [NPC] ashore in the ship's boat and watch {target.him} row away.",
-      prisonerKilled: "PLACEHOLDER: [NPC] goes over the side, and the sea takes {target.him}.",
+      prisonerReleased: "You put [NPC] ashore in the ship's boat and watch {target.him} row away.",
+      prisonerKilled: "[NPC] goes over the side, and the sea takes {target.him}.",
       // The scouting card (PLACEHOLDER cues).
-      cueBounty: "PLACEHOLDER: Her captain matches the sketch on the Admiralty's notice: [NPC].",
-      cueFrench: "PLACEHOLDER: She flies a black flag, but the shouts across the water are French.",
+      cueBounty: "Her captain matches the sketch on the Admiralty's notice: [NPC].",
+      cueFrench: "She flies a black flag, but the shouts across the water are French.",
       // Journal objectives (Part 4, approved).
       jTaken: "Bring in [NPC], wanted for piracy near [Node]. Last seen in [Waters] aboard the *[Ship]*. Alive pays better.",
       jCaptured: "Return to Norfolk and turn in [NPC] to Lieutenant Howe.",
@@ -24858,8 +24888,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     UPGRADE_INCOME: [1, 1.75, 3.25],
     // Upgrade names are placeholders (PH34; the author writes them).
     UPGRADE_NAMES: {
-      warehouse: ["PLACEHOLDER: New Roof", "PLACEHOLDER: Second Floor"],
-      tavern: ["PLACEHOLDER: A Bigger Cellar", "PLACEHOLDER: The Back Room (+1 rumor)"],
+      warehouse: ["New Roof", "Second Floor"],
+      tavern: ["A Bigger Cellar", "The Back Room (+1 rumor)"],
     },
     SELL_BACK: 0.5,             // 50% of everything put in, at the current tier (§27.5)
     FRIENDSHIP: { "-1": 0.05, "0": 0, "1": -0.05, "2": -0.10, "3": -0.15 }, // the seller's Service Level
@@ -24873,9 +24903,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     },
 
     lines: {
-      ledger: "PLACEHOLDER: Your holdings here have earned {gold} gold since your last visit. It goes into your purse.",
-      warn: "PLACEHOLDER: Word reaches you from {node}: with your Standing so low, your holdings there will be seized if nothing changes by next season.",
-      seized: "PLACEHOLDER: Your holdings at {node} have been seized. Everything you put into them is gone.",
+      ledger: "Your holdings here have earned {gold} gold since your last visit. It goes into your purse.",
+      warn: "Word reaches you from {node}: with your Standing so low, your holdings there will be seized if nothing changes by next season.",
+      seized: "Your holdings at {node} have been seized. Everything you put into them is gone.",
     },
   };
 
@@ -24884,17 +24914,17 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // Ocracoke's harbor clerk (the author's ruling, M9 PR 7): the Official there.
   // Twopenny's planned tent becomes his. PLACEHOLDER lines throughout.
   O.lines.clerk = {
-    greet: { "-1": "PLACEHOLDER: \"Oh. You. What is it?\"", "0": "PLACEHOLDER: \"Harbor business? I keep the books here, such as they are.\"", "1": "PLACEHOLDER: \"Captain! Come in, mind the ink.\"", "2": "PLACEHOLDER: \"Captain! Come in, mind the ink.\"", "3": "PLACEHOLDER: \"My best customer. Sit, sit.\"" },
-    refuse: "PLACEHOLDER: \"I've got nothing for you. Out.\"",
-    offered: "PLACEHOLDER: \"There's a roof or two for sale, if you don't mind the leaks.\"",
-    bought: { warehouse: "PLACEHOLDER: \"The warehouse is yours. Try not to let the tide in.\"", home: "PLACEHOLDER: \"A home on Ocracoke. Brave of you.\"" },
-    upgraded: "PLACEHOLDER: \"I'll get the work started. It'll be done by next season.\"",
-    soldBack: "PLACEHOLDER: \"Half of what you put in. That's the going rate.\"",
-    locked: "PLACEHOLDER: \"The Beach Captain's men wouldn't like me selling to you.\"",
-    broke: "PLACEHOLDER: \"Come back with the gold.\"",
-    allSold: "PLACEHOLDER: \"You own everything I've got to sell.\"",
+    greet: { "-1": "\"Oh. You. What is it?\"", "0": "\"Harbor business? I keep the books here, for whatever that's worth.\"", "1": "\"Captain! Come in.\"", "2": "\"Captain! Come in.\"", "3": "\"My best customer. Sit, sit.\"" },
+    refuse: "\"I've got nothing for you. Out.\"",
+    offered: "\"There's a roof or two for sale, if you don't mind the leaks.\"",
+    bought: { warehouse: "\"The warehouse is yours. Try not to let the tide in.\"", home: "\"A home on Ocracoke. Brave of you.\"" },
+    upgraded: "\"I'll get the work started. It'll be done by next season.\"",
+    soldBack: "\"Half of what you put in. That's the going rate.\"",
+    locked: "\"I can't sell to you.\"",
+    broke: "\"Come back with the gold.\"",
+    allSold: "\"You own everything I've got to sell.\"",
   };
-  O.locations.clerk = { name: "Harbor Clerk's Tent", blurb: "PLACEHOLDER: A patched canvas tent above the dock, stacked with ledgers and damp maps. The harbor clerk keeps Ocracoke's books, such as they are." };
+  O.locations.clerk = { name: "Harbor Clerk's Tent", blurb: "A patched canvas tent above the dock, stacked with ledgers and damp maps. The harbor clerk keeps Ocracoke's books, such as they are." };
   O.present.places.clerk = { heading: "The Harbor Clerk's Tent", banner: "the harbor clerk's tent", hint: "A warehouse and a home for sale" };
   O.slots.push({ key: "official", id: "ocr_clerk", role: "Official", label: "the harbor clerk", place: "clerk", node: "ocracoke" });
   O.placeOrder = ["tavern", "docks", "merchant", "clerk", "graveyard", "ship"];
@@ -24906,8 +24936,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     refuse: "\"I'm afraid you'll need to look elsewhere.\"",
     offered: "\"Oh, yes. We've got a few places for sale.\"",
     bought: { warehouse: "\"A fine warehouse. It's dry, at the very least.\"", home: "\"A house of your own. Respectable, I suppose.\"" },
-    upgraded: "PLACEHOLDER: \"The work will be done by next season. Don't hover.\"",
-    soldBack: "PLACEHOLDER: \"Half what you paid. Take it or leave it.\"",
+    upgraded: "\"The work will be done by next season. Don't hover.\"",
+    soldBack: "\"Half what you paid. Take it or leave it.\"",
     locked: "\"I'm afraid you'll need to look elsewhere.\"",
     broke: "\"The price is firm. Any more talking, and I'll call the guard.\"",
     allSold: "\"You've bought everything I have. Pity. I was enjoying spending your gold.\"",
@@ -24915,12 +24945,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   };
   // The tavern keepers' share lines (PH34: Horace's to write; Ocracoke's too).
   var share = {
-    offered: "PLACEHOLDER: \"A share in the place? For the right price, I could part with a piece.\"",
-    bought: { tavern: "PLACEHOLDER: \"Welcome aboard, partner. Your cut comes every season.\"" },
-    upgraded: "PLACEHOLDER: \"I'll have it done by next season.\"",
-    soldBack: "PLACEHOLDER: \"Buying you out at half. No hard feelings.\"",
-    locked: "PLACEHOLDER: \"Not with your name what it is around here.\"",
-    broke: "PLACEHOLDER: \"You're a little short, friend.\"",
+    offered: "\"A share in the place? For the right price, I could part with a piece.\"",
+    bought: { tavern: "\"Welcome aboard, partner. Your cut comes every season.\"" },
+    upgraded: "\"I'll have it done by next season.\"",
+    soldBack: "\"Buying you out at half. No hard feelings.\"",
+    locked: "\"Not with your name what it is around here.\"",
+    broke: "\"You're a little short, friend.\"",
     refuse: null, // the keeper's own refusal line serves
   };
   O.lines.keeperShare = share;
@@ -26031,7 +26061,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var c = state.captain, pic = PC.creator.captainPortrait(c);
     var L = PC.data.endLines;
     var Y = PC.data.world.yearEnd;
-    var head = v.how === "year" ? Y.title : v.how === "stopped" ? L.title : L.overTitle;
+    var head = v.how === "year" ? Y.title.replace(/\[year\]/g, state.time.year) : v.how === "stopped" ? L.title : L.overTitle;
     var meter = function (n) { return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n); };
     var st = v.standing || {}, ht = v.heat || {};
     var rows = [
@@ -27731,7 +27761,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function scoutCard(s, v) {
     if (v && v.condition === "Fog") {
       return '<div class="scout">' + shipArtHtml(s.cls) + '<div><h4 style="margin:0">A ' + esc(s.cls) + ' <span class="note">· half-seen in the fog</span></h4>' +
-        '<p class="small" style="margin:4px 0"><i>The lookout: PLACEHOLDER: "Can\'t make out her colors in this murk, Captain."</i></p></div></div>';
+        '<p class="small" style="margin:4px 0"><i>The lookout: "Can\'t make out her colors in this murk, Captain."</i></p></div></div>';
     }
     var rows = [["Guns", s.guns + " (" + s.gunsRange + ")"], ["Crew", s.crewRange], ["Hull", s.hull],
       ["Speed", s.speed + " · " + s.handling], ["Loot", s.loot]]; // Draft and Carries are off the small card (R4)
