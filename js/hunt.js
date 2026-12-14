@@ -304,13 +304,21 @@
     (list || []).forEach(function (c) {
       if (!c.k) { out.push(c); return; }
       var m = byKey[c.k];
-      if (!m) { m = byKey[c.k] = Object.assign({}, c); out.push(m); return; }
-      m.n += c.n;
+      if (!m) { m = byKey[c.k] = Object.assign({}, c, { parts: [c] }); out.push(m); return; }
+      m.n += c.n; m.parts.push(c);
     });
-    return out.filter(function (c) { return !c.k || c.n; }).map(function (c) {
+    var sg = function (n) { return (n > 0 ? "+" : n < 0 ? "−" : "±") + Math.abs(n); };
+    return out.filter(function (c) { return !c.k || c.n || (c.k === "morale" && c.parts.length > 1); }).map(function (c) {
       if (!c.k) return c;
       var x = Object.assign({}, c, { text: chipText(c) });
-      if (c.k === "morale") x.ink = c.n > 0 ? "good" : "bad";
+      if (c.k === "morale") {
+        x.ink = c.n > 0 ? "good" : c.n < 0 ? "bad" : null;
+        // One net line with what moved it (Playtest Pins 0.10, 2-14):
+        // "Morale −1 this fight: −7 for the dead, +6 for the prize".
+        var why = c.parts.filter(function (p) { return p.n; }).map(function (p) { return sg(p.n) + " " + (p.why || "other"); });
+        x.text = c.parts.length > 1 ? "Morale " + sg(c.n) + " this fight: " + why.join(", ") : "Morale " + sg(c.n) + (c.why ? " " + c.why : "");
+      }
+      delete x.parts;
       return x;
     });
   }
@@ -326,7 +334,7 @@
     var killed = b.killed.flagship || 0;
     var start = b.startCrew.flagship || 1;
     var mloss = Math.floor(100 * killed / start / 2);
-    if (mloss) { PC.crew.addMorale(state, -mloss); battleChips.push({ icon: "morale", text: "Morale −" + mloss + " for the dead", ink: "bad" }); chips.push(mchip("morale", "morale", -mloss, "Crew morale {+n}")); }
+    if (mloss) { PC.crew.addMorale(state, -mloss); battleChips.push({ icon: "morale", text: "Morale −" + mloss + " for the dead", ink: "bad" }); chips.push(Object.assign(mchip("morale", "morale", -mloss, "Crew morale {+n}"), { why: "for the dead" })); }
     if (killed) battleChips.push({ icon: "cond", text: plural(killed, "hand") + " killed", ink: "bad" });
     var w = Object.keys(b.woundedTiers).reduce(function (a, k) { return a + b.woundedTiers[k]; }, 0);
     if (w) battleChips.push({ icon: "cond", text: plural(w, "hand") + " wounded (aboard until the next port)" });
@@ -354,7 +362,7 @@
     var rungUp = prizeLadder(state);
     if (rungUp) { chips.push({ icon: "tag", text: "New tag: " + rungUp.tag, ink: "oxblood" }); battleChips.push({ icon: "tag", text: "New tag: " + rungUp.tag + " (" + rec.prizes + " ships taken)", ink: "oxblood" }); }
     if (rec.duels >= H().DUELIST_AT && state.captain.tags.indexOf("Duelist") < 0) { state.captain.tags.push("Duelist"); chips.push({ icon: "tag", text: "New tag: Duelist", ink: "oxblood" }); }
-    if (b.over === "fled") { battleChips.push({ icon: "morale", text: "Morale −15 for running", ink: "bad" }); chips.push(mchip("morale", "morale", H().FLEE_MORALE, "Crew morale {+n}")); }
+    if (b.over === "fled") { battleChips.push({ icon: "morale", text: "Morale −15 for running", ink: "bad" }); chips.push(Object.assign(mchip("morale", "morale", H().FLEE_MORALE, "Crew morale {+n}"), { why: "for running" })); }
     var hpLost = Math.max(0, b.startHull.flagship - state.ship.hull);
     // battleChips show once, on the first screen after the battle; chips
     // add up into the summary (A10).
@@ -527,7 +535,7 @@
       PC.scenes.applyEffect(state, { standing: { faction: "pirates", delta: 1 } });
       chips.push(mchip("dread", "dread", H().EXECUTE_DREAD, "Dread {+n}", "bad"));
       chips.push(mchip("standing", "standing:pirates", 1, "Pirates Standing {+n}", "pirates"));
-      if (!ex.legal) { PC.crew.addMorale(state, -20); state.crew.pressure = (state.crew.pressure || 0) + 2; chips.push(mchip("morale", "morale", -20, "Crew morale {+n}")); chips.push(mchip("pressure", "pressure", 2, "Pressure {+n}: you broke the Articles", "bad")); }
+      if (!ex.legal) { PC.crew.addMorale(state, -20); state.crew.pressure = (state.crew.pressure || 0) + 2; chips.push(Object.assign(mchip("morale", "morale", -20, "Crew morale {+n}"), { why: "for breaking the Articles" })); chips.push(mchip("pressure", "pressure", 2, "Pressure {+n}: you broke the Articles", "bad")); }
       M().say(state, game, "PLACEHOLDER: Her crew go over the side. Nobody will report this one.");
     } else if (crewChoice === "recruit" && cur.volunteers) {
       var room = PC.crew.berths(state);
@@ -577,14 +585,16 @@
         var k = Math.min(Math.ceil(loot.captives / 2), PC.crew.berths(state));
         if (k) PC.crew.addHands(state, "Green", k);
         state.captives = (state.captives || 0) + (loot.captives - k);
-        chips.push({ icon: "morale", text: plural(k, "freed captive") + " join as Green hands" + (loot.captives - k ? "; the rest stay aboard until a free port" : "") });
+        // "3 captives freed: 2 join as Green hands, 1 waits for a free port" (3-18).
+        var rest = loot.captives - k;
+        chips.push({ icon: "morale", text: plural(loot.captives, "captive") + " freed: " + k + (k === 1 ? " joins" : " join") + " as Green " + (k === 1 ? "hand" : "hands") + (rest ? ", " + rest + (rest === 1 ? " waits" : " wait") + " for a free port" : "") });
       } else chips.push({ icon: "cond", text: "The captives stay with her" });
     }
     // Morale for a prize: +5, or +10 at Rich or Superior; at most +10 a
     // season, shared by every hunt and voyage prize in it (S31 R11, B9).
     var pm = seasonPrizeMorale(state);
     var gain = Math.min(loot.level >= 3 ? H().PRIZE_MORALE.big : H().PRIZE_MORALE.small, H().PRIZE_MORALE.cap - pm.n);
-    if (gain > 0 && !e.hunter) { pm.n += gain; game.prizeMorale += gain; PC.crew.addMorale(state, gain); chips.push(mchip("morale", "morale", gain, "Crew morale {+n}")); }
+    if (gain > 0 && !e.hunter) { pm.n += gain; game.prizeMorale += gain; PC.crew.addMorale(state, gain); chips.push(Object.assign(mchip("morale", "morale", gain, "Crew morale {+n}"), { why: "for the prize" })); }
     game.prizesTaken += 1;
     // 3-22 of the build 0.9 pins: a ship scuttled or let go isn't one you
     // took; she leaves "what you took" and the log says what became of her.
@@ -879,8 +889,9 @@
           speed: s.speed > fs ? "faster than you" : s.speed === fs ? "your equal" : "slower than you",
           handling: s.handling > (C().ship(state, null, "flagship").handling) ? "nimbler" : s.handling < C().ship(state, null, "flagship").handling ? "clumsier" : "as nimble",
           draft: s.draft, cue: s.cue, bounty: s.bounty ? (PC.bounties.notice(state, s.bounty) || {}).name || null : null, wanted: s.wanted ? s.captain : null,
-          rating: PC.items.has(state, "Key's Spyglass") ? s.rating : null, french: !!s.french, lootTypes: lt, loot: H().LEVELS[s.lootLevel], warship: s.role === "War" || s.hunter,
-          legit: legitLine(state, s) };
+          // The straggler line waits until the notice board has been read (3-19).
+          rating: PC.items.has(state, "Key's Spyglass") ? s.rating : null, french: !!s.french && !!(state.bounties && state.bounties.seen > 0), lootTypes: lt, loot: H().LEVELS[s.lootLevel], warship: s.role === "War" || s.hunter,
+          legit: legitLine(state, s), legitKind: legitKind(state, s) };
       }),
     };
   }
@@ -899,6 +910,15 @@
       if (d > gap) { gap = d; best = k; }
     });
     return best;
+  }
+
+  // Covered, uncovered under a letter, a pirate, or no letter at all: how
+  // the card colors the line (Playtest Pins 0.10, 2-24, 2-25).
+  function legitKind(state, s) {
+    if (s.flag === "Pirate") return "pirate";
+    var l = PC.letters.letter(state);
+    if (!l) return "none";
+    return PC.letters.covers(state, s.flag) ? "covered" : "uncovered";
   }
 
   // The scouting card's line on whether she's a lawful prize (§22.4).
@@ -934,7 +954,12 @@
     if (!sv) return null;
     var A = L().advice;
     if (sv.hunter) return A.hunter;
-    if (sv.ships.some(function (s) { return s.warship; }) && sv.ca < 2) return A.warship;
+    // "She'll tear us apart" only when her Battle Rating is at least double
+    // yours (Outgunned or worse); a warship that plainly outguns you gets
+    // the milder line (Playtest Pins 0.10, 2-32; §21.3).
+    var war = sv.ships.some(function (s) { return s.warship; });
+    if (war && sv.ca <= -2) return A.warship;
+    if (war && sv.ca === -1) return (A.badBy && A.badBy.guns) || A.bad;
     if (sv.ca >= 1) return A.good;
     if (sv.ca === 0) return A.even;
     // P12a: name what puts her ahead.
@@ -1080,6 +1105,7 @@
   }
 
   PC.hunt = {
+    _mergeChips: mergeChips, _advice: advice, scoutView: scoutView, // for the tests
     seasonPrizeMorale: seasonPrizeMorale,
     prizeLadder: prizeLadder,
     canHunt: canHunt, start: start, battle: battle, next: next, engage: engage, meetHunter: meetHunter, vote: vote, voteReact: voteReact, VOTE_REACT: VOTE_REACT,

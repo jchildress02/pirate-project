@@ -763,3 +763,24 @@ html, body { overflow-anchor: none; }
 .badge { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
 .effects { flex-wrap: wrap; }
 .fx { max-width: 100%; box-sizing: border-box; white-space: normal; }
+
+/* The battle's ship cards (Playtest Pins 0.10, 2-23, 3-27, 3-31): all a
+   little smaller, prize ships much smaller, so the ships, the result and
+   the buttons fit one screen however many prizes (scroll rule 8). */
+.bship { padding: 4px 7px; margin: 3px 0; gap: 8px; }
+.bship .shipart { width: 66px !important; }
+.bship.prizeship { padding: 2px 6px; margin: 2px 0; opacity: .85; }
+.bship.prizeship .shipart { width: 34px !important; }
+.bship.prizeship .small { font-size: 15px; line-height: 1.2; }
+@media (max-width: 640px) { .bship .shipart { width: 52px !important; } .bship.prizeship .shipart { width: 28px !important; } }
+
+/* The letter on the scouting card (Playtest Pins 0.10, 2-24, 2-25). */
+.legit { font-size: 18px; font-weight: bold; }
+.legit.good { color: #2f5a22; }
+.legit.bad { color: #8f2a1c; }
+.notice.qmcaution { font-style: italic; }
+
+/* Fleet setup's choices (Playtest Pins 0.10, 3-24): quiet toggles, outlined,
+   the chosen one filled; the start button alone keeps the strong style. */
+button.toggle { font-family: var(--sc, inherit); font-size: 15px; padding: 3px 10px; margin: 2px 2px; background: transparent; color: var(--ink, #2a1c10); border: 1px solid #8a6414; border-radius: 3px; box-shadow: none; cursor: pointer; }
+button.toggle.on { background: rgba(138,100,20,.18); border-color: #5e4528; font-weight: bold; }
