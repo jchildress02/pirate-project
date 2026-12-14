@@ -477,11 +477,23 @@
     if (screen !== jailScreen) { if (jailScreen === "jail" || jailScreen === "shipless") jailSay = null; jailScreen = screen; }
     if (screen === "end") return drawEnd();
     var content = screen === "hub" ? hubPanel() : screen === "node" ? noActionsBanner() + nodePanel() : screen === "minigame" ? minigamePanel() :
-      screen === "map" ? mapPanel() : screen === "split" ? splitPanel() : screen === "jail" ? jailPanel() : screen === "shipless" ? shiplessPanel() : screen === "mutiny" && PC.mutiny ? mutinyPanel() : screen === "event" && PC.voyageEvents ? eventPanel() : scenePanel();
+      screen === "map" ? mapPanel() : screen === "landbattle" && PC.uiLand ? PC.uiLand.panel() : screen === "split" ? splitPanel() : screen === "jail" ? jailPanel() : screen === "shipless" ? shiplessPanel() : screen === "mutiny" && PC.mutiny ? mutinyPanel() : screen === "event" && PC.voyageEvents ? eventPanel() : scenePanel();
     root.innerHTML = frame(topBar() + phoneStrip() +
       '<div class="cols"><aside class="strip">' + strip() + '</aside><main class="stage">' + content + "</main></div>" + tabBar()) +
       popupHtml() + menuHtml();
     wire();
+    // The land battle draws its own box (js/ui_land.js; M10 PR 2).
+    if (screen === "landbattle" && PC.uiLand) PC.uiLand.mount(root.querySelector("#lb-root"));
+  }
+
+  // A Developer test battle (M10 PR 2): the bench's dev scenario with this
+  // captain's crew size; nothing comes back to the save.
+  function startTestBattle(opts) {
+    var back = state.current;
+    PC.uiLand.start({ dev: true, state: state, exitLabel: "Back to the game", seed: [state.world.seed, PC.state.stamp(state), "landbattle-test", (state.rolls.lbtest = (state.rolls.lbtest || 0) + 1)].join("|"),
+      scenario: { side: opts.plan === "navy" ? "navy" : "pirate", plan: opts.plan, freddy: opts.freddy, brother: opts.brother, crewMen: Math.max(30, state.crew.count) },
+      onExit: function () { state.current = back && back.screen !== "landbattle" ? back : { screen: "node" }; PC.state.saveToBrowser(state); draw(); } });
+    state.current = { screen: "landbattle", back: back };
   }
 
   // ---- Imprisonment (§43; Milestone 8, PR 6) ----
@@ -3512,6 +3524,10 @@
           return '<option value="' + esc(id) + '"' + (id === N().here(state) ? " selected" : "") + ">" + esc(PC.data.nodes[id].name) + "</option>"; }).join("") + '</select> <input class="devstashgold" type="number" min="0" step="100" value="' + (PC.stash.gold(state) || 1000) + '" style="width:7em"> ' +
           b("devstash", "Set") + (PC.stash.gold(state) ? ' <span class="note">Now: ' + gold(PC.stash.gold(state)) + " at " + esc(PC.world.placeName(PC.stash.nodeOf(state))) + "</span>" : "") + "</p>" +
         '<p class="small">Holdings here: ' + b("devraid", "Raid the town (destroy them)") + b("devcontrol", "Change control to Avalon", ' data-f="avalon"') + "</p>") : "") +
+      (state.location && PC.uiLand ? grp("Land battle (test)", '<p class="small">Plan: <select class="devlbplan">' +
+        [["hold", "Hold the beach"], ["storm", "Storm plan (beach)"], ["ambush", "Ambush (woods)"], ["feigned", "Feigned retreat (woods)"], ["navy", "Key's side (beach)"]].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; }).join("") +
+        '</select> <label><input type="checkbox" class="devlbfreddy" checked> Freddy</label> <label><input type="checkbox" class="devlbbrother"> Your brother</label> ' + b("devlandbattle", "Fight it") + "</p>" +
+        '<p class="note">The bench\'s scenario with your crew\'s size. A test only: nothing comes back to your save.</p>') : "") +
       (state.location ? grp("Story", (PC.devtools && PC.devtools.skipQuests ? '<div class="actions">' + b("devskip", "Skip the mandatory quests") + "</div>" : "") +
         '<p class="small">Loss variant: ' + ["A", "B", "C"].map(function (x) { return '<button class="' + (state.captain.loss === x ? "primary" : "secondary") + '" data-act="devloss" data-loss="' + x + '">' + x + "</button>"; }).join(" ") +
         " · Frisian posture: " + PC.state.POSTURES.map(function (p) { return '<button class="' + (state.world.posture === p ? "primary" : "secondary") + '" data-act="devposture" data-posture="' + p + '">' + p + "</button>"; }).join(" ") + "</p>" +
@@ -4816,6 +4832,10 @@
     "fillap": function () { state.ap.left = state.ap.max; },
     "devgold": function () { state.money.crew += 500; },
     "devpurse": function () { state.money.purse += 500; },
+    "devlandbattle": function () {
+      startTestBattle({ plan: document.querySelector(".devlbplan").value, freddy: document.querySelector(".devlbfreddy").checked, brother: document.querySelector(".devlbbrother").checked });
+      menu = null;
+    },
     "devstash": function () { PC.devtools.setStash(state, document.querySelector(".devstashnode").value, document.querySelector(".devstashgold").value); toast("Stash set"); },
     "devraid": function () { var r = PC.devtools.raidHere(state); toast(r.destroyed.length ? "Destroyed: " + r.destroyed.join(", ") : "No holdings here"); },
     "devcontrol": function (el) { var r = PC.devtools.controlHere(state, el.dataset.f); toast("Kept " + r.kept.length + " · to settle " + r.pending.length + " · seized " + r.seized.length); },

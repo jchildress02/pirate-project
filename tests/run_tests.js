@@ -6,9 +6,9 @@
 var path = require("path");
 var root = path.join(__dirname, "..");
 [
-  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/devtools.js",
+  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/devtools.js",
   "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js",
+  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
@@ -5501,6 +5501,66 @@ test("save 22: an old save gains an empty stash and no impounded ships", functio
   old.saveVersion = 21; delete old.stash; delete old.impounded;
   var back = PC.state.deserialize(JSON.stringify(old));
   eq(back.saveVersion, 22); eq(back.stash.gold, 0); eq(back.impounded, []);
+});
+
+// ---- Milestone 10, PR 2: the Land Battles engine (§45; ported from the bench) ----
+console.log("Milestone 10, PR 2: the Land Battles engine");
+function lbPlay(scn, seed, policy) {
+  var LB = PC.landbattle, sc = LB.merge(LB.DEFAULT_SCENARIO, scn), T = LB.clone(LB.DEFAULT_TUNING);
+  var S = LB.newBattle(sc, T, LB.defaultMuster(sc, T), seed);
+  LB.startBattle(S);
+  for (var g = 0; g < 3000 && !S.over; g++) {
+    if (S.pendingBeats.length) { var ch = LB.beatChoices(S, S.pendingBeats[0].id); LB.resolveBeat(S, Math.max(0, ch.findIndex(function (c) { return c.ok; }))); LB.advance(S); continue; }
+    if (S.phase === "ai") { var u; while ((u = LB.aiStep(S)) && !S.pendingBeats.length) {} if (!u) LB.aiEnd(S); LB.advance(S); continue; }
+    if (S.phase === "player") {
+      if (policy) policy(S);
+      LB.endPlayerTurn(S); LB.advance(S); continue;
+    }
+    LB.advance(S);
+  }
+  return S;
+}
+// A plain policy for the tests: every unit of yours shoots or charges the first target it has.
+function lbFight(S) {
+  var LB = PC.landbattle;
+  LB.live(S, S.ps).forEach(function (u) {
+    if (S.over || S.pendingBeats.length || u.acted || u.routing || u.gone) return;
+    var f = LB.fireTargets(S, u), m = LB.meleeTargets(S, u);
+    if (m.length) LB.doMelee(S, u, m[0], { pistols: u.type === "boarders" && !u.pistolUsed });
+    else if (f.length) LB.doVolley(S, u, f[0]);
+    while (S.pendingBeats.length) { var ch = LB.beatChoices(S, S.pendingBeats[0].id); LB.resolveBeat(S, Math.max(0, ch.findIndex(function (c) { return c.ok; }))); }
+  });
+}
+test("every Ocracoke plan plays to a result band, both sides, with the bench's rules", function () {
+  var bands = {};
+  [{ plan: "hold" }, { plan: "storm", readWeather: "clean" }, { plan: "ambush" }, { plan: "feigned" }, { side: "navy", plan: "navy" }].forEach(function (p) {
+    for (var i = 0; i < 4; i++) {
+      var S = lbPlay(p, "lbt-" + p.plan + i, lbFight);
+      ok(S.over, p.plan + " ended"); ok(["Rout", "Win", "Hard Win", "Loss", "Disaster"].indexOf(S.over.band) >= 0, S.over.band);
+      bands[S.over.band] = true;
+      var A = PC.landbattle.aftermath(S); ok(A.friends.length && A.enemyTotal.men > 0);
+    }
+  });
+  ok(Object.keys(bands).length >= 2, JSON.stringify(bands));
+});
+test("a battle is plain data: it survives JSON, and the same seed plays the same battle", function () {
+  var a = lbPlay({ plan: "hold" }, "same-seed", lbFight), b = lbPlay({ plan: "hold" }, "same-seed", lbFight);
+  eq(a.log.map(function (l) { return l.msg; }).join("|"), b.log.map(function (l) { return l.msg; }).join("|"));
+  var LB = PC.landbattle, sc = LB.merge(LB.DEFAULT_SCENARIO, {}), T = LB.clone(LB.DEFAULT_TUNING);
+  var S = LB.newBattle(sc, T, LB.defaultMuster(sc, T), "json"); LB.startBattle(S);
+  Object.keys(S).forEach(function (k) { ok(typeof S[k] !== "function", k); });
+  var back = JSON.parse(JSON.stringify(S));
+  eq(back.rngA, S.rngA); eq(LB.rnd(back), LB.rnd(S), "the dice carry on where they left off");
+});
+test("the odds show as tiers (Strong 83%+, Fair 58%+, Risky 28%+, Desperate)", function () {
+  var LB = PC.landbattle, S = { T: LB.clone(LB.DEFAULT_TUNING) };
+  eq([LB.odds(S, 3).word, LB.odds(S, 0).word, LB.odds(S, -2).word, LB.odds(S, -4).word].join(), "Strong,Fair,Risky,Desperate");
+});
+test("the muster splits the crew into 1-3 companies of 15-40, gunners first", function () {
+  var LB = PC.landbattle, T = LB.clone(LB.DEFAULT_TUNING);
+  eq(LB.validCounts(33, T).join(), "1,2"); eq(LB.validCounts(80, T).join(), "2,3");
+  var m = LB.defaultMuster(LB.merge(LB.DEFAULT_SCENARIO, { crewMen: 80 }), T);
+  ok(m.companies.length >= 1 && m.companies.every(function (c) { return c.men >= 15 && c.men <= 40; }), JSON.stringify(m.companies));
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

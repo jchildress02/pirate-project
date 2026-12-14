@@ -818,6 +818,87 @@ button.toggle.on { background: rgba(138,100,20,.18); border-color: #5e4528; font
 /* The node menu's place icons (3-12). */
 .placeicon { width: 26px; height: 26px; vertical-align: -6px; margin-right: 10px; color: #5e4528; flex: none; }
 .choice.locked .placeicon { opacity: .5; }
+
+/* ---- Land Battles: the board (§45.8; M10 PR 2, ported from the bench) ---- */
+.lb { --lbcard: #f7eed8; --lbline: #c9b48a; --lbsoft: #6b5a43; --lbgood: #2f6b2a; --lbwarn: #a8580e; --lbbad: #b0281a; }
+.lb .m-Steady { color: var(--lbgood); } .lb .m-Shaken { color: var(--lbwarn); } .lb .m-Wavering, .lb .m-Broken, .lb .m-Routing { color: var(--lbbad); }
+.lb .lb-clean { color: var(--lbgood); } .lb .lb-setback, .lb .setback, .lb .bad { color: var(--lbbad); } .lb .clean { color: var(--lbgood); } .lb .big { font-weight: 700; }
+.lb-wrap { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .lb-wrap { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); align-items: start; } }
+.lb-top { display: grid; gap: 4px; padding: 6px 8px; background: var(--lbcard); border: 1px solid var(--lbline); border-radius: 8px; font-size: 15px; }
+.lb-top .row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lb .kv { font-size: 15px; color: var(--lbsoft); }
+.lb-hp { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 7.6em; align-items: center; gap: 6px; font-size: 13px; }
+.lb-bar { position: relative; height: 12px; background: #dccba3; border-radius: 6px; }
+.lb-bar i { position: absolute; inset: 0 auto 0 0; background: #9b2d20; border-radius: 6px; }
+.lb-bar b { position: absolute; top: -4px; bottom: -4px; width: 3px; background: #2a1f14; border-radius: 2px; }
+.lb-boardwrap { position: relative; width: min(100%, 440px); margin: 6px auto; }
+.lb-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border: 3px solid #5b4630; border-radius: 4px; background: #5b4630; gap: 1px; touch-action: manipulation; }
+.lb .t { position: relative; aspect-ratio: 1; cursor: pointer; }
+.lb .t-dot { background: #e6d3a3; } .lb .t-eq { background: #c9ab73; background-image: repeating-linear-gradient(90deg, transparent 0 6px, rgba(80,55,20,.18) 6px 8px); }
+.lb .t-R { background: #b59c76; background-image: radial-gradient(circle at 30% 40%, #8a7253 2px, transparent 3px), radial-gradient(circle at 70% 70%, #8a7253 2px, transparent 3px); }
+.lb .t-F { background: #5d7743; background-image: radial-gradient(circle at 30% 35%, #46602f 5px, transparent 6px), radial-gradient(circle at 72% 65%, #46602f 6px, transparent 7px); }
+.lb .t-S { background: #9fc6bf; background-image: repeating-linear-gradient(170deg, transparent 0 5px, rgba(255,255,255,.35) 5px 7px); }
+.lb .t-W { background: #4c7b92; background-image: repeating-linear-gradient(170deg, transparent 0 9px, rgba(255,255,255,.12) 9px 10px); }
+.lb .t-X { background: #a37f55; background-image: repeating-linear-gradient(0deg, transparent 0 5px, rgba(60,40,20,.35) 5px 6px); }
+.lb .t-K { background: #4c7b92; } .lb .t-K::after { content: ""; position: absolute; inset: 22%; background: #2f2a22; border-radius: 30% 60% 30% 60%; transform: rotate(-20deg); }
+.lb .t-G { background: #8e7650; } .lb .t-B { background: #9a7b5a; }
+.lb .t.line::before { content: ""; position: absolute; top: 2px; left: 2px; width: 7px; height: 7px; border-radius: 50%; background: #b8862b; box-shadow: 0 0 0 1px #3b2a12; z-index: 1; }
+.lb .t.inr { box-shadow: inset 0 0 0 2px rgba(190,30,20,.75); }
+.lb .t.reach::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: rgba(255,248,225,.75); box-shadow: 0 0 0 2px rgba(60,40,20,.4); }
+.lb .t.depl::after { content: ""; position: absolute; inset: 3px; border: 2px dashed rgba(255,248,225,.7); border-radius: 4px; }
+.lb .t.tgt { box-shadow: inset 0 0 0 3px #e0321f; } .lb .t.pick { box-shadow: inset 0 0 0 3px #fff3c4; }
+.lb .trap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #2d1a0c; font-weight: 700; pointer-events: none; }
+.lb .trap.spent { color: #c0331f; }
+.lb-layer { position: absolute; inset: 3px; pointer-events: none; }
+.lb .u { position: absolute; width: 12.5%; height: 8.3333%; padding: 3px; transition: left .38s ease, top .38s ease, opacity .3s; }
+.lb .u .b { position: relative; width: 100%; height: 100%; border-radius: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; border: 3px solid; box-shadow: 0 1px 3px rgba(0,0,0,.45); font-family: Georgia, serif; color: #fbefd6; }
+.lb .u svg { width: 42%; height: 30%; }
+.lb .u .h { font-size: clamp(11px, 3.4vw, 15px); font-weight: 700; }
+.lb .u .s { font-size: clamp(7px, 2vw, 9px); opacity: .9; white-space: nowrap; overflow: hidden; max-width: 100%; }
+.lb .u.Op .b { background: #7a2318; } .lb .u.Ap .b { background: #9a5a1c; } .lb .u.Ep .b { background: #22406a; }
+.lb .u.On .b { background: #183a5e; } .lb .u.An .b { background: #4a6f9e; } .lb .u.En .b { background: #7a2318; }
+.lb .u.hid .b { opacity: .55; border-style: dashed; } .lb .u.done .b { filter: saturate(.35) brightness(.85); } .lb .u.rout .b { transform: rotate(-14deg); }
+.lb .u.boat .b { border-radius: 45% 45% 10px 10px; }
+.lb .u.sel .b { outline: 3px solid #fff3c4; outline-offset: 1px; }
+.lb .u.acting .b { outline: 3px solid #f3c24a; outline-offset: 1px; box-shadow: 0 0 12px #f3c24a; }
+.lb .u .cap { position: absolute; top: -6px; right: -4px; font-size: 13px; color: #f3c24a; text-shadow: 0 0 2px #000; }
+.lb .m7 { border-color: #d9c27a; } .lb .m4 { border-color: #e08a2c; } .lb .m1 { border-color: #e0321f; } .lb .m0 { border-color: #111; }
+.lb .pop { position: absolute; font: 700 18px Georgia, serif; color: #ff4d36; text-shadow: 0 1px 0 #000, 0 0 4px #000; animation: lbpop 1.3s ease-out forwards; transform: translate(-50%, 0); white-space: nowrap; }
+.lb .pop.miss { color: #e8e1cf; font-size: 13px; }
+@keyframes lbpop { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.7); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -34px) scale(1); } }
+.lb .smoke { position: absolute; width: 12.5%; height: 8.3333%; }
+.lb .smoke i { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; background: rgba(235,232,225,.85); animation: lbpuff 1.6s ease-out forwards; }
+.lb .smoke i:nth-child(2) { animation-delay: .12s; left: 45%; } .lb .smoke i:nth-child(3) { animation-delay: .25s; left: 20%; top: 20%; }
+.lb .smoke.big i { background: rgba(205,200,190,.9); }
+.lb .smoke.big::before { content: ""; position: absolute; inset: 20%; border-radius: 50%; background: radial-gradient(#ffe38a, #ff8a2a 50%, transparent 70%); animation: lbflash .35s ease-out forwards; }
+@keyframes lbpuff { 0% { opacity: .9; transform: scale(.4); } 100% { opacity: 0; transform: translate(6px, -26px) scale(2.6); } }
+@keyframes lbflash { 0% { opacity: 1; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.8); } }
+.lb .clash { position: absolute; width: 12.5%; height: 8.3333%; display: flex; align-items: center; justify-content: center; }
+.lb .clash::after { content: ""; width: 60%; height: 60%; background: radial-gradient(#fff, #ffd27a 40%, transparent 70%); border-radius: 50%; animation: lbflash .45s ease-out forwards; }
+.lb-last { font-size: 16px; padding: 8px 10px; background: var(--lbcard); border: 1px solid var(--lbline); border-radius: 8px; display: grid; gap: 3px; }
+.lb-panel { background: var(--lbcard); border: 1px solid var(--lbline); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+.lb-panel h4 { margin: 0; font-size: 20px; }
+.lb .lb-ico { width: 20px; height: 20px; vertical-align: -3px; }
+.lb-acts { display: grid; gap: 6px; }
+.lb-acts button { text-align: left; display: grid; gap: 2px; }
+.lb-acts button .l { font-weight: 700; } .lb-acts button .d { font-size: 14px; } .lb-acts button .mods { font-size: 13px; opacity: .85; }
+.lb-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: var(--lbsoft); }
+.lb-legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -2px; background: var(--c); }
+.lb-log { background: var(--lbcard); border: 1px solid var(--lbline); border-radius: 8px; padding: 6px 10px; }
+.lb-log summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; }
+.lb-loglist { max-height: 360px; overflow: auto; font-size: 15px; display: grid; gap: 3px; }
+.lb-tog { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; } .lb-tog input { width: 22px; height: 22px; }
+.lb-modal { position: fixed; inset: 0; background: rgba(20,12,4,.6); display: none; align-items: center; justify-content: center; padding: 12px; z-index: 60; }
+.lb-modal.on { display: flex; }
+.lb-card { background: var(--lbcard); color: #2a1f14; border: 2px solid #b8862b; border-radius: 10px; max-width: 560px; width: 100%; max-height: 90vh; overflow: auto; padding: 16px; display: grid; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.lb-card h2 { font-size: 28px; line-height: 1.1; margin: 0; } .lb-card h3 { margin: 4px 0 0; } .lb-card p { margin: 0; }
+.lb-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.lb-table td, .lb-table th { padding: 4px 6px; border-bottom: 1px solid var(--lbline); text-align: left; }
+@media (prefers-reduced-motion: reduce) { .lb .u { transition: none; } }
+/* Long choice buttons on the board and its cards read in plain text, not small caps. */
+.lb-acts button.act, .lb-card .lb-acts button[data-c] { font-variant: normal; text-transform: none; letter-spacing: normal; font-family: inherit; }
+.lb-acts button .d, .lb-acts button .mods { font-variant: normal; text-transform: none; letter-spacing: normal; }
 </style>
 </head>
 <body>
@@ -17195,6 +17276,1180 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 })();
 </script>
   <script>
+/* Pirate Chronicle — Land Battles: the engine (§45; the Land Battles Handoff
+ * (Bench rulings) R1-R11, the muster, Key's side; the Ocracoke Beat Cards'
+ * logic; Milestone 10, PR 2).
+ *
+ * Ported from the Land Battles test bench (v2.1, December 12) with its rules
+ * unchanged: the 8 x 12 grid, terrain, Boarders / Marksmen / marines /
+ * batteries, turns, volleys and melee with directional flanks, grapeshot,
+ * pistols with a charge, move-then-fire, shots through the trees, morale,
+ * rally by a unit's own leader, rout, break points, result bands, the
+ * scripted marines and pirates, the beat cards' effects, the muster and the
+ * aftermath. Numbers, maps and card text are in content/landbattle.js.
+ *
+ * The engine never touches the DOM; js/ui_land.js draws it. This file keeps
+ * the bench's modern JavaScript (const, arrows) rather than the older style
+ * of the rest of js/: rewriting 1,200 tested lines by hand would risk
+ * changing the rules.
+ */
+(function () {
+  'use strict';
+  var PC = (globalThis.PC = globalThis.PC || {});
+  function D() { return PC.data.landbattle; }
+  PC.landbattle = (function () {
+  const W = 8, H = 12;
+  const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+
+  // ---------- helpers ----------
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function merge(base, over) {
+    const out = clone(base);
+    (function m(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) m(a[k], b[k]); else if (k in a) a[k] = Array.isArray(b[k]) ? clone(b[k]) : b[k]; } })(out, over || {});
+    return out;
+  }
+  // The battle's dice (mulberry32). The state lives on the battle (S.rngA)
+  // so a battle saved mid-fight resumes with the same dice; the seed comes
+  // from the game's seeded keys (PC.rng), never Math.random().
+  function rnd(S) { let a = S.rngA | 0; a = a + 0x6D2B79F5 | 0; S.rngA = a; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  function seedOf(key) { return typeof key === 'number' ? key >>> 0 : PC.rng.hashString(String(key)) >>> 0; }
+  const inb = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
+  const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  const key = (x, y) => x + ',' + y;
+  function terr(S, x, y) { return D().TERRAIN[S.grid[y][x]]; }
+  function unitAt(S, x, y) { return S.units.find(u => !u.gone && u.x === x && u.y === y); }
+  function log(S, msg, cls) { S.log.push({ r: S.round, msg, cls: cls || '' }); }
+  function fx(S, o) { S.fx.push(o); }
+  function roll2(S) { return 2 + Math.floor(rnd(S) * 6) + Math.floor(rnd(S) * 6); }
+  function resOf(S, total) { return total >= S.T.dice.cleanAt ? 'clean' : total >= S.T.dice.partialAt ? 'partial' : 'setback'; }
+  function check(S, mod) { const r = roll2(S); return { roll: r, mod, total: r + mod, res: resOf(S, r + mod) }; }
+  function pAtLeast(n) { let c = 0; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + b >= n) c++; return c / 36; }
+  function odds(S, mod) {
+    const p = pAtLeast(S.T.dice.partialAt - mod), pc = pAtLeast(S.T.dice.cleanAt - mod);
+    const word = p >= 0.83 ? 'Strong' : p >= 0.58 ? 'Fair' : p >= 0.28 ? 'Risky' : 'Desperate';
+    const loose = x => x >= 0.97 ? 'almost always' : x <= 0.03 ? 'almost never' : '~' + Math.round(x * 20) * 5 + '%';
+    return { word, p, pc, mod, hit: loose(p), clean: loose(pc) };
+  }
+  function moraleWord(m) { return m >= 7 ? 'Steady' : m >= 4 ? 'Shaken' : m >= 1 ? 'Wavering' : 'Broken'; }
+  function byId(S, id) { return S.units.find(u => u.id === id); }
+  function live(S, side) { return S.units.filter(u => !u.gone && (!side || u.side === side)); }
+  function friendsAdj(S, u) { return live(S, u.side).filter(o => o !== u && cheb(o, u) === 1); }
+  function captainUnit(S) { const u = byId(S, S.captain.unitId); return u && !u.gone && !S.captain.fallen ? u : null; }
+  function isCaptain(S, u) { return !S.captain.fallen && u.id === S.captain.unitId; }
+  function capSkill(S, name) {
+    if (S.captain.fallen) return 0;
+    const v = Math.min(S.T.dice.captainSkillCap, S.scn.captain[name] || 0);
+    return S.captain.wounded ? v - S.T.dice.woundedSkillPenalty : v;
+  }
+  function hasOff(u, t) { return (u.officers || []).includes(t); }
+  function isVisibleTo(S, viewerSide, u) {
+    if (u.gone) return false;
+    if (u.side === viewerSide) return true;
+    if (u.hidden) return false;
+    return !(u.flanker && !u.revealed);
+  }
+  function mine(S, u) { return u.side === S.ps; }
+
+  // ---------- LOS: counts forest tiles a shot passes through ----------
+  function treesBetween(S, a, b) {
+    let x0 = a.x, y0 = a.y; const x1 = b.x, y1 = b.y;
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy, n = 0;
+    while (true) {
+      if (x0 === x1 && y0 === y1) return n;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+      if (x0 === x1 && y0 === y1) return n;
+      if (terr(S, x0, y0).blocks) n++;
+    }
+  }
+
+  // ---------- movement ----------
+  function stepCost(S, u, x, y, opts) {
+    const t = terr(S, x, y);
+    if (t.impass) return Infinity;
+    if (u.inBoat) return (t.water || t.wade) ? 1 : Infinity;
+    if (t.water) return (opts && opts.routing) ? 1 : Infinity;
+    if (opts && opts.cols && !opts.cols.includes(x)) return Infinity;
+    if (t.hides && u.scouts) return 1;
+    return t.cost;
+  }
+  function adjVisibleEnemy(S, u, x, y) {
+    return S.units.some(o => !o.gone && o.side !== u.side && !o.routing && !o.inBoat && isVisibleTo(S, u.side, o) && Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) === 1);
+  }
+  function reachable(S, u, mp, opts) {
+    opts = opts || {};
+    const res = new Map(); res.set(key(u.x, u.y), { c: 0, p: null });
+    const pq = [[0, u.x, u.y]];
+    while (pq.length) {
+      pq.sort((a, b) => a[0] - b[0]);
+      const [c, x, y] = pq.shift();
+      if (res.get(key(x, y)).c < c) continue;
+      if (x !== u.x || y !== u.y) {
+        if (!opts.ignoreZoc && !u.inBoat && adjVisibleEnemy(S, u, x, y)) continue;
+        if (u.inBoat && terr(S, x, y).wade) continue;
+      }
+      for (const [dx, dy] of DIRS) {
+        const nx = x + dx, ny = y + dy;
+        if (!inb(nx, ny)) continue;
+        const sc = stepCost(S, u, nx, ny, opts);
+        if (sc === Infinity) continue;
+        const nc = c + sc;
+        if (nc > mp) continue;
+        const o = unitAt(S, nx, ny);
+        if (o && o !== u) continue;
+        const nk = key(nx, ny);
+        if (!res.has(nk) || res.get(nk).c > nc) { res.set(nk, { c: nc, p: key(x, y) }); pq.push([nc, nx, ny]); }
+      }
+    }
+    return res;
+  }
+  function distField(S, u, goals, opts) {
+    const d = Array.from({ length: H }, () => Array(W).fill(Infinity));
+    const pq = [];
+    for (const [x, y] of goals) { if (stepCost(S, u, x, y, opts) !== Infinity || (x === u.x && y === u.y)) { d[y][x] = 0; pq.push([0, x, y]); } }
+    while (pq.length) {
+      pq.sort((a, b) => a[0] - b[0]);
+      const [c, x, y] = pq.shift();
+      if (d[y][x] < c) continue;
+      const enter = stepCost(S, u, x, y, opts);
+      const ec = enter === Infinity ? 99 : enter;
+      for (const [dx, dy] of DIRS) {
+        const nx = x + dx, ny = y + dy;
+        if (!inb(nx, ny)) continue;
+        if (stepCost(S, u, nx, ny, opts) === Infinity && !(nx === u.x && ny === u.y)) continue;
+        const nc = c + ec;
+        if (nc < d[ny][nx]) { d[ny][nx] = nc; pq.push([nc, nx, ny]); }
+      }
+    }
+    return d;
+  }
+  function moveOf(S, u) {
+    if (u.inBoat) return S.navy ? S.T.beach.boatMove : S.scn.plan === 'storm' ? S.T.beach.stormBoatMove : S.rain ? 1 : S.T.beach.boatMove;
+    if (u.side === 'S' && S.mapId === 'woods' && !S.sprung && !u.flankerRole) return S.scn.plan === 'feigned' ? S.T.woods.feignedMarchMove : S.T.woods.marchMove;
+    return S.T.units[u.type].move;
+  }
+  function pathTo(R, k) { const p = []; while (k) { p.unshift(k); k = R.get(k).p; } return p.slice(1).map(s => s.split(',').map(Number)); }
+  function walk(S, u, steps) {
+    const from = { x: u.x, y: u.y };
+    let stopped = false;
+    for (const [x, y] of steps) {
+      u.x = x; u.y = y;
+      const t = terr(S, x, y);
+      if (!u.inBoat && t.water) { u.inBoat = true; }
+      if (u.inBoat && t.wade) { u.inBoat = false; u.landedRound = S.round; log(S, `${u.name} wades ashore.`); stopped = true; }
+      const trap = S.traps.find(tr => !tr.spent && tr.x === x && tr.y === y);
+      if (trap && u.side === 'S') {
+        trap.spent = true; stopped = true;
+        const dmg = Math.max(1, Math.round(u.maxHp * S.T.woods.trapPct));
+        log(S, `${u.name} springs a trap!`, 'bad');
+        applyDamage(S, u, dmg, S.T.woods.trapMorale - 1, null, false);
+        trigger(S, 'trap', { unit: u.id });
+      }
+      if (revealAround(S, u)) stopped = true;
+      if (stopped || u.gone) break;
+    }
+    fx(S, { t: 'move', id: u.id, from });
+    if (S.navy) navyProximity(S);
+    return stopped;
+  }
+  function navyProximity(S) {
+    const cu = captainUnit(S), tp = S.units.find(o => o.twopenny && !o.gone);
+    if (cu && !cu.inBoat) { const br = S.units.find(o => o.brother && !o.gone && o.side !== cu.side); if (br && cheb(cu, br) <= 4) trigger(S, 'brotherNavy', { unit: br.id }); }
+    if (!cu || !tp || cu.inBoat) return;
+    if (S.scn.doubleAgent && cheb(cu, tp) <= 3) trigger(S, 'doubleAgent', {});
+    if (cheb(cu, tp) <= 1) trigger(S, 'twopennyChase', {});
+  }
+  function revealAround(S, u) {
+    let any = false;
+    const quiet = S.mapId === 'woods' && !S.sprung && S.flags.wellHidden;
+    for (const o of S.units) {
+      if (o.gone || o.side === u.side || cheb(o, u) !== 1) continue;
+      if (o.side === 'P' && o.hidden && !quiet && !o.aiHold) { reveal(S, o); any = true; }
+      if (o.side === 'S' && o.flanker && !o.revealed) { reveal(S, o); any = true; }
+    }
+    if (u.side === 'P' && u.hidden && !quiet && !u.aiHold && S.units.some(o => !o.gone && o.side === 'S' && cheb(o, u) === 1)) { reveal(S, u); any = true; }
+    if (u.side === 'S' && u.flanker && !u.revealed && S.units.some(o => !o.gone && o.side === 'P' && cheb(o, u) === 1)) { reveal(S, u); any = true; }
+    return any;
+  }
+  function reveal(S, u) {
+    if (u.side === 'P') {
+      if (!u.hidden) return; u.hidden = false; log(S, `${u.name} is spotted.`);
+      if (u.freddy) trigger(S, S.navy ? 'freddyNavy' : 'freddy', { unit: u.id });
+      if (S.mapId === 'woods') spring(S);
+    } else {
+      if (u.revealed) return; u.revealed = true; u.flanker = false;
+      const near = live(S, 'P').find(o => cheb(o, u) === 1);
+      log(S, 'Flankers burst out of the west woods!', 'bad');
+      trigger(S, 'flankers', { unit: near ? near.id : null });
+    }
+  }
+  function spring(S) {
+    if (S.mapId !== 'woods' || S.sprung) return;
+    S.sprung = true; log(S, 'The ambush is sprung!', 'big');
+    trigger(S, 'sprung', {});
+  }
+
+  // ---------- combat math ----------
+  function rangeOf(S, u) { return u.type === 'boarders' ? 1 : S.T.units[u.type].range; }
+  function canAct(S, u) { return !(u.gone || u.routing || u.acted || u.inBoat || u.landedRound === S.round); }
+  function canFire(S, u) {
+    if (!canAct(S, u)) return false;
+    if (terr(S, u.x, u.y).wade) return false;
+    if (u.type === 'boarders') return false; // pistols go with the charge
+    return true;
+  }
+  function fireTargets(S, u) {
+    if (!canFire(S, u)) return [];
+    const r = rangeOf(S, u);
+    return S.units.filter(o => !o.gone && o.side !== u.side && isVisibleTo(S, u.side, o) && cheb(o, u) <= r);
+  }
+  function meleeTargets(S, u) {
+    if (!canAct(S, u)) return [];
+    return S.units.filter(o => !o.gone && o.side !== u.side && !o.inBoat && isVisibleTo(S, u.side, o) && cheb(o, u) === 1);
+  }
+  function dirIndex(a, d) { return ((Math.round(Math.atan2(Math.sign(a.y - d.y), Math.sign(a.x - d.x)) / (Math.PI / 4)) % 8) + 8) % 8; }
+  function flankInfo(S, a, d) {
+    const i = dirIndex(a, d); let best = 0;
+    for (const p of d.hitDirs || []) { const df = Math.min(Math.abs(i - p), 8 - Math.abs(i - p)); if (df > best) best = df; }
+    const F = S.T.flank;
+    if (best >= 4) return { kind: 'rear', roll: F.rearRoll, dmg: F.rearDamage, morale: F.rearMorale, label: 'From behind' };
+    if (best >= 2) return { kind: 'flank', roll: F.flankRoll, dmg: F.flankDamage, morale: 0, label: 'Flank' };
+    return null;
+  }
+  function coverAt(S, d) {
+    const t = terr(S, d.x, d.y); let shoot = t.shoot, def = t.def;
+    if (S.zig.some(([x, y]) => x === d.x && y === d.y) && S.grid[d.y][d.x] === 'X') { shoot -= S.T.mods.zigzagExtra; def += S.T.mods.zigzagExtra; }
+    return { shoot, def, name: t.name };
+  }
+  function volleyParts(S, a, d, opts) {
+    opts = opts || {};
+    const M = S.T.mods, P = [];
+    const add = (l, v) => { if (v) P.push([l, v]); };
+    add('Crew', a.edge);
+    const cv = coverAt(S, d); add(cv.name, cv.shoot);
+    const r = rangeOf(S, a), dist = cheb(a, d);
+    if (!opts.ignoreRange && r > 1 && dist > Math.ceil(r / 2)) add('Long range', M.longRange);
+    const tr = opts.ignoreRange ? 0 : treesBetween(S, a, d);
+    if (tr) add(`Through ${tr} trees`, Math.max(M.throughTreesMax, tr * M.throughTrees));
+    if (a.type === 'marksmen' && a.moved) add('Moved first', M.moveThenFire);
+    if (isCaptain(S, a)) add('You', a.type === 'battery' ? capSkill(S, 'Gunnery') : capSkill(S, 'Marksmanship'));
+    if (a.type === 'battery' && hasOff(a, 'Gunner')) add('Gunner', M.gunner);
+    if (a.own && a.type === 'marksmen' && S.scn.tags.formerMarines) add('Former Marines', M.formerMarines);
+    if (a.own && a.type === 'battery' && S.scn.tags.irishGunners) add('Irish Gunners', M.irishGunners);
+    if (a.own && !S.navy && a.type === 'marksmen' && a.firstVolley && S.scn.prep === 'muskets') add('Muskets prep', M.prepBonus);
+    if (opts.strikeFirst) add('Strike First', M.strikeFirst);
+    if (S.mapId === 'woods' && a.side === 'P' && !S.sprung) add('Unaware column', M.unaware);
+    if (S.mapId === 'woods' && a.side === 'P' && S.flags.silent && !S.flags.silentUsed) add('Silent wait', M.silentFirstVolley);
+    if (S.flags.keepFiring && S.flags.keepFiring === a.id) add('Keep firing', 1);
+    if (S.rain && (a.type === 'marksmen' || a.type === 'marines') && !(S.flags.dryPowder && isCaptain(S, a))) add('Rain', M.rain);
+    const f = flankInfo(S, a, d); if (f) add(f.label, f.roll);
+    return { parts: P, total: P.reduce((s, p) => s + p[1], 0), flank: f };
+  }
+  function meleeParts(S, a, d, opts) {
+    opts = opts || {};
+    const M = S.T.mods, P = [];
+    const add = (l, v) => { if (v) P.push([l, v]); };
+    add('Crew', a.edge);
+    if (isCaptain(S, a) && a.type !== 'battery') add('You', capSkill(S, 'Swordsmanship'));
+    if (hasOff(a, 'Raider')) add('Raider', M.raider);
+    if (a.own && !S.navy && a.type === 'boarders' && a.firstClash && S.scn.prep === 'close') add('Close-quarters prep', M.prepBonus);
+    if (opts.pistols) add('Pistols', M.pistolCharge);
+    if (a.type === 'boarders' && terr(S, d.x, d.y).wade) add('Into the surf', M.surfCharge);
+    const cv = coverAt(S, d); add(cv.name, -cv.def);
+    if (a.type === 'battery') add('Gunners in melee', S.T.units.battery.meleePenalty);
+    if (d.type === 'battery') add('Charging guns', -S.T.units.battery.meleePenalty);
+    if (S.T.rules.opposedMeleeEdge) add('Their crew', -d.edge);
+    const f = flankInfo(S, a, d); if (f) add(f.label, f.roll);
+    return { parts: P, total: P.reduce((s, p) => s + p[1], 0), flank: f };
+  }
+  function firingGuns(u) { return Math.ceil(u.guns * u.hp / u.maxHp); }
+  function volleyDamage(S, a, d, res, opts) {
+    const D = S.T.damage; opts = opts || {};
+    const f = flankInfo(S, a, d), fm = f ? f.dmg : 1;
+    if (res === 'setback') return 0;
+    if (a.type === 'battery') {
+      const guns = firingGuns(a);
+      let g = res === 'clean' ? guns * D.gunHpClean : Math.ceil(guns * D.gunHpClean / 2);
+      if (opts.grape || cheb(a, d) <= D.grapeRange) g *= D.grapeMult;
+      return Math.max(D.minHit, Math.round(g * fm));
+    }
+    const share = res === 'clean' ? D.volleyClean : D.volleyPartial;
+    const mult = a.type === 'boarders' ? 1 : S.T.units[a.type].volleyMult;
+    return Math.max(D.minHit, Math.round(a.hp * share * mult * fm));
+  }
+  function meleeDamage(S, a, d, res) {
+    const D = S.T.damage, am = S.T.units[a.type].meleeMult, dm = S.T.units[d.type].meleeMult;
+    const f = flankInfo(S, a, d), fm = f ? f.dmg : 1;
+    if (res === 'clean') return [Math.max(D.minHit, Math.round(a.hp * D.meleeClean * am * fm)), Math.max(D.minHit, Math.round(d.hp * D.meleeCleanBack * dm))];
+    if (res === 'partial') return [Math.max(D.minHit, Math.round(a.hp * D.meleePartial * am * fm)), Math.max(D.minHit, Math.round(d.hp * D.meleePartial * dm))];
+    return [0, Math.max(D.minHit, Math.round(d.hp * D.meleeSetbackBack * dm))];
+  }
+  function previewVolley(S, a, d, opts) {
+    const m = volleyParts(S, a, d, opts);
+    const grape = a.type === 'battery' && ((opts && opts.grape) || cheb(a, d) <= S.T.damage.grapeRange);
+    return { mod: m, odds: odds(S, m.total), clean: volleyDamage(S, a, d, 'clean', opts), partial: volleyDamage(S, a, d, 'partial', opts), grape, flank: m.flank };
+  }
+  function previewMelee(S, a, d, opts) {
+    const m = meleeParts(S, a, d, opts);
+    // pistols: preview the charge only
+    return { mod: m, odds: odds(S, m.total), clean: meleeDamage(S, a, d, 'clean'), partial: meleeDamage(S, a, d, 'partial'), setback: meleeDamage(S, a, d, 'setback'), flank: m.flank };
+  }
+  const VOLLEY_WORDS = { clean: 'A crashing volley', partial: 'A ragged volley', setback: 'The shots go wide' };
+  const MELEE_WORDS = { clean: 'drives them back with steel', partial: 'trades blow for blow', setback: 'is thrown back' };
+
+  function doVolley(S, a, d, opts) {
+    opts = opts || {};
+    const T = S.T;
+    const wasUnaware = S.mapId === 'woods' && a.side === 'P' && !S.sprung;
+    const m = volleyParts(S, a, d, opts);
+    const c = check(S, m.total);
+    const dmg = volleyDamage(S, a, d, c.res, opts);
+    let extra = 0;
+    const grape = a.type === 'battery' && (opts.grape || cheb(a, d) <= T.damage.grapeRange);
+    if (dmg && grape && d.inBoat) extra += T.morale.grapeBoatExtra;
+    if (dmg && wasUnaware) extra += T.mods.unawareMoraleExtra;
+    if (dmg && S.scn.plan === 'feigned' && d.side === 'S' && d.firstHit) extra += T.woods.feignedMoraleExtra;
+    if (dmg && m.flank) extra += m.flank.morale;
+    const dev = T.dev.showNumbers ? ` [${c.roll}${m.total >= 0 ? '+' : ''}${m.total}=${c.total}]` : '';
+    const how = (grape ? 'Grapeshot! ' : '') + (m.flank && dmg ? m.flank.label + '! ' : '');
+    log(S, `${a.name} → ${d.name}: ${how}${VOLLEY_WORDS[c.res]}${dmg ? ` (−${dmg})` : ''}.${dev}`, c.res);
+    fx(S, { t: 'smoke', x: a.x, y: a.y, big: a.type === 'battery' });
+    a.firstVolley = false;
+    if (a.side === 'P' && S.flags.silent) S.flags.silentUsed = true;
+    if (S.flags.keepFiring === a.id) S.flags.keepFiring = null;
+    if (opts.pistol) a.pistolUsed = true;
+    if (!opts.noAct) a.acted = true;
+    if (a.side === 'P' && a.hidden) {
+      if (a.own && S.scn.tags.nativeScouts && !a.scoutUsed) a.scoutUsed = true; else reveal(S, a);
+    }
+    if (a.side === 'P' && S.mapId === 'woods') spring(S);
+    if (dmg) { d.firstHit = false; d.hitDirs.push(dirIndex(a, d)); applyDamage(S, d, dmg, extra, a, false); }
+    else fx(S, { t: 'miss', id: d.id });
+    checkEnd(S);
+    return c;
+  }
+  function doMelee(S, a, d, opts) {
+    opts = opts || {};
+    let pist = false;
+    if (opts.pistols && !a.pistolUsed && a.type === 'boarders') {
+      doVolley(S, a, d, { noAct: true, pistol: true });
+      pist = true;
+      if (d.gone || S.over || d.routing) { a.acted = true; return null; }
+    }
+    const m = meleeParts(S, a, d, { pistols: pist });
+    const c = check(S, m.total);
+    const [toD, toA] = meleeDamage(S, a, d, c.res);
+    const dev = S.T.dev.showNumbers ? ` [${c.roll}${m.total >= 0 ? '+' : ''}${m.total}=${c.total}]` : '';
+    log(S, `${a.name} charges ${d.name} and ${MELEE_WORDS[c.res]}${m.flank && toD ? ` (${m.flank.label.toLowerCase()})` : ''}: them −${toD}, us −${toA}.${dev}`, c.res);
+    fx(S, { t: 'clash', x: d.x, y: d.y });
+    a.firstClash = false; a.acted = true;
+    if (a.side === 'P' && a.hidden) reveal(S, a);
+    if (a.side === 'P' && S.mapId === 'woods') spring(S);
+    if (toD) { d.hitDirs.push(dirIndex(a, d)); applyDamage(S, d, toD, m.flank ? m.flank.morale : 0, a, true); }
+    if (toA) applyDamage(S, a, toA, 0, d, true);
+    if (c.res === 'setback' && a.own) officerRisk(S, a);
+    if (c.res !== 'clean' && d.own) officerRisk(S, d);
+    const cu = captainUnit(S);
+    if (cu && ((a === cu && d.command) || (d === cu && a.command))) trigger(S, 'duel', { enemy: (a.command ? a : d).id });
+    checkEnd(S);
+    return c;
+  }
+  function officerRisk(S, u) {
+    if (!u.officers || !u.officers.length) return;
+    if (rnd(S) < 0.1) { const o = u.officers[Math.floor(rnd(S) * u.officers.length)]; log(S, `Your ${o} is wounded in the fighting (${u.name}).`, 'bad'); S.officerWounds.push(o); }
+  }
+  function applyDamage(S, u, dmg, extraMorale, src, melee) {
+    if (u.gone) return;
+    u.hp = Math.max(0, u.hp - dmg);
+    fx(S, { t: 'dmg', id: u.id, n: dmg });
+    if (melee && isCaptain(S, u)) S.endurePending = true;
+    if (u.hp <= 0) {
+      u.gone = true; u.destroyed = true; log(S, `${u.name} is cut to pieces.`, 'big');
+      onBreak(S, u);
+      return;
+    }
+    const ml = Math.max(1, Math.floor(dmg / u.maxHp * 10 * S.T.morale.perTenPct)) + (extraMorale || 0);
+    setMorale(S, u, u.morale - ml);
+    if (u.brother && u.own && !S.navy) trigger(S, 'brother', { unit: u.id });
+  }
+  function bumpMorale(S, u, n) { setMorale(S, u, u.morale + n); }
+  function setMorale(S, u, m) {
+    if (u.gone) return;
+    const was = u.morale;
+    u.morale = Math.max(0, Math.min(10, m));
+    if (u.morale <= 0 && !u.routing) {
+      u.routing = true; log(S, `${u.name} breaks and runs!`, 'big');
+      if (u.side === 'S') S.anyMarineRouted = true;
+      onBreak(S, u);
+    }
+    if (!S.navy && u.side === 'P' && u.morale > 0 && u.morale <= 3 && was > 3 && !u.twopenny) {
+      const tp = S.units.find(o => o.twopenny && !o.gone && !o.routing);
+      if (tp) trigger(S, 'waver', { unit: u.id });
+    }
+  }
+  function onBreak(S, u) {
+    for (const f of friendsAdj(S, u)) setMorale(S, f, f.morale - S.T.morale.adjBreak);
+    if (u.id === S.captain.unitId && !S.captain.fallen) {
+      for (const f of live(S, u.side)) if (f !== u) setMorale(S, f, f.morale - S.T.morale.captainLoss);
+    }
+  }
+  function resolveEndure(S) {
+    if (!S.endurePending) return;
+    S.endurePending = false;
+    if (S.captain.fallen) return;
+    const c = check(S, capSkill(S, 'Endure'));
+    if (c.res === 'setback' || (c.res === 'partial' && S.captain.wounded)) {
+      S.captain.fallen = true;
+      log(S, 'You are struck down and carried from the field!', 'big');
+      const cu = byId(S, S.captain.unitId);
+      for (const f of live(S, S.ps)) if (f !== cu) setMorale(S, f, f.morale - S.T.morale.captainLoss);
+      trigger(S, 'captainDown', {});
+    } else if (c.res === 'partial') {
+      S.captain.wounded = true;
+      log(S, 'You are wounded, but you stay on your feet.', 'bad');
+      trigger(S, 'captainWounded', {});
+    }
+  }
+
+  // ---------- rally / rum ----------
+  function rallyEdge(S, u) { if (isCaptain(S, u)) return capSkill(S, 'Leadership'); return u.rallyEdge == null ? null : u.rallyEdge; }
+  function canRally(S, u) {
+    if (u.gone || u.acted || u.inBoat) return false;
+    if (rallyEdge(S, u) == null) return false;
+    return u.routing || u.morale < 10;
+  }
+  function doRally(S, u) {
+    const c = check(S, rallyEdge(S, u));
+    if (c.res === 'clean') { u.routing = false; bumpMorale(S, u, S.T.morale.rallyClean); log(S, `${u.name} rallies and steadies.`, 'clean'); }
+    else if (c.res === 'partial') { bumpMorale(S, u, S.T.morale.rallyPartial); log(S, `${u.name} is shouted back into some order${u.routing ? ', but still runs' : ''}.`, 'partial'); }
+    else log(S, `${u.name}'s leaders try to rally them, but nobody listens.`, 'setback');
+    u.acted = true; u.rallied = true;
+    return c;
+  }
+  function canCallBack(S, u) { return S.navy && S.flags.callBackReady && !S.flags.callBackUsed && isCaptain(S, u) && !u.gone && !u.routing && S.phase === 'player'; }
+  function callBackTargets(S, u) { return live(S, 'S').filter(m => !m.own && cheb(m, u) <= S.T.navy.arrivalRange); }
+  function doCallBack(S, u) {
+    S.flags.callBackUsed = true;
+    const ms = callBackTargets(S, u);
+    for (const m of ms) { m.routing = false; m.morale = Math.max(1, m.morale); bumpMorale(S, m, S.T.navy.arrivalMorale); }
+    log(S, ms.length ? `The marines see you coming and turn back around: ${ms.length} compan${ms.length === 1 ? 'y steadies' : 'ies steady'} (+${S.T.navy.arrivalMorale}).` : 'You shout for the marines to rally, but none are close enough to hear.', ms.length ? 'clean' : 'setback');
+  }
+  function canRum(S, u) { return !u.gone && !u.routing && !u.acted && hasOff(u, 'Cooper') && !S.rumUsed[u.id]; }
+  function doRum(S, u) {
+    S.rumUsed[u.id] = true;
+    [u, ...friendsAdj(S, u)].forEach(f => bumpMorale(S, f, S.T.morale.rum));
+    log(S, `The Cooper breaks out the rum for ${u.name} and its neighbours (+${S.T.morale.rum} morale).`, 'clean');
+    u.acted = true;
+  }
+
+  // ---------- beats ----------
+  function trigger(S, id, ctx) {
+    if (S.beatsFired[id]) return;
+    if ((id === 'brother' || id === 'brotherNavy') && !S.scn.brother) return;
+    S.beatsFired[id] = true;
+    S.pendingBeats.push({ id, ctx: ctx || {} });
+  }
+  function pctHit(S, pred, pct) { for (const u of live(S, 'P')) if (pred(u)) { const d = Math.max(1, Math.round(u.maxHp * pct)); u.hp = Math.max(1, u.hp - d); fx(S, { t: 'dmg', id: u.id, n: d }); } }
+  const onX = S => u => S.grid[u.y][u.x] === 'X';
+  const BEAT_LOGIC = {
+    b4: [
+      { hint: 'Rain won\'t touch your own company for the rest of the battle.', apply: S => { S.flags.dryPowder = true; log(S, 'Dry powder: the rain won\'t touch your company.'); } },
+      { hint: 'The knocked-out sandbag tiles are restored.', apply: S => { S.knockedOut.forEach(([x, y]) => S.grid[y][x] = 'X'); S.knockedOut = []; log(S, 'The knocked-out sandbags are shored back up.'); } },
+      { hint: '+1 morale to your unit and every unit next to it.', apply: S => { const cu = captainUnit(S); if (cu) [cu, ...friendsAdj(S, cu)].forEach(u => bumpMorale(S, u, 1)); log(S, 'You walk the line: +1 morale around you.'); } },
+    ],
+    fire: [{ hint: 'A free volley at the boats before round 1: +1 to every shot, and the guns fire grapeshot.', apply: S => scriptedFire(S) }],
+    sand: [
+      { check: 'Grit', hint: 'Grit. Clean: +2 morale to your shakiest unit. Partial: +1. Setback: your shakiest unit −1.', apply: (S, r) => { const u = live(S, 'P').sort((a, b) => a.morale - b.morale)[0]; if (!u) return; const n = r === 'clean' ? 2 : r === 'partial' ? 1 : -1; if (n > 0) bumpMorale(S, u, n); else setMorale(S, u, u.morale - 1); log(S, n > 0 ? `${u.name} holds steady (+${n}).` : `${u.name} listens to the pipes instead (−1).`, r); } },
+      { check: 'Marksmanship', avail: S => { const cu = captainUnit(S); return !!cu && (cu.type === 'marksmen' || cu.type === 'battery'); }, need: 'Needs you on a musket or the guns.', hint: 'Marksmanship. Clean: the piper falls; the landed marine company −2 morale. Partial: −1. Setback: your shakiest unit −1.', apply: (S, r, ctx) => {
+        const e = byId(S, ctx.unit);
+        if (r === 'setback') { const u = live(S, 'P').sort((a, b) => a.morale - b.morale)[0]; if (u) setMorale(S, u, u.morale - 1); log(S, 'The shot goes high, and the piper plays louder.', 'setback'); return; }
+        if (e && !e.gone) setMorale(S, e, e.morale - (r === 'clean' ? 2 : 1));
+        if (r === 'clean') S.flags.piperShot = true;
+        log(S, r === 'clean' ? 'The piper drops into the surf, and the pipes go quiet (−2).' : 'The shot rattles the piper (−1).', r);
+      } },
+      { hint: 'Nothing happens.', apply: () => {} },
+    ],
+    rain: [{ hint: 'From now on: Marksmen and marines −1 to fire, boats move 1.', apply: () => {} }],
+    waver: [{ hint: '+3 morale, and it stops running. Happens once.', apply: (S, r, ctx) => { const u = byId(S, ctx.unit); if (u && !u.gone) { u.routing = false; bumpMorale(S, u, 3); log(S, `Twopenny rallies ${u.name} (+3) and charges out ahead.`, 'clean'); } } }],
+    duel: [
+      { check: 'Swordsmanship', hint: 'Swordsmanship. Clean: his company −4 morale and −1 to its rolls. Partial: his −2, yours +1. Setback: yours −2, and you may be wounded.', apply: (S, r, ctx) => {
+        const e = byId(S, ctx.enemy), cu = captainUnit(S);
+        if (r === 'clean') { if (e && !e.gone) { setMorale(S, e, e.morale - 4); e.edge -= 1; } S.flags.lieutenantDown = true; log(S, 'The lieutenant falls to your blade. His company reels.', 'clean'); }
+        else if (r === 'partial') { if (e && !e.gone) setMorale(S, e, e.morale - 2); if (cu) bumpMorale(S, cu, 1); log(S, 'You trade cuts, and his men drag the lieutenant back.', 'partial'); }
+        else { if (cu) setMorale(S, cu, cu.morale - 2); S.endurePending = true; log(S, 'The lieutenant gets the better of you.', 'setback'); }
+      } },
+      { hint: 'Your company −1 morale.', apply: S => { const cu = captainUnit(S); if (cu) setMorale(S, cu, cu.morale - 1); log(S, 'You stay with your men. A few of them look at you sideways.'); } },
+    ],
+    woodsWait: [
+      { check: 'Leadership', hint: 'Leadership. Clean: the column won\'t spot you until you fire, and +1 to your first volley. Partial: the column won\'t spot you until you fire. Setback: a hothead fires early, and the column comes on ready, spotting anyone it walks past.', apply: (S, r) => {
+        if (r === 'clean') { S.flags.wellHidden = true; S.flags.silent = true; log(S, 'Not a sound. They won\'t see you until you fire.'); }
+        else if (r === 'partial') { S.flags.wellHidden = true; log(S, 'They\'re quiet enough. They won\'t see you until you fire.'); }
+        else { S.flags.hothead = true; log(S, 'A hothead fires early!', 'bad'); }
+      } },
+    ],
+    sprung: [
+      { check: 'ReadPeople', hint: 'Read People. Clean: you spot any flankers, and learn the column breaks if the lieutenant\'s company does. Partial: you learn how it breaks.', apply: (S, r) => {
+        if (r === 'clean') { S.units.filter(u => u.side === 'S' && u.flanker && !u.revealed).forEach(u => { u.revealed = true; u.flanker = false; }); log(S, 'They\'ll break if the lieutenant\'s company breaks. And there are flankers in the west woods.', 'clean'); }
+        else if (r === 'partial') log(S, 'They\'ll break if the lieutenant\'s company breaks.', 'partial');
+        else log(S, 'You can\'t tell what they\'ll do.', 'setback');
+      } },
+      { hint: '+1 to your company\'s next volley.', apply: S => { const cu = captainUnit(S); if (cu) { S.flags.keepFiring = cu.id; log(S, 'Keep firing: +1 to your next volley.'); } } },
+    ],
+    trap: [{ hint: '', apply: () => {} }],
+    flankers: [{ hint: '', apply: () => {} }],
+    freddy: [{ hint: 'Every marine company within 2 tiles of his crew −1 morale.', apply: (S, r, ctx) => { const f = byId(S, ctx.unit); if (!f) return; const hit = S.units.filter(o => !o.gone && o.side === 'S' && !o.inBoat && cheb(o, f) <= 2); hit.forEach(o => setMorale(S, o, o.morale - 1)); if (hit.length) log(S, `Freddy's charge shakes ${hit.length} marine compan${hit.length === 1 ? 'y' : 'ies'} (−1).`); } }],
+    brother: [
+      { hint: 'You take command of his company: your bonuses move with you, along with any blow aimed at you. Costs no action.', apply: (S, r, ctx) => { S.flags.brotherSaved = true; const u = byId(S, ctx.unit); if (u && !u.gone && !S.captain.fallen && S.captain.unitId !== u.id) { S.captain.unitId = u.id; fx(S, { t: 'move', id: u.id, from: { x: u.x, y: u.y } }); log(S, `You pull your brother clear and take command of ${u.name}.`); } else log(S, 'You pull your brother clear.'); } },
+      { hint: 'Nothing on the board. He comes out of the battle wounded.', apply: S => { S.flags.brotherSaved = false; log(S, 'You hold the line.'); } },
+    ],
+    gunnery: [
+      { check: 'Gunnery', ship: true, hint: 'Ship\'s Gunnery. Clean: pirates on the sandbags −5% HP. Partial: −3%.', apply: (S, r) => { if (r !== 'setback') pctHit(S, onX(S), r === 'clean' ? 0.05 : 0.03); } },
+      { check: 'Gunnery', ship: true, avail: S => S.scn.keepWatch !== 'setback', need: 'Needs a clean or partial Keep Watch.', hint: 'Ship\'s Gunnery. Clean: units on the line −10% HP and one sandbag tile knocked out. Partial: −5%.', apply: (S, r) => {
+        if (r === 'setback') return;
+        pctHit(S, onX(S), r === 'clean' ? 0.10 : 0.05);
+        if (r === 'clean') { const t = S.lineTiles.find(([x, y]) => S.grid[y][x] === 'X'); if (t) { S.grid[t[1]][t[0]] = 'R'; log(S, 'A sandbag position is blown apart.'); } }
+      } },
+      { check: 'Gunnery', ship: true, avail: S => S.scn.keepWatch === 'clean', need: 'Needs a clean Keep Watch.', hint: 'Ship\'s Gunnery. Clean: one of Twopenny\'s two guns destroyed. Partial: his battery starts at 75%.', apply: (S, r) => {
+        const g = S.units.find(u => u.name === "Twopenny's guns"); if (!g || r === 'setback') return;
+        if (r === 'clean') { g.guns = Math.max(1, g.guns - 1); g.maxHp = g.hp = Math.max(1, g.hp - 2); g.men = Math.max(1, g.men - 2); log(S, 'One of the treeline guns is smashed.', 'clean'); }
+        else { g.hp = Math.max(1, Math.round(g.maxHp * 0.75)); log(S, 'Your shot rattles the treeline battery.', 'partial'); }
+      } },
+    ],
+    arrival: [{ hint: 'Once this battle, your own company can call the marines back: every marine company within 4 tiles of it stops running and gets +2 morale. It\'s a free action, usable from the boats.', apply: S => {
+      S.base.P = live(S, 'P').reduce((a, u) => a + u.hp, 0);
+      S.flags.callBackReady = true;
+    } }],
+    doubleAgent: [{ hint: 'Twopenny goes down two rungs. You earn Turncoat, not Key\'s Man.', apply: S => { S.flags.turncoat = true; log(S, 'Twopenny saw you. (Turncoat.)', 'bad'); } }],
+    freddyNavy: [{ hint: 'He fights fiercely. If you told Key he was dead, you\'re exposed: Key\'s regard −2.', apply: S => { if (S.scn.wantedManLie) { S.flags.exposed = true; log(S, 'Freddy is very much alive. Key will hear of it (regard −2).', 'bad'); } } }],
+    twopennyChase: [{ hint: 'He can\'t be caught. (No effect on the board.)', apply: S => { S.flags.twopennyEscaped = true; } }],
+    brotherNavy: [{ hint: 'No effect. He leaves with the pirates; the after-battle scene notes it.', apply: S => { S.flags.brotherSeen = true; } }],
+    captainWounded: [{ hint: `Your skills count 1 lower for the rest of the battle. Another wound will take you out of it.`, apply: () => {} }],
+    captainDown: [{ hint: 'Every unit on your side lost 2 morale, and your company loses your bonuses.', apply: () => {} }],
+  };
+  function beatChoices(S, id) { return BEAT_LOGIC[id].map(c => ({ hint: c.hint, check: c.check, ok: c.avail ? c.avail(S) : true, need: c.need })); }
+  function resolveBeat(S, choice) {
+    const b = S.pendingBeats.shift();
+    if (!b) return null;
+    let ch = BEAT_LOGIC[b.id][choice] || BEAT_LOGIC[b.id][0];
+    if (ch.avail && !ch.avail(S)) ch = BEAT_LOGIC[b.id][0];
+    let c = null;
+    if (ch.check) {
+      const mod = ch.ship ? (S.scn.shipGunnery || 0) : capSkill(S, ch.check);
+      c = check(S, mod); log(S, `${ch.check} check: ${c.res}${S.T.dev.showNumbers ? ` [${c.roll}+${c.mod}]` : ''}.`, c.res);
+    }
+    ch.apply(S, c ? c.res : null, b.ctx);
+    checkEnd(S);
+    return { beat: b, check: c, choice: Math.max(0, BEAT_LOGIC[b.id].indexOf(ch)) };
+  }
+  function scriptedFire(S) {
+    const shooters = live(S, 'P').filter(u => (u.type === 'marksmen' || u.type === 'battery') && !u.hidden);
+    let i = 0;
+    for (const a of shooters) {
+      const tgts = live(S, 'S').filter(u => u.inBoat);
+      if (!tgts.length || S.over) break;
+      const d = tgts[i++ % tgts.length];
+      doVolley(S, a, d, { strikeFirst: true, ignoreRange: S.T.rules.fireIgnoresRange, grape: a.type === 'battery', noAct: true });
+    }
+  }
+
+  // ---------- muster ----------
+  function musterInfo(scn, T) {
+    const navy = scn.side === 'navy';
+    const woods = !navy && (scn.plan === 'ambush' || scn.plan === 'feigned');
+    const guns = !navy && !woods && scn.prep === 'guns' ? 2 : 0;
+    const gunners = guns * T.muster.menPerGun;
+    return { navy, woods, guns, gunners, available: Math.max(0, scn.crewMen - gunners) };
+  }
+  function validCounts(avail, T) {
+    const out = [];
+    for (let n = 1; n <= 3; n++) {
+      if (n > 1 && avail / n < T.muster.minCompany) continue;
+      if (avail / n > T.muster.maxCompany && n < 3) continue;
+      out.push(n);
+    }
+    return out.length ? out : [1];
+  }
+  function splitMen(avail, n, T) {
+    const each = Math.min(T.muster.maxCompany, Math.floor(avail / n));
+    const sizes = Array(n).fill(each);
+    let rest = Math.min(avail, n * T.muster.maxCompany) - each * n;
+    for (let i = 0; rest > 0; i = (i + 1) % n) { if (sizes[i] < T.muster.maxCompany) { sizes[i]++; rest--; } }
+    return sizes;
+  }
+  function defaultMuster(scn, T) {
+    const info = musterInfo(scn, T);
+    const n = validCounts(info.available, T)[0];
+    const sizes = splitMen(info.available, n, T);
+    const types = n === 1 ? ['boarders'] : n === 2 ? ['boarders', 'marksmen'] : ['boarders', 'marksmen', 'marksmen'];
+    const companies = sizes.map((men, i) => ({ men, type: types[i], officers: [-1, -1] }));
+    const bat = [-1, -1];
+    const offs = scn.officers.map((t, i) => [t, i]).filter(([t]) => t);
+    for (const [t, i] of offs) {
+      if (t === 'Gunner' && info.guns && bat[0] < 0) { bat[0] = i; continue; }
+      const c = companies.find(c => c.officers.includes(-1) && c.officers.filter(x => x >= 0).length === Math.min(...companies.map(k => k.officers.filter(x => x >= 0).length)));
+      if (c) c.officers[c.officers.indexOf(-1)] = i;
+    }
+    const capIdx = Math.max(0, companies.findIndex(c => c.type === 'marksmen'));
+    return { count: n, companies, batteryOfficers: bat, captainCompany: capIdx };
+  }
+  function musterProblems(m, scn, T) {
+    const info = musterInfo(scn, T), P = [];
+    const sum = m.companies.reduce((s, c) => s + c.men, 0);
+    if (sum > info.available) P.push(`The companies need ${sum} men, but only ${info.available} are free${info.gunners ? ` after ${info.gunners} go to the guns` : ''}.`);
+    m.companies.forEach((c, i) => {
+      if (c.men > T.muster.maxCompany) P.push(`Company ${i + 1} is over the ${T.muster.maxCompany}-man limit.`);
+      if (m.companies.length > 1 && c.men < T.muster.minCompany) P.push(`Company ${i + 1} is under the ${T.muster.minCompany}-man minimum.`);
+      if (c.men < 1) P.push(`Company ${i + 1} is empty.`);
+    });
+    return { problems: P, aboard: Math.max(0, info.available - sum), info };
+  }
+
+  // ---------- setup ----------
+  let UID = 0;
+  function mkUnit(S, o) {
+    const u = Object.assign({ id: 'u' + (++UID), side: 'P', own: false, ally: false, name: '', short: '', type: 'boarders', men: 20, edge: 0, morale: 7, officers: [], leaders: [], guns: 0, x: -1, y: -1, hidden: false, inBoat: false, routing: false, gone: false, routedOff: false, moved: false, acted: false, pistolUsed: false, firstClash: true, firstVolley: true, firstHit: true, landedRound: -99, revealed: true, flanker: false, command: false, rallyEdge: null, hitDirs: [] }, o);
+    u.maxHp = u.hp = Math.max(1, Math.round(u.men));
+    if (u.type === 'battery') u.pistolUsed = true;
+    u.morale = Math.max(0, Math.min(10, u.morale));
+    S.units.push(u);
+    return u;
+  }
+  function newBattle(scnIn, tuningIn, musterIn, seed) {
+    const T = merge(D().DEFAULT_TUNING, tuningIn), scn = merge(D().DEFAULT_SCENARIO, scnIn);
+    if (scnIn && scnIn.officers) scn.officers = clone(scnIn.officers);
+    const navy = scn.side === 'navy';
+    if (!navy && scn.plan === 'storm' && scn.readWeather !== 'clean') scn.plan = 'hold';
+    if (navy) scn.plan = 'navy';
+    const mapId = navy ? 'beach' : (scn.plan === 'ambush' || scn.plan === 'feigned') ? 'woods' : 'beach';
+    let muster = musterIn ? clone(musterIn) : defaultMuster(scn, T);
+    if (musterProblems(muster, scn, T).problems.length) muster = defaultMuster(scn, T);
+    const S = {
+      T, scn, muster, mapId, navy, ps: navy ? 'S' : 'P', as: navy ? 'P' : 'S', map: D().MAPS[mapId], rngA: seedOf(seed == null ? 'landbattle' : seed), seed,
+      grid: D().MAPS[mapId].rows.map(r => r.split('')), units: [], round: 0, phase: 'deploy', log: [], fx: [], flags: {}, beatsFired: {}, pendingBeats: [],
+      traps: [], trapsToPlace: 0, barricades: 0, knockedOut: [], lineTiles: clone(D().MAPS[mapId].line), zig: (!navy && scn.professions.soldier) ? clone(D().MAPS[mapId].zigzag) : [],
+      captain: { unitId: null, fallen: false, wounded: false }, rumUsed: {}, rain: false, sprung: false, seq: [], over: null, spawnQueue: [], officerWounds: [], anyMarineRouted: false, aiQueue: [], base: {},
+    };
+    if (navy) buildNavy(S); else buildPirate(S);
+    autoDeploy(S);
+    const allOff = live(S, S.ps).flatMap(u => u.officers || []);
+    if (!navy && allOff.includes('Carpenter') && mapId === 'beach') S.barricades = 1;
+    if (mapId === 'woods') S.trapsToPlace = T.woods.traps + (allOff.includes('Carpenter') ? T.woods.carpenterTraps : 0) + (scn.professions.thief ? T.woods.thiefTraps : 0);
+    // break-point bases
+    const sumMax = side => S.units.filter(u => u.side === side).reduce((s, u) => s + u.maxHp, 0);
+    const sumHp = side => S.units.filter(u => u.side === side).reduce((s, u) => s + u.hp, 0);
+    if (navy) { S.base.P = sumMax('P'); S.base.S = sumHp('S'); }
+    else { S.base.P = sumMax('P'); if (T.rules.breakCountsWholeForce) S.base.S = sumMax('S') + S.spawnQueue.reduce((s, q) => s + q.o.men, 0); }
+    log(S, navy ? "Key's side: the collapsing landing." : `${planName(scn.plan)}: ${S.map.name.toLowerCase()} map.`, 'big');
+    if (allOff.includes('Navigator')) log(S, navigatorNote(S), 'note');
+    return S;
+  }
+  function planName(p) { return { hold: 'Hold the beach', storm: 'Storm plan', ambush: 'Ambush', feigned: 'Feigned retreat', navy: "Key's side" }[p]; }
+  function navigatorNote(S) {
+    if (S.navy) return 'Navigator: the pirates hold the sandbag line, with guns at the left treeline. The right-hand woods look too quiet.';
+    return S.mapId === 'beach' ? `Navigator: wave one lands this turn on the left, centre and right; wave two follows on turn ${S.T.beach.wave2Turn}.`
+      : 'Navigator: the column will march straight up the track.';
+  }
+  function ownUnits(S, side) {
+    const sc = S.scn, T = S.T, m = S.muster, info = musterInfo(sc, T);
+    const pe = T.edge[sc.crewTier] || 0, pm = T.morale[sc.moraleBand] || 7;
+    const offName = i => (i >= 0 && sc.officers[i]) ? sc.officers[i] : null;
+    const base = { side, own: true, edge: pe, morale: pm };
+    let bat = null;
+    if (info.guns) {
+      const offs = m.batteryOfficers.map(offName).filter(Boolean);
+      bat = mkUnit(S, Object.assign({}, base, { name: 'Your guns', short: 'Guns', type: 'battery', guns: info.guns, men: info.gunners, officers: offs, rallyEdge: offs.length ? T.leaders.officer : null }));
+    }
+    const names = ['First', 'Second', 'Third'];
+    const comps = m.companies.map((c, i) => {
+      const offs = c.officers.map(offName).filter(Boolean);
+      return mkUnit(S, Object.assign({}, base, { name: names[i] + ' company', short: ['1st', '2nd', '3rd'][i], type: c.type, men: c.men, officers: offs, scouts: sc.tags.nativeScouts, rallyEdge: offs.length ? T.leaders.officer : null, inBoat: side === 'S' }));
+    });
+    return { bat, comps };
+  }
+  function buildPirate(S) {
+    const sc = S.scn, T = S.T, F = T.forces;
+    const { bat, comps } = ownUnits(S, 'P');
+    mkUnit(S, { side: 'P', ally: true, name: "Twopenny's crew", short: 'Twopenny', type: 'boarders', men: F.twopennyMen, edge: T.edge[F.twopennyTier] || 0, morale: T.morale.twopenny, rallyEdge: T.leaders.twopenny, twopenny: true, leaders: ['Twopenny'] });
+    mkUnit(S, { side: 'P', ally: true, name: "Twopenny's guns", short: 'TP guns', type: 'battery', guns: F.twopennyGuns, men: F.twopennyGuns * T.muster.menPerGun, edge: T.edge[F.twopennyTier] || 0, morale: T.morale.twopenny });
+    let bands = sc.speech === 'clean' ? 2 : 1, freddy = null;
+    if (sc.freddy) { freddy = mkUnit(S, { side: 'P', ally: true, name: "Freddy's crew", short: 'Freddy', type: 'boarders', men: F.freddyMen, edge: T.edge[F.freddyTier] || 0, morale: T.morale.freddy, rallyEdge: T.leaders.freddy, freddy: true, leaders: ['Freddy'] }); bands--; }
+    for (let i = 0; i < bands; i++) mkUnit(S, { side: 'P', ally: true, name: 'Ocracoke band ' + (i + 1), short: 'Band ' + (i + 1), type: 'boarders', men: F.bandMen, edge: T.edge[F.bandTier] || 0, morale: T.morale.band, rallyEdge: T.leaders.bandCaptain, leaders: ['band captain'] });
+    let cu = null;
+    if (sc.position === 'guns') cu = bat || S.units.find(u => u.name === "Twopenny's guns");
+    else if (sc.position === 'freddy' && freddy) cu = freddy;
+    else cu = comps[S.muster.captainCompany] || comps[0];
+    S.captain.unitId = cu.id;
+    if (sc.brother) (comps.find(u => u.type === 'marksmen') || comps[0]).brother = true;
+    // Scots
+    const me = T.edge[F.marineTier] || 1, dread = sc.dread || 0;
+    if (S.mapId === 'beach') {
+      const w1 = [[1, 8], [3, 8], [6, 8]], w2 = [[1, 11], [3, 11], [6, 11]];
+      for (let i = 0; i < Math.min(3, F.marineCompanies); i++) {
+        const cmd = i === 1;
+        const u = mkUnit(S, { side: 'S', name: cmd ? "Lieutenant's company" : 'Marine company ' + (i + 1), short: cmd ? 'Lt.' : 'M' + (i + 1), type: 'marines', men: F.marineMen, edge: me, morale: (cmd ? T.morale.command : T.morale.marines) - dread, command: cmd, inBoat: true, leaders: cmd ? ['the lieutenant'] : [] });
+        u.x = w1[i][0]; u.y = w1[i][1];
+      }
+      for (let i = 3; i < F.marineCompanies; i++) S.spawnQueue.push({ round: T.beach.wave2Turn, at: w2[(i - 3) % 3], o: { side: 'S', name: 'Marine company ' + (i + 1), short: 'M' + (i + 1), type: 'marines', men: F.marineMen, edge: me, morale: T.morale.marines - dread, inBoat: true }, wave2: true });
+    } else {
+      const fast = sc.plan === 'feigned';
+      const entries = [[4, 11], [3, 11], [5, 11], [2, 11], [6, 11]];
+      const list = [];
+      for (let i = 0; i < F.woodsCompanies; i++) list.push({ side: 'S', name: 'Marine company ' + (i + 1), short: 'M' + (i + 1), type: 'marines', men: F.marineMen, edge: me, morale: T.morale.marines - dread });
+      list.splice(1, 0, { side: 'S', name: "Lieutenant's company", short: 'Lt.', type: 'marines', men: F.marineMen, edge: me, morale: T.morale.command - dread, command: true, leaders: ['the lieutenant'] });
+      list.forEach((o, i) => S.spawnQueue.push({ round: fast ? 1 : (i < 3 ? 1 : 2), at: entries[i % entries.length], o }));
+      if (!fast) S.spawnQueue.push({ round: 1, at: [0, 11], o: { side: 'S', name: 'Flanking company', short: 'Flank', type: 'marines', men: F.marineMen, edge: me, morale: T.morale.marines - dread, flanker: !sc.flankersRevealed, revealed: !!sc.flankersRevealed, flankerRole: true } });
+    }
+  }
+  function buildNavy(S) {
+    const sc = S.scn, T = S.T, F = T.forces, N = T.navy;
+    // pirates (AI)
+    const tp = mkUnit(S, { side: 'P', name: "Twopenny's crew", short: 'Twopenny', type: 'boarders', men: F.twopennyMen, edge: T.edge[F.twopennyTier] || 0, morale: T.morale.twopenny, rallyEdge: T.leaders.twopenny, twopenny: true, leaders: ['Twopenny'] });
+    const tg = mkUnit(S, { side: 'P', name: "Twopenny's guns", short: 'TP guns', type: 'battery', guns: F.twopennyGuns, men: F.twopennyGuns * T.muster.menPerGun, edge: T.edge[F.twopennyTier] || 0, morale: T.morale.twopenny });
+    let n = sc.doubleAgent ? 3 : 2;
+    const bandTypes = ['marksmen', 'boarders', 'marksmen'];
+    const bands = [];
+    let fr = null;
+    if (sc.freddy) { fr = mkUnit(S, { side: 'P', name: "Freddy's crew", short: 'Freddy', type: 'boarders', men: F.freddyMen, edge: T.edge[F.freddyTier] || 0, morale: T.morale.freddy, rallyEdge: T.leaders.freddy, freddy: true, leaders: ['Freddy'], hidden: true, aiHold: true }); n--; }
+    for (let i = 0; i < n; i++) bands.push(mkUnit(S, { side: 'P', name: 'Pirate band ' + (i + 1), short: 'Band ' + (i + 1), type: bandTypes[i], men: F.bandMen, edge: T.edge[F.bandTier] || 0, morale: T.morale.band, rallyEdge: T.leaders.bandCaptain, leaders: ['band captain'] }));
+    if (sc.brother) (bands.find(b => b.type === 'marksmen') || bands[0]).brother = true;
+    const place = (u, x, y) => { u.x = x; u.y = y; };
+    place(tp, 3, 3); place(tg, 1, 1); if (fr) place(fr, 6, 2);
+    const spots = [[2, 3], [5, 3], [0, 3], [4, 2]];
+    bands.forEach((b, i) => place(b, ...spots[i]));
+    // marines (Key's, player-commanded)
+    const me = T.edge[F.marineTier] || 1;
+    const pos = [[1, 5], [3, 4], [5, 5], [2, 6], [4, 7], [6, 6]];
+    for (let i = 0; i < N.marineCompanies; i++) {
+      const thompson = i === 1;
+      const u = mkUnit(S, { side: 'S', ally: true, name: thompson ? "Thompson's company" : 'Marine company ' + (i + 1), short: thompson ? 'Thomp.' : 'M' + (i + 1), type: 'marines', men: F.marineMen, edge: me, morale: 1 + Math.floor(rnd(S) * N.marineMoraleMax) });
+      u.hp = Math.max(1, Math.round(u.maxHp * (N.marineHpMin + rnd(S) * (N.marineHpMax - N.marineHpMin))));
+      if (thompson) u.morale = 2;
+      place(u, ...pos[i % pos.length]);
+    }
+    const marines = S.units.filter(u => u.side === 'S');
+    marines.slice().sort((a, b) => b.y - a.y).slice(0, N.routingAtStart).forEach(u => { u.routing = true; u.morale = 1; });
+    // player's own crew in boats
+    const { comps } = ownUnits(S, 'S');
+    const boats = [[1, 11], [3, 11], [6, 11]];
+    comps.forEach((c, i) => { c.inBoat = true; place(c, ...boats[i]); });
+    S.captain.unitId = (comps[S.muster.captainCompany] || comps[0]).id;
+    S.rain = true;
+  }
+  function deployOk(S, u, x, y) {
+    if (!inb(x, y) || u.side !== S.ps) return false;
+    const c = S.grid[y][x], t = D().TERRAIN[c];
+    if (S.navy) return !!u.own && t.water && !t.impass && y >= 10;
+    if (t.impass || t.water || t.wade) return false;
+    if (S.mapId === 'beach') {
+      if (u.type === 'battery') return c === 'G' || (y === 2 && c !== 'F');
+      return y <= 3 && c !== 'G';
+    }
+    if (u.type === 'battery') return y >= 1 && y <= 8 && c === '.';
+    return y >= 1 && y <= 8 && c === 'F';
+  }
+  function autoDeploy(S) {
+    if (S.navy) return;
+    const P = live(S, 'P');
+    const take = (u, prefs) => { for (const [x, y] of prefs) if (deployOk(S, u, x, y) && !unitAt(S, x, y)) { u.x = x; u.y = y; return true; } return false; };
+    const all = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) all.push([x, y]);
+    if (S.mapId === 'beach') {
+      const line = [[2, 3], [3, 3], [0, 3], [5, 3], [1, 3], [4, 3]], behind = [[3, 2], [1, 2], [4, 2], [2, 2], [5, 2], [0, 2]];
+      for (const u of P) {
+        if (u.type === 'battery') { take(u, u.own ? [[2, 1], [1, 1]] : [[1, 1], [2, 1]]) || take(u, all); continue; }
+        if (u.freddy) { take(u, [[6, 2], [7, 2], [6, 3], [7, 1]]) || take(u, all); u.hidden = true; continue; }
+        if (u.type === 'marksmen') take(u, line) || take(u, behind) || take(u, all);
+        else take(u, behind) || take(u, line) || take(u, all);
+      }
+    } else {
+      const prefs = [[3, 6], [5, 6], [3, 8], [5, 8], [5, 4], [2, 4], [3, 5], [5, 5], [2, 7], [6, 7], [6, 3], [1, 6]];
+      for (const u of P) {
+        if (u.type === 'battery') { take(u, [[2, 3], [4, 1], [3, 7], [5, 7]]) || take(u, all); continue; }
+        take(u, prefs) || take(u, all);
+      }
+    }
+  }
+  function deployMove(S, u, x, y) {
+    if (S.phase !== 'deploy' || !deployOk(S, u, x, y)) return false;
+    const o = unitAt(S, x, y);
+    if (o && o !== u) { if (!deployOk(S, o, u.x, u.y)) return false; o.x = u.x; o.y = u.y; }
+    u.x = x; u.y = y; return true;
+  }
+  function placeTrap(S, x, y) {
+    if (S.grid[y][x] !== 'F' || y < 1) return false;
+    const ex = S.traps.findIndex(t => t.x === x && t.y === y);
+    if (ex >= 0) { S.traps.splice(ex, 1); S.trapsToPlace++; return true; }
+    if (S.trapsToPlace <= 0) return false;
+    S.traps.push({ x, y, spent: false }); S.trapsToPlace--; return true;
+  }
+  function placeBarricade(S, x, y) {
+    if (S.barricades <= 0) return false;
+    const c = S.grid[y][x];
+    if (!(c === '.' || c === 'R') || y < 2 || y > 4 || unitAt(S, x, y) && false) return false;
+    S.grid[y][x] = 'X'; S.barricades--; S.lineTiles.push([x, y]);
+    return true;
+  }
+
+  // ---------- flow ----------
+  function startBattle(S) {
+    for (const u of live(S, 'P')) if (S.mapId === 'woods' && S.grid[u.y][u.x] === 'F') u.hidden = true;
+    if (S.navy) S.seq = ['barrage1', 'gunnery', 'barrage2', 'arrival', 'round'];
+    else if (S.mapId === 'beach') S.seq = ['barrage1', 'b4', 'barrage2', 'fireCard', 'round'];
+    else S.seq = (S.scn.plan === 'feigned' ? ['feignedBarrage'] : []).concat(['woodsWait', 'round']);
+    S.phase = 'pre';
+    advance(S);
+  }
+  function advance(S) {
+    while (!S.pendingBeats.length && !S.over) {
+      if (S.phase === 'player' || S.phase === 'ai') return;
+      const step = S.seq.shift();
+      if (!step) return;
+      runStep(S, step);
+    }
+  }
+  function barrage(S, pct, tiles, morale) {
+    for (const u of live(S, 'P')) {
+      const c = S.grid[u.y][u.x];
+      if (!tiles.includes(c)) continue;
+      const dmg = Math.max(1, Math.round(u.maxHp * pct));
+      u.hp = Math.max(1, u.hp - dmg);
+      fx(S, { t: 'dmg', id: u.id, n: dmg });
+      if (morale) setMorale(S, u, u.morale - morale);
+    }
+  }
+  function runStep(S, step) {
+    const T = S.T;
+    if (step === 'barrage1') {
+      log(S, `The squadron opens fire: the first barrage. Everyone outside the forest loses ${Math.round(T.beach.barrage1Pct * 100)}% and ${T.morale.barrage1} morale.`, 'big');
+      barrage(S, T.beach.barrage1Pct, ['X', '.', 'R'], T.morale.barrage1);
+      const line = S.lineTiles.filter(([x, y]) => S.grid[y][x] === 'X');
+      for (let i = 0; i < T.beach.sandbagsKnockedOut && line.length; i++) {
+        const j = Math.floor(rnd(S) * line.length); const [x, y] = line.splice(j, 1)[0];
+        S.grid[y][x] = 'R'; S.knockedOut.push([x, y]);
+      }
+      log(S, `${S.knockedOut.length} sandbag tiles are knocked out and turn to rubble. They still count as the line.`);
+    } else if (step === 'b4') trigger(S, 'b4');
+    else if (step === 'gunnery') trigger(S, 'gunnery');
+    else if (step === 'arrival') trigger(S, 'arrival');
+    else if (step === 'barrage2') { log(S, `The second barrage, as the boats come through the shoals: units on the sandbags lose ${Math.round(T.beach.barrage2Pct * 100)}%.`, 'big'); barrage(S, T.beach.barrage2Pct, ['X'], 0); }
+    else if (step === 'fireCard') trigger(S, 'fire');
+    else if (step === 'feignedBarrage') { log(S, `You take the opening barrage before falling back: everyone loses ${Math.round(T.woods.feignedBarragePct * 100)}%.`, 'big'); barrage(S, T.woods.feignedBarragePct, Object.keys(D().TERRAIN), 0); }
+    else if (step === 'woodsWait') trigger(S, 'woodsWait');
+    else if (step === 'round') {
+      S.round++;
+      if (!S.navy) {
+        const rt = T.beach.rainTurn - (S.scn.readWeather === 'partial' ? 1 : 0);
+        if (S.round === rt && (S.mapId === 'beach' || T.rules.rainOnWoods)) { S.rain = true; log(S, 'The rain comes down in sheets.', 'big'); trigger(S, 'rain'); }
+      }
+      S.seq.unshift(...(S.navy ? ['player', 'ai'] : ['ai', 'player']), 'endRound');
+    } else if (step === 'ai') aiBegin(S);
+    else if (step === 'player') startPlayerTurn(S);
+    else if (step === 'endRound') endRound(S);
+  }
+  function resetHits(S) { for (const u of S.units) u.hitDirs = []; }
+  function startPlayerTurn(S) {
+    S.phase = 'player';
+    resetHits(S);
+    for (const u of live(S, S.ps)) { u.moved = false; u.acted = false; u.waited = false; u.rallied = false; if (u.skipNext) { u.acted = true; u.skipNext = false; } }
+    checkEnd(S);
+  }
+  function endPlayerTurn(S) {
+    if (S.phase !== 'player') return;
+    for (const u of live(S, S.ps).filter(u => u.routing)) routeMove(S, u);
+    resolveEndure(S);
+    if (!S.over) S.phase = 'pre';
+    sideTurnEnd(S, S.ps);
+    checkEnd(S);
+    advance(S);
+  }
+  function endRound(S) {
+    if (S.over) return;
+    if (S.round >= turnLimit(S)) {
+      if (S.navy) finish(S, 'P', 'The storm closes in, and you order the retreat to the boats.');
+      else if (S.mapId === 'beach') finish(S, 'P', 'The fleet must leave before the storm: the Scots withdraw.');
+      else finish(S, 'S', 'The column pushes through to the village.');
+    } else S.seq.push('round');
+  }
+  function turnLimit(S) { return S.navy ? S.T.navy.turnLimit : S.mapId === 'beach' ? (S.scn.plan === 'storm' ? S.T.beach.stormTurnLimit : S.T.beach.turnLimit) : S.T.woods.turnLimit; }
+  function sideTurnEnd(S, side) {
+    if (S.over || side !== 'S') return;
+    if (S.mapId === 'beach') {
+      const held = S.lineTiles.filter(([x, y]) => { const o = unitAt(S, x, y); return o && o.side === 'S' && !o.routing; }).length;
+      const need = S.navy ? S.T.navy.lineTakeTiles : S.T.beach.lineFallTiles;
+      if (held >= need) finish(S, 'S', S.navy ? `Your side holds ${held} tiles of the sandbag line: the pirates break and scatter into the woods.` : `The marines hold ${held} tiles of the firing line: the line falls.`);
+    } else {
+      const n = S.units.filter(u => u.side === 'S' && u.reachedNorth).length;
+      if (n >= S.T.woods.northEdgeCompanies) finish(S, 'S', `${n} marine companies break through to the village.`);
+    }
+  }
+  function aiBegin(S) {
+    S.phase = 'ai';
+    resetHits(S);
+    if (S.as === 'S') {
+      for (const q of S.spawnQueue.slice()) {
+        if (q.round > S.round) continue;
+        if (q.wave2 && S.scn.plan === 'storm' && S.anyMarineRouted) { S.spawnQueue.splice(S.spawnQueue.indexOf(q), 1); if (S.base.S) S.base.S -= q.o.men; log(S, 'With a company already broken, wave two stays aboard.', 'note'); continue; }
+        if (unitAt(S, q.at[0], q.at[1])) continue;
+        const u = mkUnit(S, q.o); u.x = q.at[0]; u.y = q.at[1];
+        S.spawnQueue.splice(S.spawnQueue.indexOf(q), 1);
+        if (q.wave2) log(S, `${u.name} rows in with the second wave.`);
+      }
+      if (S.flags.hothead && !S.flags.hotheadDone) {
+        S.flags.hotheadDone = true; S.sprung = true;
+        const h = live(S, 'P').find(u => u.hidden && u.own); if (h) { h.hidden = false; }
+        log(S, 'The early shot gives you away: the column is ready.', 'bad');
+      }
+    }
+    for (const u of live(S, S.as)) { u.moved = false; u.acted = false; }
+    S.aiQueue = live(S, S.as).sort((a, b) => S.as === 'S' ? a.y - b.y : b.y - a.y).map(u => u.id);
+  }
+  function aiStep(S) {
+    while (S.aiQueue.length) {
+      const u = byId(S, S.aiQueue.shift());
+      if (!u || u.gone || S.over) continue;
+      if (S.as === 'S') scotsUnit(S, u); else pirateUnit(S, u);
+      checkEnd(S);
+      return u;
+    }
+    return null;
+  }
+  function aiEnd(S) {
+    resolveEndure(S);
+    sideTurnEnd(S, S.as);
+    checkEnd(S);
+    if (!S.over) S.phase = 'pre';
+  }
+  function scotsUnit(S, u) {
+    if (u.routing) { routeMove(S, u); return; }
+    if (u.inBoat) { boatMove(S, u); return; }
+    if (u.landedRound === S.round) return;
+    if (u.flanker && !u.revealed) { flankerMove(S, u); return; }
+    if (S.mapId === 'woods' && !S.sprung && !u.flankerRole) { goToward(S, u, northRow(), moveOf(S, u)); if (u.y === 0) u.reachedNorth = true; return; }
+    aware(S, u);
+    if (S.mapId === 'woods' && u.y === 0 && !u.gone && !u.routing) u.reachedNorth = true;
+  }
+  function northRow() { const a = []; for (let x = 0; x < W; x++) a.push([x, 0]); return a; }
+  function goToward(S, u, goals, mp, opts) {
+    const R = reachable(S, u, mp, opts);
+    const d = distField(S, u, goals, opts);
+    let best = key(u.x, u.y), bv = d[u.y][u.x], bc = 0;
+    for (const [k, v] of R) { const [x, y] = k.split(',').map(Number); const dv = d[y][x]; if (dv < bv || (dv === bv && v.c < bc)) { best = k; bv = dv; bc = v.c; } }
+    if (best !== key(u.x, u.y)) { walk(S, u, pathTo(R, best)); u.moved = true; }
+  }
+  function flankerMove(S, u) {
+    goToward(S, u, northRow().filter(([x]) => x <= 1), S.T.units.marines.move, { cols: [0, 1] });
+    if (!u.revealed) return;
+    const f = meleeTargets(S, u); if (f.length) doMelee(S, u, f.sort((a, b) => a.hp - b.hp)[0]);
+  }
+  function boatMove(S, u) {
+    const mp = moveOf(S, u);
+    const goals = []; for (let x = 0; x < W; x++) goals.push([x, 8]);
+    if (u.y !== 8) goToward(S, u, goals, mp);
+    if (u.y === 8 && !u.gone) {
+      for (const dx of [0, -1, 1]) {
+        const x = u.x + dx;
+        if (inb(x, 7) && !unitAt(S, x, 7)) { const from = { x: u.x, y: u.y }; u.x = x; u.y = 7; u.inBoat = false; u.landedRound = S.round; log(S, `${u.name} wades ashore.`); fx(S, { t: 'move', id: u.id, from }); revealAround(S, u); if (!S.flags.landed) { S.flags.landed = true; trigger(S, 'sand', { unit: u.id }); } break; }
+      }
+    }
+  }
+  function pickTarget(S, arr) { return arr.slice().sort((a, b) => (onLine(S, b) - onLine(S, a)) || (a.hp - b.hp))[0]; }
+  function aware(S, u) {
+    const foes = () => S.units.filter(o => !o.gone && o.side !== u.side && !o.inBoat && isVisibleTo(S, u.side, o));
+    let adj = meleeTargets(S, u);
+    if (adj.length) { doMelee(S, u, pickTarget(S, adj)); return; }
+    const mp = moveOf(S, u);
+    const R = reachable(S, u, mp);
+    let dest = null;
+    if (S.mapId === 'beach') {
+      const free = S.lineTiles.filter(([x, y]) => R.has(key(x, y)) && !(x === u.x && y === u.y));
+      if (free.length) dest = key(...free.sort((a, b) => R.get(key(...a)).c - R.get(key(...b)).c)[0]);
+    }
+    if (!dest) {
+      let bs = -Infinity;
+      const F = foes();
+      for (const [k, v] of R) {
+        const [x, y] = k.split(',').map(Number);
+        const af = F.filter(f => Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) === 1);
+        if (!af.length) continue;
+        const s = 10 - v.c + (af.some(f => onLine(S, f)) ? 2 : 0) - Math.min(...af.map(f => f.hp)) / 50;
+        if (s > bs) { bs = s; dest = k; }
+      }
+    }
+    if (dest && dest !== key(u.x, u.y)) { walk(S, u, pathTo(R, dest)); u.moved = true; }
+    else if (!dest) {
+      const F = foes();
+      let goals;
+      if (S.mapId === 'beach') goals = S.lineTiles;
+      else if (F.length) { goals = []; for (const f of F) for (const [dx, dy] of DIRS) if (inb(f.x + dx, f.y + dy)) goals.push([f.x + dx, f.y + dy]); }
+      else goals = northRow();
+      goToward(S, u, goals, mp);
+    }
+    if (u.gone || S.over || u.landedRound === S.round) return;
+    adj = meleeTargets(S, u);
+    if (adj.length) { doMelee(S, u, pickTarget(S, adj)); return; }
+    const ft = fireTargets(S, u);
+    if (ft.length) doVolley(S, u, ft.sort((a, b) => volleyParts(S, u, b).total - volleyParts(S, u, a).total || a.hp - b.hp)[0]);
+  }
+  // pirate defenders (navy side)
+  function pirateUnit(S, u) {
+    if (u.routing) { routeMove(S, u); return; }
+    if (u.freddy && u.aiHold) {
+      const near = live(S, 'S').some(o => !o.inBoat && cheb(o, u) <= 2);
+      if (S.round >= S.T.navy.freddyTurn || near) { u.aiHold = false; u.hidden = false; log(S, "Freddy's crew bursts out of the trees!", 'big'); trigger(S, 'freddyNavy', { unit: u.id }); }
+      else return;
+    }
+    if (u.rallyEdge != null && u.morale <= 3) { doRally(S, u); return; }
+    if (u.type === 'battery') { const t = fireTargets(S, u); if (t.length) doVolley(S, u, t.sort((a, b) => cheb(a, u) - cheb(b, u) || a.hp - b.hp)[0]); return; }
+    const adj = meleeTargets(S, u);
+    if (adj.length) {
+      const t = adj.sort((a, b) => a.hp - b.hp)[0];
+      if (u.type === 'marksmen' && canFire(S, u)) doVolley(S, u, t);
+      else doMelee(S, u, t, { pistols: !u.pistolUsed });
+      return;
+    }
+    if (u.type === 'boarders') {
+      const foes = live(S, 'S').filter(o => !o.inBoat && (u.freddy || o.y <= 5));
+      if (foes.length) {
+        const R = reachable(S, u, S.T.units.boarders.move);
+        let best = null, bs = -Infinity;
+        for (const [k, v] of R) {
+          const [x, y] = k.split(',').map(Number);
+          const af = foes.filter(o => Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) === 1);
+          if (!af.length) continue;
+          const s = 10 - v.c - Math.min(...af.map(o => o.hp)) / 20 + (af.some(o => o.routing) ? 2 : 0);
+          if (s > bs) { bs = s; best = k; }
+        }
+        if (best) {
+          if (best !== key(u.x, u.y)) { walk(S, u, pathTo(R, best)); u.moved = true; }
+          const m = meleeTargets(S, u); if (m.length) doMelee(S, u, m.sort((a, b) => a.hp - b.hp)[0], { pistols: !u.pistolUsed });
+        }
+      }
+      return;
+    }
+    const ft = fireTargets(S, u);
+    if (ft.length) doVolley(S, u, ft.sort((a, b) => volleyParts(S, u, b).total - volleyParts(S, u, a).total || a.hp - b.hp)[0]);
+  }
+  function onLine(S, u) { return S.lineTiles.some(([x, y]) => x === u.x && y === u.y) ? 1 : 0; }
+  function retreatGoals(S, u) {
+    const g = [];
+    if (u.side === 'S') { for (let x = 0; x < W; x++) g.push([x, 11]); }
+    else if (S.mapId === 'beach') for (let x = 0; x < W; x++) g.push([x, 0]);
+    else for (let y = 0; y < H; y++) { g.push([0, y]); g.push([7, y]); }
+    return g;
+  }
+  function routeMove(S, u) {
+    const goals = retreatGoals(S, u);
+    const onGoal = () => goals.some(([x, y]) => x === u.x && y === u.y);
+    if (onGoal()) { leave(S, u); return; }
+    const mp = u.inBoat ? Math.max(1, moveOf(S, u)) : (S.T.units[u.type].move || 1);
+    const opts = { ignoreZoc: true, routing: true };
+    const R = reachable(S, u, mp, opts), d = distField(S, u, goals, opts);
+    let best = key(u.x, u.y), bv = d[u.y][u.x];
+    for (const [k] of R) { const [x, y] = k.split(',').map(Number); if (d[y][x] < bv) { bv = d[y][x]; best = k; } }
+    if (best !== key(u.x, u.y)) walk(S, u, pathTo(R, best));
+    if (!u.gone && onGoal()) leave(S, u);
+  }
+  function leave(S, u) { u.gone = true; u.routedOff = true; log(S, `${u.name} ${u.side === 'S' ? (S.mapId === 'beach' ? 'rows away' : 'flees down the track') : 'flees the field'}.`); }
+
+  // ---------- end ----------
+  function sideLoss(S, side) {
+    const us = S.units.filter(u => u.side === side);
+    let present = 0;
+    for (const u of us) { if (!u.gone) present += u.hp; else if (u.routedOff && !S.T.rules.routedOffCountsLost) present += u.hp; }
+    let base = S.base[side];
+    if (base == null) base = us.reduce((s, u) => s + u.maxHp, 0);
+    else if (side === 'S' && !S.navy) present += S.spawnQueue.reduce((s, q) => s + q.o.men, 0);
+    return { lost: Math.max(0, base - present), max: base };
+  }
+  function breakFrac(S, side) {
+    if (S.navy) return side === 'P' ? S.T.navy.breakPirates : S.T.navy.breakKey;
+    const b = S.mapId === 'beach' ? S.T.beach : S.T.woods; return side === 'P' ? b.breakPirates : b.breakScots;
+  }
+  function checkEnd(S) {
+    if (S.over || S.phase === 'deploy') return;
+    const s = sideLoss(S, 'S'), p = sideLoss(S, 'P');
+    if (S.navy) {
+      if (p.lost / p.max >= breakFrac(S, 'P')) return finish(S, 'S', 'The pirates reach their break point and scatter into the woods.');
+      if (s.lost / s.max >= breakFrac(S, 'S')) return finish(S, 'P', 'Your side reaches its break point, and you order the retreat to the boats.');
+      return;
+    }
+    if (s.max > 0 && s.lost / s.max >= breakFrac(S, 'S')) return finish(S, 'P', 'The Scots reach their break point and run for the boats.');
+    if (S.mapId === 'woods') { const cmd = S.units.find(u => u.command); if (cmd && (cmd.routing || cmd.gone)) return finish(S, 'P', "The lieutenant's company breaks, and the column falls back to the boats."); }
+    if (p.lost / p.max >= breakFrac(S, 'P')) return finish(S, 'S', 'Your side reaches its break point.');
+    if (!live(S, 'S').length && S.spawnQueue.length === 0 && S.round > 0) return finish(S, 'P', 'No marines are left on the field.');
+  }
+  function finish(S, winner, reason) {
+    if (S.over) return;
+    const p = sideLoss(S, S.ps);
+    const frac = p.lost / p.max;
+    const won = winner === S.ps;
+    let band;
+    if (won) band = /break point|breaks|scatter/.test(reason) && S.round < S.T.bands.routBefore ? 'Rout' : frac < S.T.bands.hardWinAt ? 'Win' : 'Hard Win';
+    else {
+      const comps = S.units.filter(u => u.own && u.type !== 'battery');
+      const allRouted = comps.every(u => u.routing || u.gone);
+      band = (S.captain.fallen || allRouted) ? 'Disaster' : 'Loss';
+    }
+    S.over = { winner, won, reason, band, lostFrac: frac, round: S.round };
+    S.phase = 'over';
+    for (const u of live(S, winner === 'P' ? 'S' : 'P')) u.routing = true;
+    log(S, `${reason} Result: ${band}.`, 'big');
+  }
+  function aftermath(S) {
+    const A = S.T.aftermath;
+    let lostTotal = 0, killedT = 0, woundedT = 0;
+    const surgeon = S.units.some(u => u.own && hasOff(u, 'Surgeon'));
+    const row = u => {
+      const lost = Math.round(u.men * (1 - u.hp / u.maxHp));
+      let killed = Math.round(lost * A.killedShare), wounded = lost - killed;
+      if (u.own && surgeon) { const s = Math.round(killed * A.surgeonShift); killed -= s; wounded += s; }
+      if (u.own) { lostTotal += lost; killedT += killed; woundedT += wounded; }
+      return { name: u.name, own: u.own, side: u.side, men: u.men, lost, killed, wounded, status: u.destroyed ? 'cut to pieces' : u.routedOff ? 'fled the field' : u.routing ? 'routed' : moraleWord(u.morale) };
+    };
+    const friends = S.units.filter(u => u.side === S.ps).map(row);
+    const enemies = S.units.filter(u => u.side === S.as).map(row);
+    const band = S.over ? S.over.band : '-';
+    const casualty = -Math.min(A.casualtyMoraleCap, Math.floor(lostTotal / A.casualtyMoralePer));
+    const bandMod = A[band.replace(' ', '')] || 0;
+    const sum = rows => rows.reduce((a, r) => ({ lost: a.lost + r.lost, killed: a.killed + r.killed, wounded: a.wounded + r.wounded, men: a.men + r.men }), { lost: 0, killed: 0, wounded: 0, men: 0 });
+    return { friends, enemies, enemyTotal: sum(enemies), lostTotal, killedT, woundedT, casualty, bandMod, morale: casualty + bandMod, band, surgeon, officerWounds: S.officerWounds, captainFallen: S.captain.fallen, captainWounded: S.captain.wounded, flags: S.flags };
+  }
+
+  // ---------- player API ----------
+  function playerMove(S, u, x, y) {
+    if (S.phase !== 'player' || u.side !== S.ps || u.moved || u.acted || u.routing || u.type === 'battery') return false;
+    const R = reachable(S, u, moveOf(S, u));
+    const k = key(x, y); if (!R.has(k) || k === key(u.x, u.y)) return false;
+    walk(S, u, pathTo(R, k)); u.moved = true;
+    checkEnd(S);
+    return true;
+  }
+  function playerReach(S, u) {
+    if (S.phase !== 'player' || u.side !== S.ps || u.moved || u.acted || u.routing || u.type === 'battery' || u.landedRound === S.round) return new Map();
+    return reachable(S, u, moveOf(S, u));
+  }
+  function rangeTiles(S, u) {
+    if (u.type === 'boarders' || u.inBoat) return [];
+    const r = rangeOf(S, u), out = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x !== u.x || y !== u.y) && Math.max(Math.abs(x - u.x), Math.abs(y - u.y)) <= r) out.push([x, y]);
+    return out;
+  }
+
+  return {
+    W, H, BEAT_LOGIC,
+    get TERRAIN() { return D().TERRAIN; }, get MAPS() { return D().MAPS; }, get DEFAULT_TUNING() { return D().DEFAULT_TUNING; },
+    get DEFAULT_SCENARIO() { return D().DEFAULT_SCENARIO; }, get DEFAULT_BEAT_TEXT() { return D().DEFAULT_BEAT_TEXT; }, get OFFICER_TYPES() { return D().OFFICER_TYPES; },
+    rnd, seedOf,
+    clone, merge, newBattle, startBattle, advance, resolveBeat, beatChoices, endPlayerTurn, playerMove, playerReach, rangeTiles,
+    fireTargets, meleeTargets, doVolley, doMelee, previewVolley, previewMelee, odds, canFire, canRally, doRally, rallyEdge, canRum, doRum, canCallBack, callBackTargets, doCallBack,
+    deployMove, deployOk, placeTrap, placeBarricade, unitAt, live, cheb, moraleWord, sideLoss, breakFrac, turnLimit, aftermath, isVisibleTo, captainUnit, isCaptain, planName, terr, checkEnd,
+    aiStep, aiEnd, musterInfo, validCounts, splitMen, defaultMuster, musterProblems, coverAt,
+  };
+  })();
+})();
+</script>
+  <script>
 /* Pirate Chronicle — Developer tools that change the game state (§41.12).
  *
  * Skip the mandatory quests: A Dying Pirate's Wish, Welcome to the
@@ -25567,6 +26822,115 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 })();
 </script>
   <script>
+/* Pirate Chronicle — Land Battles: terrain, the Ocracoke maps, every number,
+ * the dev scenario and the beat cards' text (§45; the Land Battles Handoff
+ * (Bench rulings), the Ocracoke Beat Cards appendix; Milestone 10, PR 2).
+ *
+ * Ported from the Land Battles test bench (v2.1, December 12). The game is
+ * now the source of truth for these numbers (D8); every number is a
+ * placeholder for playtesting (the Tuning Table's Land Battles block).
+ * Maps are 8 wide by 12 tall, row 0 at the top (the woods' far edge).
+ * Terrain keys: . open sand, = track, R rubble/rough, F forest, S surf,
+ * W water, X sandbags, B building, K wreck, G gun pit.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  PC.data = PC.data || {};
+  var D = (PC.data.landbattle = {});
+
+  D.TERRAIN = {
+    '.': { name: 'Open sand', cost: 1, shoot: 0, def: 0, note: 'No cover.' },
+    '=': { name: 'Track', cost: 1, shoot: 0, def: 0, note: 'No cover. The column marches along it.' },
+    'R': { name: 'Rubble / rough', cost: 2, shoot: -1, def: 0, note: 'Costs 2 to enter. −1 to shots at units here.' },
+    'F': { name: 'Forest', cost: 2, shoot: -2, def: 0, blocks: true, hides: true, note: 'Costs 2 to enter. −2 to shots at units here, and −1 for each forest tile a shot passes through. Units here can hide.' },
+    'S': { name: 'Surf', cost: 2, shoot: 1, def: 0, wade: true, note: 'Costs 2 to enter. Wading units can\'t shoot and are +1 to hit. Boarders charging into the surf get +1.' },
+    'W': { name: 'Water', cost: 1, shoot: 1, def: 0, water: true, note: 'Boats only. Units in boats can\'t shoot and are +1 to hit.' },
+    'X': { name: 'Sandbags', cost: 1, shoot: -2, def: 1, note: '−2 to shots at units here, +1 to defend in melee. Part of the firing line.' },
+    'B': { name: 'Building', cost: 2, shoot: -2, def: 1, note: '−2 to shots at units here, +1 to defend in melee.' },
+    'K': { name: 'Wreck', cost: Infinity, shoot: 0, def: 0, impass: true, note: 'Boats can\'t pass.' },
+    'G': { name: 'Gun pit', cost: 1, shoot: 0, def: 0, note: 'The treeline battery. Its cover was felled by the barrage.' },
+  };
+
+  D.MAPS = {
+    beach: {
+      name: 'The Beach',
+      rows: ['FFFFFFFF','FGGFFFFF','......FF','XRXXRXFF','R..R....','........','........','SSSSSSSS','WWWWWWWW','WWWWWWWW','WKWWKWWK','WWWWWWWW'],
+      line: [[0,3],[2,3],[3,3],[5,3]],
+      zigzag: [[2,3],[3,3]],
+    },
+    woods: {
+      name: 'The Woods',
+      rows: ['FF.==.FF','FFF=.FFF','FFF=FFFF','FF.=FFFF','FFF==FF.','F.FF=FFF','FFFF=FFF','FFF.=.FF','.FFF=FFF','FFFF=F.F','..F.=...','....=...'],
+      line: [],
+      zigzag: [],
+    },
+  };
+
+  D.DEFAULT_TUNING = {
+    dice: { cleanAt: 9, partialAt: 6, captainSkillCap: 2, woundedSkillPenalty: 1 },
+    edge: { Green: -1, Ordinary: 0, Seasoned: 1, Veteran: 2 },
+    damage: { volleyClean: 0.20, volleyPartial: 0.10, meleeClean: 0.20, meleeCleanBack: 0.05, meleePartial: 0.10, meleeSetbackBack: 0.10, minHit: 1, gunHpClean: 1, grapeMult: 3, grapeRange: 2 },
+    units: {
+      boarders: { move: 3, range: 1, volleyMult: 1, meleeMult: 1.25 },
+      marksmen: { move: 2, range: 4, volleyMult: 1, meleeMult: 0.75 },
+      marines: { move: 2, range: 3, volleyMult: 1, meleeMult: 1 },
+      battery: { move: 0, range: 6, volleyMult: 1, meleeMult: 0.5, meleePenalty: -3 },
+    },
+    mods: { longRange: -1, moveThenFire: -2, throughTrees: -1, throughTreesMax: -3, pistolCharge: 1, surfCharge: 1, unaware: 2, unawareMoraleExtra: 1, rain: -1, strikeFirst: 1, prepBonus: 1, silentFirstVolley: 1, raider: 1, gunner: 1, formerMarines: 1, irishGunners: 1, zigzagExtra: 1 },
+    flank: { flankRoll: 1, flankDamage: 1.25, rearRoll: 2, rearDamage: 1.5, rearMorale: 2 },
+    morale: { Mutinous: 5, Low: 6, Steady: 7, High: 8, Devoted: 9, marines: 8, command: 9, twopenny: 8, band: 7, freddy: 9, perTenPct: 1, adjBreak: 1, captainLoss: 2, rallyClean: 3, rallyPartial: 1, rum: 2, grapeBoatExtra: 1, barrage1: 1 },
+    leaders: { twopenny: 2, freddy: 1, bandCaptain: 0, officer: 0 },
+    muster: { minCompany: 15, maxCompany: 40, menPerGun: 2 },
+    forces: { twopennyMen: 30, twopennyTier: 'Seasoned', bandMen: 20, bandTier: 'Ordinary', freddyMen: 25, freddyTier: 'Veteran', twopennyGuns: 2, marineCompanies: 6, marineMen: 33, marineTier: 'Seasoned', woodsCompanies: 4 },
+    beach: { turnLimit: 10, stormTurnLimit: 8, breakScots: 0.5, breakPirates: 0.5, lineFallTiles: 3, wave2Turn: 3, rainTurn: 4, barrage1Pct: 0.10, barrage2Pct: 0.05, sandbagsKnockedOut: 2, boatMove: 2, stormBoatMove: 1 },
+    woods: { turnLimit: 8, breakScots: 0.4, breakPirates: 0.5, northEdgeCompanies: 2, traps: 3, carpenterTraps: 2, thiefTraps: 1, trapPct: 0.15, trapMorale: 1, marchMove: 2, feignedMarchMove: 3, feignedBarragePct: 0.05, feignedMoraleExtra: 1 },
+    navy: { turnLimit: 8, breakKey: 0.5, breakPirates: 0.5, lineTakeTiles: 3, marineCompanies: 4, marineHpMin: 0.4, marineHpMax: 0.65, marineMoraleMax: 4, routingAtStart: 2, arrivalRange: 4, arrivalMorale: 2, freddyTurn: 3 },
+    bands: { routBefore: 6, hardWinAt: 0.40 },
+    aftermath: { killedShare: 0.5, surgeonShift: 0.25, casualtyMoralePer: 5, casualtyMoraleCap: 10, Rout: 20, Win: 15, HardWin: 10, Loss: 0, Disaster: -5 },
+    rules: { breakCountsWholeForce: true, fireIgnoresRange: true, opposedMeleeEdge: false, routedOffCountsLost: true, rainOnWoods: true },
+    dev: { showNumbers: false, aiDelayMs: 650 },
+  };
+
+  D.OFFICER_TYPES = ['Raider', 'Gunner', 'Navigator', 'Carpenter', 'Cooper', 'Surgeon'];
+  D.DEFAULT_SCENARIO = {
+    side: 'pirate', plan: 'hold', speech: 'clean', readWeather: 'partial', freddy: true, brother: false,
+    prep: 'muskets', position: 'musket',
+    doubleAgent: false, keepWatch: 'partial', shipGunnery: 1, wantedManLie: false,
+    crewMen: 80, crewTier: 'Seasoned', moraleBand: 'Steady', dread: 0,
+    officers: ['Raider', 'Gunner', 'Cooper', 'Carpenter', '', ''],
+    captain: { Swordsmanship: 1, Marksmanship: 1, Leadership: 1, Gunnery: 1, Endure: 1, Grit: 1, ReadPeople: 0 },
+    tags: { formerMarines: false, irishGunners: false, nativeScouts: false },
+    professions: { soldier: false, thief: false },
+    flankersRevealed: false,
+  };
+
+  D.DEFAULT_BEAT_TEXT = {
+    b4: { title: 'Between the barrages (scene stand-in)', text: 'Stand-in for the council scene\'s own choice between the barrages. In the game the scene\'s text and choices set this; no card shows.', choices: ['Ensure your musket is dry.', 'Repair your defenses.', 'Rally the men.'] },
+    fire: { title: '"Fire!" (scene stand-in)', text: '\u201cFire!\u201d Twopenny gives the order, and your firing line opens up with a crackling volley.', choices: ['Continue'] },
+    sand: { title: 'The piper', text: "As the first boat grinds onto the sand and the marines pour out, a piper begins playing an energetic tune on a set of bagpipes. He plants his feet in the shallows as the marines form up on the beach, and down your line, a few pirates' heads pop up over the sandbags to take a look.", choices: ['Steady the line.', 'Aim for the piper.', 'Let him play.'], results: { c0: { clean: 'You hurry up and down the line, slapping your men on the shoulder. Heads go back down behind the sandbags.', partial: 'Most of the men keep their heads down, but a few keep staring at the piper.', setback: "Nobody listens to you. They're all listening to the piper instead." }, c1: { clean: "You fire a single shot that zips through the marines' half-formed line, and the piper drops into the surf. His pipes let out a long, dying wail. The marines glance back nervously as the beach falls silent.", partial: "You fire a single shot that sails just over the piper's head. He flinches, and the tune falls apart. When he starts again, he plays softer.", setback: 'You fire a shot that sails clean over the piper and the assembling marines. He grins and plays louder.' } } },
+    rain: { title: 'The rain comes', text: "The drizzle that's been falling since dawn turns into a downpour. Men on both sides curse as the powder in their musket pans turns to paste. Out in the harbor, the waves toss the last of the boats as they row for the beach.", choices: ['Carry on.'] },
+    waver: { title: 'Twopenny', text: "As {unit} starts to fall back, Twopenny runs at them, red-faced, coat flapping in the wind and swinging his cutlass wildly. The men turn back to face the marines rather than the Beach Captain's wrath.", choices: ['Carry on.'] },
+    duel: { title: 'The lieutenant', text: 'An officer shoves his way to the front of the fight, saber drawn, and cuts his way toward you. As your men edge back to clear space around him, they look to you nervously.', choices: ['Draw your sword and step toward him.', 'Stay with your men.'], results: { c0: { clean: 'A short clash of steel is all it takes. You knock his sword from his hand, open his face with a backhand cut, and run him through.', partial: 'You trade cuts until he falls back among his men. Your own men roar as you urge them forward.', setback: "He's quicker than you expected and drives you back. You lose your footing and stumble into your own men." } } },
+    woodsWait: { title: 'Waiting in the trees', text: 'The first gold coats appear between the leaves as the marines trudge up the narrow deer track. Men hold their breath around you, waiting for the moment to strike.', choices: ['Raise a hand and hold them.'], results: { c0: { clean: "Nobody moves a muscle. The column marches past close enough to smell, with no idea you're lurking in the brush.", partial: 'A branch snaps, and several marines glance nervously into the trees. They march on, more warily.', setback: 'A shot cracks out of the trees, far too early. Your position is given away as the marine lieutenant begins barking orders. The column swings around and begins firing into the brush.' } } },
+    sprung: { title: 'The ambush is sprung', text: "The woods erupt in flame and smoke. The marines scatter for cover as their officer's voice carries over the sound of gunfire, shouting orders, trying to pull the column back together.", choices: ['Watch how they move.', 'Keep firing, lads!'], results: { c0: { clean: 'Every marine keeps looking to the lieutenant for orders. Break his company, and they\'ll run. Then you spot something else: beyond the track, more gold coats moving up through the woods.', partial: 'Every marine keeps looking to the lieutenant for orders. Break his company, and they\'ll run.', setback: "Through the chaos and smoke, you can't make out much beyond the marines nearest you." } } },
+    trap: { title: 'The first trap', text: 'A tripwire snaps, and a log the size of a mainmast comes swinging down out of the trees. It plows straight through a unit of marines as the rest dive out of the way.', choices: ['Carry on.'] },
+    flankers: { title: 'Flankers!', text: 'With a shout, gold coats burst out of the undergrowth beside {unit}, bayonets fixed, charging from a flank nobody was watching. Your men spin around and scramble to fend them off.', choices: ['Carry on.'] },
+    freddy: { title: 'Freddy Fearless', text: 'With a roar, Freddy Fearless and his pirates burst out of the trees and rush toward the startled marines. "Shred them to bits, boys!" Freddy bellows as he plunges into the fray.', choices: ['Carry on.'] },
+    brother: { title: 'Your brother', text: "Through the smoke, you see [Brother] go down amid the defenders, clutching his leg. The fighting swallows him up.", choices: ['Get him out of there!', 'Hold the line.'], results: { c0: { line: 'You drag your brother out of the fighting. He grips your arm thankfully, before you take his place at the front of his company.' }, c1: { line: '' } } },
+    gunnery: { title: 'Your guns (scene stand-in)', text: '\u201cCaptain!\u201d shouts [Quartermaster] over the thundering of the allied guns. \u201cWe\u2019re prepared to fire on your order!\u201d (Stand-in for the bombardment scene\'s own choice and Gunnery check; no card shows in the game.)', choices: ['Fire!', 'Aim at the sandbags between the buildings!', 'Aim at those cannons in the treeline!'], results: { c0: { clean: 'Your gunners hit their mark, pounding the target mercilessly.', partial: 'Several of your shots hit their intended target, but most sail high.', setback: "You can't make out where your shots land through the smoke." }, c1: { clean: 'Your gunners hit their mark, pounding the target mercilessly.', partial: 'Several of your shots hit their intended target, but most sail high.', setback: "You can't make out where your shots land through the smoke." }, c2: { clean: 'Your gunners hit their mark, pounding the target mercilessly.', partial: 'Several of your shots hit their intended target, but most sail high.', setback: "You can't make out where your shots land through the smoke." } } },
+    arrival: { title: 'The boats go in (scene stand-in)', text: 'Your crew gathers their weapons and scrambles into the boats. In only a matter of minutes, you and your men have rowed furiously through the shallows and entered the harbor, with a hail of musketballs whizzing overhead. (Stand-in for the opening of Turning the Tide; no card shows in the game.)', choices: ['Carry on.'] },
+    doubleAgent: { title: 'Twopenny sees you', text: 'Through the smoke, you lock eyes with Twopenny. "Two-faced bastard!" he shouts, before spitting into the sand. A cloud of smoke drifts between you, and he turns back to his men.', choices: ['Carry on.'] },
+    freddyNavy: { title: 'Freddy Fearless', text: 'Freddy Fearless crashes out of the trees on your left, his crew roaring behind him. He spots you and grins around his cigar. "You! Should\'ve finished me when you had the chance. Freddy won\'t make the same mistake!"', choices: ['Meet him.'] },
+    twopennyChase: { title: 'Twopenny', text: 'You\'re close enough to see the gull feathers in his hat. Twopenny glances back, grimaces, and ducks into the trees.', choices: ['Carry on.'] },
+    brotherNavy: { title: 'Your brother', text: 'On the other side of the beach, you spot your brother, [Brother], fighting hard alongside the pirates. You lock eyes, and he wavers. For a heartbeat neither of you moves, before the battle carries you away from each other again.', choices: ['Carry on.'] },
+    captainWounded: { title: "You're hit", text: "A blade plunges into your side. You fall back behind your men, clutching the wound, but you're still on your feet.", choices: ['Fight on.'] },
+    captainDown: { title: 'You fall', text: 'The butt of a musket smashes you in the forehead, and your vision grows black. The sounds of battle drift away as you feel hands under your arms, dragging you back behind the line.', choices: ['Continue.'] },
+  };
+
+})();
+</script>
+  <script>
 /* The prologues (§40): the author's text, the screens' cues, and the
  * placeholder chart drawn in code (§40.1; the author's map art replaces it).
  *
@@ -25982,6 +27346,434 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
 
   PC.prologue = { play: play };
+})();
+</script>
+  <script>
+/* Pirate Chronicle — the Land Battles board (§45.8; the Land Battles
+ * Handoff (Bench rulings) §1 and R9-R11; Milestone 10, PR 2).
+ *
+ * Draws a battle from js/landbattle.js: the top bar (round, whose turn,
+ * each side's losses against its break point), the 8 x 12 board with unit
+ * badges, range outlines and lit moves, damage pop-ups, smoke and clashes,
+ * the unit card with its odds and damage before you commit, the enemy's
+ * turn one unit at a time with a Skip button, beat cards as a card over the
+ * board (result lines after a check), and the aftermath.
+ *
+ * Ported from the bench's own screen. The game's draw() puts an empty
+ * <div id="lb-root"> on the "landbattle" screen and calls mount(); from then
+ * on this file redraws only its own box, so animations aren't cut off.
+ * PC.uiLand.start(opts) begins a battle; opts.onExit(result) hands control
+ * back to the game. PR 2 has only the Developer's test battle; the muster
+ * screen and the setpiece's own battles come in PR 3.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  var LB = function () { return PC.landbattle; };
+
+  var S = null, ctx = null, root = null;
+  var sel = null, target = null, mode = null, tileInfo = null, busy = false, skipAi = false, usePistols = true, actingId = null;
+
+  var TYPE_NAME = { boarders: "Boarders", marksmen: "Marksmen", battery: "Cannon battery", marines: "Marines" };
+  var PHASE = { deploy: "Deploy", pre: "Before the fight", player: "Your turn", ai: "", over: "Battle over" };
+  var ICONS =
+    '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' +
+    '<symbol id="lbi-boarders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l12 12M20 4L8 16"/><path d="M13 18l5-5M6 13l5 5"/><path d="M17 17l3 3M7 17l-3 3"/></g></symbol>' +
+    '<symbol id="lbi-marksmen" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 17L21 3"/></g><path d="M2 20l3-6 5 4-3 4z" fill="currentColor"/><path d="M10 13l2 2" stroke="currentColor" stroke-width="2"/></symbol>' +
+    '<symbol id="lbi-marines" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 17L18 6"/></g><path d="M17.5 6.5L23 1" stroke="currentColor" stroke-width="1.3"/><path d="M2 20l3-6 5 4-3 4z" fill="currentColor"/></symbol>' +
+    '<symbol id="lbi-battery" viewBox="0 0 24 24"><path d="M5 15L20 7l1.5 3L8 18z" fill="currentColor"/><circle cx="8" cy="18" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="18" r="1" fill="currentColor"/></symbol></svg>';
+
+  function $(id) { return root ? root.querySelector("#lb-" + id) : null; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function reduced() { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } }
+  function icon(t) { return '<svg aria-hidden="true"><use href="#lbi-' + t + '"/></svg>'; }
+  function mword(u) { return u.routing ? "Routing" : LB().moraleWord(u.morale); }
+  function mspan(u) { return '<b class="m-' + mword(u) + '">' + mword(u) + (S.T.dev.showNumbers ? " (" + u.morale + ")" : "") + "</b>"; }
+  function sign(n) { return (n > 0 ? "+" : "") + n; }
+  function unit(id) { return S.units.find(function (u) { return u.id === id; }); }
+  function tokens(t) {
+    var g = ctx && ctx.state, b = g && g.captain && g.captain.brother;
+    return String(t || "").replace(/\[Brother\]/g, b && b.name ? b.name : "your brother").replace(/\[Quartermaster\]/g, ctx && ctx.qmName ? ctx.qmName : "your Quartermaster");
+  }
+
+  // ---- Starting and leaving ------------------------------------------------
+  // opts: { scenario, tuning, muster, seed, state, qmName, onExit(result) }
+  function start(opts) {
+    var L = LB(), scn = L.merge(L.DEFAULT_SCENARIO, opts.scenario || {});
+    if (opts.scenario && opts.scenario.officers) scn.officers = opts.scenario.officers.slice();
+    var T = L.merge(L.DEFAULT_TUNING, opts.tuning || {});
+    var m = opts.muster && !L.musterProblems(opts.muster, scn, T).problems.length ? opts.muster : L.defaultMuster(scn, T);
+    S = L.newBattle(scn, T, m, opts.seed);
+    ctx = opts;
+    sel = target = mode = tileInfo = null; busy = false; actingId = null;
+    return S;
+  }
+  function active() { return !!S; }
+  function panel() { return '<div class="lb" id="lb-root"></div>'; }
+  function mount(el) {
+    root = el;
+    if (!S) {
+      root.innerHTML = '<p class="note">No battle in progress.</p><div class="actions"><button class="secondary" data-lb="exit">Back</button></div>';
+      root.onclick = function (e) { if (e.target.closest("[data-lb=exit]")) exit(); };
+      return;
+    }
+    root.innerHTML = ICONS +
+      '<div class="lb-wrap"><div class="lb-left"><div class="lb-top" id="lb-top"></div>' +
+      '<div class="lb-boardwrap"><div class="lb-board" id="lb-board" role="grid" aria-label="Battle map"></div><div class="lb-layer" id="lb-units"></div><div class="lb-layer" id="lb-fx"></div></div>' +
+      '<div class="lb-legend" id="lb-legend"></div></div>' +
+      '<div class="lb-right"><div class="lb-last" id="lb-last"></div><div class="lb-panel" id="lb-panel"></div>' +
+      '<details class="lb-log"><summary>The full battle log</summary><div class="lb-loglist" id="lb-loglist"></div></details></div></div>' +
+      '<div class="lb-modal" id="lb-modal" role="dialog" aria-modal="true"><div class="lb-card" id="lb-card"></div></div>';
+    $("board").addEventListener("click", boardClick);
+    $("panel").addEventListener("click", panelClick);
+    $("panel").addEventListener("change", function (e) { if (e.target.id === "lb-pistols") { usePistols = e.target.checked; render(); } });
+    render();
+    // A remount (the game redrew the page) mid-card or mid-turn picks up again.
+    if (!busy && (S.pendingBeats.length || S.phase === "ai")) after();
+    else if (S.over && S.shownAfter) showAftermath();
+  }
+  function exit() {
+    var result = S && S.over ? { band: S.over.band, reason: S.over.reason, aftermath: LB().aftermath(S), battle: S } : null;
+    var c = ctx;
+    S = null; ctx = null; root = null;
+    if (c && c.onExit) c.onExit(result);
+  }
+
+  // ---- Drawing ---------------------------------------------------------------
+  function render() {
+    if (!S || !root || !$("top")) return;
+    renderTop(); renderBoard(); renderUnits(); renderPanel(); renderLog();
+  }
+  function renderLegend() {
+    var L = S.navy ? [["#183a5e", "Your crew"], ["#4a6f9e", "Key's marines"], ["#7a2318", "Pirates"]] : [["#7a2318", "Your crew"], ["#9a5a1c", "Pirate allies"], ["#22406a", "Marines"]];
+    $("legend").innerHTML = L.map(function (p) { return '<span style="--c:' + p[0] + '">' + p[1] + "</span>"; }).join("") +
+      '<span style="--c:#d9c27a">Steady</span><span style="--c:#e08a2c">Shaken</span><span style="--c:#e0321f">Wavering</span><span style="--c:#e6b450">★ you · ● the line</span>';
+  }
+  function renderTop() {
+    renderLegend();
+    var bar = function (side, label) {
+      var l = LB().sideLoss(S, side), bf = LB().breakFrac(S, side), brk = Math.round(l.max * bf);
+      return '<div class="lb-hp"><span>' + label + '</span><div class="lb-bar"><i style="width:' + Math.min(100, l.lost / l.max * 100) + '%"></i><b style="left:' + (bf * 100) + '%" title="Break point"></b></div><span>' + l.lost + " lost · breaks at " + brk + "</span></div>";
+    };
+    var extra = [];
+    if (S.rain) extra.push("Rain");
+    if (S.mapId === "woods") extra.push(S.sprung ? "Ambush sprung" : "Column unaware");
+    var cap = S.captain.fallen ? '<b class="m-Broken">You: carried off</b>' : S.captain.wounded ? '<b class="m-Wavering">You: wounded</b>' : '<span class="m-Steady">You: on your feet</span>';
+    var who = S.phase === "ai" ? (S.navy ? "The pirates' turn" : "The marines' turn") : PHASE[S.phase];
+    $("top").innerHTML = '<div class="row"><b>' + (S.round ? "Round " + S.round + " of " + LB().turnLimit(S) : esc(LB().planName(S.scn.plan))) + "</b><span>" + who + (extra.length ? " · " + extra.join(" · ") : "") + "</span></div>" +
+      bar(S.ps, S.navy ? "Key's side" : "Pirates") + bar(S.as, S.navy ? "Pirates" : "Scots") +
+      '<div class="row"><span class="kv">' + cap + '</span><span class="kv">' + (S.navy ? "Take 3 sandbag tiles or break them" : S.mapId === "beach" ? "Hold the line until the storm" : "Stop the column") + "</span></div>";
+  }
+  function tileCls(c) { return { ".": "dot", "=": "eq" }[c] || c; }
+  function renderBoard() {
+    var su = sel ? unit(sel) : null;
+    var reach = su && S.phase === "player" && !busy ? LB().playerReach(S, su) : new Map();
+    var tg = new Set(), inr = new Set();
+    if (su && S.phase === "player") {
+      LB().fireTargets(S, su).concat(LB().meleeTargets(S, su)).forEach(function (o) { tg.add(o.id); });
+      LB().rangeTiles(S, su).forEach(function (p) { inr.add(p[0] + "," + p[1]); });
+    }
+    var h = "";
+    for (var y = 0; y < LB().H; y++) for (var x = 0; x < LB().W; x++) {
+      var c = S.grid[y][x], k = x + "," + y, cls = ["t", "t-" + tileCls(c)];
+      if (S.lineTiles.some(function (p) { return p[0] === x && p[1] === y; })) cls.push("line");
+      if (inr.has(k)) cls.push("inr");
+      if (reach.has(k) && !(su.x === x && su.y === y)) cls.push("reach");
+      if (S.phase === "deploy" && su && LB().deployOk(S, su, x, y)) cls.push("depl");
+      var u = LB().unitAt(S, x, y);
+      if (u && tg.has(u.id) && LB().isVisibleTo(S, S.ps, u)) cls.push("tgt");
+      if (target && u && u.id === target) cls.push("pick");
+      var trap = S.traps.find(function (t) { return t.x === x && t.y === y; });
+      h += '<div class="' + cls.join(" ") + '" data-x="' + x + '" data-y="' + y + '" title="' + esc(LB().TERRAIN[c].name) + '">' + (trap ? '<span class="trap' + (trap.spent ? " spent" : "") + '">✕</span>' : "") + "</div>";
+    }
+    $("board").innerHTML = h;
+  }
+  function pct(x, n) { return (x * 100 / n) + "%"; }
+  function unitEl(u) {
+    var el = root.querySelector("#lbU" + u.id);
+    if (!el) {
+      el = document.createElement("div"); el.id = "lbU" + u.id; el.className = "u"; el.innerHTML = '<div class="b"></div>';
+      $("units").appendChild(el); el.style.left = pct(u.x, LB().W); el.style.top = pct(u.y, LB().H);
+    }
+    return el;
+  }
+  function renderUnits() {
+    S.units.forEach(function (u) {
+      var vis = !u.gone && u.x >= 0 && LB().isVisibleTo(S, S.ps, u);
+      var el = root.querySelector("#lbU" + u.id);
+      if (!vis) { if (el) { el.style.opacity = 0; setTimeout(function () { if (el.parentNode && (u.gone || !LB().isVisibleTo(S, S.ps, u))) el.remove(); }, 350); } return; }
+      var e = unitEl(u);
+      e.style.opacity = 1; e.style.left = pct(u.x, LB().W); e.style.top = pct(u.y, LB().H);
+      var side = (u.side !== S.ps ? "E" : u.own ? "O" : "A") + (S.navy ? "n" : "p");
+      var m = u.morale >= 7 ? "m7" : u.morale >= 4 ? "m4" : u.morale >= 1 ? "m1" : "m0";
+      var cl = ["u", side];
+      if (u.hidden) cl.push("hid");
+      if (u.side === S.ps && u.acted && S.phase === "player") cl.push("done");
+      if (u.routing) cl.push("rout"); if (u.inBoat) cl.push("boat"); if (u.id === sel) cl.push("sel"); if (u.id === actingId) cl.push("acting");
+      e.className = cl.join(" ");
+      e.firstChild.className = "b " + m;
+      e.firstChild.innerHTML = icon(u.type) + '<span class="h">' + u.hp + '</span><span class="s">' + esc(u.short) + "</span>" + (LB().isCaptain(S, u) ? '<span class="cap">★</span>' : "");
+    });
+  }
+  function drainFx() {
+    var F = S.fx.splice(0), fxl = $("fx");
+    if (!fxl || reduced()) return;
+    F.forEach(function (f) {
+      var p;
+      if (f.t === "dmg" || f.t === "miss") {
+        var u = unit(f.id); if (!u) return;
+        p = document.createElement("div"); p.className = "pop" + (f.t === "miss" ? " miss" : "");
+        p.textContent = f.t === "miss" ? "miss" : "−" + f.n;
+        p.style.left = pct(u.x + 0.5, LB().W); p.style.top = pct(u.y + 0.1, LB().H);
+        fxl.appendChild(p); setTimeout(function () { p.remove(); }, 1400);
+      } else if (f.t === "smoke") {
+        p = document.createElement("div"); p.className = "smoke" + (f.big ? " big" : ""); p.innerHTML = "<i></i><i></i><i></i>";
+        p.style.left = pct(f.x, LB().W); p.style.top = pct(f.y - 0.3, LB().H);
+        fxl.appendChild(p); setTimeout(function () { p.remove(); }, 1900);
+      } else if (f.t === "clash") {
+        p = document.createElement("div"); p.className = "clash";
+        p.style.left = pct(f.x, LB().W); p.style.top = pct(f.y, LB().H);
+        fxl.appendChild(p); setTimeout(function () { p.remove(); }, 500);
+      }
+    });
+  }
+  function terrainLine(x, y) {
+    var t = LB().TERRAIN[S.grid[y][x]];
+    var z = S.zig.some(function (p) { return p[0] === x && p[1] === y; }) && S.grid[y][x] === "X" ? " Zigzag position: a further −1 to shots and +1 to defend." : "";
+    var line = S.lineTiles.some(function (p) { return p[0] === x && p[1] === y; }) ? " Part of the line." : "";
+    return "<b>" + esc(t.name) + ".</b> " + esc(t.note) + z + line;
+  }
+  function unitCard(u) {
+    var lead = [LB().isCaptain(S, u) ? "You" + (S.captain.wounded ? " (wounded)" : "") : ""].concat(u.officers || [], u.leaders || []).filter(Boolean);
+    var bits = [];
+    if (u.type === "battery") bits.push(Math.ceil(u.guns * u.hp / u.maxHp) + " of " + u.guns + " guns firing");
+    if (u.type === "boarders") bits.push(u.pistolUsed ? "Pistols spent" : "Pistols loaded (one volley a battle, fired with a charge)");
+    if (u.hidden) bits.push(S.flags.wellHidden && !S.sprung ? "Hidden: unseen until it fires" : "Hidden");
+    if (LB().canCallBack(S, u)) bits.push("Can call the marines back");
+    if (u.inBoat) bits.push("In a boat: can't shoot, +1 to be hit");
+    if (u.landedRound === S.round) bits.push("Just waded ashore: can't act this turn");
+    if (u.routing && u.side === S.ps) bits.push(LB().rallyEdge(S, u) == null ? "Routing: runs at the end of your turn (no leader to rally it)" : "Routing: runs at the end of your turn unless rallied");
+    if (u.side === S.ps && S.phase === "player") bits.push(u.acted ? "Has acted" : u.moved ? "Has moved" : "Ready");
+    return "<h4>" + icon(u.type).replace("<svg", '<svg class="lb-ico"') + " " + esc(u.name) + "</h4>" +
+      '<div class="kv">' + TYPE_NAME[u.type] + " · HP <b>" + u.hp + "</b>/" + u.maxHp + " · " + mspan(u) + "</div>" +
+      '<div class="kv">' + (lead.length ? "Led by " + esc(lead.join(", ")) : "No leader: can't rally") + "</div>" +
+      '<div class="kv">' + bits.map(esc).join(" · ") + "</div>" +
+      '<div class="kv">' + terrainLine(u.x, u.y) + "</div>";
+  }
+  function oddsText(o) { return o.word + " · hits " + o.hit + ", clean " + o.clean; }
+  function modsText(parts) { return parts.length ? parts.map(function (p) { return p[0] + " " + sign(p[1]); }).join(", ") : "No modifiers"; }
+  function flankNote(f) { return f ? " · <b>" + f.label + ": ×" + (f.kind === "rear" ? S.T.flank.rearDamage : S.T.flank.flankDamage) + " damage" + (f.morale ? ", +" + f.morale + " morale lost" : "") + "</b>" : ""; }
+  function btn(a, cls, inner, dis) { return '<button data-a="' + a + '" class="' + cls + (cls.indexOf("act") < 0 ? "" : "") + '"' + (dis ? " disabled" : "") + ">" + inner + "</button>"; }
+  function renderPanel() {
+    var P = $("panel"), h = "", u, acts;
+    if (S.phase === "deploy") {
+      u = sel ? unit(sel) : null;
+      h = "<h4>Deploy</h4><p class=\"small\">Tap a unit to pick it up, tap a lit tile to put it down (tapping another unit swaps them; tapping it again lets go). " +
+        (S.navy ? "Your boats start at the harbor's edge." : S.mapId === "beach" ? "Rows 1–4, guns at the treeline. The barrage hits everything outside the forest." : "Companies on forest tiles in rows 2–9 start hidden; guns on open tiles.") + "</p>";
+      if (u) h += unitCard(u); else if (tileInfo) h += '<div class="kv">' + terrainLine(tileInfo[0], tileInfo[1]) + "</div>";
+      acts = [];
+      if (S.mapId === "woods") acts.push(btn("trap", mode === "trap" ? "primary" : "secondary", "Lay traps (" + S.trapsToPlace + " left" + (S.traps.length ? ", tap one to lift it" : "") + ")"));
+      if (S.barricades > 0) acts.push(btn("barr", mode === "barr" ? "primary" : "secondary", "Carpenter's barricade: one sandbag tile in rows 3–5"));
+      acts.push(btn("start", "primary", "Start the battle"));
+      P.innerHTML = h + '<div class="lb-acts">' + acts.join("") + "</div>"; return;
+    }
+    if (S.phase === "over") {
+      P.innerHTML = "<h4>" + esc(S.over.band) + "</h4><p>" + esc(S.over.reason) + '</p><div class="lb-acts">' + btn("after", "primary", "The aftermath") + "</div>";
+      return;
+    }
+    if (busy && S.phase !== "ai") { P.innerHTML = '<p class="small">…</p>'; return; }
+    if (S.phase === "ai") {
+      P.innerHTML = "<h4>" + (S.navy ? "The pirates move" : "The marines move") + '</h4><p class="small">One unit at a time.</p><div class="lb-acts">' + btn("skip", "secondary", "Skip to the end of their turn") + "</div>";
+      return;
+    }
+    if (S.phase !== "player") { P.innerHTML = '<p class="small">…</p>'; return; }
+    u = sel ? unit(sel) : null;
+    if (!u) {
+      var left = LB().live(S, S.ps).filter(function (x) { return !x.acted && !x.routing && !x.gone; }).length;
+      h += '<p class="small">Tap one of your units. ' + left + " still to act.</p>";
+      if (tileInfo) { var o = LB().unitAt(S, tileInfo[0], tileInfo[1]); h += o && LB().isVisibleTo(S, S.ps, o) ? unitCard(o) : '<div class="kv">' + terrainLine(tileInfo[0], tileInfo[1]) + "</div>"; }
+    } else if (u.side !== S.ps) {
+      h += unitCard(u);
+    } else {
+      h += unitCard(u);
+      acts = [];
+      if (target) {
+        var t = unit(target);
+        h += '<div class="kv">Target: <b>' + esc(t.name) + "</b>, HP " + t.hp + ", " + mspan(t) + ", on " + esc(LB().TERRAIN[S.grid[t.y][t.x]].name.toLowerCase()) + "</div>";
+        if (LB().fireTargets(S, u).indexOf(t) >= 0) {
+          var pv = LB().previewVolley(S, u, t);
+          acts.push(btn("fire", "primary act", '<span class="l">' + (pv.grape ? "Fire grapeshot (×" + S.T.damage.grapeMult + ")" : "Fire") + " · " + oddsText(pv.odds) + '</span><span class="d">Clean −' + pv.clean + " · partial −" + pv.partial + " · setback nothing" + flankNote(pv.flank) + '</span><span class="mods">' + modsText(pv.mod.parts) + "</span>"));
+        }
+        if (LB().meleeTargets(S, u).indexOf(t) >= 0) {
+          var pist = u.type === "boarders" && !u.pistolUsed && usePistols;
+          var pm = LB().previewMelee(S, u, t, { pistols: pist }), pvs = "";
+          if (pist) { var v = LB().previewVolley(S, u, t); pvs = '<span class="d">Pistols first: ' + oddsText(v.odds) + ", clean −" + v.clean + " · partial −" + v.partial + "</span>"; }
+          acts.push(btn("charge", "primary act", '<span class="l">Charge' + (pist ? " with pistols" : "") + " · " + oddsText(pm.odds) + "</span>" + pvs +
+            '<span class="d">Clean: them −' + pm.clean[0] + ", you −" + pm.clean[1] + " · partial: them −" + pm.partial[0] + ", you −" + pm.partial[1] + " · setback: you −" + pm.setback[1] + flankNote(pm.flank) + '</span><span class="mods">' + modsText(pm.mod.parts) + "</span>"));
+          if (u.type === "boarders" && !u.pistolUsed) acts.push('<label class="lb-tog"><input type="checkbox" id="lb-pistols"' + (usePistols ? " checked" : "") + "> Fire pistols as we charge (+1, one use per battle)</label>");
+        }
+        if (!acts.length) h += '<p class="small">' + (u.acted ? "This unit has already acted." : "Out of reach. Move closer, or pick another target.") + "</p>";
+      }
+      if (!u.gone) {
+        var re = LB().rallyEdge(S, u);
+        if (re == null) acts.push(btn("x", "secondary act", '<span class="l">Rally</span><span class="d">No leader in this unit</span>', true));
+        else if (LB().canRally(S, u)) acts.push(btn("rally", "secondary act", '<span class="l">Rally · ' + oddsText(LB().odds(S, re)) + '</span><span class="d">Clean: +' + S.T.morale.rallyClean + " morale and stops a rout · partial: +" + S.T.morale.rallyPartial + "</span>"));
+        if (LB().canCallBack(S, u)) acts.push(btn("callback", "secondary act", '<span class="l">Call the marines back</span><span class="d">Once a battle, free: marine companies within ' + S.T.navy.arrivalRange + " tiles of this company stop running and get +" + S.T.navy.arrivalMorale + " morale. " + LB().callBackTargets(S, u).length + " in reach now.</span>"));
+        if (LB().canRum(S, u)) acts.push(btn("rum", "secondary act", '<span class="l">Rum ration</span><span class="d">+' + S.T.morale.rum + " morale to this unit and every unit next to it. Once a battle.</span>"));
+        if (!u.acted && !u.routing) acts.push(btn("wait", "secondary", "Done with this unit"));
+        else if (u.waited) acts.push(btn("unwait", "secondary", "Undo: not done yet"));
+      }
+      h += '<div class="lb-acts">' + acts.join("") + "</div>";
+    }
+    h += '<div class="lb-acts">' + btn("end", "primary", "End turn") + "</div>";
+    P.innerHTML = h;
+  }
+  function renderLog() {
+    var L = S.log;
+    $("last").innerHTML = L.slice(-6).reverse().map(function (l) { return '<div class="' + l.cls + '">' + esc(tokens(l.msg)) + "</div>"; }).join("") || '<span class="small">The log shows here.</span>';
+    $("loglist").innerHTML = L.slice().reverse().map(function (l) { return '<div class="' + l.cls + '">R' + l.r + " · " + esc(tokens(l.msg)) + "</div>"; }).join("");
+  }
+
+  // ---- Input -------------------------------------------------------------------
+  function boardClick(e) {
+    var t = e.target.closest(".t"); if (!t || !S || busy) return;
+    var x = +t.dataset.x, y = +t.dataset.y, u = LB().unitAt(S, x, y), vis = u && LB().isVisibleTo(S, S.ps, u);
+    if (S.phase === "deploy") {
+      tileInfo = [x, y];
+      if (mode === "trap") { LB().placeTrap(S, x, y); render(); return; }
+      if (mode === "barr") { if (LB().placeBarricade(S, x, y)) mode = null; render(); return; }
+      if (sel && vis && u.id === sel) { sel = null; render(); return; }
+      if (sel && unit(sel) && (!u || u.id !== sel) && LB().deployMove(S, unit(sel), x, y)) { render(); return; }
+      sel = vis && u.side === S.ps && LB().deployOk(S, u, u.x, u.y) ? u.id : null;
+      render(); return;
+    }
+    if (S.phase !== "player") { tileInfo = [x, y]; render(); return; }
+    if (vis) {
+      if (u.side === S.ps) { if (sel === u.id && !target) sel = null; else { sel = u.id; target = null; } tileInfo = null; }
+      else if (sel && unit(sel).side === S.ps) target = u.id;
+      else { sel = u.id; target = null; }
+      render(); return;
+    }
+    if (sel && unit(sel).side === S.ps && LB().playerMove(S, unit(sel), x, y)) { target = null; after(); return; }
+    tileInfo = [x, y]; sel = null; target = null;
+    render();
+  }
+  function panelClick(e) {
+    var b = e.target.closest("button"); if (!b || b.disabled) return;
+    var a = b.dataset.a, u = sel && unit(sel), t = target && unit(target);
+    if (a === "skip") { skipAi = true; return; }
+    if (busy) return;
+    if (a === "start") { sel = null; mode = null; LB().startBattle(S); after(); return; }
+    if (a === "trap") { mode = mode === "trap" ? null : "trap"; render(); return; }
+    if (a === "barr") { mode = mode === "barr" ? null : "barr"; render(); return; }
+    if (a === "after") { showAftermath(); return; }
+    if (a === "end") { sel = target = null; LB().endPlayerTurn(S); after(); return; }
+    if (!u) return;
+    if (a === "fire") { LB().doVolley(S, u, t); target = null; }
+    if (a === "charge") { LB().doMelee(S, u, t, { pistols: u.type === "boarders" && !u.pistolUsed && usePistols }); target = null; }
+    if (a === "rally") LB().doRally(S, u);
+    if (a === "rum") LB().doRum(S, u);
+    if (a === "callback") LB().doCallBack(S, u);
+    if (a === "wait") { u.acted = true; u.waited = true; }
+    if (a === "unwait") { u.acted = false; u.waited = false; }
+    after();
+  }
+
+  // Run the battle forward: cards first, then the enemy's turn one unit at a
+  // time (R10), until it's the player's move again.
+  function after() {
+    if (busy) { render(); return Promise.resolve(); }
+    busy = true;
+    var mine = S;
+    function loop(guard) {
+      if (S !== mine || !root) return Promise.resolve();
+      render(); drainFx();
+      if (guard > 500) return Promise.resolve();
+      if (S.pendingBeats.length) return beatModal().then(function () { LB().advance(S); return loop(guard + 1); });
+      if (S.phase === "ai") return aiAnimate().then(function () { LB().advance(S); return loop(guard + 1); });
+      LB().advance(S);
+      if (S.pendingBeats.length || S.phase === "ai") return loop(guard + 1);
+      return Promise.resolve();
+    }
+    return loop(0).then(function () {
+      busy = false; actingId = null;
+      if (S !== mine || !root) return;
+      render(); drainFx();
+      if (S.over && !S.shownAfter) { S.shownAfter = true; return sleep(700).then(showAftermath); }
+    }, function (err) { busy = false; throw err; });
+  }
+  function aiAnimate() {
+    skipAi = false;
+    function step() {
+      if (!S || S.phase !== "ai") return Promise.resolve();
+      var u = LB().aiStep(S);
+      if (!u) { LB().aiEnd(S); return Promise.resolve(); }
+      actingId = u.id;
+      render(); drainFx();
+      return (skipAi || reduced() ? Promise.resolve() : sleep(S.T.dev.aiDelayMs)).then(function () {
+        function beats() { return S.pendingBeats.length ? beatModal().then(function () { render(); return beats(); }) : Promise.resolve(); }
+        return beats();
+      }).then(function () { return S.over ? null : step(); });
+    }
+    return step().then(function () { actingId = null; });
+  }
+
+  // ---- Cards and the aftermath ----------------------------------------------------
+  function openModal(h) { $("card").innerHTML = h; $("modal").classList.add("on"); var f = $("card").querySelector("button:not(:disabled)"); if (f) f.focus(); }
+  function closeModal() { if ($("modal")) $("modal").classList.remove("on"); if ($("card")) $("card").onclick = null; }
+  function beatModal() {
+    return new Promise(function (resolve) {
+      var b = S.pendingBeats[0], beatText = LB().DEFAULT_BEAT_TEXT;
+      var tx = beatText[b.id] || { title: b.id, text: "", choices: [] };
+      var name = b.ctx && b.ctx.unit && unit(b.ctx.unit) ? unit(b.ctx.unit).name : "A company";
+      var ch = LB().beatChoices(S, b.id);
+      var btns = ch.map(function (c, i) {
+        return '<button data-c="' + i + '" class="' + (i === 0 && c.ok ? "primary" : "secondary") + '"' + (c.ok ? "" : " disabled") + "><b>" + esc(tokens((tx.choices && tx.choices[i]) || "Choice " + (i + 1))) + "</b>" +
+          (c.hint ? '<span class="d">' + esc(c.ok ? c.hint : c.need + " " + c.hint) + "</span>" : "") + "</button>";
+      }).join("");
+      var fill = function (s) { return esc(tokens(s)).replace(/\{unit\}/g, esc(name)); };
+      openModal("<h2>" + esc(tx.title) + "</h2><p>" + fill(tx.text) + '</p><div class="lb-acts">' + btns + "</div>");
+      $("card").onclick = function (e) {
+        var bt = e.target.closest("button"); if (!bt || bt.disabled) return;
+        if (bt.dataset.c != null) {
+          var r = LB().resolveBeat(S, +bt.dataset.c);
+          if (r && r.check) {
+            var word = { clean: "Clean success", partial: "Partial success", setback: "Setback" }[r.check.res];
+            var rt = (((tx.results || {})["c" + r.choice] || {})[r.check.res] || "").trim();
+            var msgs = rt ? fill(rt) : S.log.slice(-2).map(function (l) { return esc(tokens(l.msg)); }).join("<br>");
+            $("card").innerHTML = '<h2 class="lb-' + r.check.res + '">' + word + "</h2><p>" + msgs + '</p><div class="lb-acts"><button class="primary" data-k="1">Continue</button></div>';
+            $("card").querySelector("button").focus();
+          } else {
+            var lt = (((tx.results || {})["c" + (r ? r.choice : 0)] || {}).line || "").trim();
+            if (lt) { $("card").innerHTML = "<h2>" + esc(tx.title) + "</h2><p>" + fill(lt) + '</p><div class="lb-acts"><button class="primary" data-k="1">Continue</button></div>'; $("card").querySelector("button").focus(); }
+            else { closeModal(); resolve(); }
+          }
+        } else if (bt.dataset.k) { closeModal(); resolve(); }
+      };
+    });
+  }
+  function table(rows) {
+    return '<table class="lb-table"><thead><tr><th>Unit</th><th>Men</th><th>Lost (killed / wounded)</th><th>At the end</th></tr></thead><tbody>' +
+      rows.map(function (r) { return "<tr><td>" + esc(r.name) + "</td><td>" + r.men + "</td><td>" + r.lost + " (" + r.killed + " / " + r.wounded + ")</td><td>" + esc(r.status) + "</td></tr>"; }).join("") + "</tbody></table>";
+  }
+  function showAftermath() {
+    var A = LB().aftermath(S), et = A.enemyTotal;
+    openModal("<h2>" + esc(A.band) + "</h2><p>" + esc(S.over.reason) + " Round " + S.over.round + ".</p><h3>Your side</h3>" + table(A.friends) +
+      "<p>Your crew: " + A.lostTotal + " lost (" + A.killedT + " killed, " + A.woundedT + " wounded" + (A.surgeon ? ", after the Surgeon" : "") + "). Crew morale " + sign(A.casualty) + " for casualties, " + sign(A.bandMod) + " for the result: <b>" + sign(A.morale) + "</b>.</p>" +
+      (A.captainFallen ? '<p class="lb-setback">You were carried from the field Wounded.</p>' : A.captainWounded ? '<p class="lb-setback">You came through it Wounded.</p>' : "") +
+      (A.officerWounds.length ? "<p>Officers wounded: " + esc(A.officerWounds.join(", ")) + ".</p>" : "") +
+      "<h3>" + (S.navy ? "The pirates" : "The marines") + ": " + et.lost + " of " + et.men + " lost (" + et.killed + " killed, " + et.wounded + " wounded)</h3>" + table(A.enemies) +
+      (ctx && ctx.dev ? '<p class="note">A test battle: nothing here touches your crew or your save.</p>' : "") +
+      '<div class="lb-acts"><button class="primary" data-k="exit">' + esc(ctx && ctx.exitLabel || "Continue") + '</button><button class="secondary" data-k="close">Look at the board</button></div>');
+    $("card").onclick = function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.k === "exit") { closeModal(); exit(); }
+      if (b.dataset.k === "close") closeModal();
+    };
+  }
+
+  PC.uiLand = { start: start, active: active, panel: panel, mount: mount, exit: exit, battle: function () { return S; } };
 })();
 </script>
   <script>
@@ -26464,11 +28256,23 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (screen !== jailScreen) { if (jailScreen === "jail" || jailScreen === "shipless") jailSay = null; jailScreen = screen; }
     if (screen === "end") return drawEnd();
     var content = screen === "hub" ? hubPanel() : screen === "node" ? noActionsBanner() + nodePanel() : screen === "minigame" ? minigamePanel() :
-      screen === "map" ? mapPanel() : screen === "split" ? splitPanel() : screen === "jail" ? jailPanel() : screen === "shipless" ? shiplessPanel() : screen === "mutiny" && PC.mutiny ? mutinyPanel() : screen === "event" && PC.voyageEvents ? eventPanel() : scenePanel();
+      screen === "map" ? mapPanel() : screen === "landbattle" && PC.uiLand ? PC.uiLand.panel() : screen === "split" ? splitPanel() : screen === "jail" ? jailPanel() : screen === "shipless" ? shiplessPanel() : screen === "mutiny" && PC.mutiny ? mutinyPanel() : screen === "event" && PC.voyageEvents ? eventPanel() : scenePanel();
     root.innerHTML = frame(topBar() + phoneStrip() +
       '<div class="cols"><aside class="strip">' + strip() + '</aside><main class="stage">' + content + "</main></div>" + tabBar()) +
       popupHtml() + menuHtml();
     wire();
+    // The land battle draws its own box (js/ui_land.js; M10 PR 2).
+    if (screen === "landbattle" && PC.uiLand) PC.uiLand.mount(root.querySelector("#lb-root"));
+  }
+
+  // A Developer test battle (M10 PR 2): the bench's dev scenario with this
+  // captain's crew size; nothing comes back to the save.
+  function startTestBattle(opts) {
+    var back = state.current;
+    PC.uiLand.start({ dev: true, state: state, exitLabel: "Back to the game", seed: [state.world.seed, PC.state.stamp(state), "landbattle-test", (state.rolls.lbtest = (state.rolls.lbtest || 0) + 1)].join("|"),
+      scenario: { side: opts.plan === "navy" ? "navy" : "pirate", plan: opts.plan, freddy: opts.freddy, brother: opts.brother, crewMen: Math.max(30, state.crew.count) },
+      onExit: function () { state.current = back && back.screen !== "landbattle" ? back : { screen: "node" }; PC.state.saveToBrowser(state); draw(); } });
+    state.current = { screen: "landbattle", back: back };
   }
 
   // ---- Imprisonment (§43; Milestone 8, PR 6) ----
@@ -29499,6 +31303,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
           return '<option value="' + esc(id) + '"' + (id === N().here(state) ? " selected" : "") + ">" + esc(PC.data.nodes[id].name) + "</option>"; }).join("") + '</select> <input class="devstashgold" type="number" min="0" step="100" value="' + (PC.stash.gold(state) || 1000) + '" style="width:7em"> ' +
           b("devstash", "Set") + (PC.stash.gold(state) ? ' <span class="note">Now: ' + gold(PC.stash.gold(state)) + " at " + esc(PC.world.placeName(PC.stash.nodeOf(state))) + "</span>" : "") + "</p>" +
         '<p class="small">Holdings here: ' + b("devraid", "Raid the town (destroy them)") + b("devcontrol", "Change control to Avalon", ' data-f="avalon"') + "</p>") : "") +
+      (state.location && PC.uiLand ? grp("Land battle (test)", '<p class="small">Plan: <select class="devlbplan">' +
+        [["hold", "Hold the beach"], ["storm", "Storm plan (beach)"], ["ambush", "Ambush (woods)"], ["feigned", "Feigned retreat (woods)"], ["navy", "Key's side (beach)"]].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; }).join("") +
+        '</select> <label><input type="checkbox" class="devlbfreddy" checked> Freddy</label> <label><input type="checkbox" class="devlbbrother"> Your brother</label> ' + b("devlandbattle", "Fight it") + "</p>" +
+        '<p class="note">The bench\'s scenario with your crew\'s size. A test only: nothing comes back to your save.</p>') : "") +
       (state.location ? grp("Story", (PC.devtools && PC.devtools.skipQuests ? '<div class="actions">' + b("devskip", "Skip the mandatory quests") + "</div>" : "") +
         '<p class="small">Loss variant: ' + ["A", "B", "C"].map(function (x) { return '<button class="' + (state.captain.loss === x ? "primary" : "secondary") + '" data-act="devloss" data-loss="' + x + '">' + x + "</button>"; }).join(" ") +
         " · Frisian posture: " + PC.state.POSTURES.map(function (p) { return '<button class="' + (state.world.posture === p ? "primary" : "secondary") + '" data-act="devposture" data-posture="' + p + '">' + p + "</button>"; }).join(" ") + "</p>" +
@@ -30803,6 +32611,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     "fillap": function () { state.ap.left = state.ap.max; },
     "devgold": function () { state.money.crew += 500; },
     "devpurse": function () { state.money.purse += 500; },
+    "devlandbattle": function () {
+      startTestBattle({ plan: document.querySelector(".devlbplan").value, freddy: document.querySelector(".devlbfreddy").checked, brother: document.querySelector(".devlbbrother").checked });
+      menu = null;
+    },
     "devstash": function () { PC.devtools.setStash(state, document.querySelector(".devstashnode").value, document.querySelector(".devstashgold").value); toast("Stash set"); },
     "devraid": function () { var r = PC.devtools.raidHere(state); toast(r.destroyed.length ? "Destroyed: " + r.destroyed.join(", ") : "No holdings here"); },
     "devcontrol": function (el) { var r = PC.devtools.controlHere(state, el.dataset.f); toast("Kept " + r.kept.length + " · to settle " + r.pending.length + " · seized " + r.seized.length); },
