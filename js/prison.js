@@ -147,7 +147,8 @@
     state.minigame = null; state.voyage = null;
     if (!cap) return maroon(state, { officers: officers, by: flag });
     PC.state.addLog(state, "Captured at sea by " + (flag === "Avalon" ? "an Avalon ship" : "a Frisian ship") + ".");
-    return enter(state, { node: cap.node, faction: cap.faction, how: "sea", cell: { officers: officers, tiers: tiers } });
+    // A setpiece capture can set the charge (the Rearguard: always Condemned, §39.2).
+    return enter(state, { node: cap.node, faction: cap.faction, how: "sea", charge: game.charge || undefined, cell: { officers: officers, tiers: tiers } });
   }
 
   // The purse, crew gold, cargo, the crew and every ship (§43.3).

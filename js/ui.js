@@ -1749,7 +1749,7 @@
     }
     // The whole hold, clearly (A8 of the M5 playtest): what each ship adds,
     // what's used and what's free.
-    var fl = (state.fleet || []).filter(function (f) { return !f.out; });
+    var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
     html += '<div class="svc"><h4>The hold</h4>' + holdBarHtml(holdNow()) + '<table class="grid"><tr><th>Ship</th><th>Adds</th></tr>' +
       PC.crew.holdByShip(state).map(function (h) { return "<tr><td>" + (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>, your flagship" : dirtyName(h.name, h.dirty) + ' <span class="note">' + esc(h.cls + " · " + (h.kind === "fleet" ? "fleet ship" : "prize ship")) + "</span>") + "</td><td>" + h.cargo + "</td></tr>"; }).join("") +
       "<tr><th>Total</th><th>" + PC.crew.holdCapacity(state) + " · " + PC.crew.slotsUsed(state) + " used, " + PC.crew.slotsFree(state) + " free</th></tr></table></div>";
@@ -1793,7 +1793,7 @@
     // Crew and room (P9 of the build 0.9 playtest pins): each ship's crew
     // against her berths, and the room left on the flagship.
     html += '<p class="small">' + ["<i>" + esc(sh.name) + "</i>: crew " + (state.crew.count + (state.crew.wounded || 0)) + " / max " + sh.crewMax + " (minimum " + (sh.crewMin || 0) + ")" + (state.crew.wounded ? ", " + state.crew.wounded + " of them wounded" : "")]
-      .concat((state.fleet || []).filter(function (f) { return !f.out; }).map(function (f) { return esc(f.name || f.cls) + ": crew " + (f.crew || 0) + " / max " + (f.crewMax || f.crew || 0) + " (minimum " + (f.crewMin || 0) + ")"; })).join(" · ") +
+      .concat((state.fleet || []).filter(function (f) { return !f.out && !f.ally; }).map(function (f) { return esc(f.name || f.cls) + ": crew " + (f.crew || 0) + " / max " + (f.crewMax || f.crew || 0) + " (minimum " + (f.crewMin || 0) + ")"; })).join(" · ") +
       " · <b>Room for " + berths + " more</b>.</p>";
     var tiers = PC.data.economy.TIER_ORDER.filter(function (t) { return avail[t] || (N().season(state).pool[t]); });
     var why = N().poolReason(state); // 2-17: say why the pool is closed or thin
@@ -2497,7 +2497,9 @@
   function huntPanel(v) {
     var homeNd = N().nodeData(state.minigame.home || N().here(state));
     var homeLabel = homeNd.kind === "ocean" ? "Stop hunting" : "Sail home to " + homeNd.name;
-    var H = v.hunt, html = mgHead(H.encounter ? "At sea · " + H.waters : (homeNd.kind === "ocean" ? homeNd.title : homeNd.name) + " · Hunting " + H.waters, H.phase === "battle" ? "Battle" : H.phase === "after" ? "After the Battle" : H.phase === "gameover" ? "Your Story Ends" : "Hunt for Prizes");
+    var H = v.hunt, sg = state.minigame.script;
+    // A scripted setpiece battle has its own heading (M10 PR 4).
+    var html = sg ? mgHead("Off Ocracoke · " + (sg.rear ? "The Rearguard" : "Outrunning the fleet"), H.phase === "after" ? "After the Battle" : "The Battle of Ocracoke") : mgHead(H.encounter ? "At sea · " + H.waters : (homeNd.kind === "ocean" ? homeNd.title : homeNd.name) + " · Hunting " + H.waters, H.phase === "battle" ? "Battle" : H.phase === "after" ? "After the Battle" : H.phase === "gameover" ? "Your Story Ends" : "Hunt for Prizes");
     if (H.phase === "gameover") return html + gameOverPanel(v);
     html += huntStatus(H);
     // In a battle the result sits under the two ships' stats, right above
@@ -2530,8 +2532,12 @@
         '<div class="actions"><button class="primary" data-act="hengage">Engage</button><button class="secondary" data-act="hnext">Let her pass</button>' + home + "</div>";
     } else if (H.phase === "vote") {
       html += votePanel(H.vote);
+    } else if (H.phase === "battle" && scriptCard()) {
+      html += latest + scriptCard();
     } else if (H.phase === "battle") {
       html += battlePanel(H.battle, H, latest);
+    } else if (H.phase === "scripted") {
+      html += scriptCard() || scriptEnd();
     } else if (H.phase === "after") {
       html += afterPanel(H.after, H);
     } else if (H.phase === "batchEnd") {
@@ -2666,7 +2672,7 @@
     var order = { flagship: 0, fleet: 1, prize: 2 };
     var mine = b.mine.slice().sort(function (x, y) { return (order[x.id === "flagship" ? "flagship" : x.kind] || 1) - (order[y.id === "flagship" ? "flagship" : y.kind] || 1); });
     var html = '<div class="battle" data-land="battle"><div class="bside"><div class="h4">Your side</div>' + mine.map(function (s) { return shipRow(s, false, false); }).join("") + "</div>" +
-      '<div class="bside"><div class="h4">Theirs' + (b.enemies[0] ? " · " + flagTag(b.enemies[0].flag, b.enemies[0].role) : "") + '</div>' + b.enemies.map(function (s) { return shipRow(s, true, s.id === b.target); }).join("") + "</div></div>";
+      '<div class="bside"><div class="h4">Theirs' + (b.enemies[0] ? " · " + flagTag(b.enemies[0].flag, b.enemies[0].role) : "") + '</div>' + b.enemies.filter(function (s) { return s.out !== "offstage"; }).map(function (s) { return shipRow(s, true, s.id === b.target); }).join("") + "</div></div>";
     if (b.ca != null) html += '<p class="sc" style="margin:6px 0">' + (b.condition ? wxBadge(b.condition) + " " : "") + "Round " + Math.max(1, b.round) + " · the odds: " + caWord(b.ca) + (b.enemies.length > 1 ? " · whole fleet " + caWord(b.fleetCA) : "") + "</p>";
     return html;
   }
@@ -2696,6 +2702,24 @@
     "doAction:demand": BI('<path d="M6 21V3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7 4h12v8H7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13v5M10.5 15.5L13 18l2.5-2.5" stroke="currentColor" stroke-width="1.8" fill="none"/>'),
   };
 
+  // ---- The scripted setpiece battle (js/scripted_sea.js, M10 PR 4) ----
+  // A card waiting (the storm, a frigate, Twopenny's signal), with its buttons.
+  function scriptCard() {
+    var g = state.minigame, c = g && g.script ? PC.seaScript.cardView(state, g) : null;
+    if (!c) return "";
+    return '<div class="svc rgcard"><h4>' + esc(c.title) + '</h4><div class="prose">' + prose(c.text) + "</div></div>" +
+      '<div class="actions">' + c.buttons.map(function (l, i) { return '<button class="' + (i ? "secondary" : "primary") + '" data-act="rgcard" data-i="' + i + '">' + esc(l) + "</button>"; }).join("") + "</div>";
+  }
+  // The end of the battle (S12): what happened, then on to the next scene
+  // or the cells.
+  function scriptEnd() {
+    var g = state.minigame, o = g.script.outcome || {}, t = PC.data.seaScript.OUTCOMES[o.kind] || { title: "", text: "" };
+    return '<h3 class="title">' + esc(t.title) + '</h3><div class="prose dropcap">' + prose(t.text) + "</div>" +
+      (o.extra || []).map(function (x) { return '<p class="prose">' + esc(x) + "</p>"; }).join("") +
+      (g.script.setup.dev ? '<p class="note">A test battle: your ship and crew are put back.</p>' : "") +
+      '<div class="actions"><button class="primary" data-top="1" data-act="mgleave">Continue</button></div>';
+  }
+
   function battlePanel(b, H, latest) {
     var html = "", qm = "";
     var B = function (fn, arg, label, cls, extra) { return '<button class="' + (cls || "secondary") + '" data-act="hb" data-fn="' + fn + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : "") + (extra || "") + ">" + label + "</button>"; };
@@ -2704,6 +2728,7 @@
       return opt({ act: "hb", attrs: 'data-fn="' + fn + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : "") + (extra || ""), label: label, html: ic ? ic + inline(label) : null, check: check, meta: meta || null, lock: lock || null });
     };
     var A = PC.data.huntLines.advice, me = b.mine[0], en = b.enemies.filter(function (e) { return e.id === b.target; })[0];
+    var rs = state.minigame.battle && state.minigame.battle.script; // a scripted setpiece (M10 PR 4)
     switch (b.step) {
       case "setup":
         // The setup's choices are quiet toggles, the chosen one filled; only
@@ -2733,12 +2758,16 @@
         break;
       case "position":
         html += bopts([O("doPosition", null, "Work for position", chk(b.check), "Maneuver against her captain. Clean lets you Rake, Close or Open the range; partial +1 on the Exchange, setback −1.")]);
+        // S13: before the window you can take on the sloop fighting Twopenny.
+        if (rs && PC.seaScript.canSwitch(state, state.minigame)) html += '<div class="actions"><button class="secondary" data-act="rgswitch">Go after the sloop on Twopenny</button></div>';
         break;
       case "posChoice":
         html += '<p class="sc">You have the position. What now?</p>' + bopts([
           O("choosePosition", "rake", "Rake her", null, "+2 on this round's Exchange."),
           O("choosePosition", "close", "Close for boarding", chk(b.grappleCheck), "Skip the Exchange: the grapple rolls at once, +1."),
-          O("choosePosition", "open", "Open the range", null, "Your next attempt to flee needs no roll.")]);
+          O("choosePosition", "open", "Open the range", null, "Your next attempt to flee needs no roll.")].concat(
+          // The Rearguard (S6): keep the wind and the range, no Exchange this round.
+          rs && rs.keepDistance ? [O("choosePosition", "keep", "Keep your distance", null, "No Exchange this round: they can't hurt you, and you don't hurt them.")] : []));
         break;
       case "exchange":
         var ex = b.exchange, rc = rawCheck("Exchange", ex.edge, ex.parts);
@@ -2750,7 +2779,7 @@
       case "decision":
         var hurt = me.hull < 0.6 * me.hullMax;
         qm = qmSays(hurt ? A.run : me.crew >= 0.75 * (en ? en.crew : 1) ? A.board : A.fire, H); html += bopts([
-          O("decide", "fire", "Fire again", null, "A new round, starting with Position."),
+          O("decide", "fire", rs ? "Next round" : "Fire again", null, "A new round, starting with Position."),
           O("decide", "board", "Board her", chk(b.grappleCheck), "The grapple rolls at once. Clean: you're aboard. Partial: aboard, but she sweeps your deck with grape. Setback: they cut your grapples. Then up to three clashes."),
           O("decide", "flee", "Break off and run", null, (b.openRange ? "You opened the range: no roll needed." : "A chase: Outrun.") + " Morale −15 if you get away.")]) +
           // Strike your colors sits apart, smaller and muted: it ends the game (#26).
@@ -3100,7 +3129,7 @@
   }
 
   function fleetTab() {
-    var fl = (state.fleet || []).filter(function (f) { return !f.out; });
+    var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
     var cap = PC.crew.holdCapacity(state);
     var html = '<div class="svc"><h4>The hold</h4>' + holdBarHtml(holdNow()) + '<p class="small">One shared hold: every ship adds her space to the total. ' +
       PC.crew.holdByShip(state).map(function (h) { return (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>" : dirtyName(h.name, h.dirty)) + " " + h.cargo; }).join(" + ") + " = " + cap + ".</p></div>";
@@ -3538,6 +3567,9 @@
         [["hold", "Hold the beach"], ["storm", "Storm plan (beach)"], ["ambush", "Ambush (woods)"], ["feigned", "Feigned retreat (woods)"], ["navy", "Key's side (beach)"]].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; }).join("") +
         '</select> <label><input type="checkbox" class="devlbfreddy" checked> Freddy</label> <label><input type="checkbox" class="devlbbrother"> Your brother</label> ' + b("devlandbattle", "Fight it") + "</p>" +
         '<p class="note">Your own crew, officers and skills, through the muster. A test only: nothing comes back to your save.</p>') : "") +
+      (state.location && !state.minigame && PC.seaScript ? grp("Sea setpiece (test)", '<p class="small"><select class="devrgmode"><option value="1A">The Rearguard (1A)</option><option value="1B">Outrun the fleet (1B)</option></select> ' +
+        '<label><input type="checkbox" class="devrgfreddy"> Freddy</label> <label><input type="checkbox" class="devrgbrother"> Your brother</label> ' + b("devrearguard", "Fight it") + "</p>" +
+        '<p class="note">Your own ship and crew. A test only: your ship and crew are put back after, and nothing else is written.</p>') : "") +
       (state.location ? grp("Story", (PC.devtools && PC.devtools.skipQuests ? '<div class="actions">' + b("devskip", "Skip the mandatory quests") + "</div>" : "") +
         '<p class="small">Loss variant: ' + ["A", "B", "C"].map(function (x) { return '<button class="' + (state.captain.loss === x ? "primary" : "secondary") + '" data-act="devloss" data-loss="' + x + '">' + x + "</button>"; }).join(" ") +
         " · Frisian posture: " + PC.state.POSTURES.map(function (p) { return '<button class="' + (state.world.posture === p ? "primary" : "secondary") + '" data-act="devposture" data-posture="' + p + '">' + p + "</button>"; }).join(" ") + "</p>" +
@@ -3710,8 +3742,14 @@
       markLog();
       var a = el.dataset.arg, fn = el.dataset.fn;
       if (fn === "showOfForce" || fn === "press" || fn === "grenade") a = a === "yes";
+      // A scripted setpiece battle's Decision and Position go through its
+      // controller (the Rearguard's confirms, Keep your distance; M10 PR 4).
+      if (state.minigame.script && fn === "decide") return PC.seaScript.decide(state, state.minigame, a);
+      if (state.minigame.script && fn === "choosePosition") return PC.seaScript.position(state, state.minigame, a);
       PC.hunt.battle(state, state.minigame, fn, a);
     },
+    "rgcard": function (el) { markLog(); PC.seaScript.cardChoice(state, state.minigame, +el.dataset.i); },
+    "rgswitch": function () { markLog(); PC.seaScript.switchTarget(state, state.minigame); },
     "hassign": function (el) { PC.hunt.battle(state, state.minigame, "assignFleetShip", el.dataset.ship, el.dataset.what); },
     "hvote": function (el) { markLog(); PC.hunt.vote(state, state.minigame, el.dataset.forOfficer || null); },
     "hvotereact": function (el) { markLog(); PC.hunt.voteReact(state, state.minigame, el.dataset.react); },
@@ -4842,6 +4880,11 @@
     "fillap": function () { state.ap.left = state.ap.max; },
     "devgold": function () { state.money.crew += 500; },
     "devpurse": function () { state.money.purse += 500; },
+    "devrearguard": function () {
+      mgMark = 0;
+      PC.seaScript.start(state, { mode: document.querySelector(".devrgmode").value, freddy: document.querySelector(".devrgfreddy").checked, brother: document.querySelector(".devrgbrother").checked, dev: true });
+      menu = null;
+    },
     "devlandbattle": function () {
       startTestBattle({ plan: document.querySelector(".devlbplan").value, freddy: document.querySelector(".devlbfreddy").checked, brother: document.querySelector(".devlbbrother").checked });
       menu = null;

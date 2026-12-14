@@ -8923,7 +8923,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // (§21.8, §21.10).
   function fleetSpeed(state, b) {
     var sp = ship(state, b, "flagship").speed;
-    fleet(state).forEach(function (f) { if (!f.out) sp = Math.min(sp, ship(state, b, f.id).speed); });
+    fleet(state).forEach(function (f) { if (!f.out && !f.ally) sp = Math.min(sp, ship(state, b, f.id).speed); }); // a scripted ally (S3) never slows you
     return sp;
   }
 
@@ -8976,6 +8976,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function hit(state, game, b, attId, tgtId, heavy, shot) {
     var a = ship(state, b, attId), t = ship(state, b, tgtId);
     if (!a || !t || a.guns <= 0) return 0;
+    // The Rearguard's long range (S5 partial): light hits only this round.
+    if (heavy && b.lightOnlyNow) heavy = false;
     // A Storm halves every gun hit and its crew losses, both ways (§42.4;
     // R2, ruled December 4; D4: the Rearguard appendix's scope).
     var storm = b.condition === "Storm" ? (H().STORM_DMG || 0.5) : 1;
@@ -8994,7 +8996,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       loseGuns(state, b, tgtId, Math.max(1, Math.floor(dmg / 10)));
       if (shot === "chain" || shot === "rigging") b.speedLoss[tgtId] = (b.speedLoss[tgtId] || 0) + 1;
       if (shot === "rudder") b.rudder[tgtId] = true;
-      if (tgtId === "flagship") breakPorcelain(state);
+      if (tgtId === "flagship") { breakPorcelain(state); b.heavyHitsTaken = (b.heavyHitsTaken || 0) + 1; } // cards read it (S3 appendix: your brother)
       else { var e = enemyRec(b, tgtId); if (e) e.heavyHits = (e.heavyHits || 0) + 1; }
     }
     return dmg;
@@ -9157,7 +9159,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       if (e.crew < H().CREW_LINE * e.startCrew) knockOut(state, game, b, e, "captured");
     });
     fleet(state).forEach(function (f) {
-      if (f.kind === "fleet" && !f.out && f.crew < H().CREW_LINE * (b.startCrew[f.id] || f.crew)) finishEnemyOrMine(state, game, b, f.id, "captured");
+      if (f.kind === "fleet" && !f.out && !f.ally && f.crew < H().CREW_LINE * (b.startCrew[f.id] || f.crew)) finishEnemyOrMine(state, game, b, f.id, "captured");
     });
   }
 
@@ -9300,7 +9302,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function enemyFleePre(state, game) {
     var b = game.battle;
     var foes = fightingEnemies(b);
-    if (foes.some(function (e) { return e.hunter || e.escort || e.neverRuns; })) return startRound(state, game);
+    if (foes.some(function (e) { return e.hunter || e.escort || e.neverRuns || e.noFleePre || e.warFleet; })) return startRound(state, game);
     if (b.condition === "Fog") return startRound(state, game); // a ship met in fog gets no pre-battle flee roll (§42.4)
     // Warships stand and fight (Playtest Pins 0.10, 2-33; D3): a navy or
     // privateer warship runs before the battle only when she's plainly
@@ -9381,6 +9383,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (pk) extra.push({ label: "Support", value: pk });
     if (b.posBonus) extra.push({ label: b.posBonus > 0 ? "Caught on your terms" : "They caught you", value: b.posBonus });
     if (b.rudder[en.id]) extra.push({ label: "Her rudder", value: 1 });
+    if (b.script && b.script.posMod) extra.push({ label: b.script.posModLabel || "Pressure", value: b.script.posMod }); // the frigates (S4)
     extra = extra.concat(weatherParts(state, b, "position"));
     return { type: "Maneuver", dr: clamp(en.rating, 0, 8), extra: extra.filter(function (x) { return x.value; }) };
   }
@@ -9406,6 +9409,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function choosePosition(state, game, what) {
     var b = game.battle;
     if (b.step !== "posChoice") throw new Error("Not the moment for that.");
+    // Keep your distance (the Rearguard, S5): no Exchange this round; the
+    // background fights (Twopenny) still roll.
+    if (what === "keep") { if (!(b.script && b.script.keepDistance)) throw new Error("Not an option here."); b.kept = true; afterBeat(state, game); if (!b.over && b.step !== "retarget") b.step = "decision"; return; }
     if (what === "rake") b.exMod = 2;
     else if (what === "open") { b.exMod = 0; b.openRange = true; }
     // Closing for boarding rolls the grapple at once (B37 of the M5 playtest).
@@ -9466,9 +9472,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     M().setRollEffect(game, { clean: "your heavy hit lands", partial: "light hits both ways", setback: "her heavy hit lands" }[r.outcome]);
     say(state, game, L().exchange[r.outcome] + " (" + L().theirShot[theirs] + ")");
     var before = { me: sideSnap(state, b, "flagship"), her: sideSnap(state, b, en.id) };
+    b.lightOnlyNow = !!(b.script && b.script.keepDistance && b.pos === "partial"); // S5: long range
     if (r.outcome === "clean") hit(state, game, b, "flagship", en.id, true, shot);
     else if (r.outcome === "partial") { hit(state, game, b, "flagship", en.id, false, shot); hit(state, game, b, en.id, "flagship", false, theirs); }
     else hit(state, game, b, en.id, "flagship", true, theirs);
+    b.lightOnlyNow = false;
     // P14: what the Exchange did, both sides, as chips under the result.
     if (game.lastRoll) game.lastRoll.chips = exchangeChips(before.her, sideSnap(state, b, en.id), "Her", "good")
       .concat(exchangeChips(before.me, sideSnap(state, b, "flagship"), "Your", "bad"));
@@ -9483,10 +9491,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (b.over) return;
     if (!skipBackground) background(state, game);
     b.enemies.forEach(function (e) { if (!e.out) { fateCheck(state, game, b, e.id); checkHalfCrew(state, b, e); } });
-    fleet(state).forEach(function (f) { if (f.kind === "fleet" && !f.out) fateCheck(state, game, b, f.id); });
+    fleet(state).forEach(function (f) { if (f.kind === "fleet" && !f.out && !f.ally) fateCheck(state, game, b, f.id); });
     var mine = fateCheck(state, game, b, "flagship");
     if (mine === "sunk") return flagshipLost(state, game, "sunk");
-    if (mine === "out") return flagshipLost(state, game, "out");
+    // In the setpiece the crew never strike on their own (S10): knocked out, she fights on.
+    if (mine === "out" && !(b.script && b.script.crewNeverStrikes)) return flagshipLost(state, game, "out");
     crewLines(state, game, b);
     disarmedChecks(state, game, b);
     if (!fightingEnemies(b).length) return endBattle(state, game);
@@ -9502,13 +9511,16 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var enId = b.pairs[myId], e = enemyRec(b, enId), f = fleetShip(state, myId);
       if (!e || e.out || !f || f.out) return;
       var off = (state.officers || []).filter(function (o) { return o.aboard === myId && !o.gone; })[0];
-      var sc = H().SUPPORT.supportCaptain[(off && off.level) || 1] || 0;
+      // A scripted ally (S3) rolls once a round, with her own captain's bonus.
+      if (f.ally && b.script && b.script.allyOncePerRound) { if (b.allyRolled === b.round) return; b.allyRolled = b.round; }
+      var sc = f.captainBonus != null ? f.captainBonus : (H().SUPPORT.supportCaptain[(off && off.level) || 1] || 0);
+      var AL = (f.ally && b.script && b.script.allyLines) || {};
       var r = rawRoll(state, game, "background", pairCA(state, b, myId, enId) + sc);
       var map = { ship: f.name || f.cls, enemy: e.name || e.cls };
       noteRaw(game, map.ship + " against the " + map.enemy, r, { clean: "a heavy hit on her", partial: "light hits both ways", setback: "a heavy hit on your ship" }[r.outcome]);
-      if (r.outcome === "clean") { hit(state, game, b, myId, enId, true, "round"); say(state, game, fill(L().backgroundYou, map)); }
+      if (r.outcome === "clean") { hit(state, game, b, myId, enId, true, "round"); say(state, game, AL.clean || fill(L().backgroundYou, map)); }
       else if (r.outcome === "partial") { hit(state, game, b, myId, enId, false, "round"); hit(state, game, b, enId, myId, false, "round"); say(state, game, fill(L().backgroundBoth, map)); }
-      else { hit(state, game, b, enId, myId, true, "round"); say(state, game, fill(L().backgroundThem, map)); }
+      else { hit(state, game, b, enId, myId, true, "round"); say(state, game, AL.setback || fill(L().backgroundThem, map)); }
     });
   }
 
@@ -9522,6 +9534,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var adv = caBand(s.crew / Math.max(1, me.crew)), myLost = hullLost(me);
     var row = { board: false, flee: false, strike: 0 };
     if (e.neverRuns) { row.board = true; return row; } // Freddy never runs (§3)
+    // The setpiece's war fleet (S1) never strikes or flees on its own; in the
+    // Rearguard it boards only after one of your Position setbacks (S6).
+    var warFleet = function (r) { if (e.warFleet) { r.flee = false; r.strike = 0; } if (b.script && b.script.boardOnlyAfterSetback && b.pos !== "setback") r.board = false; return r; };
     if (e.hunter) { row.board = adv >= 1 || myLost >= 0.5; row.flee = !row.board && hl >= 0.75; }
     else if (e.flag === "Pirate") { row.board = adv >= 0; row.flee = !row.board && hl >= 0.5 && s.speed >= fleetSpeed(state, b); }
     else if (e.role === "War") {
@@ -9533,11 +9548,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     }
     else if (e.role === "Hybrid") { row.strike = lost >= 0.75 ? 0.5 : lost >= 0.5 ? 0.25 : 0; row.flee = lost >= 0.5; }
     else { row.strike = lost >= 0.75 ? 0.75 : lost >= 0.5 ? 0.5 : lost >= 0.25 ? 0.25 : 0; row.flee = lost >= 0.25; }
+    row = warFleet(row);
     if (row.strike && !e.hunter && e.flag !== "Pirate") {
       var p = row.strike + 0.10 * (3 - e.resolve) + H().SHAKEN_STRIKE_PCT * (e.shaken || 0);
       if (chance(state, game, "enstrike", p)) return "strike";
     }
-    if (e.guns <= 0 && !e.hunter) return "flee"; // a disarmed ship always runs (§21.13)
+    if (e.guns <= 0 && !e.hunter && !e.warFleet) return "flee"; // a disarmed ship always runs (§21.13), but not the war fleet (S1)
     if (row.board) return "board";
     if (row.flee) {
       var fp = fleeChance(s.speed - fleetSpeed(state, b), pairCA(state, b, "flagship", e.id)) + (e.role === "Trade" ? 0.15 : 0);
@@ -9599,6 +9615,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (onFlagship(state, "Navigator")) extra.push({ label: "Navigator", value: 1 });
     var fleeing = b.chaseMode === "flee" || (b.chase && b.chase.mode === "flee");
     if (fleeing) extra = extra.concat(weatherParts(state, b, "flee"));
+    if (fleeing && b.script && b.script.fleeBonus) extra.push({ label: b.script.fleeBonusLabel || "The window", value: b.script.fleeBonus }); // S7
     // A fleeing ship may run into the storm (§42.4): Ride Out Storm in
     // place of Outrun.
     var type = fleeing && b.condition === "Storm" ? "Ride Out Storm" : "Outrun";
@@ -9655,7 +9672,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (outcome === "partial" && en) hit(state, game, b, en.id, "flagship", false, "round");
     // Fleet ships flee by the speed table; those that fail are taken (DEFAULT).
     fleet(state).forEach(function (f) {
-      if (f.kind !== "fleet" || f.out) return;
+      if (f.kind !== "fleet" || f.out || f.ally) return; // a scripted ally leaves on her own (S3)
       var p = 1 - fleeChance((en ? ship(state, b, en.id).speed : 0) - ship(state, b, f.id).speed, 0);
       if (!chance(state, game, "fleetflee", p)) finishEnemyOrMine(state, game, b, f.id, "captured");
     });
@@ -9917,7 +9934,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       { label: "Raider aboard", value: onFlagship(state, "Raider") ? 1 : 0 },
       { label: "Ships alongside", value: perk(state, b, "board") - enemyPerk(state, b, "board", e.id) },
       { label: "Your action", value: mod }, { label: "Rallied", value: bd.rallyNext },
-      { label: "Strike First", value: bd.clash === 1 ? bd.sf : 0 }, { label: "Their captain's blood", value: -bd.enemyNext },
+      { label: "Strike First", value: bd.clash === 1 ? bd.sf : 0 },
+      { label: "Freddy leads the boarders", value: bd.clash === 1 && b.script && b.script.freddyBoard ? 1 : 0 }, { label: "Their captain's blood", value: -bd.enemyNext },
     ].filter(function (x) { return x.value; });
     bd.rallyNext = 0; bd.enemyNext = 0;
     var edge = parts.reduce(function (a, x) { return a + x.value; }, 0);
@@ -9980,6 +9998,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function flagshipLost(state, game, how) {
     var b = game.battle;
     b.over = "lost"; b.lostHow = how;
+    // No death roll in the setpiece (S11): the navy fishes everyone out to hang them.
+    if (how === "sunk" && b.script && b.script.noDeath) { say(state, game, L().sinking); b.step = "over"; game.gameOver = { how: "captured", sunk: true }; return; }
     if (how === "sunk" || (how === "out" && sinksAnyway(state, game, b))) {
       say(state, game, L().sinking);
       b.step = "endure";
@@ -10125,7 +10145,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     setFleetOrder: function (state, game, o) { game.battle.fleetOrder = o === "sink" ? "sink" : "take"; },
     retarget: function (state, game, id) { var b = game.battle; if (b.step !== "retarget") throw new Error("Not the moment for that."); setTarget(state, game, id); startRound(state, game); },
     // exposed for tests
-    _hit: hit, _strikeRoll: strikeRoll, _enemyIntent: enemyIntent, _clash: clash, _lead: lead,
+    _hit: hit, _loseCrew: loseCrew, _strikeRoll: strikeRoll, _enemyIntent: enemyIntent, _clash: clash, _lead: lead,
   };
 })();
 </script>
@@ -10398,6 +10418,14 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // Called after every battle action: has the battle ended?
   function checkBattleOver(state, game) {
     var b = game.battle;
+    // A scripted setpiece battle (js/scripted_sea.js, M10 PR 4) runs its
+    // round hooks and cards after every move. The Rearguard ends on its own
+    // outcome screen (no prizes, S12); 1B goes through the ordinary after
+    // the battle, and its exit hands back to the scene.
+    if (game.script && PC.seaScript) {
+      PC.seaScript.tick(state, game);
+      if (b && game.phase === "battle" && b.step === "over" && (game.script.rear || game.gameOver)) { game.phase = "scripted"; game.over = true; return; }
+    }
     if (!b || game.phase !== "battle" || b.step !== "over") return;
     if (game.gameOver) { game.phase = "gameover"; game.over = true; return; }
     afterBattle(state, game);
@@ -10949,6 +10977,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (!game.after.repairDone) throw new Error("Make your repairs first.");
     if (currentPrize(state, game)) throw new Error("Settle the prize first.");
     if (!game.after.treatDone) treat(state, game);
+    // A scripted battle (1B) ends here: no more sightings, back to the scene.
+    if (game.script) { game.after = null; game.phase = "scripted"; game.over = true; return; }
     game.battle = null; game.after = null; game.sighting = null;
     reveal(state, game);
   }
@@ -10983,6 +11013,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // the port fee), back on the open sea at an ocean node, or sailing on to
   // another place from the hunting grounds (§4, §22.1).
   function exit(state, game) {
+    if (game.script && PC.seaScript) { PC.seaScript.finish(state, game); return null; }
     if (game.phase === "gameover") {
       // Taken at sea: the cells or a marooning (§43.3, Milestone 8 PR 6).
       if (game.gameOver && game.gameOver.how === "captured" && PC.prison) { PC.prison.captureAtSea(state, game); return null; }
@@ -13978,7 +14009,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     state.minigame = null; state.voyage = null;
     if (!cap) return maroon(state, { officers: officers, by: flag });
     PC.state.addLog(state, "Captured at sea by " + (flag === "Avalon" ? "an Avalon ship" : "a Frisian ship") + ".");
-    return enter(state, { node: cap.node, faction: cap.faction, how: "sea", cell: { officers: officers, tiers: tiers } });
+    // A setpiece capture can set the charge (the Rearguard: always Condemned, §39.2).
+    return enter(state, { node: cap.node, faction: cap.faction, how: "sea", charge: game.charge || undefined, cell: { officers: officers, tiers: tiers } });
   }
 
   // The purse, crew gold, cargo, the crew and every ship (§43.3).
@@ -18619,6 +18651,336 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
 
   PC.landgame = { scenario: scenario, begin: begin, musterCheck: musterCheck, deploy: deploy, finish: finish, abandon: abandon, crewTier: crewTier, BAND: BAND };
+})();
+</script>
+  <script>
+/* Pirate Chronicle — the scripted setpiece sea battle (§21.17; the Rearguard
+ * Sea Battle appendix S1-S19; Milestone 10, PR 4).
+ *
+ * Ported from the Rearguard sea battle bench's controller (rg.js). It runs
+ * on the ordinary battle engine (js/combat.js) through the hooks the
+ * appendix's §5 lists, set on battle.script, and keeps its own state as
+ * plain data on the hunt game (game.script), so a save made mid-battle
+ * resumes. Two modes:
+ *   1A  the Rearguard: you and Twopenny's sloop (an ally that can't be lost)
+ *       against two royal sloops; frigates arrive, the storm breaks, the
+ *       window opens on round 6, then the Resolute fires each round.
+ *   1B  outrunning the fleet: two royal sloops, ordinary rules; when the
+ *       lead sloop falls the other breaks off.
+ * The script is data (content/setpiece_sea.js), so St. Augustine's sea
+ * phase can reuse the engine hooks with its own numbers and cards.
+ *
+ * start(state, setup) opens it; tick() runs after every battle move (via
+ * PC.hunt.battle); finish() applies the outcome (§3 of the appendix) and
+ * hands back to the scene, or to the cells at Norfolk on a capture.
+ * Engine file: no DOM.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  function D() { return PC.data.seaScript; }
+  function H() { return PC.data.hunt; }
+  function M() { return PC.minigames; }
+
+  function fill(state, t) {
+    var qm = PC.officers.quartermaster ? PC.officers.quartermaster(state) : null, qmName = qm && qm.first ? qm.first : (state.actingQM && state.actingQM.first) || "Your Quartermaster";
+    var b = state.captain.brother;
+    // At the start of a sentence the stand-in is "Your brother".
+    return String(t || "").replace(/\[Quartermaster\]/g, qmName).replace(/(^|[.!?]["\u201d]?\s+)\[Brother\]/g, function (m, pre) { return pre + (b && b.first ? b.first : "Your brother"); })
+      .replace(/\[Brother\]/g, b && b.first ? b.first : "your brother")
+      .replace(/\[Ship\]/g, state.ship ? state.ship.name : "your ship");
+  }
+  function say(state, game, line) { if (line) M().say(state, game, fill(state, line)); }
+  function gsOf(game) { return game && game.script; }
+  function queue(gs, id) { if (gs.shown[id]) return; gs.shown[id] = true; gs.cards.push(id); }
+  function tp(state) { return (state.fleet || []).filter(function (f) { return f.id === "twopenny"; })[0]; }
+
+  // setup: { mode: "1A" | "1B", freddy, brother, shoals ("clean" | "partial"
+  //   | "setback", 1B only), id, next }
+  function start(state, setup) {
+    setup = setup || {};
+    var N = D().NUM, rear = setup.mode !== "1B";
+    var game = {
+      kind: "hunt", key: "rg-" + (state.rolls.hunt = (state.rolls.hunt || 0) + 1), waters: "north", zone: "north",
+      apUsed: H().MAX_AP, batch: null, phase: "scout", sighting: null, battle: null, after: null,
+      prizesTaken: 0, prizeMorale: 0, captives: 0, force: null, home: state.location ? state.location.node : "ocracoke",
+      script: { mode: rear ? "1A" : "1B", rear: rear, freddy: !!setup.freddy, brother: !!setup.brother, setup: setup,
+        cards: [], shown: {}, lastRound: 0, lastSeq: 0, outSeen: {}, heavySeen: 0, outcome: null },
+    };
+    // A Developer test battle (setup.dev) puts the ship and crew back after.
+    if (setup.dev) game.script.devSnap = JSON.stringify({ ship: state.ship, crew: state.crew, fleet: state.fleet || [] });
+    M().start(state, game, "node");
+    var r = M().rand(state, game, "rg");
+    var rs = function (lead) {
+      var e = PC.huntGen.makeShip(state, { cls: "Royal Sloop", role: "War", flag: "Avalon", full: true, rating: N.rsRating, gunnery: N.rsGunnery, resolve: N.rsResolve }, r);
+      if (rear) { e.warFleet = true; e.noStrikePre = true; }
+      else { e.noFleePre = true; if (lead) e.flagship = true; }
+      return e;
+    };
+    var ships = [rs(true), rs(false)];
+    // The Resolute is the ship of the line (S8): a sloop doesn't share her
+    // name, and the two sloops don't share one (the navy's pool is small).
+    ships.forEach(function (e, i) {
+      if (e.name !== "Resolute" && !(i && e.name === ships[0].name)) return;
+      e.name = null;
+      e.name = ["Valiant", "Defiance", "Intrepid", "Unicorn"].filter(function (n) { return !ships.some(function (o) { return o.name === n; }); })[0] || "Defiance";
+    });
+    if (rear) {
+      // Twopenny's sloop (S3): a fleet ship that can't be lost, gone at the window.
+      state.fleet = state.fleet || [];
+      state.fleet.push({ id: "twopenny", kind: "fleet", cls: "Sloop", name: "Twopenny's sloop", flag: "Pirate", role: "Raider", size: 1, hull: 20, hullMax: 20,
+        guns: 10, gunsMax: 10, crew: 30, crewMin: 5, crewMax: 30, cargo: 50, speed: 3, handling: 4, crewTiers: { Seasoned: 30 }, wounded: 0,
+        ally: true, captainBonus: N.tpBonus });
+    } else if (setup.shoals === "partial" || setup.shoals === "setback") {
+      // The shoals check is the scene's (PR 5); its hull damage lands here.
+      state.ship.hull = Math.max(1, Math.round(state.ship.hull - (setup.shoals === "setback" ? 0.15 : 0.10) * state.ship.hullMax));
+    }
+    game.sighting = { ships: ships, shape: "single", hunter: false };
+    game.condition = "Rough";
+    PC.hunt.engage(state, game);
+    var b = game.battle;
+    b.condition = "Rough";
+    b.script = {
+      keepDistance: rear, boardOnlyAfterSetback: rear, crewNeverStrikes: true, noDeath: true,
+      allyOncePerRound: true, allyLines: { clean: fill(state, D().LINES.tpClean), setback: fill(state, D().LINES.tpSetback) },
+      posMod: 0, posModLabel: "Frigates closing", fleeBonus: 0, fleeBonusLabel: "The storm covers you", freddyBoard: false,
+    };
+    game.charge = "Condemned"; // captured here, Key wants them all hanged (§39.2)
+    if (!rear) {
+      if (setup.shoals === "setback") { PC.combat._hit(state, game, b, ships[0].id, "flagship", false, "round"); b.posBonus = -1; say(state, game, D().LINES.b1First); }
+      else say(state, game, D().LINES.b1Open);
+    }
+    if (b.step === "setup") PC.hunt.battle(state, game, "engage");
+    else tick(state, game);
+    return game;
+  }
+
+  // After every battle move: the script's round hooks, cards, the end.
+  function tick(state, game) {
+    var gs = gsOf(game), b = game.battle, N = D().NUM;
+    if (!gs || !b) return;
+    var t = tp(state);
+    if (t) { t.hull = Math.max(t.hull, N.tpFloor * t.hullMax); t.crew = Math.max(t.crew, Math.ceil(N.tpFloor * 30)); t.out = null; } // S3's floor
+    // Your brother's card: the first heavy hit on your ship.
+    if (gs.brother && (b.heavyHitsTaken || 0) > gs.heavySeen) { gs.heavySeen = b.heavyHitsTaken; queue(gs, "rgBrother"); }
+    // Position lines (1A).
+    if (gs.rear && game.lastRoll && game.lastRoll.seq !== gs.lastSeq) {
+      gs.lastSeq = game.lastRoll.seq;
+      if (game.lastRoll.op === "position") say(state, game, { partial: D().LINES.longRange, setback: D().LINES.caught }[game.lastRoll.outcome]);
+    }
+    // Royal sloops struck or sunk.
+    b.enemies.forEach(function (e) {
+      if (!e.out || gs.outSeen[e.id] || e.id === "resolute") return;
+      gs.outSeen[e.id] = true;
+      if (gs.rear) say(state, game, e.out === "sunk" ? D().LINES.rsSinks : (e.out === "struck" || e.out === "captured") ? D().LINES.rsStrikes : null);
+      else if (e.flagship && b.enemies.some(function (o) { return !o.out; })) {
+        // 1B (S15): when the lead sloop falls, the other breaks off and you're clear.
+        say(state, game, D().LINES.b1LeadFalls);
+        b.enemies.forEach(function (o) { if (!o.out) o.out = "fled"; });
+        if (!b.over) { b.over = "done"; b.step = "over"; }
+      }
+    });
+    if (gs.rear && b.step === "over" && !b.over) b.over = "done";
+    if (b.step === "position" && b.round !== gs.lastRound) { gs.lastRound = b.round; roundStart(state, game, b.round); b = game.battle; }
+    if (b.step === "decision" && b.round === 2 && gs.freddy && gs.rear && !gs.shown.rgFreddy && !b.over) queue(gs, "rgFreddy");
+    if (!gs.outcome && (game.gameOver || b.step === "over")) gs.outcome = outcome(state, game);
+  }
+
+  function roundStart(state, game, n) {
+    var gs = gsOf(game), b = game.battle, N = D().NUM;
+    b.condition = n >= N.stormRound ? "Storm" : "Rough"; // S2
+    if (n === N.stormRound) queue(gs, "rgStorm");
+    if (!gs.rear) return;
+    if (n === 1) queue(gs, "rgOpen");
+    if (n === 2) say(state, game, D().LINES.windRises);
+    var nf = (n >= N.frigate1 ? 1 : 0) + (n >= N.frigate2 ? 1 : 0);
+    b.script.posMod = -Math.min(N.pressureCap, nf * N.pressurePer); // S4
+    if (n === N.frigate1) queue(gs, "rgFrigate1");
+    if (n === N.frigate2) queue(gs, "rgFrigate2");
+    b.script.fleeBonus = n === N.windowRound ? N.windowBonus : 0; // S7
+    if (n === N.windowRound && tp(state)) {
+      var hisFoe = b.pairs.twopenny;
+      state.fleet = state.fleet.filter(function (f) { return f.id !== "twopenny"; });
+      delete b.pairs.twopenny; if (b.support) delete b.support.twopenny;
+      gs.twopennyGone = true;
+      gs.foeTurns = !!(hisFoe && b.enemies.some(function (e) { return e.id === hisFoe && !e.out; }));
+      if (b.pairs.flagship && b.enemies.some(function (e) { return e.id === b.pairs.flagship && !e.out; })) PC.combat.setTarget(state, game, b.pairs.flagship);
+      else if (b.enemies.some(function (e) { return !e.out; })) PC.combat.setTarget(state, game, b.enemies.filter(function (e) { return !e.out; })[0].id);
+      queue(gs, "rgBreak");
+    }
+    if (n === N.windowRound + 1) queue(gs, "rgResolute");
+    if (n > N.windowRound) resoluteFires(state, game);
+  }
+
+  // The Resolute (S8): Maneuver DR 3, no Handling. Setback: a light hit of
+  // her guns (halved in the Storm) and 1-3 hands.
+  function resoluteFires(state, game) {
+    var b = game.battle, N = D().NUM;
+    var res = PC.checks.resolve(state, { type: "Maneuver", dr: N.resoluteDR }, [state.world.seed, game.key, "resolute", b.round].join("|"), {});
+    M().noteRoll(game, { label: "The Resolute fires (Maneuver)", outcome: res.outcome, effect: { clean: "a miss", partial: "a near miss", setback: "a hit" }[res.outcome] });
+    if (res.outcome === "setback") {
+      var res2 = b.enemies.filter(function (e) { return e.id === "resolute"; })[0];
+      if (!res2) b.enemies.push({ id: "resolute", cls: "4th Rate", name: "Resolute", role: "War", flag: "Avalon", size: 4, hull: 170, hullMax: 170, guns: N.resoluteGuns, gunsMax: N.resoluteGuns,
+        crew: 160, startCrew: 160, crewMax: 160, speed: 2, handling: 1, rating: 3, gunnery: 2, resolve: 5, out: "offstage", shaken: 0 });
+      else res2.guns = N.resoluteGuns;
+      PC.combat._hit(state, game, b, "resolute", "flagship", false, "round");
+      PC.combat._loseCrew(state, game, b, "flagship", 1 + Math.floor(M().rand(state, game, "resCrew" + b.round)() * 3));
+      say(state, game, D().LINES.resHit);
+      if (state.ship.hull <= 0) { b.over = "lost"; b.lostHow = "sunk"; b.step = "over"; game.gameOver = { how: "captured", sunk: true }; }
+    } else say(state, game, res.outcome === "partial" ? D().LINES.resNear : D().LINES.resMiss);
+  }
+
+  // ---- The player's moves ----------------------------------------------------------
+  // The Decision, with the Rearguard's confirms before the window (S7):
+  // fleeing asks Leave Twopenny?, boarding asks Tangled Up.
+  function decide(state, game, what) {
+    var gs = gsOf(game), b = game.battle;
+    if (gs.rear && b.round < D().NUM.windowRound && what === "flee" && !gs.confirmedLeave) { gs.cards.push("rgLeave"); return; }
+    if (gs.rear && b.round < D().NUM.windowRound && what === "board" && !gs.confirmedBoard) { gs.cards.push("rgBoardWarn"); return; }
+    gs.confirmedLeave = false; gs.confirmedBoard = false;
+    PC.hunt.battle(state, game, "decide", what);
+  }
+  function position(state, game, what) {
+    if (what === "keep") say(state, game, D().LINES.keep);
+    PC.hunt.battle(state, game, "choosePosition", what);
+  }
+  // Switching targets (S13): at the start of a round, before the window,
+  // you can go after the sloop fighting Twopenny; he takes yours.
+  function canSwitch(state, game) {
+    var gs = gsOf(game), b = game.battle;
+    return !!(gs && gs.rear && b && b.step === "position" && b.pairs.twopenny && b.enemies.some(function (e) { return e.id === b.pairs.twopenny && !e.out; }));
+  }
+  function switchTarget(state, game) {
+    if (!canSwitch(state, game)) throw new Error("Not now.");
+    var b = game.battle, mine = b.pairs.flagship, his = b.pairs.twopenny;
+    b.pairs.flagship = his; b.pairs.twopenny = mine; b.target = his;
+    say(state, game, D().LINES.switchTarget);
+  }
+
+  // ---- Cards -------------------------------------------------------------------------
+  function cardView(state, game) {
+    var gs = gsOf(game);
+    if (!gs || !gs.cards.length) return null;
+    var id = gs.cards[0], c = D().CARDS[id], t = c.text, v = c.variants || {};
+    if (id === "rgOpen" && gs.freddy && v.freddy) t += " " + v.freddy;
+    if (id === "rgStorm" && gs.brother && v.brother) t += " " + v.brother;
+    if (id === "rgBreak") { if (gs.foeTurns && v.turns) t += " " + v.turns; if (gs.freddy && v.freddy) t += " " + v.freddy; }
+    return { id: id, title: c.title, text: fill(state, t), buttons: c.buttons.map(function (x) { return x.label; }) };
+  }
+  // A card's button: its line after, then its effect.
+  function cardChoice(state, game, i) {
+    var gs = gsOf(game), id = gs.cards.shift(), c = D().CARDS[id], btn = c.buttons[i] || c.buttons[0];
+    if (btn && btn.after) say(state, game, btn.after);
+    var b = game.battle;
+    if (id === "rgFreddy" && i === 0) { b.script.freddyBoard = true; gs.confirmedBoard = true; return decide(state, game, "board"); }
+    if (id === "rgLeave" && i === 0) { gs.confirmedLeave = true; return decide(state, game, "flee"); }
+    if (id === "rgBoardWarn" && i === 0) { gs.confirmedBoard = true; return decide(state, game, "board"); }
+    tick(state, game);
+  }
+
+  // ---- The end (the appendix's §3) ----------------------------------------------------
+  function outcome(state, game) {
+    var gs = gsOf(game), b = game.battle, o = { round: b.round, extra: [] };
+    if (game.gameOver) {
+      o.kind = game.gameOver.sunk || b.lostHow === "sunk" ? "sunk" : "struck";
+      if (gs.freddy && gs.rear) o.extra.push(fill(state, D().LINES.freddyCaught));
+      if (gs.brother) o.extra.push(fill(state, D().LINES.brotherCaught));
+    } else if (b.over === "fled") o.kind = gs.rear && b.round < D().NUM.windowRound ? "fledEarly" : "escaped";
+    else o.kind = gs.rear ? "escaped" : "won";
+    o.mode = gs.mode;
+    return o;
+  }
+
+  function twopennyRung(state, d, atLeast) {
+    var id = "twopenny";
+    if (!PC.npcs.get(state, id)) return;
+    PC.npcs.moveRung(state, id, d);
+    if (atLeast != null && PC.npcs.rung(state, id) < atLeast) PC.npcs.moveRung(state, id, atLeast - PC.npcs.rung(state, id));
+  }
+  // Applies the outcome's effects (placeholders, the appendix §3) and
+  // hands back: to the scene that started it (setup.next; PR 5 plays the
+  // storm), or to the cells at Norfolk on a capture.
+  function finish(state, game) {
+    var gs = gsOf(game), o = gs.outcome;
+    if (!o) throw new Error("The battle isn't over.");
+    var F = state.flags, chips = [];
+    if (gs.setup.dev) {
+      var snap = JSON.parse(gs.devSnap);
+      state.ship = snap.ship; state.crew = snap.crew; state.fleet = snap.fleet;
+      PC.state.addLog(state, "Rearguard test (" + gs.mode + "): " + o.kind + " in round " + o.round + ". Nothing written back.");
+      state.minigame = null; state.current = { screen: "node" };
+      return { kind: o.kind, chips: [], dev: true };
+    }
+    var heat = function (n) { PC.meters.addHeat(state, "avalon", n); chips.push({ icon: "heat", text: "Avalon Heat +" + n, ink: "bad" }); };
+    state.fleet = (state.fleet || []).filter(function (f) { return !f.ally; });
+    if (gs.rear && o.kind === "escaped") {
+      if (state.captain.tags.indexOf("Rearguard") < 0) state.captain.tags.push("Rearguard");
+      PC.meters.addStanding(state, "pirates", 10); chips.push({ icon: "tag", text: "Rearguard", ink: "good" }, { icon: "tag", text: "Pirate Standing +10", ink: "good" });
+      twopennyRung(state, 1, PC.npcs.RUNG_VALUE.Friendly);
+      heat(15);
+      F.rearguard = true; F.twopenny_owes = true;
+    } else if (o.kind === "fledEarly") {
+      twopennyRung(state, -1);
+      heat(5);
+      F.ocr_rearguard_fled = true;
+      if (gs.freddy) F.freddy_left_angry = true;
+    } else if (o.kind === "struck" || o.kind === "sunk") {
+      F.twopenny_owes = true;
+      twopennyRung(state, 1);
+      PC.meters.addHeat(state, "avalon", 15);
+      if (gs.freddy) F.freddy_with_twopenny = true; // over the side to Twopenny's boat (S16)
+      if (gs.brother) F.brother_jailed = true;      // jailed with you; Twopenny's rescue frees him
+    }
+    if (o.kind === "escaped" || o.kind === "won") F[gs.rear ? "ocr_rearguard_escaped" : "ocr_outran"] = true;
+    state.world.lastSeaBattle = { id: gs.setup.id || null, mode: gs.mode, kind: o.kind, round: o.round, hull: state.ship ? Math.round(100 * state.ship.hull / state.ship.hullMax) : 0, crew: state.crew.count };
+    PC.state.addLog(state, "The " + (gs.rear ? "Rearguard" : "run from the fleet") + ": " + o.kind + " (round " + o.round + ").");
+    if (o.kind === "struck" || o.kind === "sunk") {
+      PC.prison.captureAtSea(state, game); // charge Condemned (game.charge)
+      return { kind: o.kind, chips: chips, captured: true };
+    }
+    state.minigame = null;
+    // setup.next: the scene that picks up after the battle (PR 5's storm), or the node.
+    if (gs.setup.next) PC.scenes.enterScene(state, gs.setup.next);
+    else state.current = { screen: "node" };
+    return { kind: o.kind, chips: chips };
+  }
+
+  // The bench's autoplayer (Run 1,000): the tests and tools/hunt_sim.js
+  // --rearguard use it. Policy: keep your distance before the window, then run.
+  function autoStep(state, game, policy) {
+    var gs = gsOf(game), b = game.battle;
+    if (gs.cards.length) return cardChoice(state, game, gs.cards[0] === "rgFreddy" ? 1 : 0);
+    if (game.pending) { M().settle(state); PC.hunt.checkBattleOver(state, game); tick(state, game); return; }
+    var bat = function (fn, a) { PC.hunt.battle(state, game, fn, a); };
+    switch (b.step) {
+      case "setup": return bat("engage");
+      case "showOfForce": return bat("showOfForce", false);
+      case "hunterChoice": return bat("hunterChoice", "fight");
+      case "chase": return bat("doChase");
+      case "press": return bat("press", false);
+      case "position": return bat("doPosition");
+      case "posChoice": return position(state, game, gs.rear && b.round < D().NUM.windowRound ? "keep" : "rake");
+      case "exchange": return bat("doExchange", "round");
+      case "decision":
+        if (gs.rear) return decide(state, game, b.round >= D().NUM.windowRound ? "flee" : "fire");
+        if (policy === "run") return decide(state, game, "flee");
+        var en = b.enemies.filter(function (e) { return e.id === b.pairs.flagship; })[0];
+        if (state.ship.hull < 0.5 * state.ship.hullMax) return decide(state, game, "flee");
+        return decide(state, game, en && state.crew.count >= 0.9 * en.crew ? "board" : "fire");
+      case "grapple": return bat("doGrapple");
+      case "repel": return bat("doRepel");
+      case "grenade": return bat("grenade", false);
+      case "clash":
+        var acts = PC.combat.actions(state, b).filter(function (a) { return !a.lock; });
+        return bat("doAction", (acts.filter(function (a) { return a.id === "lead"; })[0] || acts[0]).id);
+      case "retarget": return bat("retarget", b.enemies.filter(function (e) { return !e.out; })[0].id);
+      case "endure": return bat("doEndure");
+    }
+    throw new Error("autoplay stuck at " + b.step);
+  }
+
+  PC.seaScript = { start: start, tick: tick, decide: decide, position: position, canSwitch: canSwitch, switchTarget: switchTarget,
+    cardView: cardView, cardChoice: cardChoice, finish: finish, autoStep: autoStep, outcome: outcome };
 })();
 </script>
   <script>
@@ -27103,6 +27465,97 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 })();
 </script>
   <script>
+/* Pirate Chronicle — the scripted setpiece sea battle: numbers, cards and
+ * lines (§21.17; the Rearguard Sea Battle appendix S1-S19 and §2, with the
+ * author's final card text; Milestone 10, PR 4). Ported from the Rearguard
+ * sea battle bench (December 13). Numbers are placeholders (the Tuning
+ * Table's Rearguard block). [Quartermaster] and [Brother] are filled in at
+ * play. SCN_DEFAULTS is the bench's own test scenario (Developer only).
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  PC.data = PC.data || {};
+  var D = (PC.data.seaScript = {});
+
+  D.NUM = {
+    windowRound: 6, stormRound: 4, frigate1: 3, frigate2: 5, pressurePer: 1, pressureCap: 2,
+    windowBonus: 2, resoluteDR: 3, resoluteGuns: 56, stormDmg: 0.5, tpBonus: 2, tpFloor: 0.5,
+    rsRating: 3, rsGunnery: 2, rsResolve: 4,
+  };
+  D.SCN_DEFAULTS = {
+    mode: "1A", ship: "Sloop", crew: 30, seamanship: 2, trManeuver: 1, trOutrun: 1, trRide: 0,
+    gunsLevel: 1, navigator: false, freddy: false, brother: false, shoals: "clean", seed: "",
+  };
+
+  // Card and line text: the defaults are the examples in the Rearguard card text doc.
+  D.CARDS = {
+    rgOpen: { title: "Into the Teeth", trigger: "Round 1, before the first Position", effect: "None. The Quartermaster's warning against boarding.",
+      text: "[Quartermaster] grabs you by the shoulder and points portside. \"Two royal sloops, Captain, and they're closing fast. We should try to keep our distance.\"",
+      buttons: [{ label: "Understood.", after: "" }], variants: { freddy: "Freddy spits his cigar over the rail. \"Time for a good fight. Looking forward to it.\"" } },
+    rgStorm: { title: "The Storm Breaks", trigger: "Start of round 4 (both 1A and 1B)", effect: "Rough to Storm: every gun hit halved both ways, firearms -1, breaking away rolls Ride Out Storm.",
+      text: "As the squall intensifies, waves break over the bow and your gunners struggle to keep their feet.",
+      buttons: [{ label: "Hold on.", after: "" }], variants: { brother: "[Brother] ties a rope around his waist and hangs on to the railing with white knuckles." } },
+    rgFrigate1: { title: "A Frigate", trigger: "Start of round 3", effect: "Position -1 from now on.",
+      text: "Behind the sloops, a bigger set of sails emerges from the pouring rain. A frigate, and she's closing fast.",
+      buttons: [{ label: "Keep your distance.", after: "" }], variants: {} },
+    rgFrigate2: { title: "Another Frigate", trigger: "Start of round 5", effect: "Position -2 in all.",
+      text: "A second frigate looms up behind the first. The distance between you is shrinking fast.",
+      buttons: [{ label: "Not much longer.", after: "" }], variants: {} },
+    rgBreak: { title: "Twopenny Breaks Away", trigger: "Start of round 6", effect: "The window: +2 to break away this round. Twopenny escapes; his royal sloop, if still in the fight, backs the duel against you.",
+      text: "Twopenny's two-coin flag dips twice, the signal. His sloop turns south and disappears into the squall. Now's your chance.",
+      buttons: [{ label: "Make for open water.", after: "" }],
+      variants: { turns: "The royal sloop he was engaged with swings around and begins heading straight for you.", freddy: "\"There goes the little man,\" Freddy laughs, blood pouring down his face from a fresh wound." } },
+    rgResolute: { title: "The Resolute", trigger: "Start of round 7, if you're still in the fight", effect: "From now on she fires at the start of each round: Maneuver DR 3 (no Handling). Clean miss, partial near miss, setback a light hit (7 HP in the Storm) and 1-3 hands.",
+      text: "The rain parts for a moment and you spot the colossal ship of the line closing the distance, her gunports open and ready to fire.",
+      buttons: [{ label: "Brace yourselves!", after: "" }], variants: {} },
+    rgFreddy: { title: "Freddy Wants a Fight", trigger: "Freddy aboard, round 2's Decision", effect: "1: Board her now, Freddy +1 on the first clash. 2: nothing.",
+      text: "Freddy chews on his cigar, twirling his cutlass between his fingers. \"Get me in close. I'll cut 'em all down.\"",
+      buttons: [{ label: "Let Freddy lead the boarding party.", after: "Freddy grins around his cigar and heads for the railing, cutlass in hand." },
+                { label: "We'll keep our distance.", after: "Freddy shrugs. \"May not have a choice, with how quickly they're closing.\"" }], variants: {} },
+    rgBrother: { title: "Your Brother", trigger: "Brother aboard, the first heavy hit on your ship", effect: "None.",
+      text: "A ball smashes through the rail and [Brother] hits the deck. A moment later he's back on his feet, wide-eyed with his head on a swivel. A close call.",
+      buttons: [{ label: "Carry on.", after: "" }], variants: {} },
+    rgLeave: { title: "Leave Twopenny?", trigger: "You pick Flee before the window", effect: "Leave him: the flee goes ahead (fled early if it works). Stay: back to the Decision.",
+      text: "[Quartermaster] frowns. \"If we run now, Twopenny's on his own. They'll tear him to shreds.\"",
+      buttons: [{ label: "Leave him.", after: "" }, { label: "We stay.", after: "" }], variants: {} },
+    rgBoardWarn: { title: "Tangled Up", trigger: "You pick Board her before the window", effect: "Board anyway, or back to the Decision.",
+      text: "\"Captain, we can't get tangled up with her now! Those warships are getting too close!\"",
+      buttons: [{ label: "Board anyway.", after: "" }, { label: "Stay clear.", after: "" }], variants: {} },
+  };
+  D.LINES = {
+    windRises: "A strong gust fills your sails and the rain starts coming down sideways.",
+    keep: "You keep the wind and the range. Their shots fall short.",
+    longRange: "You can't shake them, but you manage to keep your distance.",
+    caught: "They've got the wind on you, and they're closing fast.",
+    resMiss: "A broadside from the massive ship of the line drops well short of you, the cannonballs disappearing into the green waves.",
+    resNear: "The ship of the line fires a full broadside that screams overhead and rips through your rigging, but misses the hull.",
+    resHit: "A broadside from the ship of the line screams across the deck, and you watch as several of your hands are torn to shreds.",
+    rsStrikes: "Her colors come down. There's no time to take her, so you leave her tossing in the swells.",
+    rsSinks: "The sloop rolls over in the heavy seas and disappears beneath the waves.",
+    tpClean: "Twopenny's guns rake the enemy's bow, and you see the silhouettes of several men going over the side.",
+    tpSetback: "A broadside rips through Twopenny's rigging, but the valiant sloop keeps going.",
+    b1First: "The two sloops are on you before you're clear of the shoals, and their first broadside crashes into your stern.",
+    b1Open: "The two royal sloops split up to come at you from either side.",
+    b1LeadFalls: "With the other sloop in the pair gone, the other takes in her sail and opens up the distance.",
+    freddyCaught: "Freddy leaps over the side. That's the last you see of him.",
+    brotherCaught: "[Brother] is shackled beside you. \"Well, at least we'll hang together, brother.\"",
+  };
+  // Switching targets (S13): the bench's placeholder line, now the game's.
+  D.LINES.switchTarget = "You swing around to go after the sloop that's been hounding Twopenny.";
+  // The end-of-battle screen (S12; M10 PR 4). PLACEHOLDER lines until the
+  // author writes them (Fill-In Sheet Part 4): the scene after the battle
+  // (PR 5's storm, the cells at Norfolk) tells the rest.
+  D.OUTCOMES = {
+    escaped: { title: "Clear of the Fleet", text: "PLACEHOLDER: The squall swallows you whole. When it spits you out, there are no sails behind you." },
+    fledEarly: { title: "You Left Him", text: "PLACEHOLDER: You crowd on sail and leave Twopenny to the sloops. Nobody aboard says a word about it." },
+    won: { title: "Clear of the Fleet", text: "PLACEHOLDER: The last royal sloop falls away astern, and the storm closes behind you." },
+    struck: { title: "Colors Down", text: "PLACEHOLDER: There's nothing left to fight with. Your colors come down, and the sloops close in." },
+    sunk: { title: "Under", text: "PLACEHOLDER: Your ship goes down beneath you. The navy fishes you out of the water and claps you in irons." },
+  };
+})();
+</script>
+  <script>
 /* The prologues (§40): the author's text, the screens' cues, and the
  * placeholder chart drawn in code (§40.1; the author's map art replaces it).
  *
@@ -27566,7 +28019,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function unit(id) { return S.units.find(function (u) { return u.id === id; }); }
   function tokens(t) {
     var b = game && game.captain && game.captain.brother, qm = game && PC.officers && PC.officers.quartermaster ? PC.officers.quartermaster(game) : null;
-    return String(t || "").replace(/\[Brother\]/g, b && (b.first || b.name) ? (b.first || b.name) : "your brother").replace(/\[Quartermaster\]/g, qm && qm.first ? qm.first : "your Quartermaster");
+    return String(t || "").replace(/(^|[.!?]["\u201d]?\s+)\[Brother\]/g, function (m, pre) { return pre + (b && (b.first || b.name) ? (b.first || b.name) : "Your brother"); }).replace(/\[Brother\]/g, b && (b.first || b.name) ? (b.first || b.name) : "your brother").replace(/\[Quartermaster\]/g, qm && qm.first ? qm.first : "your Quartermaster");
   }
   function save() { if (hooks.save) hooks.save(); }
 
@@ -29780,7 +30233,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     }
     // The whole hold, clearly (A8 of the M5 playtest): what each ship adds,
     // what's used and what's free.
-    var fl = (state.fleet || []).filter(function (f) { return !f.out; });
+    var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
     html += '<div class="svc"><h4>The hold</h4>' + holdBarHtml(holdNow()) + '<table class="grid"><tr><th>Ship</th><th>Adds</th></tr>' +
       PC.crew.holdByShip(state).map(function (h) { return "<tr><td>" + (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>, your flagship" : dirtyName(h.name, h.dirty) + ' <span class="note">' + esc(h.cls + " · " + (h.kind === "fleet" ? "fleet ship" : "prize ship")) + "</span>") + "</td><td>" + h.cargo + "</td></tr>"; }).join("") +
       "<tr><th>Total</th><th>" + PC.crew.holdCapacity(state) + " · " + PC.crew.slotsUsed(state) + " used, " + PC.crew.slotsFree(state) + " free</th></tr></table></div>";
@@ -29824,7 +30277,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // Crew and room (P9 of the build 0.9 playtest pins): each ship's crew
     // against her berths, and the room left on the flagship.
     html += '<p class="small">' + ["<i>" + esc(sh.name) + "</i>: crew " + (state.crew.count + (state.crew.wounded || 0)) + " / max " + sh.crewMax + " (minimum " + (sh.crewMin || 0) + ")" + (state.crew.wounded ? ", " + state.crew.wounded + " of them wounded" : "")]
-      .concat((state.fleet || []).filter(function (f) { return !f.out; }).map(function (f) { return esc(f.name || f.cls) + ": crew " + (f.crew || 0) + " / max " + (f.crewMax || f.crew || 0) + " (minimum " + (f.crewMin || 0) + ")"; })).join(" · ") +
+      .concat((state.fleet || []).filter(function (f) { return !f.out && !f.ally; }).map(function (f) { return esc(f.name || f.cls) + ": crew " + (f.crew || 0) + " / max " + (f.crewMax || f.crew || 0) + " (minimum " + (f.crewMin || 0) + ")"; })).join(" · ") +
       " · <b>Room for " + berths + " more</b>.</p>";
     var tiers = PC.data.economy.TIER_ORDER.filter(function (t) { return avail[t] || (N().season(state).pool[t]); });
     var why = N().poolReason(state); // 2-17: say why the pool is closed or thin
@@ -30528,7 +30981,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function huntPanel(v) {
     var homeNd = N().nodeData(state.minigame.home || N().here(state));
     var homeLabel = homeNd.kind === "ocean" ? "Stop hunting" : "Sail home to " + homeNd.name;
-    var H = v.hunt, html = mgHead(H.encounter ? "At sea · " + H.waters : (homeNd.kind === "ocean" ? homeNd.title : homeNd.name) + " · Hunting " + H.waters, H.phase === "battle" ? "Battle" : H.phase === "after" ? "After the Battle" : H.phase === "gameover" ? "Your Story Ends" : "Hunt for Prizes");
+    var H = v.hunt, sg = state.minigame.script;
+    // A scripted setpiece battle has its own heading (M10 PR 4).
+    var html = sg ? mgHead("Off Ocracoke · " + (sg.rear ? "The Rearguard" : "Outrunning the fleet"), H.phase === "after" ? "After the Battle" : "The Battle of Ocracoke") : mgHead(H.encounter ? "At sea · " + H.waters : (homeNd.kind === "ocean" ? homeNd.title : homeNd.name) + " · Hunting " + H.waters, H.phase === "battle" ? "Battle" : H.phase === "after" ? "After the Battle" : H.phase === "gameover" ? "Your Story Ends" : "Hunt for Prizes");
     if (H.phase === "gameover") return html + gameOverPanel(v);
     html += huntStatus(H);
     // In a battle the result sits under the two ships' stats, right above
@@ -30561,8 +31016,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         '<div class="actions"><button class="primary" data-act="hengage">Engage</button><button class="secondary" data-act="hnext">Let her pass</button>' + home + "</div>";
     } else if (H.phase === "vote") {
       html += votePanel(H.vote);
+    } else if (H.phase === "battle" && scriptCard()) {
+      html += latest + scriptCard();
     } else if (H.phase === "battle") {
       html += battlePanel(H.battle, H, latest);
+    } else if (H.phase === "scripted") {
+      html += scriptCard() || scriptEnd();
     } else if (H.phase === "after") {
       html += afterPanel(H.after, H);
     } else if (H.phase === "batchEnd") {
@@ -30697,7 +31156,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var order = { flagship: 0, fleet: 1, prize: 2 };
     var mine = b.mine.slice().sort(function (x, y) { return (order[x.id === "flagship" ? "flagship" : x.kind] || 1) - (order[y.id === "flagship" ? "flagship" : y.kind] || 1); });
     var html = '<div class="battle" data-land="battle"><div class="bside"><div class="h4">Your side</div>' + mine.map(function (s) { return shipRow(s, false, false); }).join("") + "</div>" +
-      '<div class="bside"><div class="h4">Theirs' + (b.enemies[0] ? " · " + flagTag(b.enemies[0].flag, b.enemies[0].role) : "") + '</div>' + b.enemies.map(function (s) { return shipRow(s, true, s.id === b.target); }).join("") + "</div></div>";
+      '<div class="bside"><div class="h4">Theirs' + (b.enemies[0] ? " · " + flagTag(b.enemies[0].flag, b.enemies[0].role) : "") + '</div>' + b.enemies.filter(function (s) { return s.out !== "offstage"; }).map(function (s) { return shipRow(s, true, s.id === b.target); }).join("") + "</div></div>";
     if (b.ca != null) html += '<p class="sc" style="margin:6px 0">' + (b.condition ? wxBadge(b.condition) + " " : "") + "Round " + Math.max(1, b.round) + " · the odds: " + caWord(b.ca) + (b.enemies.length > 1 ? " · whole fleet " + caWord(b.fleetCA) : "") + "</p>";
     return html;
   }
@@ -30727,6 +31186,24 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     "doAction:demand": BI('<path d="M6 21V3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7 4h12v8H7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13v5M10.5 15.5L13 18l2.5-2.5" stroke="currentColor" stroke-width="1.8" fill="none"/>'),
   };
 
+  // ---- The scripted setpiece battle (js/scripted_sea.js, M10 PR 4) ----
+  // A card waiting (the storm, a frigate, Twopenny's signal), with its buttons.
+  function scriptCard() {
+    var g = state.minigame, c = g && g.script ? PC.seaScript.cardView(state, g) : null;
+    if (!c) return "";
+    return '<div class="svc rgcard"><h4>' + esc(c.title) + '</h4><div class="prose">' + prose(c.text) + "</div></div>" +
+      '<div class="actions">' + c.buttons.map(function (l, i) { return '<button class="' + (i ? "secondary" : "primary") + '" data-act="rgcard" data-i="' + i + '">' + esc(l) + "</button>"; }).join("") + "</div>";
+  }
+  // The end of the battle (S12): what happened, then on to the next scene
+  // or the cells.
+  function scriptEnd() {
+    var g = state.minigame, o = g.script.outcome || {}, t = PC.data.seaScript.OUTCOMES[o.kind] || { title: "", text: "" };
+    return '<h3 class="title">' + esc(t.title) + '</h3><div class="prose dropcap">' + prose(t.text) + "</div>" +
+      (o.extra || []).map(function (x) { return '<p class="prose">' + esc(x) + "</p>"; }).join("") +
+      (g.script.setup.dev ? '<p class="note">A test battle: your ship and crew are put back.</p>' : "") +
+      '<div class="actions"><button class="primary" data-top="1" data-act="mgleave">Continue</button></div>';
+  }
+
   function battlePanel(b, H, latest) {
     var html = "", qm = "";
     var B = function (fn, arg, label, cls, extra) { return '<button class="' + (cls || "secondary") + '" data-act="hb" data-fn="' + fn + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : "") + (extra || "") + ">" + label + "</button>"; };
@@ -30735,6 +31212,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       return opt({ act: "hb", attrs: 'data-fn="' + fn + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : "") + (extra || ""), label: label, html: ic ? ic + inline(label) : null, check: check, meta: meta || null, lock: lock || null });
     };
     var A = PC.data.huntLines.advice, me = b.mine[0], en = b.enemies.filter(function (e) { return e.id === b.target; })[0];
+    var rs = state.minigame.battle && state.minigame.battle.script; // a scripted setpiece (M10 PR 4)
     switch (b.step) {
       case "setup":
         // The setup's choices are quiet toggles, the chosen one filled; only
@@ -30764,12 +31242,16 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         break;
       case "position":
         html += bopts([O("doPosition", null, "Work for position", chk(b.check), "Maneuver against her captain. Clean lets you Rake, Close or Open the range; partial +1 on the Exchange, setback −1.")]);
+        // S13: before the window you can take on the sloop fighting Twopenny.
+        if (rs && PC.seaScript.canSwitch(state, state.minigame)) html += '<div class="actions"><button class="secondary" data-act="rgswitch">Go after the sloop on Twopenny</button></div>';
         break;
       case "posChoice":
         html += '<p class="sc">You have the position. What now?</p>' + bopts([
           O("choosePosition", "rake", "Rake her", null, "+2 on this round's Exchange."),
           O("choosePosition", "close", "Close for boarding", chk(b.grappleCheck), "Skip the Exchange: the grapple rolls at once, +1."),
-          O("choosePosition", "open", "Open the range", null, "Your next attempt to flee needs no roll.")]);
+          O("choosePosition", "open", "Open the range", null, "Your next attempt to flee needs no roll.")].concat(
+          // The Rearguard (S6): keep the wind and the range, no Exchange this round.
+          rs && rs.keepDistance ? [O("choosePosition", "keep", "Keep your distance", null, "No Exchange this round: they can't hurt you, and you don't hurt them.")] : []));
         break;
       case "exchange":
         var ex = b.exchange, rc = rawCheck("Exchange", ex.edge, ex.parts);
@@ -30781,7 +31263,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       case "decision":
         var hurt = me.hull < 0.6 * me.hullMax;
         qm = qmSays(hurt ? A.run : me.crew >= 0.75 * (en ? en.crew : 1) ? A.board : A.fire, H); html += bopts([
-          O("decide", "fire", "Fire again", null, "A new round, starting with Position."),
+          O("decide", "fire", rs ? "Next round" : "Fire again", null, "A new round, starting with Position."),
           O("decide", "board", "Board her", chk(b.grappleCheck), "The grapple rolls at once. Clean: you're aboard. Partial: aboard, but she sweeps your deck with grape. Setback: they cut your grapples. Then up to three clashes."),
           O("decide", "flee", "Break off and run", null, (b.openRange ? "You opened the range: no roll needed." : "A chase: Outrun.") + " Morale −15 if you get away.")]) +
           // Strike your colors sits apart, smaller and muted: it ends the game (#26).
@@ -31131,7 +31613,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
 
   function fleetTab() {
-    var fl = (state.fleet || []).filter(function (f) { return !f.out; });
+    var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
     var cap = PC.crew.holdCapacity(state);
     var html = '<div class="svc"><h4>The hold</h4>' + holdBarHtml(holdNow()) + '<p class="small">One shared hold: every ship adds her space to the total. ' +
       PC.crew.holdByShip(state).map(function (h) { return (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>" : dirtyName(h.name, h.dirty)) + " " + h.cargo; }).join(" + ") + " = " + cap + ".</p></div>";
@@ -31569,6 +32051,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         [["hold", "Hold the beach"], ["storm", "Storm plan (beach)"], ["ambush", "Ambush (woods)"], ["feigned", "Feigned retreat (woods)"], ["navy", "Key's side (beach)"]].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + "</option>"; }).join("") +
         '</select> <label><input type="checkbox" class="devlbfreddy" checked> Freddy</label> <label><input type="checkbox" class="devlbbrother"> Your brother</label> ' + b("devlandbattle", "Fight it") + "</p>" +
         '<p class="note">Your own crew, officers and skills, through the muster. A test only: nothing comes back to your save.</p>') : "") +
+      (state.location && !state.minigame && PC.seaScript ? grp("Sea setpiece (test)", '<p class="small"><select class="devrgmode"><option value="1A">The Rearguard (1A)</option><option value="1B">Outrun the fleet (1B)</option></select> ' +
+        '<label><input type="checkbox" class="devrgfreddy"> Freddy</label> <label><input type="checkbox" class="devrgbrother"> Your brother</label> ' + b("devrearguard", "Fight it") + "</p>" +
+        '<p class="note">Your own ship and crew. A test only: your ship and crew are put back after, and nothing else is written.</p>') : "") +
       (state.location ? grp("Story", (PC.devtools && PC.devtools.skipQuests ? '<div class="actions">' + b("devskip", "Skip the mandatory quests") + "</div>" : "") +
         '<p class="small">Loss variant: ' + ["A", "B", "C"].map(function (x) { return '<button class="' + (state.captain.loss === x ? "primary" : "secondary") + '" data-act="devloss" data-loss="' + x + '">' + x + "</button>"; }).join(" ") +
         " · Frisian posture: " + PC.state.POSTURES.map(function (p) { return '<button class="' + (state.world.posture === p ? "primary" : "secondary") + '" data-act="devposture" data-posture="' + p + '">' + p + "</button>"; }).join(" ") + "</p>" +
@@ -31741,8 +32226,14 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       markLog();
       var a = el.dataset.arg, fn = el.dataset.fn;
       if (fn === "showOfForce" || fn === "press" || fn === "grenade") a = a === "yes";
+      // A scripted setpiece battle's Decision and Position go through its
+      // controller (the Rearguard's confirms, Keep your distance; M10 PR 4).
+      if (state.minigame.script && fn === "decide") return PC.seaScript.decide(state, state.minigame, a);
+      if (state.minigame.script && fn === "choosePosition") return PC.seaScript.position(state, state.minigame, a);
       PC.hunt.battle(state, state.minigame, fn, a);
     },
+    "rgcard": function (el) { markLog(); PC.seaScript.cardChoice(state, state.minigame, +el.dataset.i); },
+    "rgswitch": function () { markLog(); PC.seaScript.switchTarget(state, state.minigame); },
     "hassign": function (el) { PC.hunt.battle(state, state.minigame, "assignFleetShip", el.dataset.ship, el.dataset.what); },
     "hvote": function (el) { markLog(); PC.hunt.vote(state, state.minigame, el.dataset.forOfficer || null); },
     "hvotereact": function (el) { markLog(); PC.hunt.voteReact(state, state.minigame, el.dataset.react); },
@@ -32873,6 +33364,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     "fillap": function () { state.ap.left = state.ap.max; },
     "devgold": function () { state.money.crew += 500; },
     "devpurse": function () { state.money.purse += 500; },
+    "devrearguard": function () {
+      mgMark = 0;
+      PC.seaScript.start(state, { mode: document.querySelector(".devrgmode").value, freddy: document.querySelector(".devrgfreddy").checked, brother: document.querySelector(".devrgbrother").checked, dev: true });
+      menu = null;
+    },
     "devlandbattle": function () {
       startTestBattle({ plan: document.querySelector(".devlbplan").value, freddy: document.querySelector(".devlbfreddy").checked, brother: document.querySelector(".devlbbrother").checked });
       menu = null;
