@@ -347,7 +347,9 @@
       "At last, you spot a pair of sails on the horizon. You wave your arms frantically as they come closer, and the ship seems to spot you. She’s a Frisian-flagged merchantman, and her crew haul you aboard and provide you with desperately needed food and water. They’re headed to Nassau and resolve to drop you there upon arrival."),
     choices: [{ id: "ashore", label: "Continue",
       // Nassau isn't live: the stand-in sets him ashore at Ocracoke (Post-Setpiece §1.5), with a placeholder last line.
-      result: { text: "PLACEHOLDER: The merchantman puts in at Ocracoke on her way south, and her captain sets you ashore there with a few of your men who were pulled from the water.", effects: [{ hook: "sp1_founder" }], exit: "hub" } }],
+      result: { text: [W({ not: fn("sp1_admHeld") }, "PLACEHOLDER: The merchantman puts in at Ocracoke on her way south, and her captain sets you ashore there with a few of your men who were pulled from the water."),
+        // Post-Setpiece 2.7: the stand-in landing under the Admiralty.
+        W(fn("sp1_admHeld"), "The locals who fished you out of the water set you ashore. The marines occupying the island don't pay you much mind. You'll need to find a boat.")], effects: [{ hook: "sp1_founder" }], exit: "hub" } }],
   };
 
   // The Rearguard's end: Twopenny's reunion, the Ruby, the goodbyes.
@@ -511,9 +513,9 @@
   var HARD = fn("sp1_band:Hard Win"), DISASTER = fn("sp1_band:Disaster");
   // Ocracoke's prosperity after the battle is PR 7's (Post-Setpiece §1.1 sets it to 10,
   // which supersedes the records' -15 / -25).
-  var LOSS_FX = [{ flag: "defended_ocracoke" }, { flag: "ocr_fell" }, { standing: { faction: "pirates", delta: 5 } }, { heat: { faction: "avalon", delta: 15 } },
+  var LOSS_FX = [{ hook: "sp1_settle", holder: "admiralty", why: "pirate_loss" }, { flag: "defended_ocracoke" }, { flag: "ocr_fell" }, { standing: { faction: "pirates", delta: 5 } }, { heat: { faction: "avalon", delta: 15 } },
     { hook: "sp1_strike" }, TO_BANKS];
-  var WIN_FX = [{ tag: "Held the Bar", when: { not: HARD } }, { flag: "held_the_bar", when: { not: HARD } }, { flag: "defended_ocracoke" }, { flag: "ocr_pirate_victory" },
+  var WIN_FX = [{ hook: "sp1_settle", holder: "pirate", why: "pirate_win" }, { tag: "Held the Bar", when: { not: HARD } }, { flag: "held_the_bar", when: { not: HARD } }, { flag: "defended_ocracoke" }, { flag: "ocr_pirate_victory" },
     { standing: { faction: "pirates", delta: 20 }, when: { not: HARD } }, { standing: { faction: "pirates", delta: 10 }, when: HARD },
     T(1, "Friendly"), { item: "The New Orleans Ruby" }, { flag: "twopenny_owes" }, { heat: { faction: "avalon", delta: 15 } },
     { hook: "sp1_strike" }];

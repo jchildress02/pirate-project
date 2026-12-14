@@ -6,9 +6,9 @@
 var path = require("path");
 var root = path.join(__dirname, "..");
 [
-  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/devtools.js",
+  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/ocracoke_after.js", "js/devtools.js",
   "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js",
+  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js", "content/ocracoke_after.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
@@ -2562,6 +2562,7 @@ test("the split: 25% carried over (3-39), the captain's share to the purse, priz
 
 test("departures leave a skeleton crew; re-signers by the morale band; the Articles are re-signed", function () {
   var s = m7("depart"); s.time.season = 2; s.crew.morale = 90;
+  s.world.ocracoke = { holder: "pirate", since: -1 }; // the island stays a pirate haven (no default, M10 PR 7)
   PC.world.endSeason(s); PC.world.doSplit(s);
   var before = s.crew.count;
   var d = PC.world.departures(s);
@@ -5817,7 +5818,7 @@ test("save 24: a save already in Hurricane 1754 doesn't get the strike twice", f
   var s = spReady("sv24"), old = JSON.parse(PC.state.serialize(s));
   old.saveVersion = 23; delete old.flags.sp1_storm_struck; delete old.world.lastSeaBattle;
   var back = PC.state.deserialize(JSON.stringify(old));
-  eq(back.saveVersion, 24); ok(back.flags.sp1_storm_struck); eq(back.world.lastSeaBattle, null);
+  eq(back.saveVersion, PC.state.SAVE_VERSION); ok(back.flags.sp1_storm_struck); eq(back.world.lastSeaBattle, null);
   var e = spReady("sv24b", { season: 1 }), o2 = JSON.parse(PC.state.serialize(e)); o2.saveVersion = 23;
   ok(!PC.state.deserialize(JSON.stringify(o2)).flags.sp1_storm_struck, "Summer 1754: still to come");
 });
@@ -5901,6 +5902,85 @@ test("staying on the island: Ollie tied to a tree turns Enemy and closes the Gra
   var t = keyReady6("k6b"); t.world.lastLandBattle = { band: "Win", won: true, side: "navy", plan: "navy", flags: { turncoat: true } };
   PC.scenes.enterScene(t, "sp1_key_tide_end"); spPlay(t, { sp1_key_tide_end: "stay", sp1_key_island: "rest", sp1_key_night: "what" });
   ok(t.captain.tags.indexOf("Turncoat") >= 0 && t.captain.tags.indexOf("Key's Man") < 0); ok(t.captain.items.indexOf("Carved Ivory Mermaid") >= 0);
+});
+
+// ---- Milestone 10, PR 7: Ocracoke after the battle (Post-Setpiece Ocracoke) ----
+console.log("Milestone 10, PR 7: Ocracoke after the battle");
+function after7(seed, o) { var s = spReady(seed, o); s.location.popup = null; return s; }
+function placeAt(s, id) { return PC.node.places(s).filter(function (p) { return p.id === id; })[0]; }
+test("a pirate win leaves Ocracoke ruined for the rest of Hurricane, then the normal node in Winter, the due waived", function () {
+  var s = after7("a7-1"); s.flags.held_the_bar = true;
+  if (PC.holdings) { s.money.purse = 5000; try { PC.holdings.buy(s, "ocracoke", "warehouse"); } catch (e) {} }
+  PC.ocrAfter.settle(s, "pirate", "pirate_win");
+  eq(PC.ocrAfter.holder(s), "pirate"); ok(PC.ocrAfter.ruined(s)); eq(s.nodes.ocracoke.prosperity, 10);
+  var tv = placeAt(s, "tavern"); ok(tv.locked && /busy rebuilding/.test(tv.why)); ok(!placeAt(s, "ship").locked);
+  var wh = PC.holdings && PC.holdings.find(s, "ocracoke", "warehouse"); ok(!wh || wh.destroyed, "holdings destroyed");
+  PC.world.sail(s, "hatteras"); s.location.popup = null;
+  var pop = PC.node.arrive(s, "ocracoke"); s.location.node = "ocracoke";
+  s.time.season = 3; ok(!PC.ocrAfter.ruined(s)); ok(!placeAt(s, "tavern").locked, "Winter: open again");
+  var lines = PC.ocrAfter.arrivalLines(s, "ocracoke"); ok(/bounced back/.test(lines.join(" ")));
+  ok(PC.ocrAfter.feeWaived(s, "ocracoke")); ok(/always welcome/.test(PC.data.ocracokeAfter.LINES.dueWaived));
+  PC.node.enter(s, "docks"); ok(/freshly hewn/.test(s.location.afterNote)); PC.node.enter(s, "docks"); eq(s.location.afterNote, null, "once");
+});
+test("Admiralty-held Ocracoke: Finch's island, Avalon control, no fence, double fee, new faces, the clerk", function () {
+  var s = after7("a7-2"), fee0 = PC.node.portFee(s, "ocracoke");
+  s.flags.davey_at_tavern = true;
+  PC.ocrAfter.settle(s, "admiralty", "pirate_loss");
+  var nd = PC.node.nodeData("ocracoke");
+  eq(nd.leader, "finch"); eq(nd.faction, "avalon"); eq(nd.fence, null); ok(!nd.freePort); ok(!s.flags.davey_at_tavern);
+  ok(/occupied island/.test(nd.blurb)); eq(nd.locations.clerk.name, "The Admiralty Clerk's Tent");
+  ok(PC.node.portFee(s, "ocracoke") > fee0, "double the due, by Avalon's band");
+  var keeper = nd.slots.filter(function (x) { return x.key === "keeper"; })[0]; eq(keeper.id, "ocr_adm_keeper");
+  eq(PC.node.talkToKeeper ? PC.node.talkToKeeper(s).line : nd.lines.keeper.first, nd.lines.keeper.first);
+  ok(PC.node.keeperQuestions(s).some(function (q) { return q.id === "what_happened"; }));
+  var l1 = PC.ocrAfter.arrivalLines(s, "ocracoke"); ok(/gold coats/.test(l1[0]) && /Finch/.test(l1[1]));
+  var l2 = PC.ocrAfter.arrivalLines(s, "ocracoke"); ok(/check your papers/.test(l2[0]));
+  ok(PC.ocrAfter.nodeRumors(s).length === 1);
+  // a fresh game is back to the pirates' Ocracoke
+  var t = after7("a7-2b"); eq(PC.node.nodeData("ocracoke").leader, "twopenny");
+  // the save carries it: loading the first brings Finch back
+  var back = PC.state.deserialize(PC.state.serialize(s)); eq(PC.node.nodeData("ocracoke").leader, "finch"); eq(back.world.ocracoke.holder, "admiralty");
+  var k = after7("a7-2c"); k.flags.ocr_key_victory = true; PC.ocrAfter.settle(k, "admiralty", "key_victory");
+  eq(PC.npcs.rung(k, "ocr_adm_keeper"), PC.npcs.RUNG_VALUE.Friendly); ok(PC.ocrAfter.feeWaived(k, "ocracoke"));
+});
+test("the default: Hurricane 1754 ends with no battle and the Admiralty takes Ocracoke, as news", function () {
+  var s = after7("a7-3"); PC.world.sail(s, "norfolk"); s.location.popup = null;
+  var out = PC.world.endSeason(s);
+  eq(PC.ocrAfter.holder(s), "admiralty"); ok(s.flags.ocr_default); ok(out.lines.some(function (l) { return /taken Ocracoke/.test(l); }));
+  var t = after7("a7-3b"); PC.ocrAfter.settle(t, "pirate", "pirate_win"); PC.world.endSeason(t); eq(PC.ocrAfter.holder(t), "pirate", "settled stays settled");
+});
+test("arrests at Admiralty-held Ocracoke go to the Norfolk cells; Twopenny owes you after a Rearguard capture", function () {
+  var s = after7("a7-4"); PC.ocrAfter.settle(s, "admiralty", "rearguard");
+  PC.prison.enter(s, { node: "ocracoke", faction: "avalon", how: "port" });
+  eq(s.jail.node, "norfolk"); ok(s.jail.log.some(function (l) { return /bound for Norfolk/.test(l); }));
+  var t = after7("a7-4b"); t.flags.twopenny_owes = true; t.flags.brother_jailed = true;
+  PC.prison.enter(t, { node: "norfolk", faction: "avalon", how: "sea", charge: "Condemned" });
+  ok(PC.escape.twopennyCan(t), "whatever the rung");
+  var out = { lines: [], chips: [] }; ok(PC.escape.twopenny(t, out));
+  eq(t.location.node, "ocracoke"); ok(!t.flags.brother_jailed && t.flags.brother_to_nassau);
+});
+test("A Wanted Man after the battle: Howe takes the turn-in; the claims and the pay", function () {
+  var s = after7("a7-5"); PC.world.sail(s, "norfolk"); s.location.popup = null; s.time.season = 3;
+  Object.assign(s.flags, { a_wanted_man_assigned: true, wanted_sunk: true }); PC.ocrAfter.settle(s, "admiralty", "default");
+  var purse = s.money.purse; s.seen.nor_lounge = true; s.flags.nor_lounge_done = true;
+  eq(PC.node.enter(s, "admiralty"), "nor_wm_turnin_after"); PC.scenes.enterScene(s, "nor_wm_turnin_after");
+  spPlay(s, { nor_wm_turnin_after: "sunk" });
+  ok(s.flags.a_wanted_man_done); eq(s.money.purse, purse + PC.data.wantedMan.DEAD);
+  var t = after7("a7-5b"); Object.assign(t.flags, { a_wanted_man_assigned: true, wanted_sunk: true, a_wanted_man_failed: true });
+  ok(!PC.scenes.test(t, { fn: "wmTurninReady" }), "failed: no turn-in");
+});
+test("fighting for the pirates with Key's letter: Finch spots the ship; the letter goes, regard −2; the journal closes", function () {
+  var s = after7("a7-6"); s.letter = { issuer: "key", faction: "avalon", since: 0, covered: {} }; s.flags.sp1_started = true; s.flags.ocr_warned_twopenny = true;
+  var r0 = PC.letters.regard(s, "key");
+  PC.ocrAfter.settle(s, "pirate", "pirate_win");
+  eq(s.letter, null); eq(PC.letters.regard(s, "key"), r0 - 2); ok(s.flags.key_letter_revoked);
+  var j = PC.quests.journal ? PC.quests.journal(s) : PC.quests.entries(s);
+  var e = j.filter(function (x) { return x.id === "battle_of_ocracoke"; })[0]; ok(e && e.status === "done" && /held the beach/.test(e.line || e.text || JSON.stringify(e)));
+});
+test("foundered at Admiralty-held Ocracoke: only a cutter and leaving", function () {
+  var s = after7("a7-7"); PC.ocrAfter.settle(s, "admiralty", "rearguard"); s.flags.sp1_foundered = true; s.shipless = true;
+  ok(!PC.prison.shiplessOptions(s).some(function (o) { return o.id === "steal"; }));
+  ok(placeAt(s, "tavern").locked && /find a boat/i.test(placeAt(s, "tavern").why));
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

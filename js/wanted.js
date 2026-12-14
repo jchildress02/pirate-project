@@ -134,7 +134,7 @@
   if (SF) {
     SF.addCond("wmTurninReady", function (state) {
       var F = f(state);
-      if (!F.a_wanted_man_assigned || F.a_wanted_man_done) return false;
+      if (!F.a_wanted_man_assigned || F.a_wanted_man_done || F.a_wanted_man_failed) return false;
       if (F.wanted_alive) return PC.bounties.prisoners(state).some(function (p) { return p.kind === "wanted"; });
       return !!(F.wanted_dead || F.wanted_sunk || F.wanted_spared);
     });

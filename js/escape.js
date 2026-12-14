@@ -388,7 +388,8 @@
   function twopennyCan(state) {
     if (state.flags.twopennyRescued) return false;
     var t = PC.npcs.get(state, "twopenny");
-    return !!(t && !t.dead && t.rung >= PC.npcs.RUNG_VALUE.Friend);
+    // twopenny_owes (the Rearguard capture, §39.2): he comes whatever the rung (D4).
+    return !!(t && !t.dead && (t.rung >= PC.npcs.RUNG_VALUE.Friend || state.flags.twopenny_owes));
   }
   function twopenny(state, out) {
     if (!twopennyCan(state)) return false;
@@ -404,7 +405,10 @@
     PC.state.addLog(state, "Twopenny got you out of " + j.name + ".");
     state.jail = null;
     // He drops the captain at the stash node by §43.9's rule (§43.11).
-    var to = PC.stash ? PC.stash.dropNode(state, j.node) : "ocracoke";
+    // After a Rearguard capture he drops the captain at Ocracoke (D4); a brother
+    // jailed with him comes out too.
+    var to = state.flags.twopenny_owes ? "ocracoke" : PC.stash ? PC.stash.dropNode(state, j.node) : "ocracoke";
+    if (state.flags.brother_jailed) { state.flags.brother_jailed = false; state.flags.brother_to_nassau = true; }
     state.location = { node: to, place: null, queue: [] };
     PC.node.initNode(state, to);
     state.location.popup = { title: "Twopenny", text: out.lines.join("\n\n"), lines: out.lines, chips: out.chips };

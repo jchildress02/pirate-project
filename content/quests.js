@@ -75,6 +75,19 @@
         undecided: "The Admiral asked you to join the attack on Ocracoke. You said you'd think about it. If you decide to join, return to the Admiralty House in Norfolk during Hurricane season.",
       },
       undecidedNote: "Undecided",
+      // M10 PR 7: the pirate side's step, the report-back, and how it ended. PLACEHOLDER lines.
+      twopenny: "PLACEHOLDER: Twopenny is gathering the crews at Ocracoke. Return to the Ocracoke Tavern during Hurricane season.",
+      report: "PLACEHOLDER: Report to Admiral Key at the Admiralty House in Norfolk to collect your pay.",
+      ends: {
+        pirate_win: "PLACEHOLDER: You stood with Twopenny and held the beach. Ocracoke is still a pirate haven, if a battered one.",
+        pirate_loss: "PLACEHOLDER: The marines took the beach. Ocracoke belongs to the Admiralty now.",
+        rearguard: "PLACEHOLDER: The pirates fled Ocracoke, and the Admiralty took it without a fight.",
+        key_victory: "PLACEHOLDER: You turned the tide on the beach. Ocracoke belongs to the Admiralty now.",
+        key_defeat: "PLACEHOLDER: The marines were thrown back into the sea. Ocracoke is still in pirate hands.",
+        key_watched: "PLACEHOLDER: You watched the marines thrown back into the sea. Ocracoke is still in pirate hands.",
+        key_bolted: "PLACEHOLDER: You left the fleet to its fate. The marines were thrown back, and Ocracoke is still in pirate hands.",
+        default: "PLACEHOLDER: You never came. Admiral Key's fleet took Ocracoke without you.",
+      },
     },
     dying_wish: {
       name: "A Dying Pirate's Wish",

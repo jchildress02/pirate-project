@@ -1925,7 +1925,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 24;
+  var SAVE_VERSION = 25;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -1972,6 +1972,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     addItemFields(state);
     state.holdings = state.holdings || [];
     if (PC.officers && state.world) PC.officers.ensureQuartermaster(state);
+    // Ocracoke's after-state record follows the save in hand (M10 PR 7).
+    if (PC.ocrAfter) PC.ocrAfter.sync(state);
     return state;
   }
 
@@ -2285,10 +2287,17 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       data.world.lastSeaBattle = data.world.lastSeaBattle || null;
       data.saveVersion = 24;
     }
+    if (data.saveVersion === 24) {
+      // M10 PR 7: who holds Ocracoke after the battle (Post-Setpiece 1.1);
+      // what Key owes for his side of it (PR 6).
+      data.world.ocracoke = data.world.ocracoke || null;
+      data.world.sp1Key = data.world.sp1Key || null;
+      data.saveVersion = 25;
+    }
     return data;
   }
 
-  function deserialize(text) { return migrate(JSON.parse(text)); }
+  function deserialize(text) { var st = migrate(JSON.parse(text)); if (PC.ocrAfter) PC.ocrAfter.sync(st); return st; }
 
   // Browser storage can be missing or blocked; never let that crash the game.
   function saveToBrowser(state) {
@@ -3493,6 +3502,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // Safe to call again: a node's later-added slots (the Trade Master,
   // Milestone 7) fill on the next visit.
   function initNode(state, id) {
+    if (PC.ocrAfter) PC.ocrAfter.sync(state); // Ocracoke's after-state record (M10 PR 7)
     var nd = nodeData(id);
     state.nodes[id] = state.nodes[id] || { prosperity: nd.prosperity, season: null };
     (nd.slots || []).forEach(function (s) { PC.npcs.fillSlot(state, s); });
@@ -3732,6 +3742,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // own (§17.2); a place with a locked line shows as a locked row (the
   // Admiralty House in Milestone 7); a split Winter closes the town (§26.9).
   function places(state) {
+    if (PC.ocrAfter) PC.ocrAfter.sync(state);
     var id = here(state), nd = nodeData(id);
     var ocr = id === "ocracoke";
     var firstVisit = ocr && !flag(state, F.tavernDone);
@@ -3743,6 +3754,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       else if (split && p !== "ship") { out.locked = true; out.why = "The split takes the whole Winter"; }
       else if (firstVisit && p !== "tavern" && p !== "ship") { out.locked = true; out.why = "Come back after your first visit"; }
       else if (ocr && p === "graveyard" && !flag(state, F.dyingWish) && !flag(state, "dpw_retry")) { out.locked = true; out.hidden = true; out.why = "Come back after A Dying Pirate's Wish"; }
+      // Ocracoke after the battle (M10 PR 7): ruined for the rest of Hurricane,
+      // or the foundered stand-in under the Admiralty (only a cutter and leaving).
+      else if (ocr && PC.ocrAfter && PC.ocrAfter.placeLock(state, p)) { out.locked = true; out.why = PC.ocrAfter.placeLock(state, p); }
       // Ollie, tied to a tree on Key's side of the Battle of Ocracoke, closes it for good (N3).
       else if (ocr && p === "graveyard" && flag(state, "ollie_vengeful")) { out.locked = true; out.hidden = true; out.why = "Ollie won't take you diving again"; }
       // The setpiece's icon on the Tavern (§39.2, M10 PR 5).
@@ -3760,6 +3774,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var SL = PC.data.stash.location, has = PC.stash.isHere(state, id);
       var st = { id: "stash", name: SL.name, locked: false, why: null, pres: { heading: SL.heading, hint: has ? SL.hint : SL.hintNew, banner: "your stash" } };
       if (split) { st.locked = true; st.why = "The split takes the whole Winter (bury from the split instead)"; }
+      else if (ocr && PC.ocrAfter && PC.ocrAfter.placeLock(state, "stash")) { st.locked = true; st.why = PC.ocrAfter.placeLock(state, "stash"); }
       else if (firstVisit) { st.locked = true; st.why = "Come back after your first visit"; }
       var at = list.map(function (x) { return x.id; }).indexOf("ship");
       list.splice(at < 0 ? list.length : at, 0, st);
@@ -3769,11 +3784,14 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
   // Entering a location. Returns a scene to play first, if one fires.
   function enter(state, place) {
+    if (PC.ocrAfter) PC.ocrAfter.sync(state);
     var p = places(state).filter(function (x) { return x.id === place; })[0];
     if (!p) throw new Error("No such place: " + place);
     if (p.locked) throw new Error(p.why);
     state.location.place = place;
     state.location.say = null;
+    // The Winter Docks after the defense (Post-Setpiece 2.2): once, in place of the blurb.
+    state.location.afterNote = place === "docks" && PC.ocrAfter ? PC.ocrAfter.docksLine(state) : null;
     // Each walk into a place is one visit (one action covers every officer
     // hire on a Tavern visit, §25.7).
     state.location.visit = (state.location.visit || 0) + 1;
@@ -3908,7 +3926,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // Once the one-armed pirate has been talked to, the keeper's pointer to
     // him goes (Playtest Pins 0.10, 2-4).
     if (lead === "trident" && state.seen && state.seen.ocr_oap) return null;
-    return { label: (L.labels && L.labels[loss]) || L.label, line: L[loss], then: loss === "B" && !flag(state, F.underworld) ? "ocr_uw_1" : null };
+    return { label: (L.labels && L.labels[loss]) || L.label, line: L[loss], then: loss === "B" && !flag(state, F.underworld) && !(L.leadEffects && L.leadEffects.B) ? "ocr_uw_1" : null };
   }
 
   function askKeeperQuestion(state, qid) {
@@ -3921,6 +3939,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     state.npcs[who].met = true;
     (state.flags.keeperAsked = state.flags.keeperAsked || {})[qid] = state.location ? state.location.visit || true : true;
     if (q.meets) (state.npcs[q.meets] = state.npcs[q.meets] || {}).met = true;
+    // A lead the keeper gives himself (Admiralty-held Ocracoke's Variant B, M10 PR 7).
+    var le = qid === "loss_lead" && nodeData(id).lines.keeper.lossLead.leadEffects;
+    if (le && le[state.captain.loss]) le[state.captain.loss].forEach(function (e) { PC.scenes.applyEffect(state, e); });
     tavernActionDone(state); // a question counts as the first Tavern action (Bug Log B4)
     return { label: q.label, line: PC.text.render(q.line.replace(/\{keeper\}/g, PC.npcs.get(state, who).first), state), then: q.then || null };
   }
@@ -4673,6 +4694,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function arrive(state, id, opts) {
     opts = opts || {};
     id = id || here(state);
+    if (PC.ocrAfter) PC.ocrAfter.sync(state);
     var nd = nodeData(id), L = nd.lines.arrival;
     var lines = [];
     var pre = [];
@@ -4682,6 +4704,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var firstScene = !opts.fromHunt && nd.firstArrival && !state.seen[nd.firstArrival] && PC.scenes.canEnter(state, nd.firstArrival).ok ? nd.firstArrival : null;
     if (opts.fromHunt) lines.push(L.back);
     else if (L.arrive && !firstScene) lines.push(L.arrive);
+    // Ocracoke after the battle (M10 PR 7): the ruins, the occupation, Winter.
+    if (PC.ocrAfter && !opts.fromHunt) lines = lines.concat(PC.ocrAfter.arrivalLines(state, id));
+    var fl = PC.ocrAfter && PC.ocrAfter.freddyLeaves(state);
+    if (fl) lines.push(fl);
     var c = state.crew;
     if (c.wounded > 0) {
       var surgeon = (state.officers || []).some(function (o) { return !o.gone && o.type === "Surgeon" && o.aboard === "flagship"; });
@@ -4747,8 +4773,17 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       return state.location.popup;
     }
     // No harbor due on the arrival that opens the Battle of Ocracoke (§39.2, M10 PR 5).
-    var fee = PC.setpiece && PC.setpiece.noDue(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [] } : payPortFee(state, id);
+    var fee = PC.setpiece && PC.setpiece.noDue(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [] }
+      // Waived for good for a captain who helped win (Post-Setpiece 1.2).
+      : PC.ocrAfter && PC.ocrAfter.feeWaived(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [PC.data.ocracokeAfter.LINES.dueWaived] }
+      : payPortFee(state, id);
     lines = lines.concat(fee.lines);
+    // Under the Admiralty the stocks are gone: an unpaid due is an arrest,
+    // and the cells are Norfolk's (1.4).
+    if (fee.stocks && id === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state)) {
+      PC.prison.enter(state, { node: "norfolk", faction: "avalon", how: "port", lines: pre.concat(lines) });
+      return null;
+    }
     // An arrival inspection (§28.5): a line for a clean hold, the scene for a
     // dirty one.
     var insp = PC.inspections ? PC.inspections.onArrival(state, id) : null;
@@ -5583,7 +5618,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // The Battle of Ocracoke (2-26): its own entry once the Admiral has
     // asked, for a yes or for "I'll need to think about it" (undecided).
     var bo = S.battle_of_ocracoke;
-    if (bo && f.a_wanted_man_done && !f.turnin_unfinished && (f.ocracoke_invited || f.ocracoke_undecided)) {
+    // After the battle (M10 PR 7): the report-back while Key owes, then how it ended.
+    var ocr = state.world && state.world.ocracoke, owed = state.world && state.world.sp1Key && !state.world.sp1Key.paid;
+    if (bo && ocr && (owed || f.sp1_started || f.sp1_key_joined || f.ocracoke_invited || f.ocracoke_undecided || f.ocr_warned_twopenny || f.ocr_warned_keeper || f.ocr_warned_evac)) {
+      out.push(owed ? entry("battle_of_ocracoke", "open", bo.report) : entry("battle_of_ocracoke", "done", bo.ends[ocr.why] || bo.ends.default));
+    } else if (bo && !ocr && (f.ocr_warned_twopenny || f.ocr_warned_keeper || f.ocr_warned_evac) && !(f.ocracoke_invited || f.ocracoke_undecided)) {
+      out.push(entry("battle_of_ocracoke", "open", bo.twopenny));
+    } else if (bo && !ocr && f.a_wanted_man_done && !f.turnin_unfinished && (f.ocracoke_invited || f.ocracoke_undecided)) {
       var be = entry("battle_of_ocracoke", "open", f.ocracoke_invited ? bo.steps.invited : bo.steps.undecided);
       if (!f.ocracoke_invited) { be.summary = bo.undecidedNote; be.undecided = true; }
       out.push(be);
@@ -6224,9 +6265,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var out = [];
     var node = PC.node.here(state);
     if (type === "Node") {
-      return traitSubjects(state, node).map(function (s) {
+      // Admiralty-held Ocracoke's Finch rumor (Post-Setpiece 2.7, M10 PR 7).
+      var extraNode = PC.ocrAfter ? PC.ocrAfter.nodeRumors(state) : [];
+      return extraNode.concat(traitSubjects(state, node).map(function (s) {
         return { line: { id: "node_" + s.npc + "_" + s.trait, type: "Node", text: R().traits[s.trait] }, ctx: { npc: s.npc }, extra: { npc: s.npc, trait: s.trait } };
-      });
+      }));
     }
     if (type === "Reputation") {
       var lines = R().pool.filter(function (l) { return l.type === "Reputation" && !live(state, l.id) && (!l.node || l.node === node); });
@@ -14045,6 +14088,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // Put the captain in a cell. o: { node, faction, how: "sea"|"port"|"tow",
   // cell: { officers, tiers } (sea), lines: [] }.
   function enter(state, o) {
+    // Arrested at Admiralty-held Ocracoke: rowed out to the Norfolk cells
+    // (Post-Setpiece 1.4, M10 PR 7).
+    if (o.node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state)) {
+      o.node = "norfolk"; o.faction = "avalon";
+      o.lines = (o.lines || []).concat([PC.data.ocracokeAfter.LINES.arrested]);
+    }
     var info = jailInfo(o.node);
     var charge = o.charge || chargeFor(state, o.faction);
     var j = {
@@ -14506,6 +14555,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         why: !sg ? "You have no stash" : !away ? "Your stash is here: dig it up yourself" : !friend ? "No friend here to send" : sg < P().CUTTER_PRICE ? "Your stash won't buy a cutter" : state.flags.stashFetchFailed ? "Your last messenger never came back" : null, friend: friend },
       { id: "retire", label: "Retire", ok: true },
     ];
+    // The foundered stand-in at Admiralty-held Ocracoke (1.5): no stealing
+    // a ship under the marines' noses. (Working in town stays, so a
+    // captain with nothing left can still get off the island.)
+    if (state.location && state.location.node === "ocracoke" && state.flags.sp1_foundered && PC.ocrAfter && PC.ocrAfter.admiralty(state)) {
+      out = out.filter(function (o) { return o.id !== "steal"; });
+    }
     // An impounded ship on the books here (S3): buy her back.
     if (PC.stash) PC.stash.buyBacks(state).forEach(function (b) {
       out.unshift({ id: "buyback", index: b.index, label: "Buy back the " + b.name, cost: b.price, ok: b.ok, why: b.why, buyback: b });
@@ -15032,7 +15087,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function twopennyCan(state) {
     if (state.flags.twopennyRescued) return false;
     var t = PC.npcs.get(state, "twopenny");
-    return !!(t && !t.dead && t.rung >= PC.npcs.RUNG_VALUE.Friend);
+    // twopenny_owes (the Rearguard capture, §39.2): he comes whatever the rung (D4).
+    return !!(t && !t.dead && (t.rung >= PC.npcs.RUNG_VALUE.Friend || state.flags.twopenny_owes));
   }
   function twopenny(state, out) {
     if (!twopennyCan(state)) return false;
@@ -15048,7 +15104,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     PC.state.addLog(state, "Twopenny got you out of " + j.name + ".");
     state.jail = null;
     // He drops the captain at the stash node by §43.9's rule (§43.11).
-    var to = PC.stash ? PC.stash.dropNode(state, j.node) : "ocracoke";
+    // After a Rearguard capture he drops the captain at Ocracoke (D4); a brother
+    // jailed with him comes out too.
+    var to = state.flags.twopenny_owes ? "ocracoke" : PC.stash ? PC.stash.dropNode(state, j.node) : "ocracoke";
+    if (state.flags.brother_jailed) { state.flags.brother_jailed = false; state.flags.brother_to_nassau = true; }
     state.location = { node: to, place: null, queue: [] };
     PC.node.initNode(state, to);
     state.location.popup = { title: "Twopenny", text: out.lines.join("\n\n"), lines: out.lines, chips: out.chips };
@@ -16154,7 +16213,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   if (SF) {
     SF.addCond("wmTurninReady", function (state) {
       var F = f(state);
-      if (!F.a_wanted_man_assigned || F.a_wanted_man_done) return false;
+      if (!F.a_wanted_man_assigned || F.a_wanted_man_done || F.a_wanted_man_failed) return false;
       if (F.wanted_alive) return PC.bounties.prisoners(state).some(function (p) { return p.kind === "wanted"; });
       return !!(F.wanted_dead || F.wanted_sunk || F.wanted_spared);
     });
@@ -19111,7 +19170,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function planKnown(state) { var F = state.flags; return !!(F.ocracoke_invited || F.ocracoke_declined || F.ocracoke_undecided); }
   function lastBand(state) { var lb = state.world.lastLandBattle; return lb ? lb.band : null; }
   function isHurricane1754(state) { return PC.state.seasonName(state) === "Hurricane" && state.time.year === 1754; }
-  function triggered(state) { return !!(state.flags.sp1_started || state.flags.sp1_key_joined); }
+  function triggered(state) { return !!(state.flags.sp1_started || state.flags.sp1_key_joined || state.flags.sp1_settled); }
   // Key's side opens (Part 2 §1): Hurricane 1754, A Wanted Man complete,
   // not locked out by a caught lie, and neither side taken yet.
   function keyReady(state) {
@@ -19137,6 +19196,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     sp1_lbFlag: function (state, f) { var lb = state.world.lastLandBattle; return !!(lb && lb.flags && lb.flags[f]); },
     sp1_keyReady: function (state) { return keyReady(state); },
     sp1_keyReport: function (state) { var k = state.world.sp1Key; return !!(k && !k.paid); },
+    sp1_admHeld: function (state) { return !!(PC.ocrAfter && PC.ocrAfter.admiralty(state)); },
+    sp1_atAdmOcracoke: function (state) { return !!(PC.ocrAfter && PC.ocrAfter.admiralty(state) && state.location && state.location.node === "ocracoke"); },
   };
 
   // ---- Firing (Part 1 §1) ---------------------------------------------------------
@@ -19171,6 +19232,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var freddy = !!F.freddy_aboard, brother = !!F.brother_present;
     if (mg.sea) {
       F[mg.sea === "1A" ? "sp1_path_1a" : "sp1_path_1b"] = true;
+      // The pirates run: Ocracoke falls to the Admiralty (Post-Setpiece 1.1).
+      if (PC.ocrAfter) PC.ocrAfter.settle(state, "admiralty", "rearguard");
       F.sp1_storm_struck = true; // the battle's storm is Hurricane 1754's strike (D10)
       return PC.seaScript.start(state, { id: "sp1_pir_" + mg.sea, mode: mg.sea, freddy: freddy, brother: brother, shoals: mg.shoals || "clean", next: "sp1_pir_storm" });
     }
@@ -19267,7 +19330,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     });
     // Freddy's joining fails A Wanted Man with the bounty held (P3).
     F_.addHook("sp1_wm_fail", {
-      apply: function (state) { state.flags.a_wanted_man_failed = true; PC.state.addLog(state, "A Wanted Man: failed (Freddy fights beside you)."); return null; },
+      // Fails on the spot, with the Keychain lock (Norfolk Scene Records §3, stage 4).
+      apply: function (state) { state.flags.a_wanted_man_failed = true; state.flags.keychain_locked = true; PC.state.addLog(state, "A Wanted Man: failed (Freddy fights beside you)."); return null; },
       chip: function () { return { icon: "tag", text: "A Wanted Man: failed", ink: "bad" }; },
     });
     // Key's side: what the report-back owes (pay, and the regard Key hears
@@ -19298,6 +19362,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       apply: function (state) { var now = PC.npcs.rung(state, "ollie"); PC.npcs.moveRung(state, "ollie", PC.npcs.RUNG_VALUE.Enemy - now); state.flags.ollie_vengeful = true; return null; },
       chip: function () { return { icon: "person", text: "Ollie will remember this", ink: "bad" }; },
     });
+    // Who holds Ocracoke after the battle (Post-Setpiece 1.1; js/ocracoke_after.js).
+    F_.addHook("sp1_settle", { apply: function (state, e) { if (PC.ocrAfter) PC.ocrAfter.settle(state, e.holder, e.why); return null; } });
     // Ocracoke's prosperity after the battle (the effects tables).
     F_.addHook("sp1_prosperity", {
       apply: function (state, e) { var n = state.nodes.ocracoke; if (n) n.prosperity = Math.max(0, (n.prosperity || 0) + e.delta); return null; },
@@ -19374,6 +19440,164 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     freddyPresent: freddyPresent, planKnown: planKnown, noDue: noDue, beforeSeasonEnd: beforeSeasonEnd, launch: launch, triggered: triggered,
   };
   if (PC.sceneFns) hooks();
+})();
+</script>
+  <script>
+/* Pirate Chronicle — Ocracoke after the Battle of Ocracoke (Post-Setpiece
+ * Ocracoke, Part 1; Milestone 10, PR 7).
+ *
+ * state.world.ocracoke = { holder: "pirate" | "admiralty", since, why } once
+ * the battle (or the default) has settled who holds the island (1.1).
+ *   settle(state, holder, why): both states' changes (1.2): prosperity to 10,
+ *     holdings destroyed as in a raid; the Admiralty's (1.4): Davey gone, the
+ *     new Minors Friendly for a captain who helped take it; a letter of Key's
+ *     revoked if its holder fought for the pirates (§39.2 cross-loyalties).
+ *   sync(state): swaps the Admiralty-held node record (content/ocracoke_after.js)
+ *     in for Ocracoke's, and the drinking and dice pools with it. It runs
+ *     whenever a save is made or loaded and on arriving, entering and
+ *     listing the places, so the record always matches the save in hand.
+ *   The default (1.1): at the end of Hurricane 1754, with no battle fought,
+ *     the Admiralty takes the island, as news.
+ * Engine file: no DOM.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  function D() { return PC.data.ocracokeAfter; }
+  function L() { return D().LINES; }
+  function rec(state) { return state.world && state.world.ocracoke; }
+  function holder(state) { var r = rec(state); return r ? r.holder : null; }
+  function admiralty(state) { return holder(state) === "admiralty"; }
+  function stamp(state) { return PC.state.stamp(state); }
+
+  // The rest of Hurricane 1754 after a pirate-held outcome: ruined.
+  function ruined(state) { var r = rec(state); return !!(r && r.holder === "pirate" && r.since === stamp(state)); }
+  // A captain who helped win doesn't pay the due here again (1.2).
+  function feeWaived(state, id) {
+    if (id !== "ocracoke") return false;
+    var F = state.flags;
+    return (holder(state) === "pirate" && !!F.held_the_bar) || (admiralty(state) && !!F.ocr_key_victory);
+  }
+
+  var POOLS = null;
+  function sync(state) {
+    if (!D() || !state || !state.world) return;
+    var adm = admiralty(state);
+    PC.data.nodes.ocracoke = adm ? D().ADMIRALTY : D().PIRATE;
+    // The Colonial Officer drinks and dices here now (1.4).
+    var mg = PC.data.minigames;
+    ["drinking", "dice"].forEach(function (k) {
+      var g = mg && mg[k];
+      if (!g || !g.pools) return;
+      POOLS = POOLS || {};
+      if (!(k in POOLS)) POOLS[k] = g.pools.ocracoke;
+      g.pools.ocracoke = adm ? g.pools.norfolk : POOLS[k];
+    });
+  }
+
+  // ---- Settling the island (1.1-1.4) ------------------------------------------------
+  function settle(state, who, why) {
+    if (rec(state)) return false;
+    state.world.ocracoke = { holder: who, since: stamp(state), why: why || null };
+    var F = state.flags;
+    F.sp1_settled = true;
+    // Both states (1.2): prosperity to the bottom; holdings destroyed as in a raid.
+    if (state.nodes && state.nodes.ocracoke) state.nodes.ocracoke.prosperity = 10;
+    if (PC.holdings && PC.holdings.raid) PC.holdings.raid(state, "ocracoke");
+    // The captain who fought for the pirates holding Key's letter (§39.2):
+    // Finch identifies the ship; the letter is revoked, Key's regard −2.
+    if (F.sp1_started && !F.sp1_key_joined && PC.letters && state.letter && state.letter.issuer === "key") {
+      PC.letters.giveUp(state);
+      PC.letters.addRegard(state, "key", -2);
+      F.key_letter_revoked = true;
+      PC.state.addLog(state, "Finch identified your ship at Ocracoke. Key's letter is revoked.");
+    }
+    if (who === "admiralty") {
+      // Davey disappears unless he's aboard (pinned: St. Augustine, after Jack).
+      if (F.davey_at_tavern) { F.davey_at_tavern = false; F.davey_gone = true; }
+      sync(state);
+      // The new keeper, provisioner and shipwright: Friendly for a captain
+      // who helped take the island, otherwise Neutral.
+      if (F.ocr_key_victory) D().ADMIRALTY.slots.forEach(function (sl) {
+        if (sl.id.indexOf("ocr_adm_") !== 0) return;
+        PC.npcs.fillSlot(state, sl);
+        PC.npcs.moveRung(state, sl.id, PC.npcs.RUNG_VALUE.Friendly - PC.npcs.rung(state, sl.id));
+      });
+    } else sync(state);
+    PC.state.addLog(state, "Ocracoke is " + (who === "admiralty" ? "held by the Admiralty" : "still in pirate hands, in ruins") + ".");
+    return true;
+  }
+
+  // ---- The places (1.3, 1.5) --------------------------------------------------------
+  // A lock and tooltip for a place, or null.
+  function placeLock(state, place) {
+    if (!state.location || state.location.node !== "ocracoke" || place === "ship") return null;
+    if (ruined(state)) return L().ruinedTooltip;
+    // The foundered captain's stand-in landing under the Admiralty: only a
+    // cutter and leaving (1.5).
+    if (admiralty(state) && state.shipless && state.flags.sp1_foundered) return L().founderedTooltip;
+    return null;
+  }
+  function blurb(state) {
+    if (ruined(state)) return L().ruinedBlurb;
+    return null;
+  }
+
+  // ---- Arrival lines (2.1-2.3) ---------------------------------------------------------
+  // The line that opens the arrival popup, or null for the usual.
+  function arrivalLines(state, id) {
+    if (id !== "ocracoke" || !rec(state)) return [];
+    var seen = (state.seen = state.seen || {}), out = [];
+    if (ruined(state)) return [L().ruinedArrival];
+    if (holder(state) === "pirate") {
+      if (PC.state.seasonName(state) === "Winter" && !seen.ocr_after_winter) { seen.ocr_after_winter = true; out.push(L().winterFirst); }
+      return out;
+    }
+    if (!seen.ocr_adm_first) {
+      seen.ocr_adm_first = true;
+      out.push(state.flags.ocr_key_victory ? L().admFirstHelped : L().admFirst, L().finch);
+    } else out.push(L().admLater);
+    return out;
+  }
+  // The Winter Docks line, once (2.2).
+  function docksLine(state) {
+    if (holder(state) !== "pirate" || PC.state.seasonName(state) !== "Winter" || state.time.year !== 1754) return null;
+    var seen = (state.seen = state.seen || {});
+    if (seen.ocr_after_docks) return null;
+    seen.ocr_after_docks = true;
+    return L().winterDocks;
+  }
+
+  // ---- The default (1.1) ---------------------------------------------------------------
+  // The end of Hurricane 1754 with no battle fought: the Admiralty takes it.
+  function seasonEnd(state, out) {
+    if (PC.state.seasonName(state) !== "Hurricane" || state.time.year !== 1754 || rec(state)) return;
+    state.flags.ocr_default = true;
+    settle(state, "admiralty", "default");
+    out.lines.push(L().defaultNews);
+    if (out.chips) out.chips.push({ icon: "port", text: "Ocracoke falls to the Admiralty", ink: "bad" });
+  }
+
+  // Freddy, aboard after outrunning the fleet, leaves at the next port (P3, 1B).
+  function freddyLeaves(state) {
+    if (!state.flags.freddy_left_angry || !state.flags.freddy_aboard) return null;
+    state.flags.freddy_aboard = false;
+    return L().freddyLeaves;
+  }
+
+  // The Finch rumor at Admiralty-held Ocracoke (2.7).
+  function nodeRumors(state) {
+    if (!admiralty(state) || PC.node.here(state) !== "ocracoke") return [];
+    return [{ line: { id: "node_finch_commander", type: "Node", text: L().finchRumor } }];
+  }
+
+  if (PC.world && PC.world.hook) PC.world.hook("beforeUpkeep", seasonEnd);
+
+  PC.ocrAfter = {
+    holder: holder, admiralty: admiralty, ruined: ruined, feeWaived: feeWaived, sync: sync, settle: settle,
+    placeLock: placeLock, blurb: blurb, arrivalLines: arrivalLines, docksLine: docksLine, seasonEnd: seasonEnd,
+    freddyLeaves: freddyLeaves, nodeRumors: nodeRumors,
+  };
 })();
 </script>
   <script>
@@ -24113,6 +24337,19 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         undecided: "The Admiral asked you to join the attack on Ocracoke. You said you'd think about it. If you decide to join, return to the Admiralty House in Norfolk during Hurricane season.",
       },
       undecidedNote: "Undecided",
+      // M10 PR 7: the pirate side's step, the report-back, and how it ended. PLACEHOLDER lines.
+      twopenny: "PLACEHOLDER: Twopenny is gathering the crews at Ocracoke. Return to the Ocracoke Tavern during Hurricane season.",
+      report: "PLACEHOLDER: Report to Admiral Key at the Admiralty House in Norfolk to collect your pay.",
+      ends: {
+        pirate_win: "PLACEHOLDER: You stood with Twopenny and held the beach. Ocracoke is still a pirate haven, if a battered one.",
+        pirate_loss: "PLACEHOLDER: The marines took the beach. Ocracoke belongs to the Admiralty now.",
+        rearguard: "PLACEHOLDER: The pirates fled Ocracoke, and the Admiralty took it without a fight.",
+        key_victory: "PLACEHOLDER: You turned the tide on the beach. Ocracoke belongs to the Admiralty now.",
+        key_defeat: "PLACEHOLDER: The marines were thrown back into the sea. Ocracoke is still in pirate hands.",
+        key_watched: "PLACEHOLDER: You watched the marines thrown back into the sea. Ocracoke is still in pirate hands.",
+        key_bolted: "PLACEHOLDER: You left the fleet to its fate. The marines were thrown back, and Ocracoke is still in pirate hands.",
+        default: "PLACEHOLDER: You never came. Admiral Key's fleet took Ocracoke without you.",
+      },
     },
     dying_wish: {
       name: "A Dying Pirate's Wish",
@@ -26681,7 +26918,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     afford("found", 1));
 
   S("insp_search", {
-    setup: "The customs official comes down the dock, flanked by several soldiers. \"Orders from up above, Captain. We'll be searching your hold.\"",
+    // Admiralty-held Ocracoke has its own setup line (Post-Setpiece 2.3, M10 PR 7).
+    setup: [{ when: { not: { fn: "sp1_atAdmOcracoke" } }, text: "The customs official comes down the dock, flanked by several soldiers. \"Orders from up above, Captain. We'll be searching your hold.\"" },
+      { when: { fn: "sp1_atAdmOcracoke" }, text: "An officer and four marines block your way off the dock. \"Routine inspection, Captain. Commodore's orders.\"" }],
     manyChoices: true,
     choices: [
       C("Search away.", ["Caution"], R("", [], "insp_found")),
@@ -27424,7 +27663,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
   S("nor_wm_turnin", {
     kind: "check", // one Bluff & Disguise roll on a lie
-    firesWhen: { fn: "wmTurninReady" },
+    // Before the Battle of Ocracoke only; after it, Howe takes it (M10 PR 7).
+    firesWhen: { all: [{ fn: "wmTurninReady" }, { notFlag: "sp1_settled" }] },
     setup: [
       { when: ALIVE, text: "You haul Freddy Fearless into the Admiralty House and find the lounge is as bright and spacious as you remembered.\n\n" },
       { when: { not: ALIVE }, text: "You enter the Admiralty House and find the lounge is as bright and spacious as you remembered.\n\n" },
@@ -28305,7 +28545,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       "At last, you spot a pair of sails on the horizon. You wave your arms frantically as they come closer, and the ship seems to spot you. She’s a Frisian-flagged merchantman, and her crew haul you aboard and provide you with desperately needed food and water. They’re headed to Nassau and resolve to drop you there upon arrival."),
     choices: [{ id: "ashore", label: "Continue",
       // Nassau isn't live: the stand-in sets him ashore at Ocracoke (Post-Setpiece §1.5), with a placeholder last line.
-      result: { text: "PLACEHOLDER: The merchantman puts in at Ocracoke on her way south, and her captain sets you ashore there with a few of your men who were pulled from the water.", effects: [{ hook: "sp1_founder" }], exit: "hub" } }],
+      result: { text: [W({ not: fn("sp1_admHeld") }, "PLACEHOLDER: The merchantman puts in at Ocracoke on her way south, and her captain sets you ashore there with a few of your men who were pulled from the water."),
+        // Post-Setpiece 2.7: the stand-in landing under the Admiralty.
+        W(fn("sp1_admHeld"), "The locals who fished you out of the water set you ashore. The marines occupying the island don't pay you much mind. You'll need to find a boat.")], effects: [{ hook: "sp1_founder" }], exit: "hub" } }],
   };
 
   // The Rearguard's end: Twopenny's reunion, the Ruby, the goodbyes.
@@ -28469,9 +28711,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   var HARD = fn("sp1_band:Hard Win"), DISASTER = fn("sp1_band:Disaster");
   // Ocracoke's prosperity after the battle is PR 7's (Post-Setpiece §1.1 sets it to 10,
   // which supersedes the records' -15 / -25).
-  var LOSS_FX = [{ flag: "defended_ocracoke" }, { flag: "ocr_fell" }, { standing: { faction: "pirates", delta: 5 } }, { heat: { faction: "avalon", delta: 15 } },
+  var LOSS_FX = [{ hook: "sp1_settle", holder: "admiralty", why: "pirate_loss" }, { flag: "defended_ocracoke" }, { flag: "ocr_fell" }, { standing: { faction: "pirates", delta: 5 } }, { heat: { faction: "avalon", delta: 15 } },
     { hook: "sp1_strike" }, TO_BANKS];
-  var WIN_FX = [{ tag: "Held the Bar", when: { not: HARD } }, { flag: "held_the_bar", when: { not: HARD } }, { flag: "defended_ocracoke" }, { flag: "ocr_pirate_victory" },
+  var WIN_FX = [{ hook: "sp1_settle", holder: "pirate", why: "pirate_win" }, { tag: "Held the Bar", when: { not: HARD } }, { flag: "held_the_bar", when: { not: HARD } }, { flag: "defended_ocracoke" }, { flag: "ocr_pirate_victory" },
     { standing: { faction: "pirates", delta: 20 }, when: { not: HARD } }, { standing: { faction: "pirates", delta: 10 }, when: HARD },
     T(1, "Friendly"), { item: "The New Orleans Ruby" }, { flag: "twopenny_owes" }, { heat: { faction: "avalon", delta: 15 } },
     { hook: "sp1_strike" }];
@@ -28716,19 +28958,19 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         result: { text: "A response doesn’t come, as Commodore Finch appears preoccupied with his argument. The officer holding the signaling flags aboard the Resolute appears to shrug.", effects: [{ flag: "sp1_key_signalled" }], exit: "sp1_key_fire" } },
       // N4 Watching On: Key's Man only if your guns helped (a clean or partial Gunnery).
       { id: "hold", label: "Hold fast, men. This is their problem, not ours.", approval: ["Caution"],
-        result: { text: "", effects: [{ flag: "ocr_key_watched" }, { tag: "Key's Man", when: GUN_OK }, { standing: { faction: "avalon", delta: 5 } }, { hook: "sp1_key_owe", pay: 1500 }], exit: "sp1_key_storm" } },
+        result: { text: "", effects: [{ flag: "ocr_key_watched" }, { hook: "sp1_settle", holder: "pirate", why: "key_watched" }, { tag: "Key's Man", when: GUN_OK }, { standing: { faction: "avalon", delta: 5 } }, { hook: "sp1_key_owe", pay: 1500 }], exit: "sp1_key_storm" } },
       // N4 Let's Bolt (Honor officers disapprove: recorded only, D11).
       { id: "bolt", label: "The battle’s already lost. Let’s get out of here.", approval: ["Caution"],
-        result: { text: "", effects: [{ flag: "ocr_key_bolted" }, REGARD(-3), { standing: { faction: "avalon", delta: -10 } }], exit: "sp1_key_storm" } },
+        result: { text: "", effects: [{ flag: "ocr_key_bolted" }, { hook: "sp1_settle", holder: "pirate", why: "key_bolted" }, REGARD(-3), { standing: { faction: "avalon", delta: -10 } }], exit: "sp1_key_storm" } },
     ],
   });
 
   // ==== N3: Turning the Tide (after the land battle) =================================
-  var VICTORY_FX = [{ flag: "ocr_key_victory" }, { tag: "Key's Man", when: { not: TURNCOAT } }, { tag: "Turncoat", when: TURNCOAT },
+  var VICTORY_FX = [{ flag: "ocr_key_victory" }, { hook: "sp1_settle", holder: "admiralty", why: "key_victory" }, { tag: "Key's Man", when: { not: TURNCOAT } }, { tag: "Turncoat", when: TURNCOAT },
     { standing: { faction: "avalon", delta: 20 } }, { standing: { faction: "pirates", delta: -10 } },
     // Twopenny saw you either way (the captain's unit is at the front); the card's −2 replaces this one.
     R("twopenny", -2), { hook: "sp1_key_owe", pay: 2000, regard: 2 }, { hook: "sp1_key_owe", regard: -2, when: EXPOSED }];
-  var DEFEAT_FX = [{ flag: "ocr_key_defeat" }, { tag: "Key's Man", when: { not: TURNCOAT } }, { tag: "Turncoat", when: TURNCOAT },
+  var DEFEAT_FX = [{ flag: "ocr_key_defeat" }, { hook: "sp1_settle", holder: "pirate", why: "key_defeat" }, { tag: "Key's Man", when: { not: TURNCOAT } }, { tag: "Turncoat", when: TURNCOAT },
     { standing: { faction: "avalon", delta: 10 } }, { ladder: { npc: "twopenny", delta: -2 }, when: TURNCOAT },
     { hook: "sp1_key_owe", pay: 1500, regard: 1 }, { hook: "sp1_key_owe", regard: -2, when: EXPOSED }];
   var DEFEAT_AFTER = P("The young marine remains silent as the boat pulls up beside the Resolute and he, along with the other surviving marines, clambers back aboard. You and your crew reach your own ship shortly afterward as a torrential rain pours forth and the sea heaves violently. You struggle to hold your grip on the net as you climb back aboard the [Ship Name], and upon reaching the deck, you see that the rough waters have disrupted the fleet’s formation, with the warships beginning to pull away from the island in disorder.",
@@ -28844,6 +29086,167 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var FE = (PC.data.nodes.norfolk.firstEntry = PC.data.nodes.norfolk.firstEntry || {});
     FE.admiralty = ["sp1_key_departure", "sp1_key_report"].concat(FE.admiralty || []);
   }
+})();
+</script>
+  <script>
+/* Pirate Chronicle — Ocracoke after the battle (the Post-Setpiece Ocracoke
+ * rulings and lines, December 13; Milestone 10, PR 7).
+ *
+ * Two after-states, Year 1 only (the rest of Hurricane 1754 and Winter 1754):
+ *   pirate-held: ruined for the rest of Hurricane, the normal node in Winter;
+ *   Admiralty-held: Commodore Finch's occupied island, its own node record
+ *     (ADMIRALTY below), swapped in for Ocracoke's by js/ocracoke_after.js.
+ * The author's lines are final (Part 2). Loads after every other content
+ * file, so the Admiralty record starts as a copy of Ocracoke as built.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  PC.data = PC.data || {};
+  var O = PC.data.nodes.ocracoke, N = PC.data.nodes.norfolk;
+
+  var LINES = {
+    // 2.1 Pirate-held: the rest of Hurricane 1754.
+    ruinedBlurb: "The town lies in ruins following the recent battle. Some of the locals have gotten to work rebuilding the shacks along the beach. It shouldn't take them long.",
+    ruinedTooltip: "Everyone is busy rebuilding. Come back next season.",
+    ruinedArrival: "Pirates pick through the rubble along the beach for any materials still usable. A few of them wave as you come ashore.",
+    // 2.2 Pirate-held: Winter 1754.
+    winterFirst: "The ramshackle town has quickly bounced back, with the shacks along the beach rebuilt from the wreckage.",
+    winterDocks: "The dock has been rebuilt with freshly hewn lumber and is filled with new faces. They've all heard about the battle and are brimming with excitement.",
+    dueWaived: "\"Welcome back! You're always welcome here.\"",
+    // 2.3 Admiralty-held: arrival and fees.
+    admFirstHelped: "Marines in gold coats stand guard on a new dock, as the gold flag of Scotland flies over the beach. An officer spots you approaching and salutes. \"Welcome back, Captain.\"",
+    admFirst: "Marines in gold coats stand guard on a new dock, as the gold flag of Scotland flies over the beach.",
+    admLater: "The occupying marines check your papers at the end of the dock and wave you through.",
+    admFeePaid: "A wiry bureaucrat counts your coins and deposits them in a small chest.",
+    finch: "Commodore Finch watches from outside a large tent. You make eye contact, and he quickly looks away.",
+    inspection: "An officer and four marines block your way off the dock. \"Routine inspection, Captain. Commodore's orders.\"",
+    arrested: "Your hands are bound and you're rowed out to a royal sloop bound for Norfolk. Your crew watches helplessly from the beach.",
+    // 2.7 News, rumors and the stand-in.
+    defaultNews: "You receive word that Admiral Key's fleet has taken Ocracoke and driven out the pirates. Nobody's seen any of them since.",
+    finchRumor: "\"Commodore Finch is the new commander on Ocracoke. Real sour fellow.\"",
+    founderedAdm: "The locals who fished you out of the water set you ashore. The marines occupying the island don't pay you much mind. You'll need to find a boat.",
+    founderedTooltip: "Best not to linger here. Find a boat and get off this island.",
+    // Freddy leaves at the next port (Scene Records Part 1 §5, 1B). PLACEHOLDER.
+    freddyLeaves: "PLACEHOLDER: Freddy Fearless stomps down the gangplank without a word or a backward glance.",
+  };
+
+  // ---- The Admiralty-held node (1.4, 2.3-2.6) ------------------------------------------
+  // A copy of Ocracoke as built, with the occupation's changes.
+  var A = JSON.parse(JSON.stringify(O));
+  A.control = "Admiralty control";      // Avalon; locked for the Slice, like Norfolk (1.4)
+  A.faction = "avalon";
+  A.haven = false;
+  A.leader = "finch";
+  A.freePort = false;                   // no captive release; Lodging loses the free-port +5
+  A.portFeeBase = O.portFeeBase * 2;    // double the normal fee (× Size × the Avalon band), halved by Key's letter
+  A.dueWaivedBy = null;
+  A.fence = null;                       // Bobby is gone until Jack takes St. Augustine
+  A.namePool = "avalon";
+  A.officerTypeWeights = N.officerTypeWeights; // recruitment leans ex-navy
+  A.rumorWeights = N.rumorWeights;      // Norfolk's mix
+  A.crewPool = { min: 8, max: 12, mix: { Green: 50, Seasoned: 40, Veteran: 10 } }; // placeholder (Q1)
+  A.closedAt = N.closedAt;
+  A.drinkerPool = "norfolk";            // the Colonial Officer
+  A.firstTavernFlag = null;
+  A.firstEntry = {};
+  A.blurb = "An occupied island ringed with shipwrecks. Military tents stand where the pirates' shacks once did, and gold-coated marines patrol the beach.";
+  A.winterBlurb = null;
+  A.locations.tavern.blurb = "The old tavern has been replaced by a large tent. Several off-duty marines head inside.";
+  A.locations.docks.blurb = "A new dock of freshly hewn timber juts out over the harbor.";
+  A.locations.merchant.blurb = "A navy quartermaster's tent, stacked with barrels of salt pork and hardtack.";
+  A.locations.clerk = { name: "The Admiralty Clerk's Tent", blurb: "The harbor clerk's old tent, now flying the gold flag." };
+  A.present.places.merchant = { heading: "The Merchant", banner: "the navy quartermaster's tent", hint: "Provisions and goods" };
+  A.present.places.clerk = { heading: "The Admiralty Clerk's Tent", banner: "the Admiralty clerk's tent", hint: "Property and holdings" };
+  A.present.places.tavern.banner = "the tavern tent";
+  // New keeper, provisioner, shipwright and clerk: fresh Minors, fresh ladders.
+  A.slots = O.slots.map(function (s) {
+    var c = JSON.parse(JSON.stringify(s));
+    if (["keeper", "shipwright", "provisioner", "official"].indexOf(s.key) >= 0) c.id = "ocr_adm_" + s.key;
+    if (s.key === "official") c.label = "the Admiralty clerk";
+    return c;
+  });
+  // 2.5 The new NPCs.
+  A.lines.keeper.first = "\"If you run up a tab, the navy will make sure you pay it.\"";
+  A.lines.keeper.questions = [
+    { id: "what_happened", label: "What happened here?", line: "\"The navy arrived and drove out the riffraff. Good riddance, I say.\"" },
+  ];
+  // Variant B's lead moves to the keeper while Bobby is gone (1.4).
+  A.lines.keeper.lossLead.B = "\"Before the navy came, I saw someone like that. Said he was headed for Edenton.\"";
+  A.lines.keeper.lossLead.leadEffects = { B: [{ lead: { quest: "what_was_lost", id: "bald_man" } }, { flag: "lead_bald_man_heard" }] };
+  A.lines.provisioner.first = "\"Navy stock at navy prices. What do you need to requisition?\"";
+  A.lines.provisioner.dirty = "\"Are you crazy? We're being watched by a half-dozen marines.\"";
+  A.lines.shipwright.first = "\"Can't you see I'm busy? These navy ships won't repair themselves. Make it quick.\"";
+  // 2.6 The Admiralty clerk.
+  A.lines.clerk = {
+    greet: { "-1": "\"Keep it brief.\"", "0": "\"You have business with the Admiralty?\"", "1": "\"Captain. What do you need?\"", "2": "\"Captain. What do you need?\"", "3": "\"Welcome, Captain. Need anything?\"" },
+    refuse: "\"The Admiralty doesn't do business with the likes of you. Begone.\"",
+    offered: "\"The Admiralty's administering the town now. We've got a few lots available.\"",
+    bought: { warehouse: "\"Good to have some gold flowing into town.\"", home: "\"Our first local landowner!\"" },
+    rebuilt: "\"We can get the navy carpenters to rebuild it.\"",
+    upgraded: O.lines.clerk.upgraded,
+    soldBack: "\"Half what you paid. Admiralty rates.\"",
+    locked: "\"Nothing for the likes of you. Best look elsewhere.\"",
+    broke: "\"Come back when you've got the gold.\"",
+    allSold: O.lines.clerk.allSold,
+  };
+  // 2.3 The fee lines; the stocks are gone (an unpaid fee is an arrest).
+  A.lines.arrival.duePaid = LINES.admFeePaid;
+  A.lines.arrival.dueWaived = LINES.dueWaived;
+  A.lines.arrival.stocks = LINES.arrested;
+
+  PC.data.ocracokeAfter = { LINES: LINES, PIRATE: O, ADMIRALTY: A };
+})();
+
+/* A Wanted Man's turn-in after the Battle of Ocracoke (Norfolk Scene Records
+ * §3, stage 4, "AFTER THE BATTLE OF OCRACOKE"; M10 PR 7): Lieutenant Howe at
+ * his desk. The author's language; the claims as before the battle. */
+(function () {
+  "use strict";
+  var PC = globalThis.PC, WM = PC.data.wantedMan;
+  var ALIVE = { flag: "wanted_alive" }, SPARED = { flag: "wanted_spared" };
+  var HEAD = { flag: "trophy_head" }, HAND = { flag: "trophy_hand" }, TROPHY = { any: [HEAD, HAND] };
+  var CLOSE = "\n\n“The Admiral will be pleased to hear of your success. Keep an eye on the notice board for future bounties.”\n\nYou depart the Admiralty House richer than when you entered.";
+  var POUCH = "\n\nThe Lieutenant places a hefty pouch of gold on the desk.";
+  var DONE = [{ flag: "wm_paid" }, { flag: "a_wanted_man_done" }];
+  var PAY_DEAD = { gold: WM.DEAD, pot: "purse" }, UP = { hook: "key_regard", delta: 1 };
+  function R(text, fx) { return { text: text, effects: fx, exit: "hub" }; }
+  function truth(id, label, line, when) {
+    return { id: id, label: label, hiddenUnless: when, result: R(line + POUCH + CLOSE, [PAY_DEAD, UP].concat(DONE)) };
+  }
+  // A lie (Bluff & Disguise): clean as the truth; partial, Key suspects; setback, regard −2 instead (no lock after the battle).
+  function lie(id, label) {
+    return { id: id, label: label, hiddenUnless: SPARED, approval: ["Deceit"], check: { type: "Bluff & Disguise", dr: 2 },
+      outcomes: {
+        clean: R("“Good. I’m sure we won’t be seeing him again.”" + POUCH + CLOSE, [PAY_DEAD, UP].concat(DONE)),
+        partial: R("He narrows his eyes. “Good.”" + POUCH + CLOSE, [PAY_DEAD, UP, { flag: "key_suspects" }].concat(DONE)),
+        setback: R("He purses his lips. “I see. I certainly hope he won’t be seen again.”" + POUCH + CLOSE, [PAY_DEAD, { hook: "key_regard", delta: -2 }, { flag: "key_suspects" }].concat(DONE)),
+      } };
+  }
+  var NOT_SPARED = function (f) { return { all: [{ not: ALIVE }, { not: SPARED }, f] }; };
+  PC.data.scenes.nor_wm_turnin_after = {
+    id: "nor_wm_turnin_after", kind: "check", title: "A Wanted Man", where: "Norfolk, the Admiralty House", ap: 0, repeat: "once", cast: ["howe"],
+    firesWhen: { all: [{ fn: "wmTurninReady" }, { flag: "sp1_settled" }] },
+    setup: ["You find the Lieutenant at his desk, and he looks up from his ledger as you enter.\n\n",
+      { when: ALIVE, text: "“Ah! This must be Freddy Fearless,” he says, standing up. “Well done indeed! I’ll take him off your hands.”" },
+      { when: { not: ALIVE }, text: "“Ah! You’re back. What of Freddy Fearless?” he asks, standing up." }],
+    choices: [
+      { id: "hand", label: "Continue", hiddenUnless: ALIVE,
+        result: R("You hand the shackled prisoner over as the Lieutenant places a hefty pouch of gold on the desk." + CLOSE, [{ hook: "wm_hand_over" }, { gold: WM.ALIVE, pot: "purse" }, UP].concat(DONE)) },
+      truth("dead", "He’s dead.", "“Excellent work,” he says hesitantly. “I’m sure we won’t be seeing him again.”", NOT_SPARED({ flag: "wanted_dead" })),
+      lie("dead_lie", "He’s dead."),
+      truth("sunk", "He went down with his ship.", "“Good. I’m sure we won’t be seeing him again.”", NOT_SPARED({ flag: "wanted_sunk" })),
+      lie("sunk_lie", "He went down with his ship."),
+      { id: "throw_head", label: "Throw the head onto the desk.", hiddenUnless: HEAD, approval: ["Cruelty"],
+        result: R("The Lieutenant’s eyes widen with horror.\n\n“Oh. That’s, erm...quite sufficient.” He gingerly moves the head to the floor and wipes the desk down with a handkerchief.\n\nThe Lieutenant places a hefty pouch of gold on the desk where the head was." + CLOSE, [PAY_DEAD, UP].concat(DONE)) },
+      { id: "throw_hand", label: "Throw the hand onto the desk.", hiddenUnless: HAND, approval: ["Cruelty"],
+        result: R("The Lieutenant’s eyes widen with horror.\n\n“Oh. That’s, erm...quite sufficient.” He gingerly moves the hand to the floor and wipes the desk down with a handkerchief.\n\nThe Lieutenant places a hefty pouch of gold on the desk where the hand was." + CLOSE, [PAY_DEAD, UP].concat(DONE)) },
+      { id: "proof", label: "He’s dead. I have proof, if you require it.", hiddenUnless: TROPHY,
+        result: R("“That won’t be necessary,” responds the Lieutenant, a bit flustered. “I’ll trust your word until proven otherwise.”" + POUCH + CLOSE, [PAY_DEAD, UP].concat(DONE)) },
+    ],
+  };
+  var FE = (PC.data.nodes.norfolk.firstEntry = PC.data.nodes.norfolk.firstEntry || {});
+  FE.admiralty = (FE.admiralty || []).concat(["nor_wm_turnin_after"]);
 })();
 </script>
   <script>
@@ -30984,7 +31387,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if ((state.location.queue || []).some(function (q) { return !state.seen[q]; })) {
       return html + sayFor(state.location.say ? state.location.say.to : null) + '<div class="actions"><button class="primary" data-top="1" data-act="nextqueued">Continue</button></div>';
     }
-    html += '<div class="prose dropcap">' + prose(isWinter() && loc.winter ? loc.winter : loc.blurb) + '</div><div style="clear:both"></div>';
+    html += '<div class="prose dropcap">' + prose(state.location.afterNote || (isWinter() && loc.winter ? loc.winter : loc.blurb)) + '</div><div style="clear:both"></div>';
     var back = function (top) { return '<div class="actions"' + (top ? ' style="margin:0 0 6px"' : "") + '><button class="secondary" data-act="leaveplace">‹ Back to ' + esc(nd.name) + "</button></div>"; };
     html = back(true) + html;
     html += ({ tavern: tavernMenu, docks: docksMenu, merchant: merchantMenu, graveyard: graveyardMenu, ship: shipMenu, admiralty: admiraltyMenu, clerk: clerkMenu, stash: stashMenu })[place]();
@@ -31017,7 +31420,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var c = CONTROL[nd.control] || [nd.control, "none"];
     var pres = nd.present || { places: {} };
     var html = '<div class="ctrl" style="color:' + INK[c[1]] + '">' + flagSvg(c[1]) + esc(c[0]) + (nd.freePort ? " · Free Port" : "") + " · " + esc(pres.prosperityWord || nd.tier) + "</div>" +
-      banner(pres.places.town ? pres.places.town.banner : nd.name) + '<h2 class="title">' + esc(nd.name) + '</h2><div class="prose dropcap">' + prose(isWinter() && nd.winterBlurb ? nd.winterBlurb : nd.blurb) + '</div><div style="clear:both"></div>';
+      banner(pres.places.town ? pres.places.town.banner : nd.name) + '<h2 class="title">' + esc(nd.name) + '</h2><div class="prose dropcap">' + prose((PC.ocrAfter && state.location.node === "ocracoke" && PC.ocrAfter.blurb(state)) || (isWinter() && nd.winterBlurb ? nd.winterBlurb : nd.blurb)) + '</div><div style="clear:both"></div>';
     var ps = N().places(state).filter(function (p) { return !p.hidden; });
     var row = function (p) {
       var pl = pres.places[p.id] || p.pres || {};

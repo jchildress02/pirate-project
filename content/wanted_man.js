@@ -124,7 +124,8 @@
 
   S("nor_wm_turnin", {
     kind: "check", // one Bluff & Disguise roll on a lie
-    firesWhen: { fn: "wmTurninReady" },
+    // Before the Battle of Ocracoke only; after it, Howe takes it (M10 PR 7).
+    firesWhen: { all: [{ fn: "wmTurninReady" }, { notFlag: "sp1_settled" }] },
     setup: [
       { when: ALIVE, text: "You haul Freddy Fearless into the Admiralty House and find the lounge is as bright and spacious as you remembered.\n\n" },
       { when: { not: ALIVE }, text: "You enter the Admiralty House and find the lounge is as bright and spacious as you remembered.\n\n" },

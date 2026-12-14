@@ -33,7 +33,7 @@
   function planKnown(state) { var F = state.flags; return !!(F.ocracoke_invited || F.ocracoke_declined || F.ocracoke_undecided); }
   function lastBand(state) { var lb = state.world.lastLandBattle; return lb ? lb.band : null; }
   function isHurricane1754(state) { return PC.state.seasonName(state) === "Hurricane" && state.time.year === 1754; }
-  function triggered(state) { return !!(state.flags.sp1_started || state.flags.sp1_key_joined); }
+  function triggered(state) { return !!(state.flags.sp1_started || state.flags.sp1_key_joined || state.flags.sp1_settled); }
   // Key's side opens (Part 2 §1): Hurricane 1754, A Wanted Man complete,
   // not locked out by a caught lie, and neither side taken yet.
   function keyReady(state) {
@@ -59,6 +59,8 @@
     sp1_lbFlag: function (state, f) { var lb = state.world.lastLandBattle; return !!(lb && lb.flags && lb.flags[f]); },
     sp1_keyReady: function (state) { return keyReady(state); },
     sp1_keyReport: function (state) { var k = state.world.sp1Key; return !!(k && !k.paid); },
+    sp1_admHeld: function (state) { return !!(PC.ocrAfter && PC.ocrAfter.admiralty(state)); },
+    sp1_atAdmOcracoke: function (state) { return !!(PC.ocrAfter && PC.ocrAfter.admiralty(state) && state.location && state.location.node === "ocracoke"); },
   };
 
   // ---- Firing (Part 1 §1) ---------------------------------------------------------
@@ -93,6 +95,8 @@
     var freddy = !!F.freddy_aboard, brother = !!F.brother_present;
     if (mg.sea) {
       F[mg.sea === "1A" ? "sp1_path_1a" : "sp1_path_1b"] = true;
+      // The pirates run: Ocracoke falls to the Admiralty (Post-Setpiece 1.1).
+      if (PC.ocrAfter) PC.ocrAfter.settle(state, "admiralty", "rearguard");
       F.sp1_storm_struck = true; // the battle's storm is Hurricane 1754's strike (D10)
       return PC.seaScript.start(state, { id: "sp1_pir_" + mg.sea, mode: mg.sea, freddy: freddy, brother: brother, shoals: mg.shoals || "clean", next: "sp1_pir_storm" });
     }
@@ -189,7 +193,8 @@
     });
     // Freddy's joining fails A Wanted Man with the bounty held (P3).
     F_.addHook("sp1_wm_fail", {
-      apply: function (state) { state.flags.a_wanted_man_failed = true; PC.state.addLog(state, "A Wanted Man: failed (Freddy fights beside you)."); return null; },
+      // Fails on the spot, with the Keychain lock (Norfolk Scene Records §3, stage 4).
+      apply: function (state) { state.flags.a_wanted_man_failed = true; state.flags.keychain_locked = true; PC.state.addLog(state, "A Wanted Man: failed (Freddy fights beside you)."); return null; },
       chip: function () { return { icon: "tag", text: "A Wanted Man: failed", ink: "bad" }; },
     });
     // Key's side: what the report-back owes (pay, and the regard Key hears
@@ -220,6 +225,8 @@
       apply: function (state) { var now = PC.npcs.rung(state, "ollie"); PC.npcs.moveRung(state, "ollie", PC.npcs.RUNG_VALUE.Enemy - now); state.flags.ollie_vengeful = true; return null; },
       chip: function () { return { icon: "person", text: "Ollie will remember this", ink: "bad" }; },
     });
+    // Who holds Ocracoke after the battle (Post-Setpiece 1.1; js/ocracoke_after.js).
+    F_.addHook("sp1_settle", { apply: function (state, e) { if (PC.ocrAfter) PC.ocrAfter.settle(state, e.holder, e.why); return null; } });
     // Ocracoke's prosperity after the battle (the effects tables).
     F_.addHook("sp1_prosperity", {
       apply: function (state, e) { var n = state.nodes.ocracoke; if (n) n.prosperity = Math.max(0, (n.prosperity || 0) + e.delta); return null; },
