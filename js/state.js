@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 24;
+  var SAVE_VERSION = 25;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -55,6 +55,8 @@
     addItemFields(state);
     state.holdings = state.holdings || [];
     if (PC.officers && state.world) PC.officers.ensureQuartermaster(state);
+    // Ocracoke's after-state record follows the save in hand (M10 PR 7).
+    if (PC.ocrAfter) PC.ocrAfter.sync(state);
     return state;
   }
 
@@ -368,10 +370,17 @@
       data.world.lastSeaBattle = data.world.lastSeaBattle || null;
       data.saveVersion = 24;
     }
+    if (data.saveVersion === 24) {
+      // M10 PR 7: who holds Ocracoke after the battle (Post-Setpiece 1.1);
+      // what Key owes for his side of it (PR 6).
+      data.world.ocracoke = data.world.ocracoke || null;
+      data.world.sp1Key = data.world.sp1Key || null;
+      data.saveVersion = 25;
+    }
     return data;
   }
 
-  function deserialize(text) { return migrate(JSON.parse(text)); }
+  function deserialize(text) { var st = migrate(JSON.parse(text)); if (PC.ocrAfter) PC.ocrAfter.sync(st); return st; }
 
   // Browser storage can be missing or blocked; never let that crash the game.
   function saveToBrowser(state) {

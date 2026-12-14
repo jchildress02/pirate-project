@@ -125,7 +125,13 @@
     // The Battle of Ocracoke (2-26): its own entry once the Admiral has
     // asked, for a yes or for "I'll need to think about it" (undecided).
     var bo = S.battle_of_ocracoke;
-    if (bo && f.a_wanted_man_done && !f.turnin_unfinished && (f.ocracoke_invited || f.ocracoke_undecided)) {
+    // After the battle (M10 PR 7): the report-back while Key owes, then how it ended.
+    var ocr = state.world && state.world.ocracoke, owed = state.world && state.world.sp1Key && !state.world.sp1Key.paid;
+    if (bo && ocr && (owed || f.sp1_started || f.sp1_key_joined || f.ocracoke_invited || f.ocracoke_undecided || f.ocr_warned_twopenny || f.ocr_warned_keeper || f.ocr_warned_evac)) {
+      out.push(owed ? entry("battle_of_ocracoke", "open", bo.report) : entry("battle_of_ocracoke", "done", bo.ends[ocr.why] || bo.ends.default));
+    } else if (bo && !ocr && (f.ocr_warned_twopenny || f.ocr_warned_keeper || f.ocr_warned_evac) && !(f.ocracoke_invited || f.ocracoke_undecided)) {
+      out.push(entry("battle_of_ocracoke", "open", bo.twopenny));
+    } else if (bo && !ocr && f.a_wanted_man_done && !f.turnin_unfinished && (f.ocracoke_invited || f.ocracoke_undecided)) {
       var be = entry("battle_of_ocracoke", "open", f.ocracoke_invited ? bo.steps.invited : bo.steps.undecided);
       if (!f.ocracoke_invited) { be.summary = bo.undecidedNote; be.undecided = true; }
       out.push(be);

@@ -1209,7 +1209,7 @@
     if ((state.location.queue || []).some(function (q) { return !state.seen[q]; })) {
       return html + sayFor(state.location.say ? state.location.say.to : null) + '<div class="actions"><button class="primary" data-top="1" data-act="nextqueued">Continue</button></div>';
     }
-    html += '<div class="prose dropcap">' + prose(isWinter() && loc.winter ? loc.winter : loc.blurb) + '</div><div style="clear:both"></div>';
+    html += '<div class="prose dropcap">' + prose(state.location.afterNote || (isWinter() && loc.winter ? loc.winter : loc.blurb)) + '</div><div style="clear:both"></div>';
     var back = function (top) { return '<div class="actions"' + (top ? ' style="margin:0 0 6px"' : "") + '><button class="secondary" data-act="leaveplace">‹ Back to ' + esc(nd.name) + "</button></div>"; };
     html = back(true) + html;
     html += ({ tavern: tavernMenu, docks: docksMenu, merchant: merchantMenu, graveyard: graveyardMenu, ship: shipMenu, admiralty: admiraltyMenu, clerk: clerkMenu, stash: stashMenu })[place]();
@@ -1242,7 +1242,7 @@
     var c = CONTROL[nd.control] || [nd.control, "none"];
     var pres = nd.present || { places: {} };
     var html = '<div class="ctrl" style="color:' + INK[c[1]] + '">' + flagSvg(c[1]) + esc(c[0]) + (nd.freePort ? " · Free Port" : "") + " · " + esc(pres.prosperityWord || nd.tier) + "</div>" +
-      banner(pres.places.town ? pres.places.town.banner : nd.name) + '<h2 class="title">' + esc(nd.name) + '</h2><div class="prose dropcap">' + prose(isWinter() && nd.winterBlurb ? nd.winterBlurb : nd.blurb) + '</div><div style="clear:both"></div>';
+      banner(pres.places.town ? pres.places.town.banner : nd.name) + '<h2 class="title">' + esc(nd.name) + '</h2><div class="prose dropcap">' + prose((PC.ocrAfter && state.location.node === "ocracoke" && PC.ocrAfter.blurb(state)) || (isWinter() && nd.winterBlurb ? nd.winterBlurb : nd.blurb)) + '</div><div style="clear:both"></div>';
     var ps = N().places(state).filter(function (p) { return !p.hidden; });
     var row = function (p) {
       var pl = pres.places[p.id] || p.pres || {};

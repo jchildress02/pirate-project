@@ -98,6 +98,12 @@
   // Put the captain in a cell. o: { node, faction, how: "sea"|"port"|"tow",
   // cell: { officers, tiers } (sea), lines: [] }.
   function enter(state, o) {
+    // Arrested at Admiralty-held Ocracoke: rowed out to the Norfolk cells
+    // (Post-Setpiece 1.4, M10 PR 7).
+    if (o.node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state)) {
+      o.node = "norfolk"; o.faction = "avalon";
+      o.lines = (o.lines || []).concat([PC.data.ocracokeAfter.LINES.arrested]);
+    }
     var info = jailInfo(o.node);
     var charge = o.charge || chargeFor(state, o.faction);
     var j = {
@@ -559,6 +565,12 @@
         why: !sg ? "You have no stash" : !away ? "Your stash is here: dig it up yourself" : !friend ? "No friend here to send" : sg < P().CUTTER_PRICE ? "Your stash won't buy a cutter" : state.flags.stashFetchFailed ? "Your last messenger never came back" : null, friend: friend },
       { id: "retire", label: "Retire", ok: true },
     ];
+    // The foundered stand-in at Admiralty-held Ocracoke (1.5): no stealing
+    // a ship under the marines' noses. (Working in town stays, so a
+    // captain with nothing left can still get off the island.)
+    if (state.location && state.location.node === "ocracoke" && state.flags.sp1_foundered && PC.ocrAfter && PC.ocrAfter.admiralty(state)) {
+      out = out.filter(function (o) { return o.id !== "steal"; });
+    }
     // An impounded ship on the books here (S3): buy her back.
     if (PC.stash) PC.stash.buyBacks(state).forEach(function (b) {
       out.unshift({ id: "buyback", index: b.index, label: "Buy back the " + b.name, cost: b.price, ok: b.ok, why: b.why, buyback: b });

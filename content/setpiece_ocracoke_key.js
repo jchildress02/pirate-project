@@ -181,19 +181,19 @@
         result: { text: "A response doesn’t come, as Commodore Finch appears preoccupied with his argument. The officer holding the signaling flags aboard the Resolute appears to shrug.", effects: [{ flag: "sp1_key_signalled" }], exit: "sp1_key_fire" } },
       // N4 Watching On: Key's Man only if your guns helped (a clean or partial Gunnery).
       { id: "hold", label: "Hold fast, men. This is their problem, not ours.", approval: ["Caution"],
-        result: { text: "", effects: [{ flag: "ocr_key_watched" }, { tag: "Key's Man", when: GUN_OK }, { standing: { faction: "avalon", delta: 5 } }, { hook: "sp1_key_owe", pay: 1500 }], exit: "sp1_key_storm" } },
+        result: { text: "", effects: [{ flag: "ocr_key_watched" }, { hook: "sp1_settle", holder: "pirate", why: "key_watched" }, { tag: "Key's Man", when: GUN_OK }, { standing: { faction: "avalon", delta: 5 } }, { hook: "sp1_key_owe", pay: 1500 }], exit: "sp1_key_storm" } },
       // N4 Let's Bolt (Honor officers disapprove: recorded only, D11).
       { id: "bolt", label: "The battle’s already lost. Let’s get out of here.", approval: ["Caution"],
-        result: { text: "", effects: [{ flag: "ocr_key_bolted" }, REGARD(-3), { standing: { faction: "avalon", delta: -10 } }], exit: "sp1_key_storm" } },
+        result: { text: "", effects: [{ flag: "ocr_key_bolted" }, { hook: "sp1_settle", holder: "pirate", why: "key_bolted" }, REGARD(-3), { standing: { faction: "avalon", delta: -10 } }], exit: "sp1_key_storm" } },
     ],
   });
 
   // ==== N3: Turning the Tide (after the land battle) =================================
-  var VICTORY_FX = [{ flag: "ocr_key_victory" }, { tag: "Key's Man", when: { not: TURNCOAT } }, { tag: "Turncoat", when: TURNCOAT },
+  var VICTORY_FX = [{ flag: "ocr_key_victory" }, { hook: "sp1_settle", holder: "admiralty", why: "key_victory" }, { tag: "Key's Man", when: { not: TURNCOAT } }, { tag: "Turncoat", when: TURNCOAT },
     { standing: { faction: "avalon", delta: 20 } }, { standing: { faction: "pirates", delta: -10 } },
     // Twopenny saw you either way (the captain's unit is at the front); the card's −2 replaces this one.
     R("twopenny", -2), { hook: "sp1_key_owe", pay: 2000, regard: 2 }, { hook: "sp1_key_owe", regard: -2, when: EXPOSED }];
-  var DEFEAT_FX = [{ flag: "ocr_key_defeat" }, { tag: "Key's Man", when: { not: TURNCOAT } }, { tag: "Turncoat", when: TURNCOAT },
+  var DEFEAT_FX = [{ flag: "ocr_key_defeat" }, { hook: "sp1_settle", holder: "pirate", why: "key_defeat" }, { tag: "Key's Man", when: { not: TURNCOAT } }, { tag: "Turncoat", when: TURNCOAT },
     { standing: { faction: "avalon", delta: 10 } }, { ladder: { npc: "twopenny", delta: -2 }, when: TURNCOAT },
     { hook: "sp1_key_owe", pay: 1500, regard: 1 }, { hook: "sp1_key_owe", regard: -2, when: EXPOSED }];
   var DEFEAT_AFTER = P("The young marine remains silent as the boat pulls up beside the Resolute and he, along with the other surviving marines, clambers back aboard. You and your crew reach your own ship shortly afterward as a torrential rain pours forth and the sea heaves violently. You struggle to hold your grip on the net as you climb back aboard the [Ship Name], and upon reaching the deck, you see that the rough waters have disrupted the fleet’s formation, with the warships beginning to pull away from the island in disorder.",

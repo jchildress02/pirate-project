@@ -135,9 +135,11 @@
     var out = [];
     var node = PC.node.here(state);
     if (type === "Node") {
-      return traitSubjects(state, node).map(function (s) {
+      // Admiralty-held Ocracoke's Finch rumor (Post-Setpiece 2.7, M10 PR 7).
+      var extraNode = PC.ocrAfter ? PC.ocrAfter.nodeRumors(state) : [];
+      return extraNode.concat(traitSubjects(state, node).map(function (s) {
         return { line: { id: "node_" + s.npc + "_" + s.trait, type: "Node", text: R().traits[s.trait] }, ctx: { npc: s.npc }, extra: { npc: s.npc, trait: s.trait } };
-      });
+      }));
     }
     if (type === "Reputation") {
       var lines = R().pool.filter(function (l) { return l.type === "Reputation" && !live(state, l.id) && (!l.node || l.node === node); });

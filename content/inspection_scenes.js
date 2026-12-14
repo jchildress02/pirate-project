@@ -59,7 +59,9 @@
     afford("found", 1));
 
   S("insp_search", {
-    setup: "The customs official comes down the dock, flanked by several soldiers. \"Orders from up above, Captain. We'll be searching your hold.\"",
+    // Admiralty-held Ocracoke has its own setup line (Post-Setpiece 2.3, M10 PR 7).
+    setup: [{ when: { not: { fn: "sp1_atAdmOcracoke" } }, text: "The customs official comes down the dock, flanked by several soldiers. \"Orders from up above, Captain. We'll be searching your hold.\"" },
+      { when: { fn: "sp1_atAdmOcracoke" }, text: "An officer and four marines block your way off the dock. \"Routine inspection, Captain. Commodore's orders.\"" }],
     manyChoices: true,
     choices: [
       C("Search away.", ["Caution"], R("", [], "insp_found")),

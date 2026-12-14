@@ -26,6 +26,7 @@
   // Safe to call again: a node's later-added slots (the Trade Master,
   // Milestone 7) fill on the next visit.
   function initNode(state, id) {
+    if (PC.ocrAfter) PC.ocrAfter.sync(state); // Ocracoke's after-state record (M10 PR 7)
     var nd = nodeData(id);
     state.nodes[id] = state.nodes[id] || { prosperity: nd.prosperity, season: null };
     (nd.slots || []).forEach(function (s) { PC.npcs.fillSlot(state, s); });
@@ -265,6 +266,7 @@
   // own (§17.2); a place with a locked line shows as a locked row (the
   // Admiralty House in Milestone 7); a split Winter closes the town (§26.9).
   function places(state) {
+    if (PC.ocrAfter) PC.ocrAfter.sync(state);
     var id = here(state), nd = nodeData(id);
     var ocr = id === "ocracoke";
     var firstVisit = ocr && !flag(state, F.tavernDone);
@@ -276,6 +278,9 @@
       else if (split && p !== "ship") { out.locked = true; out.why = "The split takes the whole Winter"; }
       else if (firstVisit && p !== "tavern" && p !== "ship") { out.locked = true; out.why = "Come back after your first visit"; }
       else if (ocr && p === "graveyard" && !flag(state, F.dyingWish) && !flag(state, "dpw_retry")) { out.locked = true; out.hidden = true; out.why = "Come back after A Dying Pirate's Wish"; }
+      // Ocracoke after the battle (M10 PR 7): ruined for the rest of Hurricane,
+      // or the foundered stand-in under the Admiralty (only a cutter and leaving).
+      else if (ocr && PC.ocrAfter && PC.ocrAfter.placeLock(state, p)) { out.locked = true; out.why = PC.ocrAfter.placeLock(state, p); }
       // Ollie, tied to a tree on Key's side of the Battle of Ocracoke, closes it for good (N3).
       else if (ocr && p === "graveyard" && flag(state, "ollie_vengeful")) { out.locked = true; out.hidden = true; out.why = "Ollie won't take you diving again"; }
       // The setpiece's icon on the Tavern (§39.2, M10 PR 5).
@@ -293,6 +298,7 @@
       var SL = PC.data.stash.location, has = PC.stash.isHere(state, id);
       var st = { id: "stash", name: SL.name, locked: false, why: null, pres: { heading: SL.heading, hint: has ? SL.hint : SL.hintNew, banner: "your stash" } };
       if (split) { st.locked = true; st.why = "The split takes the whole Winter (bury from the split instead)"; }
+      else if (ocr && PC.ocrAfter && PC.ocrAfter.placeLock(state, "stash")) { st.locked = true; st.why = PC.ocrAfter.placeLock(state, "stash"); }
       else if (firstVisit) { st.locked = true; st.why = "Come back after your first visit"; }
       var at = list.map(function (x) { return x.id; }).indexOf("ship");
       list.splice(at < 0 ? list.length : at, 0, st);
@@ -302,11 +308,14 @@
 
   // Entering a location. Returns a scene to play first, if one fires.
   function enter(state, place) {
+    if (PC.ocrAfter) PC.ocrAfter.sync(state);
     var p = places(state).filter(function (x) { return x.id === place; })[0];
     if (!p) throw new Error("No such place: " + place);
     if (p.locked) throw new Error(p.why);
     state.location.place = place;
     state.location.say = null;
+    // The Winter Docks after the defense (Post-Setpiece 2.2): once, in place of the blurb.
+    state.location.afterNote = place === "docks" && PC.ocrAfter ? PC.ocrAfter.docksLine(state) : null;
     // Each walk into a place is one visit (one action covers every officer
     // hire on a Tavern visit, §25.7).
     state.location.visit = (state.location.visit || 0) + 1;
@@ -441,7 +450,7 @@
     // Once the one-armed pirate has been talked to, the keeper's pointer to
     // him goes (Playtest Pins 0.10, 2-4).
     if (lead === "trident" && state.seen && state.seen.ocr_oap) return null;
-    return { label: (L.labels && L.labels[loss]) || L.label, line: L[loss], then: loss === "B" && !flag(state, F.underworld) ? "ocr_uw_1" : null };
+    return { label: (L.labels && L.labels[loss]) || L.label, line: L[loss], then: loss === "B" && !flag(state, F.underworld) && !(L.leadEffects && L.leadEffects.B) ? "ocr_uw_1" : null };
   }
 
   function askKeeperQuestion(state, qid) {
@@ -454,6 +463,9 @@
     state.npcs[who].met = true;
     (state.flags.keeperAsked = state.flags.keeperAsked || {})[qid] = state.location ? state.location.visit || true : true;
     if (q.meets) (state.npcs[q.meets] = state.npcs[q.meets] || {}).met = true;
+    // A lead the keeper gives himself (Admiralty-held Ocracoke's Variant B, M10 PR 7).
+    var le = qid === "loss_lead" && nodeData(id).lines.keeper.lossLead.leadEffects;
+    if (le && le[state.captain.loss]) le[state.captain.loss].forEach(function (e) { PC.scenes.applyEffect(state, e); });
     tavernActionDone(state); // a question counts as the first Tavern action (Bug Log B4)
     return { label: q.label, line: PC.text.render(q.line.replace(/\{keeper\}/g, PC.npcs.get(state, who).first), state), then: q.then || null };
   }
@@ -1206,6 +1218,7 @@
   function arrive(state, id, opts) {
     opts = opts || {};
     id = id || here(state);
+    if (PC.ocrAfter) PC.ocrAfter.sync(state);
     var nd = nodeData(id), L = nd.lines.arrival;
     var lines = [];
     var pre = [];
@@ -1215,6 +1228,10 @@
     var firstScene = !opts.fromHunt && nd.firstArrival && !state.seen[nd.firstArrival] && PC.scenes.canEnter(state, nd.firstArrival).ok ? nd.firstArrival : null;
     if (opts.fromHunt) lines.push(L.back);
     else if (L.arrive && !firstScene) lines.push(L.arrive);
+    // Ocracoke after the battle (M10 PR 7): the ruins, the occupation, Winter.
+    if (PC.ocrAfter && !opts.fromHunt) lines = lines.concat(PC.ocrAfter.arrivalLines(state, id));
+    var fl = PC.ocrAfter && PC.ocrAfter.freddyLeaves(state);
+    if (fl) lines.push(fl);
     var c = state.crew;
     if (c.wounded > 0) {
       var surgeon = (state.officers || []).some(function (o) { return !o.gone && o.type === "Surgeon" && o.aboard === "flagship"; });
@@ -1280,8 +1297,17 @@
       return state.location.popup;
     }
     // No harbor due on the arrival that opens the Battle of Ocracoke (§39.2, M10 PR 5).
-    var fee = PC.setpiece && PC.setpiece.noDue(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [] } : payPortFee(state, id);
+    var fee = PC.setpiece && PC.setpiece.noDue(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [] }
+      // Waived for good for a captain who helped win (Post-Setpiece 1.2).
+      : PC.ocrAfter && PC.ocrAfter.feeWaived(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [PC.data.ocracokeAfter.LINES.dueWaived] }
+      : payPortFee(state, id);
     lines = lines.concat(fee.lines);
+    // Under the Admiralty the stocks are gone: an unpaid due is an arrest,
+    // and the cells are Norfolk's (1.4).
+    if (fee.stocks && id === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state)) {
+      PC.prison.enter(state, { node: "norfolk", faction: "avalon", how: "port", lines: pre.concat(lines) });
+      return null;
+    }
     // An arrival inspection (§28.5): a line for a clean hold, the scene for a
     // dirty one.
     var insp = PC.inspections ? PC.inspections.onArrival(state, id) : null;
