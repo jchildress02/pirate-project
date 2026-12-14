@@ -856,8 +856,11 @@
       // the barrages, so its choice applies here with no card.
       if (S.scn.fromScene) { BEAT_LOGIC.b4[S.scn.b4 || 0].apply(S); S.beatsFired.b4 = true; } else trigger(S, 'b4');
     }
-    else if (step === 'gunnery') trigger(S, 'gunnery');
-    else if (step === 'arrival') trigger(S, 'arrival');
+    // From Key's side's scenes (M10 PR 6): the bombardment scene already
+    // chose the target and rolled the ship's Gunnery, and Turning the Tide
+    // told the boats going in, so no card shows.
+    else if (step === 'gunnery') { if (S.scn.fromScene) { BEAT_LOGIC.gunnery[S.scn.gunAim || 0].apply(S, S.scn.gunResult || 'setback'); S.beatsFired.gunnery = true; checkEnd(S); } else trigger(S, 'gunnery'); }
+    else if (step === 'arrival') { if (S.scn.fromScene) { BEAT_LOGIC.arrival[0].apply(S); S.beatsFired.arrival = true; } else trigger(S, 'arrival'); }
     else if (step === 'barrage2') { log(S, `The second barrage, as the boats come through the shoals: units on the sandbags lose ${Math.round(T.beach.barrage2Pct * 100)}%.`, 'big'); barrage(S, T.beach.barrage2Pct, ['X'], 0); }
     else if (step === 'fireCard') { if (S.scn.fromScene) { S.beatsFired.fire = true; scriptedFire(S); } else trigger(S, 'fire'); } // the scene says "Fire!"
     else if (step === 'feignedBarrage') { log(S, `You take the opening barrage before falling back: everyone loses ${Math.round(T.woods.feignedBarragePct * 100)}%.`, 'big'); barrage(S, T.woods.feignedBarragePct, Object.keys(D().TERRAIN), 0); }

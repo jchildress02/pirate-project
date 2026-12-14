@@ -42,6 +42,11 @@
       // No mentor (the test captain): a plain fallback, so his lines still read.
       return m ? { first: m.first, last: m.last || "", gender: m.gender || "m" } : { first: "your mentor", last: "", gender: "m" };
     }
+    // {quartermaster.he}: the Quartermaster's pronouns (M10 PR 6); "he" with none aboard.
+    if (who === "quartermaster") {
+      var q = PC.officers && PC.officers.quartermaster(state);
+      return q ? { first: q.first, last: q.last || "", gender: q.gender || "m" } : { first: "your Quartermaster", last: "", gender: "m" };
+    }
     if (who === "captain") {
       var c = state.captain;
       return { first: c.first, last: c.last, gender: c.gender };

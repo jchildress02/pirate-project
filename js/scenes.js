@@ -97,7 +97,14 @@
     // council): rolled once as the scene opens, its outcome kept as flags
     // <flag>_clean / _partial / _setback for the text and choices to read.
     if (s.auto && !state.flags[s.auto.flag + "_rolled"]) {
-      var ar = PC.checks.resolve(state, { type: s.auto.type, dr: s.auto.dr }, rollKey(state, s.id, "auto"), { conditions: s.conditions || [] });
+      var ar;
+      // cleanIf: a hidden profession that counts as a clean (the Sailor's Keep Watch, N2).
+      if (s.auto.cleanIf && test(state, s.auto.cleanIf)) ar = { outcome: "clean" };
+      // crew: "gunnery": the ship's Gunnery (§21.4) as a crew check against the DR (N2's fire).
+      else if (s.auto.crew === "gunnery") {
+        var dice = PC.rng.roll2d6(rollKey(state, s.id, "auto"));
+        ar = { outcome: PC.checks.readTotal(dice[0] + dice[1] + PC.combat.playerGunnery(state) - s.auto.dr) };
+      } else ar = PC.checks.resolve(state, { type: s.auto.type, dr: s.auto.dr }, rollKey(state, s.id, "auto"), { conditions: s.conditions || [] });
       ["clean", "partial", "setback"].forEach(function (o) { state.flags[s.auto.flag + "_" + o] = ar.outcome === o; });
       state.flags[s.auto.flag + "_rolled"] = true;
       state.current.auto = { type: s.auto.type, outcome: ar.outcome };

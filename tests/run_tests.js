@@ -8,7 +8,7 @@ var root = path.join(__dirname, "..");
 [
   "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/devtools.js",
   "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js",
+  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
@@ -5825,6 +5825,82 @@ test("the [Brother] token reads as a sentence start, and the Ship Type token as 
   var s = spReady("sp9");
   eq(PC.text.render("[Brother] grabs a musket. Beside him, [Brother] waits.", s), "Your brother grabs a musket. Beside him, your brother waits.");
   ok(/sloop|brig|cutter|schooner/.test(PC.text.render("your battle-worn [Ship Type]", s)));
+});
+
+// ---- Milestone 10, PR 6: the Battle of Ocracoke, Key's side (§39.2) ----
+console.log("Milestone 10, PR 6: the Battle of Ocracoke, Key's side");
+function keyReady6(seed, o) {
+  o = o || {};
+  var s = spReady(seed, o); PC.world.sail(s, "norfolk"); s.location.popup = null; s.location.place = null; s.ap.left = 7;
+  s.flags.a_wanted_man_done = true; s.flags.ocracoke_invited = true; Object.assign(s.flags, o.flags || {});
+  return s;
+}
+function keyEnter(s) { var first = PC.node.enter(s, "admiralty"); if (first) PC.scenes.enterScene(s, first); return first; }
+test("Key's side waits at the Admiralty House in Hurricane 1754 (1 action), greyed out otherwise that season", function () {
+  var s = keyReady6("k1");
+  var ad = PC.node.places(s).filter(function (p) { return p.id === "admiralty"; })[0];
+  ok(!ad.locked); eq(ad.setpiece, "The Battle of Ocracoke");
+  eq(keyEnter(s), "sp1_key_departure"); eq(s.ap.left, 6);
+  var t = keyReady6("k1b", { flags: { a_wanted_man_done: false } }); t.flags.a_wanted_man_done = false;
+  var ad2 = PC.node.places(t).filter(function (p) { return p.id === "admiralty"; })[0];
+  ok(ad2.locked && /away with the fleet/.test(ad2.why));
+  var u = keyReady6("k1c"); u.ap.left = 0;
+  ok(PC.node.places(u).filter(function (p) { return p.id === "admiralty"; })[0].locked, "needs the action");
+  var v = keyReady6("k1d"); v.time.season = 1; ok(!PC.node.places(v).filter(function (p) { return p.id === "admiralty"; })[0].locked, "Summer: open as usual");
+});
+test("changing your mind costs Key's regard and Howe's friendship; the pirate side stays open", function () {
+  var s = keyReady6("k2"), r0 = PC.letters.regard(s, "key"), h0 = PC.npcs.rung(s, "howe"); keyEnter(s);
+  spPlay(s, { sp1_key_departure: "mock", sp1_key_departure_2: "changed" });
+  eq(PC.letters.regard(s, "key"), r0 - 2); eq(PC.npcs.rung(s, "howe"), h0 - 1); ok(s.flags.key_side_abandoned && !s.flags.sp1_key_joined);
+  ok(!PC.setpiece.keyReady(s)); eq(PC.npcs.rung(s, "finch"), PC.npcs.RUNG_VALUE.Wary - 1);
+});
+test("to the boats: the land battle with the bombardment's carry-ins, then the storm, the Banks, and the report-back pays", function () {
+  var won = false, lost = false;
+  for (var i = 0; i < 6 && !(won && lost); i++) {
+    var s = keyReady6("k3-" + i); keyEnter(s);
+    var log = spPlay(s, { sp1_key_departure: "ready", sp1_key_wharf: "expect", sp1_key_bombard: "sandbags", sp1_key_fire: "boats", sp1_key_tide_end: "ship" });
+    ok(s.flags.sp1_key_joined && s.flags.sp1_storm_struck);
+    var b = log.filter(function (x) { return /^land:/.test(x); })[0];
+    if (s.jail || s.shipless) continue;
+    ok(s.captain.tags.indexOf("Key's Man") >= 0 || s.captain.tags.indexOf("Turncoat") >= 0);
+    if (s.flags.ocr_key_victory) { won = true; ok(s.captain.items.indexOf("The Marine's Mermaid") >= 0); eq(s.world.sp1Key.pay, 2000); }
+    if (s.flags.ocr_key_defeat) { lost = true; eq(s.world.sp1Key.pay, 1500); }
+    // back at Norfolk: the report-back pays into the purse
+    PC.world.sail(s, "norfolk"); s.location.popup = null; var purse = s.money.purse, pay = s.world.sp1Key.pay;
+    eq(keyEnter(s), "sp1_key_report"); spPlay(s, {}); eq(s.money.purse, purse + pay); ok(s.world.sp1Key.paid);
+  }
+  ok(won || lost, "the battle ends one way or the other");
+});
+test("the bombardment's target and Gunnery carry into the battle (B9) with no stand-in cards", function () {
+  var s = keyReady6("k4"); Object.assign(s.flags, { sp1_kw_clean: true, sp1_aim_2: true, sp1_gun_clean: true });
+  PC.setpiece.launch(s, { navy: true });
+  var sc = s.landBattle.scn; eq(sc.side, "navy"); eq(sc.keepWatch, "clean"); eq(sc.gunAim, 2); eq(sc.gunResult, "clean"); ok(sc.fromScene);
+  PC.landgame.deploy(s); var S = s.landBattle.battle; PC.landbattle.startBattle(S);
+  ok(S.beatsFired.gunnery && S.beatsFired.arrival); ok(!S.pendingBeats.some(function (b) { return b.id === "gunnery" || b.id === "arrival"; }));
+  var g = S.units.filter(function (u) { return u.name === "Twopenny's guns"; })[0]; ok(!g || g.guns < 2, "one of the guns destroyed");
+  var t = keyReady6("k4b", { flags: { ocr_warned_twopenny: true } }); PC.setpiece.launch(t, { navy: true }); ok(t.landBattle.scn.doubleAgent, "warned the pirates: the double agent");
+});
+test("Watching On (Key's Man only if your guns helped) and Let's Bolt (regard −3, no pay)", function () {
+  var s = keyReady6("k5"); s.flags.sp1_kw_rolled = true; s.flags.sp1_kw_partial = true; s.flags.sp1_gun_rolled = true; s.flags.sp1_gun_partial = true;
+  PC.scenes.enterScene(s, "sp1_key_fire"); spPlay(s, { sp1_key_fire: "hold" });
+  ok(s.flags.ocr_key_watched); ok(s.captain.tags.indexOf("Key's Man") >= 0); eq(s.world.sp1Key.pay, 1500);
+  var t = keyReady6("k5b"); t.flags.sp1_gun_rolled = true; t.flags.sp1_gun_setback = true; var r0 = PC.letters.regard(t, "key");
+  PC.scenes.enterScene(t, "sp1_key_fire"); var v = PC.scenes.viewScene(t);
+  ok(/hidden gun battery/.test(v.setup), "guns not spotted");
+  spPlay(t, { sp1_key_fire: "bolt" });
+  ok(t.flags.ocr_key_bolted && !t.world.sp1Key); eq(PC.letters.regard(t, "key"), r0 - 3); ok(t.captain.tags.indexOf("Key's Man") < 0);
+});
+test("staying on the island: Ollie tied to a tree turns Enemy and closes the Graveyard; the ship comes back battered", function () {
+  var s = keyReady6("k6"); s.world.lastLandBattle = { band: "Win", won: true, side: "navy", plan: "navy", flags: {} };
+  var h = s.ship.hull; PC.scenes.enterScene(s, "sp1_key_tide_end");
+  spPlay(s, { sp1_key_tide_end: "stay", sp1_key_island: "rum", sp1_key_rum: "tree" });
+  eq(s.location.node, "ocracoke"); eq(PC.npcs.rung(s, "ollie"), PC.npcs.RUNG_VALUE.Enemy); ok(s.flags.ollie_vengeful);
+  eq(s.ship.hull, h - Math.round(s.ship.hullMax * 0.15));
+  s.flags.dying_wish_done = true; s.flags.dpw_retry = true; s.flags.ocr_first_tavern_done = true;
+  var gy = PC.node.places(s).filter(function (p) { return p.id === "graveyard"; })[0]; ok(gy && gy.locked && gy.hidden);
+  var t = keyReady6("k6b"); t.world.lastLandBattle = { band: "Win", won: true, side: "navy", plan: "navy", flags: { turncoat: true } };
+  PC.scenes.enterScene(t, "sp1_key_tide_end"); spPlay(t, { sp1_key_tide_end: "stay", sp1_key_island: "rest", sp1_key_night: "what" });
+  ok(t.captain.tags.indexOf("Turncoat") >= 0 && t.captain.tags.indexOf("Key's Man") < 0); ok(t.captain.items.indexOf("Carved Ivory Mermaid") >= 0);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");
