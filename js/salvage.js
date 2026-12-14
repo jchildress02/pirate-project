@@ -104,6 +104,30 @@
     return "?";
   }
 
+  // The haul summed like a reward (Playtest Pins 0.10, 2-8): "8 treasure
+  // and 196 gold", provisions and goods added up, items still by name.
+  function summarize(list) {
+    var tr = 0, gd = 0, prov = 0, goods = {}, order = [], named = [];
+    (list || []).forEach(function (it) {
+      if (it.tier === "treasure") { tr += it.treasure || 0; gd += it.gold || 0; }
+      else if (it.tier === "supplies") prov += it.provisions || 0;
+      else if (it.tier === "goods") { if (!(it.good in goods)) { goods[it.good] = 0; order.push(it.good); } goods[it.good] += it.n || 0; }
+      else if (it.tier !== "junk") named.push(describe(it));
+    });
+    var out = [];
+    if (tr || gd) out.push([tr ? tr + " treasure" : null, gd ? gd + " gold" : null].filter(Boolean).join(" and "));
+    if (prov) out.push(prov + " provisions lot" + (prov > 1 ? "s" : ""));
+    order.forEach(function (g) { out.push(goods[g] + " " + g); });
+    return out.concat(named);
+  }
+  function lostOf(game) {
+    if (!game.kept) return [];
+    // By value: a reloaded save doesn't keep the same objects.
+    var left = game.kept.map(function (x) { return JSON.stringify(x); }), lost = [];
+    game.haul.forEach(function (it) { var i = left.indexOf(JSON.stringify(it)); if (i >= 0) left.splice(i, 1); else lost.push(it); });
+    return lost;
+  }
+
   // ---- Starting a dive -----------------------------------------------------
 
   function breathMax(state) {
@@ -435,6 +459,7 @@
       wreckType: game.wreck.type,
       breath: game.breath, breathMax: game.breathMax, zones: zones,
       haul: game.haul.map(describe), kept: game.kept ? game.kept.map(describe) : null,
+      haulSum: summarize(game.haul), keptSum: game.kept ? summarize(game.kept) : null, lostSum: summarize(lostOf(game)),
       blackout: game.blackout, quick: game.quick, miranda: game.miranda, questFound: !!game.questFound,
       needsPot: game.over && !game.banked && game.gold > 0, gold: game.gold || 0,
       beach: game.banked && game.beach ? { over: beachOver(state), plan: PC.crew.jettisonPlan(state, beachOver(state)) } : null,
@@ -446,6 +471,7 @@
   M().register("dive", { settle: settle, view: view, exit: exit });
 
   PC.salvage = {
+    summarize: summarize,
     wrecksOnOffer: wrecksOnOffer,
     canDive: canDive,
     canRetryMiranda: canRetryMiranda,

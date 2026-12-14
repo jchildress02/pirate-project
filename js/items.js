@@ -8,7 +8,8 @@
  * PR 6 retired the carried-display stand-in). Items with no catalog entry
  * (quest pieces) keep working while carried, as before.
  *
- * Swaps cost 0 AP, but never in a battle, a minigame or a scene (§32.3).
+ * Swaps cost 0 AP, but never in a battle, a minigame or a scene (§32.3);
+ * a hunt is open between battles (2-22).
  * Engine file: no DOM.
  */
 (function () {
@@ -79,7 +80,13 @@
 
   function swapLock(state) {
     var c = state.current || {};
-    if (state.minigame) return "Not now: finish what you're doing first.";
+    var g = state.minigame;
+    // In a hunt, between battles and once the prize is settled (Playtest
+    // Pins 0.10, 2-22); locked only in a battle. Other minigames lock.
+    if (g && g.kind === "hunt") {
+      if (g.phase === "battle" || g.phase === "hunter") return "Not during a battle.";
+      if (g.phase === "after" && PC.hunt.currentPrize(state, g)) return "Settle the prize first.";
+    } else if (g) return "Not now: finish what you're doing first.";
     if (c.screen === "scene" || c.screen === "event") return D().lines.equipLocked;
     return null;
   }

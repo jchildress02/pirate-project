@@ -90,6 +90,9 @@ button.link { background: none; border: 0; padding: 0; color: var(--oxblood); te
 .bstat .bl { font-family: var(--sc); font-size: 14px; color: var(--faded); letter-spacing: .03em; margin-right: 3px; }
 .bstat .bs { display: none; }
 .bfeeds { font-size: 13.5px; color: var(--faded); }
+/* Provisions for 1 action at sea or less glow red (2-29). */
+.bstat.b-prov.low, .bstat.b-prov.low .bfeeds { color: #9a2414; }
+.bstat.b-prov.low { text-shadow: 0 0 6px rgba(190,40,20,.35); font-weight: 600; }
 .brand { font-family: var(--gp); font-size: 27px; line-height: 1; }
 .wt { font-size: 15px; font-style: italic; color: var(--faded); margin-left: 8px; }
 .when { font-family: var(--sc); font-size: 21px; color: var(--oxblood); }
@@ -784,3 +787,23 @@ html, body { overflow-anchor: none; }
    the chosen one filled; the start button alone keeps the strong style. */
 button.toggle { font-family: var(--sc, inherit); font-size: 15px; padding: 3px 10px; margin: 2px 2px; background: transparent; color: var(--ink, #2a1c10); border: 1px solid #8a6414; border-radius: 3px; box-shadow: none; cursor: pointer; }
 button.toggle.on { background: rgba(138,100,20,.18); border-color: #5e4528; font-weight: bold; }
+
+/* The notice board (Playtest Pins 0.10, 2-19): notices pinned side by side,
+   wrapping, each with a slight tilt, a pin and its stamp. */
+.board { display: flex; flex-wrap: wrap; gap: 18px 16px; align-items: flex-start; padding: 18px 14px 14px; margin: 8px 0;
+  background: #b48a56 radial-gradient(rgba(90,55,25,.25) 1px, transparent 1.5px) 0 0 / 7px 7px; border: 6px solid #6b4a2a; box-shadow: inset 0 0 18px rgba(50,30,10,.45); max-width: 960px; }
+.board .notice.pinned { position: relative; flex: 0 1 290px; max-width: 290px; margin: 0; background: #f3e7c8; border: 1px solid #c9b48a; box-shadow: 2px 3px 6px rgba(40,25,10,.35); font-size: 16.5px; padding: 16px 14px 34px; }
+.board .notice.pinned:nth-child(3n+1) { transform: rotate(-1.2deg); }
+.board .notice.pinned:nth-child(3n+2) { transform: rotate(.8deg); }
+.board .notice.pinned:nth-child(3n) { transform: rotate(-.4deg); }
+.board .notice.pinned::before { content: ""; position: absolute; top: -6px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e06a50, #8e2a1a 70%); box-shadow: 1px 2px 2px rgba(0,0,0,.4); }
+.board .bountycard { flex-direction: column; gap: 6px; }
+.board .bountycard .bsil { flex-direction: row; gap: 8px; }
+.board .notice .stamp { position: absolute; right: 10px; bottom: 8px; font-size: 15px; letter-spacing: .14em; padding: 1px 8px; border: 2px solid currentColor; transform: rotate(-8deg); color: #8a4a1a; opacity: .85; }
+.board .notice .stamp.s-open { color: #2f5a2a; }
+@media (max-width: 640px) { .board { padding: 14px 8px; } .board .notice.pinned { flex-basis: 100%; max-width: none; } }
+
+/* The node menu's place icons (3-12). */
+.placeicon { width: 26px; height: 26px; vertical-align: -6px; margin-right: 10px; color: #5e4528; flex: none; }
+.choice.locked .placeicon { opacity: .5; }

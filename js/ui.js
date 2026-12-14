@@ -241,8 +241,9 @@
   //     mentor screen leave the page where it is, even when new text
   //     appears. Only a new step goes to the top.
   //  6. Minigames (the dive, Liar's Dice, the drinking match) land on the
-  //     game's header ("Ocracoke · The Tavern · Liar's Dice"), never on the
-  //     new text, so the wrecks or the table stay in view.
+  //     game's header ("Ocracoke · The Tavern · Liar's Dice") when they
+  //     start. In the dive, after Scout or Grab, the result and the next
+  //     choices both stay in view (Playtest Pins 0.10, 2-6).
   //  7. In a place with several boxes (the Merchant's provisioner and
   //     fence, the Docks' shipwright and hiring), the landing goes to the
   //     top of the box that changed, with its name header showing.
@@ -331,6 +332,8 @@
     return best;
   }
 
+  // Picks that leave the page exactly where it is (rule 4).
+  var STAY_PUT = { artpick: 1 };
   function land(snap, el) {
     var modal = root.querySelector(".modal:not(.popup)");
     // 3. Menus.
@@ -338,6 +341,7 @@
     if (!menu && snap.menu) return;                               // a menu closed
     if (modal && menu) {
       modal.scrollTop = snap.panelTop;
+      if (snap.stay) return; // rule 4: picking an Article leaves the page where it is (3-8)
       var mNew = firstNewLine(modal, snap.modalLines);
       if (mNew) scrollToAnchor(mNew);
       return;
@@ -348,6 +352,16 @@
     // 6. Minigames: the game's header.
     if (same && state && state.current && state.current.screen === "minigame") {
       var mg = root.querySelector(".stage .mg-dive, .stage .mg-dice, .stage .mg-drink");
+      // The dive, after Scout or Grab (2-6): the result and the next
+      // choices both stay in view; the header only when the dive starts.
+      var dive = mg && mg.classList.contains("mg-dive") ? mg : null;
+      var res = dive && dive.querySelector(".mglatest");
+      if (res) {
+        var next = dive.querySelector(".hotmenu") || dive.querySelector(".actions");
+        var sy = globalThis.scrollY || 0, top = res.getBoundingClientRect().top + sy - stickyOffset();
+        var want = next ? next.getBoundingClientRect().bottom + sy - (globalThis.innerHeight || 0) + 16 : top;
+        return scrollToY(Math.max(0, Math.min(top, want)));
+      }
       var head = mg && mg.querySelector(".where");
       if (head) return scrollToAnchor(head);
       // 8. Battle: the two sides' ships.
@@ -356,6 +370,9 @@
     }
     // 2 and 3. A change of setting.
     if (!same) {
+      // A minigame starting lands on its header (rule 6).
+      var mgStart = state && state.current && state.current.screen === "minigame" && root.querySelector(".stage .mg-dive .where, .stage .mg-dice .where, .stage .mg-drink .where");
+      if (mgStart) return scrollToAnchor(mgStart);
       var placeNow = state && state.current && state.current.screen === "node" && state.location ? state.location.place : undefined;
       if (state && state.current && state.current.screen === "node" && !placeNow && snap.place !== undefined) return scrollToY(townScroll);
       var spots = root.querySelectorAll(".stage [data-land]");
@@ -375,18 +392,22 @@
 
   // The box a click came from (rule 7): its name header and place among the
   // place's boxes, so it can be found again after the redraw.
+  // A box is a service card (.svc) or a titled block such as Hands on the
+  // Docks (.block with its .h4 header; 3-7: hiring lands on its header).
+  var BOX_SEL = ".svc, .block";
+  function boxHead(box) { return box.querySelector(":scope > h4, :scope > .h4") || box.querySelector("h4, .h4"); }
   function boxOf(el) {
     var stage = root.querySelector(".stage");
-    var box = el && el.closest && el.closest(".svc");
+    var box = el && el.closest && el.closest(BOX_SEL);
     if (!stage || !box || !stage.contains(box)) return null;
-    var all = Array.prototype.slice.call(stage.querySelectorAll(".svc"));
+    var all = Array.prototype.slice.call(stage.querySelectorAll(BOX_SEL));
     if (all.length < 2) return null;
-    var h = box.querySelector("h4");
+    var h = boxHead(box);
     return { head: h ? lineText(h) : null, i: all.indexOf(box) };
   }
   function findBox(b) {
-    var all = Array.prototype.slice.call(root.querySelectorAll(".stage .svc"));
-    if (b.head) { var m = all.filter(function (x) { var h = x.querySelector("h4"); return h && lineText(h) === b.head; })[0]; if (m) return m; }
+    var all = Array.prototype.slice.call(root.querySelectorAll(".stage .svc, .stage .block"));
+    if (b.head) { var m = all.filter(function (x) { var h = boxHead(x); return h && lineText(h) === b.head; })[0]; if (m) return m; }
     return all[b.i] || null;
   }
 
@@ -410,7 +431,8 @@
       var modal = root.querySelector(".modal:not(.popup)");
       var onNode = state && state.current && state.current.screen === "node" && state.location;
       var snap = { land: landKey(), menu: menu, panelTop: modal ? modal.scrollTop : 0, place: onNode ? state.location.place : undefined,
-        lines: snapLines(root.querySelector(".stage")), modalLines: modal ? snapLines(modal) : {}, y: globalThis.scrollY || 0, box: onNode && state.location.place ? boxOf(el) : null };
+        lines: snapLines(root.querySelector(".stage")), modalLines: modal ? snapLines(modal) : {}, y: globalThis.scrollY || 0, box: onNode && state.location.place ? boxOf(el) : null,
+        stay: !!(el && el.dataset && STAY_PUT[el.dataset.act]) };
       if (onNode && !state.location.place && !menu) townScroll = globalThis.scrollY || 0;
       // The run log (Playtest Pins 0.9, PR A): the choice, then what changed.
       var RL = PC.runlog;
@@ -737,12 +759,23 @@
     return out + '<span class="count">' + state.ap.left + " of " + plural(state.ap.max, "action") + "</span>";
   }
 
-  // The letter the captain sails under, with the Saved stamp beside it.
+  // The letter the captain sails under, with the Saved stamp beside it
+  // (§41.12). Bug Log B9: it read "No letter" whatever the captain held.
+  // Key's seal is red wax, an anchor under a thistle (§38.3).
+  var NO_WAX = '<svg class="wax" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="rgba(122,36,22,.12)" stroke="#7a2416" stroke-width="1.2" stroke-dasharray="2 2"/><circle cx="17" cy="17" r="9" fill="none" stroke="#7a2416" stroke-width=".8"/><path d="M12 17h10M17 12v10" stroke="#7a2416" stroke-width=".8"/></svg>';
+  var KEY_WAX = '<svg class="wax" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 2.5c3 1.2 4.6-.6 7.2 1.4s1.3 4 3.4 5.9 3.8 1.6 3.9 4.9-1.8 3.6-1.4 6.5 2.1 3.9.2 6.4-3.6 1.4-6 3-2.6 3.3-5.8 3.3-3.7-1.9-6.3-3.2-4.5-.6-5.8-3.3.6-4.4.2-6.9S2.3 18 3 14.7s3.3-2.6 4.7-5.2S8.3 4.6 11 3.3s3 .1 6-.8z" fill="#8e2a1a" stroke="#5c1a10" stroke-width=".8"/>' +
+    '<circle cx="17" cy="17.5" r="10.5" fill="none" stroke="#c4553f" stroke-width=".7" opacity=".7"/>' +
+    '<path d="M17 9.2c-1.6 0-2.2 1.4-1.6 2.6-1.3-.6-2.6.4-2 1.7.5 1 1.7 1.1 2.4.6v.9h2.4v-.9c.7.5 1.9.4 2.4-.6.6-1.3-.7-2.3-2-1.7.6-1.2 0-2.6-1.6-2.6z" fill="#f0c2a8" opacity=".9"/>' +
+    '<path d="M17 15.6v9.6M14.6 17.4h4.8M12.3 22.2c.8 2.3 2.6 3.4 4.7 3.4s3.9-1.1 4.7-3.4M12.3 22.2l-1 1.2M21.7 22.2l1 1.2" fill="none" stroke="#f0c2a8" stroke-width="1.3" stroke-linecap="round"/></svg>';
   function seal() {
-    var wax = '<svg class="wax" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="rgba(122,36,22,.12)" stroke="#7a2416" stroke-width="1.2" stroke-dasharray="2 2"/><circle cx="17" cy="17" r="9" fill="none" stroke="#7a2416" stroke-width=".8"/><path d="M12 17h10M17 12v10" stroke="#7a2416" stroke-width=".8"/></svg>';
+    var l = PC.letters && PC.letters.letter(state), is = l ? PC.letters.issuer(l.issuer) : null;
+    var title = is ? is.name + "'s letter of marque: " + is.covers.join(", ") + " ships are lawful prizes, with clean cargo. " + is.name + " takes " + Math.round(is.cut * 100) + "% of every clean sale; " + is.factionName + "'s port fees are halved."
+      : "No letter of marque: you sail under no flag but your own.";
+    var wax = is && l.issuer === "key" ? KEY_WAX : NO_WAX;
+    var label = is ? (is.factionName === "Avalon" ? "Avalon" : is.factionName) : "No letter";
     // The Saved stamp ticks after every action (§41.12): it flashes as it
     // lands so it reads as a save, and says so on hover (B29).
-    return '<span class="seal">' + '<span title="No letter of marque: you sail under no flag but your own." style="display:inline-flex;align-items:center;gap:10px">' + wax + '<span class="letter">No letter</span></span>' +
+    return '<span class="seal">' + '<span title="' + esc(title) + '" style="display:inline-flex;align-items:center;gap:10px">' + wax + '<span class="letter">' + esc(label) + '</span></span>' +
       '<span class="stamp' + (stampFlash ? " flash" : "") + '" title="Saved automatically after every action">Saved</span></span>';
   }
 
@@ -759,7 +792,8 @@
       item("b-purse", "Purse", "Purse", gold(state.money.purse), "Your own gold") +
       item("b-crewgold", "Crew gold", "Crew gold", gold(state.money.crew), "The crew's shared gold: wages, food, repairs") +
       (state.shipless ? "" : item("b-crew", "Crew", "Hands", crew + " / " + sh.crewMax, "Hands aboard your flagship" + (c.wounded ? " (" + c.wounded + " wounded)" : "") + " / room for " + sh.crewMax + " (at least " + (sh.crewMin || 0) + " to sail)")) +
-      item("b-prov", "Provisions", "Food", food + (feeds != null ? ' <span class="bfeeds">(~' + (Math.floor(feeds) === 1 ? "1 action" : Math.floor(feeds) + " actions") + ")</span>" : ""), "Lots of provisions aboard, and about how many actions at sea they feed") +
+      // Whole actions, no tilde (2-5); red at 1 action at sea or less (2-29).
+      item("b-prov" + (feeds != null && feeds < 2 ? " low" : ""), "Provisions", "Food", food + (feeds != null ? ' <span class="bfeeds">(' + wholeActions(feeds) + ")</span>" : ""), "Lots of provisions aboard, and how many whole actions at sea they feed" + (feeds != null && feeds < 2 ? ". Running low." : "")) +
       "</span>";
   }
 
@@ -1155,6 +1189,23 @@
   // The town screen (§41.4): the control line, then Town, Your ship, To sea.
   // An ocean node (Milestone 7) has only the Ship and To sea.
   function isWinter() { return PC.state.seasonName(state) === "Winter"; }
+  // One woodcut-style icon per place on the node menu (Playtest Pins 0.10,
+  // 3-12): drawn in code, thick-and-thin strokes in the page's ink. These
+  // are Claude's glyphs, for the author to tweak or replace with art.
+  var PLACE_ICON = {
+    tavern: '<path d="M7 9h10v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z" /><path d="M17 11h2.5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H17" /><path d="M6.5 9c0-2.2 1.6-3 3-2.4C10 5 12.6 4.6 13.8 6c1.4-.8 3.6 0 3.4 3" /><path d="M10 12v7M14 12v7" stroke-width="1"/>',
+    docks: '<circle cx="12" cy="5" r="2"/><path d="M12 7v15M8 10h8" /><path d="M4.5 14c.5 4.5 4 7.5 7.5 7.5s7-3 7.5-7.5" /><path d="M4.5 14l-1.8 2M4.5 14l2.2 1.4M19.5 14l1.8 2M19.5 14l-2.2 1.4" stroke-width="1.2"/>',
+    merchant: '<path d="M12 3v18M7 21h10M4 7h16" /><path d="M12 4.2l-.8-1.2h1.6z" stroke-width="1"/><path d="M6 7l-3 7h6zM18 7l-3 7h6z" stroke-width="1.1"/><path d="M3 14a3 2 0 0 0 6 0M15 14a3 2 0 0 0 6 0" />',
+    graveyard: '<circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M5.3 18.7l2.8-2.8M15.9 8.1l2.8-2.8" />',
+    clerk: '<path d="M19.5 3c-6 1.5-10 6.5-11.5 13.5l1.6.4C11.5 11 15 6.5 19.5 3z" /><path d="M19.5 3c-1 4.5-4.5 9-9.9 13.9" stroke-width="1"/><path d="M8 16.5L6 21M4 21h9" />',
+    admiralty: '<path d="M6 22V3" /><path d="M6 4c3-1.5 5 1.5 8 0s4-1 5-.5v8c-1-.5-2-1-5 .5s-5-1.5-8 0" /><path d="M9.5 6.5l5 4M14.5 6.5l-5 4" stroke-width="1"/><path d="M3.5 22h5" />',
+    ship: '<path d="M3 16h18l-2.5 4.5h-13z" /><path d="M12 3v13M12 4l6 9h-6M12 6l-5 7h5" stroke-width="1.2"/>',
+  };
+  function placeIcon(id) {
+    var g = PLACE_ICON[id];
+    return g ? '<svg class="placeicon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + g + "</svg>" : "";
+  }
+
   function townPanel(nd) {
     if (nd.kind === "ocean") return oceanPanel(nd);
     var c = CONTROL[nd.control] || [nd.control, "none"];
@@ -1165,8 +1216,9 @@
     var row = function (p) {
       var pl = pres.places[p.id] || {};
       var hint = pl.hint ? pl.hint + (p.id === "merchant" && N().fenceOpen(state) && pl.hintFence ? ", " + pl.hintFence : "") : null;
-      if (p.id === "ship") return opt({ act: "openmenu", attrs: 'data-menu="ship"', label: pl.heading || p.name, meta: hint ? esc(hint) : null });
-      return opt({ act: "goplace", attrs: 'data-place="' + p.id + '"', label: pl.heading || p.name, meta: hint ? esc(hint) : null, lock: p.locked ? p.why : null });
+      var label = placeIcon(p.id) + esc(pl.heading || p.name);
+      if (p.id === "ship") return opt({ act: "openmenu", attrs: 'data-menu="ship"', html: label, meta: hint ? esc(hint) : null });
+      return opt({ act: "goplace", attrs: 'data-place="' + p.id + '"', html: label, meta: hint ? esc(hint) : null, lock: p.locked ? p.why : null });
     };
     html += '<div class="h4" style="max-width:680px">Town</div>' + opts(ps.filter(function (p) { return p.id !== "ship"; }).map(row));
     html += '<div class="h4" style="max-width:680px">Your ship</div>' + opts(ps.filter(function (p) { return p.id === "ship"; }).map(row));
@@ -1531,11 +1583,13 @@
     // The notice board (from the end of Key's introduction).
     if (f.admiralty_board_open) {
       html += DIVIDER + '<div class="block"><div class="h4">The Notice Board</div><p class="small">' + esc(LA.boardBlurb) + "</p>";
-      if (!f.a_wanted_man_done) html += '<div class="svc notice"><p class="sc">Wanted · by Order of the Admiralty of Avalon</p><p><b>Frederick Kane, called “Freddy Fearless”</b></p>' +
+      // A notice board (2-19): the notices pinned side by side, wrapping,
+      // each with its stamp.
+      var freddy = f.a_wanted_man_done ? "" : '<div class="svc notice pinned"><p class="sc">Wanted · by Order of the Admiralty of Avalon</p><p><b>Frederick Kane, called “Freddy Fearless”</b></p>' +
         '<p class="small">For piracy against the shipping of Avalon. A known associate of Amber Jack. Last seen near Ocracoke. Sails the <i>Deadly Delight</i>, a well-armed sloop.</p>' +
-        '<p class="small"><b>1,500 gold alive · 750 gold dead</b></p><p class="small">Key\'s wax seal · Assigned to Captain ' + esc(state.captain.last) + ' · <span class="sc">Taken</span></p></div>';
-      if (PC.bounties && PC.bounties.posting(state)) html += bountyCards();
-      else html += '<p class="note">' + esc(LA.boardMore) + "</p>";
+        '<p class="small"><b>1,500 gold alive · 750 gold dead</b></p><p class="small">Key\'s wax seal · Assigned to Captain ' + esc(state.captain.last) + '</p><span class="sc stamp s-taken">Taken</span></div>';
+      if (PC.bounties && PC.bounties.posting(state)) html += bountyCards(freddy);
+      else html += (freddy ? '<div class="board">' + freddy + "</div>" : "") + '<p class="note">' + esc(LA.boardMore) + "</p>";
       html += "</div>";
     }
     return html;
@@ -1545,18 +1599,19 @@
   // cards with the silhouette ("Likeness unknown"), crimes, waters, ship,
   // reward and a status stamp; Take the bounty or Leave it.
   var STAMP = { open: "Open", taken: "Taken", captured: "Taken", collected: "Collected", deceased: "Deceased", expired: "Gone" };
-  function bountyCards() {
+  function bountyCards(first) {
     var Bn = PC.bounties, bd = Bn.board(state), BL = PC.data.bounties.lines, html = "";
     if (bd.fresh) html += '<p class="small"><i>' + esc(BL.fresh) + "</i></p>";
     if (bd.empty) html += '<p class="note">' + esc(BL.empty) + "</p>";
-    html += bd.cards.map(function (n) {
+    html += '<div class="board">' + (first || "") + bd.cards.map(function (n) {
       var w = PC.data.hunt.WATERS[n.waters].name;
-      return '<div class="svc notice bountycard"><div class="bsil">' + sil(44, 60) + '<span class="small">Likeness unknown</span></div><div><p class="sc">Wanted · by Order of the Admiralty of Avalon</p><p><b>' + esc(n.name) + "</b></p>" +
+      return '<div class="svc notice bountycard pinned"><div class="bsil">' + sil(44, 60) + '<span class="small">Likeness unknown</span></div><div><p class="sc">Wanted · by Order of the Admiralty of Avalon</p><p><b>' + esc(n.name) + "</b></p>" +
         '<p class="small">For piracy near ' + esc(PC.world.placeName(n.port)) + ". Last seen in " + esc(w) + ". Sails the <i>" + esc(n.ship) + "</i>, a " + esc(n.cls.toLowerCase()) + ".</p>" +
-        '<p class="small"><b>' + Bn.reward(state, n, "alive") + " gold alive · " + Bn.reward(state, n, "dead") + ' gold dead</b></p><p class="small"><span class="sc stamp s-' + n.status + '">' + esc(STAMP[n.status] || n.status) + "</span>" +
-        (n.note ? " · " + esc(n.note) : "") + "</p>" +
-        (n.status === "open" ? '<div class="actions"><button class="primary" data-act="bountytake" data-id="' + esc(n.id) + '">Take the bounty</button></div>' : "") + "</div></div>";
-    }).join("");
+        '<p class="small"><b>' + Bn.reward(state, n, "alive") + " gold alive · " + Bn.reward(state, n, "dead") + ' gold dead</b></p>' +
+        (n.note ? '<p class="small">' + esc(n.note) + "</p>" : "") +
+        (n.status === "open" ? '<div class="actions"><button class="primary" data-act="bountytake" data-id="' + esc(n.id) + '">Take the bounty</button></div>' : "") + "</div>" +
+        '<span class="sc stamp s-' + n.status + '">' + esc(STAMP[n.status] || n.status) + "</span></div>";
+    }).join("") + "</div>";
     Bn.seen(state);
     return html;
   }
@@ -1731,7 +1786,7 @@
           var p = N().trimPlan(state, ask);
           tiers.forEach(function (t) { n += p[t]; });
           var heads = PC.world.headsAtSea(state) + n, ap = PC.world.apOfFood(state, heads);
-          return "Provisions aboard: " + foodWords() + ", about " + (ap === 1 ? "1 action" : ap + " actions") + " at sea with " + heads + " aboard.";
+          return "Provisions aboard: " + foodWords() + ", " + wholeActions(ap) + " at sea with " + heads + " aboard.";
         }) + "</p>";
     }
     // Put hands ashore (§24.7)
@@ -1859,22 +1914,20 @@
   }
 
   // "12 lots".
+  function wholeActions(a) {
+    var n = Math.floor(a + 1e-9);
+    if (n < 1) return a > 0 ? "less than 1 action" : "0 actions";
+    return n + (n === 1 ? " action" : " actions");
+  }
   function foodWords() { return PC.crew.food(state) + " lots"; }
 
-  // Provisions as time at sea, short form for the strip: "4½ actions".
+  // Provisions as time at sea, short form for the strip: "4 actions".
+  // Provisions read in whole actions at sea, no tilde or half (2-5).
   function seaTime(lots) {
-    var a = lots * 5 / Math.max(1, state.crew.count + (state.crew.wounded || 0));
-    var r = Math.floor(a * 2) / 2;
-    var w = Math.floor(r) + (r % 1 ? "½" : "");
-    if (w === "0½") w = "½";
-    return w + " action" + (r === 1 ? "" : "s") + " at sea";
+    return wholeActions(lots * 5 / Math.max(1, state.crew.count + (state.crew.wounded || 0))) + " at sea";
   }
   function timeAtSea(lots) {
-    var a = lots * 5 / Math.max(1, state.crew.count);
-    var r = Math.round(a * 2) / 2;
-    var s = Math.floor(r) + (r % 1 ? "½" : "");
-    if (s === "0½") s = "½";
-    return "about " + s + " action" + (r === 1 ? "" : "s") + " at sea for your " + state.crew.count + " hands";
+    return wholeActions(lots * 5 / Math.max(1, state.crew.count)) + " at sea for your " + state.crew.count + " hands";
   }
 
   function coffers(left, cap, his) {
@@ -2180,7 +2233,7 @@
     var html = mgHead("Ocracoke · Lilyhook's Graveyard", v.title) +
       // P6: after a dive action the breath gauge lands at the top.
       '<div class="gauges" data-anchor="dive"><div class="gauge"><span class="lbl">Breath</span>' + gpips(v.breath, v.breathMax, "breath") + ' <span class="small">' + v.breath + " of " + v.breathMax + "</span></div></div>";
-    if (!v.over && v.haul && v.haul.length) html += '<p class="small" style="margin:0 0 6px"><b>In your arms:</b> ' + v.haul.map(esc).join(", ") + "</p>";
+    if (!v.over && v.haul && v.haul.length) html += '<p class="small" style="margin:0 0 6px"><b>In your arms:</b> ' + (v.haulSum || v.haul).map(esc).join(", ") + "</p>";
     html += mgLatest(v.log, v);
     if (v.pending) return html + mgPending(v.pending) + mgLog(v.log);
     if (!v.over) {
@@ -2200,12 +2253,9 @@
       return html + mgLog(v.log);
     }
     html += '<div class="h4" style="max-width:680px">' + (v.blackout ? "What you kept" : "Your haul") + "</div>";
-    var kept = (v.kept || v.haul || []).map(function (k) { return { icon: /treasure|gold|coin/i.test(k) ? "treasure" : "item", text: k, ink: "mid" }; });
-    var lostList = [];
-    if (v.blackout && v.kept) {
-      var left = v.kept.slice();
-      (v.haul || []).forEach(function (k) { var i = left.indexOf(k); if (i >= 0) left.splice(i, 1); else lostList.push(k); });
-    }
+    // Summed like a reward (2-8): "8 treasure and 196 gold", items by name.
+    var kept = ((v.blackout ? v.keptSum : v.haulSum) || v.kept || v.haul || []).map(function (k) { return { icon: /treasure|gold|coin/i.test(k) ? "treasure" : "item", text: k, ink: "mid" }; });
+    var lostList = v.blackout ? (v.lostSum || []) : [];
     var lost = lostList.map(function (k) { return { icon: "item", html: "<s>" + esc(k) + "</s>" }; });
     html += kept.length || lost.length ? chips(kept.concat(lost)) : '<p class="note">Nothing.</p>';
     if (v.needsPot) {

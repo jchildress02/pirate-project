@@ -4661,9 +4661,13 @@ test("swaps cost no AP but are locked in a scene or a minigame", function () {
   var threw = false; try { PC.items.equip(s, "Simple Flintlock Pistol", "ranged"); } catch (e) { threw = true; }
   ok(threw, "locked in a scene");
   ok(PC.items.view(s).lock);
-  s.current = { screen: "node" }; PC.hunt.start(s);
-  threw = false; try { PC.items.equip(s, "Simple Flintlock Pistol", "ranged"); } catch (e) { threw = true; }
-  ok(threw, "locked at sea in the hunt");
+  s.current = { screen: "node" }; var g = PC.hunt.start(s);
+  // 2-22: between battles in a hunt, swaps are open; in a battle, locked.
+  g.phase = "scout";
+  PC.items.equip(s, "Simple Flintlock Pistol", "ranged");
+  g.phase = "battle";
+  threw = false; try { PC.items.unequip(s, "ranged"); } catch (e) { threw = true; }
+  ok(threw, "locked in a battle");
 });
 
 test("the second pet slot needs Beastmaster; the second ranged slot needs the Pistol Brace and takes a pistol only", function () {
@@ -5109,6 +5113,12 @@ test("3-30: a merchant ticks once a season, 4 / 8 / 15 seasons a rung; the keepe
   eq(ups.join(","), "4,12,27", "rungs after 4, 4+8 and 4+8+15 seasons");
   var data = JSON.parse(PC.state.serialize(s)); data.saveVersion = 20; data.npcs[who].rungTicks = 7;
   eq(PC.state.deserialize(JSON.stringify(data)).npcs[who].rungTicks, 0, "save 21 resets the counts");
+});
+
+test("2-8: the dive's haul sums like a reward", function () {
+  var out = PC.salvage.summarize([{ tier: "treasure", treasure: 5, gold: 120 }, { tier: "junk", line: "A lid." }, { tier: "treasure", treasure: 3, gold: 76 },
+    { tier: "goods", good: "Rum", n: 2 }, { tier: "goods", good: "Rum", n: 3 }, { tier: "item", item: "Brass Sextant" }]);
+  eq(out.join(" | "), "8 treasure and 196 gold | 5 Rum | Brass Sextant");
 });
 
 test("1-3: Liar's Dice knows which raises are legal", function () {
