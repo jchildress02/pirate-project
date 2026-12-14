@@ -11,7 +11,7 @@
 
   var state = null;
   var root = null;
-  var BUILD = "Build 0.11";
+  var BUILD = "Build 0.12";
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -654,11 +654,14 @@
     var nd = N().nodeData(N().here(state)), O = PC.prison.shiplessOptions(state), L = PC.data.prison.lines;
     var meta = { buy: "A used cutter with her minimum crew, today. " + gold(PC.data.prison.CUTTER_PRICE) + " gold from crew gold, then your purse.",
       steal: "Four little cutthroat urchins know a cutter nobody's watching. Clean: she's yours. Partial: yours, and Heat +" + PC.data.prison.STEAL_HEAT + ". Setback: caught.",
-      work: "A season of hard work for a shabby cutter with a bare crew.", stash: "A friend here fetches your stash: a season.", retire: "Your story ends here." };
+      work: "A season of hard work for a shabby cutter with a bare crew.", stash: "A friend here fetches your stash: a season. He buys a used cutter out of it and brings you the rest, if he's honest.", retire: "Your story ends here." };
+    if (PC.stash && PC.stash.isHere(state) && PC.stash.gold(state)) meta.buy += " Your stash here makes up the rest.";
     return '<div class="where">' + esc(nd.name + " · " + PC.state.seasonName(state) + " " + state.time.year) + '</div><h2 class="title">Without a Ship</h2>' +
       '<div class="prose dropcap">' + prose(L.shipless) + "</div>" + jailResult() +
       '<p class="small">' + gold(state.money.crew + state.money.purse) + " gold on hand · " + plural(state.crew.count, "hand") + " with you.</p>" +
       opts(O.map(function (o) {
+        if (o.id === "buyback") return opt({ act: "jship", attrs: 'data-id="buyback" data-index="' + o.index + '"', label: o.label, lock: o.ok ? null : o.why,
+          meta: inline(PC.data.stash.lines.buyback.offer.replace("[Ship]", o.buyback.name)) + " " + gold(o.buyback.value) + " for her, " + gold(o.buyback.owed) + " anchorage: " + gold(o.buyback.price) + " gold from your purse" + (PC.stash.isHere(state) ? " and stash" : "") + ". Her old crew are gone. " + plural(o.buyback.seasonsLeft, "season") + " left before she's sold off." });
         return opt({ act: "jship", attrs: 'data-id="' + o.id + '"', label: o.label, check: o.check ? PC.checks.assess(state, o.check, { conditions: ["Town"] }) : null, meta: meta[o.id], lock: o.ok ? null : o.why });
       }));
   }
@@ -688,7 +691,8 @@
     var st = v.standing || {}, ht = v.heat || {};
     var rows = [
       ["Your purse", gold(v.purse) + " gold"], ["Crew gold", gold(v.crew) + " gold"],
-      ["Your worth", gold(v.worth) + " gold" + ' <span class="note">(your purse; no stash or holdings yet)</span>'],
+      ["Your stash", v.stash && v.stash.gold ? gold(v.stash.gold) + " gold, buried at " + esc(v.stash.at) : "Nothing buried"],
+      ["Your worth", gold(v.worth) + " gold" + ' <span class="note">(your purse, your stash' + (v.holdingsWorth ? ", and " + gold(v.holdingsWorth) + " in holdings at what they'd sell back for" : "") + ")</span>"],
       ["Prizes taken", String(v.prizes)], ["Hulls sold", String(v.hullsSold)],
       ["Standing", "Avalon " + meter(st.avalon || 0) + " · Frisia " + meter(st.frisia || 0) + " · Pirates " + meter(st.pirates || 0)],
       ["Heat", "Avalon " + (ht.avalon || 0) + " · Frisia " + (ht.frisia || 0)],
@@ -930,6 +934,7 @@
   function placeInfo(key) {
     var nd = state.location ? N().nodeData(N().here(state)) : null;
     var pl = nd && nd.present ? nd.present.places[key] : null;
+    if (!pl && key === "stash" && PC.data.stash) pl = { heading: PC.data.stash.location.heading, banner: "your stash" };
     return { node: nd ? nd.name : "", heading: pl ? pl.heading : titleCase(key || ""), banner: pl ? pl.banner : key };
   }
 
@@ -1173,7 +1178,7 @@
     var place = state.location.place;
     if (!place) return townPanel(nd);
     var html = nodeHead(place);
-    var loc = nd.locations[place];
+    var loc = place === "stash" ? stashLoc() : nd.locations[place];
     // A scene is waiting (Welcome to the Underworld after the first Tavern
     // action): let the player read what was just said, then go on.
     if ((state.location.queue || []).some(function (q) { return !state.seen[q]; })) {
@@ -1182,7 +1187,7 @@
     html += '<div class="prose dropcap">' + prose(isWinter() && loc.winter ? loc.winter : loc.blurb) + '</div><div style="clear:both"></div>';
     var back = function (top) { return '<div class="actions"' + (top ? ' style="margin:0 0 6px"' : "") + '><button class="secondary" data-act="leaveplace">‹ Back to ' + esc(nd.name) + "</button></div>"; };
     html = back(true) + html;
-    html += ({ tavern: tavernMenu, docks: docksMenu, merchant: merchantMenu, graveyard: graveyardMenu, ship: shipMenu, admiralty: admiraltyMenu, clerk: clerkMenu })[place]();
+    html += ({ tavern: tavernMenu, docks: docksMenu, merchant: merchantMenu, graveyard: graveyardMenu, ship: shipMenu, admiralty: admiraltyMenu, clerk: clerkMenu, stash: stashMenu })[place]();
     return html + DIVIDER + back(false);
   }
 
@@ -1199,6 +1204,7 @@
     graveyard: '<circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M5.3 18.7l2.8-2.8M15.9 8.1l2.8-2.8" />',
     clerk: '<path d="M19.5 3c-6 1.5-10 6.5-11.5 13.5l1.6.4C11.5 11 15 6.5 19.5 3z" /><path d="M19.5 3c-1 4.5-4.5 9-9.9 13.9" stroke-width="1"/><path d="M8 16.5L6 21M4 21h9" />',
     admiralty: '<path d="M6 22V3" /><path d="M6 4c3-1.5 5 1.5 8 0s4-1 5-.5v8c-1-.5-2-1-5 .5s-5-1.5-8 0" /><path d="M9.5 6.5l5 4M14.5 6.5l-5 4" stroke-width="1"/><path d="M3.5 22h5" />',
+    stash: '<path d="M3.5 10h17v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z" /><path d="M3.5 10c0-3.6 3.8-5.5 8.5-5.5s8.5 1.9 8.5 5.5" /><path d="M3.5 13.5h17" stroke-width="1"/><rect x="10.4" y="12" width="3.2" height="3.6" rx=".5" stroke-width="1.2"/><path d="M8 5.2v4.8M16 5.2v4.8" stroke-width="1"/>',
     ship: '<path d="M3 16h18l-2.5 4.5h-13z" /><path d="M12 3v13M12 4l6 9h-6M12 6l-5 7h5" stroke-width="1.2"/>',
   };
   function placeIcon(id) {
@@ -1214,7 +1220,7 @@
       banner(pres.places.town ? pres.places.town.banner : nd.name) + '<h2 class="title">' + esc(nd.name) + '</h2><div class="prose dropcap">' + prose(isWinter() && nd.winterBlurb ? nd.winterBlurb : nd.blurb) + '</div><div style="clear:both"></div>';
     var ps = N().places(state).filter(function (p) { return !p.hidden; });
     var row = function (p) {
-      var pl = pres.places[p.id] || {};
+      var pl = pres.places[p.id] || p.pres || {};
       var hint = pl.hint ? pl.hint + (p.id === "merchant" && N().fenceOpen(state) && pl.hintFence ? ", " + pl.hintFence : "") : null;
       var label = placeIcon(p.id) + esc(pl.heading || p.name);
       if (p.id === "ship") return opt({ act: "openmenu", attrs: 'data-menu="ship"', html: label, meta: hint ? esc(hint) : null });
@@ -1300,6 +1306,15 @@
     return MAP_SVG;
   }
 
+  // The stash's chest beside its node (S8): a tooltip with the amount, dimmed
+  // while soldiers stand between the captain and it (S4).
+  function stashChest(id) {
+    if (!PC.stash || PC.stash.nodeOf(state) !== id) return "";
+    var locked = PC.stash.guarded(state, id);
+    return ' <span class="stashchest' + (locked ? " locked" : "") + '" title="' + esc("Your stash: " + gold(PC.stash.gold(state)) + " gold" + (locked ? " (guarded: you're an Enemy here)" : "")) + '">' +
+      placeIcon("stash") + "</span>";
+  }
+
   function mapPanel() {
     var here = N().here(state), nd = N().nodeData(here);
     var dests = PC.world.destinations(state);
@@ -1310,7 +1325,7 @@
     dests.forEach(function (d) {
       var cls = "mapnode" + (d.ocean ? " ocean" : "") + (d.live ? " live" : " uncharted") + (d.here ? " here" : "") + (mapSel === d.id ? " sel" : "");
       html += '<button class="' + cls + '" style="left:' + (d.x * 100) + "%;top:" + (d.y * 100) + '%" data-act="mapsel" data-node="' + esc(d.id) + '" title="' + esc(d.live ? d.label : d.label + ": " + PC.data.world.lines.uncharted) + '">' +
-        '<span class="dot"></span><span class="lab"' + (d.labelDx || d.labelDy ? ' style="transform:translate(' + d.labelDx + "px," + d.labelDy + 'px)"' : "") + ">" + esc(d.label) + (d.here ? " (here)" : "") + "</span></button>";
+        '<span class="dot"></span><span class="lab"' + (d.labelDx || d.labelDy ? ' style="transform:translate(' + d.labelDx + "px," + d.labelDy + 'px)"' : "") + ">" + esc(d.label) + (d.here ? " (here)" : "") + stashChest(d.id) + "</span></button>";
     });
     html += "</div></div>";
     var sel = mapSel && dests.filter(function (d) { return d.id === mapSel; })[0];
@@ -1323,7 +1338,7 @@
   // The destination card: what the town screen's top line says, the cost
   // from here, and the weather outlook (weather, PR 3).
   function destCard(d) {
-    var html = '<div class="svc destcard"><h4>' + esc(d.label) + "</h4>";
+    var html = '<div class="svc destcard"><h4>' + esc(d.label) + stashChest(d.id) + "</h4>";
     if (!d.live) return html + '<p class="small">' + esc(PC.data.world.lines.uncharted) + "</p></div>";
     var n = PC.data.nodes[d.id];
     if (n.kind === "ocean") html += '<p class="small" style="color:' + INK.sea + '">Open water · hunting grounds · no port fee, no merchant, no crew</p>';
@@ -1396,6 +1411,14 @@
     if (sp.step === "done") {
       var w = sp.spent;
       html += '<p class="you-chose">' + esc(w.label) + '</p><div class="prose">' + prose(w.line) + "</div>" + chips(w.chips) + '<div class="prose">' + prose(S.done) + "</div>";
+      // The stash (split step 5, §20.8): purse to stash, free, only at the stash node.
+      if (PC.stash && PC.stash.workable(state) && PC.stash.access(state).ok) {
+        var cb = PC.stash.canBury(state, { split: true });
+        html += '<div class="svc"><h4>The stash</h4><p class="small">' + (PC.stash.isHere(state) ? gold(PC.stash.gold(state)) + " gold buried here." : "Nothing buried yet: bury some and your stash is here.") +
+          " Burying during the split costs no action." + (sp.buried ? " You've buried " + gold(sp.buried) + " this Winter." : "") + "</p>" +
+          (cb.ok ? '<div class="buyrow">' + qstep("q-sbury", Math.min(cb.max, 1000), cb.max, 1, true) + '<button class="secondary" data-act="splitbury" data-for="q-sbury">' +
+            totalSlot(function () { return "Bury " + gold(val("q-sbury")) + " from your purse"; }, "") + "</button></div>" : '<p class="note">' + esc(cb.why) + "</p>") + "</div>";
+      }
       return html + '<div class="actions"><button class="primary" data-act="splitdone" data-top="1">Continue</button></div>';
     }
     return html;
@@ -1832,7 +1855,16 @@
           '<button class="secondary" data-act="holdbuy" data-type="' + o.type + '"' + (o.lock ? " disabled" : "") + ">Buy · " + gold(o.price) + " from your purse</button>" +
           (o.lock ? '<span class="lock" style="flex-basis:100%">' + esc(o.lock) + "</span>" : "") + "</div>";
       }
-      var h = o.holding, row = '<div class="buyrow" style="flex-wrap:wrap"><span style="flex:1 1 320px"><b style="font-weight:normal">Your ' + esc(o.name.toLowerCase()) + "</b>" +
+      var h = o.holding;
+      if (h.destroyed) return '<div class="buyrow" style="flex-wrap:wrap"><span style="flex:1 1 320px"><b style="font-weight:normal">Your ' + esc(o.name.toLowerCase()) + '</b> <span class="note">· in ruins · pays nothing</span></span> ' +
+        '<button class="secondary" data-act="holdrebuild" data-type="' + o.type + '"' + (o.lock || o.rebuildLock ? " disabled" : "") + ">Rebuild · " + gold(o.rebuild) + "</button> " +
+        '<button class="link" data-act="holdabandon" data-type="' + o.type + '">Leave it</button>' +
+        '<span class="note" style="flex-basis:100%">Rebuilt at half of everything you put in, at today\'s prices; back at its full level, paying from next season. A ruin sells back for nothing.' + (o.rebuildLock ? " " + esc(o.rebuildLock) : "") + "</span>" +
+        (o.lock ? '<span class="lock" style="flex-basis:100%">' + esc(o.lock) + "</span>" : "") + "</div>";
+      if (h.confiscation) return '<div class="buyrow" style="flex-wrap:wrap"><span style="flex:1 1 320px"><b style="font-weight:normal">Your ' + esc(o.name.toLowerCase()) + '</b> <span class="note">· the new owners dispute it · pays nothing until settled</span></span>' +
+        o.confiscation.checks.map(function (c) { return ' <button class="secondary" data-act="holdconf" data-type="' + o.type + '" data-check="' + c.type + '">' + esc(c.type) + "</button>"; }).join("") +
+        '<span class="note" style="flex-basis:100%">' + esc(o.confiscation.checks.map(function (c) { return c.type; }).join(" or ")) + ", DR " + o.confiscation.checks[0].dr + ". Clean: you keep it. Partial: you keep it for " + gold(o.confiscation.fee) + " gold from your purse. Setback: it's seized.</span></div>";
+      var row = '<div class="buyrow" style="flex-wrap:wrap"><span style="flex:1 1 320px"><b style="font-weight:normal">Your ' + esc(o.name.toLowerCase()) + "</b>" +
         (o.type === "home" ? "" : ' <span class="note">· ' + (h.level ? "upgrades " + h.level + " of 2" : "no upgrades") + " · " + (h.on ? gold(PC.holdings.income(h)) + " a season" : "pays from next season") + (h.ledger ? " · " + gold(h.ledger) + " waiting" : "") + "</span>") + "</span>";
       if (o.upgrade) row += ' <button class="secondary" data-act="holdup" data-type="' + o.type + '"' + (o.lock || o.upgrade.lock ? " disabled" : "") + ">" + esc(o.upgrade.name.replace(/^PLACEHOLDER: /, "")) + " · " + gold(o.upgrade.price) + "</button>";
       row += ' <button class="link" data-act="holdsell" data-type="' + o.type + '">Sell it back · ' + gold(o.sellBack) + "</button>";
@@ -1840,11 +1872,52 @@
       if (o.lock) row += '<span class="lock" style="flex-basis:100%">' + esc(o.lock) + "</span>";
       return row + "</div>";
     }).join("");
-    return html + '<p class="note">Selling back pays half of everything you\'ve put in, at today\'s prices, plus what\'s waiting. If your Standing here falls to Hostile, you get one season\'s warning before your holdings are seized.</p></div>';
+    return html + '<p class="note">Selling back pays half of everything you\'ve put in, at today\'s prices, plus what\'s waiting. If your Standing here falls to Hostile, you get one season\'s warning before your holdings are seized. A raid on the town destroys them; they can be rebuilt.</p></div>';
   }
   function clerkMenu() {
     var id = N().here(state), off = PC.holdings.seller(state, id, "warehouse");
     return '<div class="block">' + nameCard(off.npc, "Harbor Clerk") + officialSay(id, off) + holdingsBlock("official") + "</div>" + nodeExtras("clerk");
+  }
+
+  // ---- The stash (§20.8, §27.2; the Stash Handoff S1-S7; M10 PR 1) ----------
+  function stashLoc() {
+    var L = PC.data.stash.location, has = PC.stash.isHere(state);
+    return { name: L.name, blurb: has ? L.blurb : L.blurbNew };
+  }
+  function stashMenu() {
+    var S = PC.stash, a = S.access(state), here_ = S.isHere(state), g = S.gold(state);
+    var html = sayFor(null);
+    // S4: soldiers between the captain and the chest (Enemy with the controller).
+    if (!a.ok && a.needsCheck) {
+      html += '<div class="svc"><h4>Getting to it</h4><p class="small">' + inline(PC.data.stash.lines.access.intro) + "</p>" +
+        opts(["Bribe", "Light Fingers"].map(function (t) {
+          return opt({ act: "stashaccess", attrs: 'data-type="' + t + '"', label: t === "Bribe" ? "Grease a few palms" : "Slip past the patrols", check: PC.checks.assess(state, S.accessCheck(state, t), { conditions: ["Town"] }),
+            meta: "Setback: Avalon or Frisian Heat +" + PC.data.stash.ACCESS_SETBACK_HEAT + ", and no stash this visit. Never jail." });
+        })) + "</div>";
+      return html;
+    }
+    if (!a.ok) return html + '<p class="notice warn">' + esc(a.why) + "</p>";
+    html += '<div class="svc"><h4>' + (here_ ? "Buried here: " + gold(g) + " gold" : "Nothing buried yet") + "</h4>" +
+      '<p class="small">' + (here_ ? "Only you can reach it, and only here. Nobody can steal it, whatever happens to your ship." : "Bury gold from your purse and your stash is here. It's safe from anything that happens at sea, but you can only reach it here.") + "</p>";
+    var cb = S.canBury(state);
+    html += '<h5 class="sc">Bury</h5>' + (cb.ok ? '<div class="buyrow">' + qstep("q-bury", Math.min(cb.max, 1000), cb.max, 1, true) +
+      '<button class="primary" data-act="stashbury" data-for="q-bury" data-cost-ap="1">' + totalSlot(function () { return "Bury " + gold(val("q-bury")) + " · 1 action"; }, "") + "</button></div>" +
+      '<p class="small">From your purse (' + gold(state.money.purse) + " gold).</p>" : '<p class="note">' + esc(cb.why) + "</p>");
+    if (here_) {
+      var cd = S.canDig(state);
+      html += '<h5 class="sc">Dig up</h5>' + (cd.ok ? '<div class="buyrow">' + qstep("q-dig", cd.max, cd.max, 1, true) +
+        '<button class="secondary" data-act="stashdig" data-for="q-dig" data-cost-ap="1">' + totalSlot(function () { return "Dig up " + gold(val("q-dig")) + " · 1 action"; }, "") + "</button></div>" +
+        '<p class="small">Into your purse. Dig it all up and you can bury it somewhere else.</p>' : '<p class="note">' + esc(cd.why) + "</p>");
+    }
+    var sk = S.skimInfo(state);
+    if (sk) {
+      html += '<h5 class="sc">Skim the crew\'s chest</h5><p class="small">A little off the top of crew gold (' + gold(state.money.crew) + "), straight into the stash. Once a season, no action. If you're caught, the gold stays put and the crew won't forget it.</p>";
+      html += sk.ok ? opts(sk.tiers.map(function (t) {
+        return opt({ act: "stashskim", attrs: 'data-pct="' + t.pct + '"', label: t.pct + "% · " + gold(t.gold) + " gold", check: PC.checks.assess(state, t.check, { conditions: ["Ship"] }),
+          meta: "Caught: morale " + t.morale + ", Pressure +" + t.pressure + "." });
+      })) : '<p class="note">' + esc(sk.why) + "</p>";
+    }
+    return html + "</div>";
   }
 
   // ---- Optional rolls (§41.1): marked optional, every outcome stated ----
@@ -3364,9 +3437,13 @@
       var val = esc(r.name) + (r.type === "home" ? ' <span class="note">· ' + r.display.length + " of " + r.spots + " display spots" + (r.display.length ? ": " + esc(r.display.join(", ")) : "") + "</span>" +
         (r.node === here_ ? r.display.map(function (n) { return ' <button class="link" data-act="hometake" data-item="' + esc(n) + '">Take down the ' + esc(n) + "</button>"; }).join("") : "") :
         ' <span class="note">· ' + (r.level ? esc(r.upgrades.join(", ")) : "no upgrades") + " · " + (r.on ? gold(r.income) + " a season" + (r.pending ? " (the upgrade pays from next season)" : "") : "pays from next season") + " · " + gold(r.ledger) + " waiting</span>");
+      if (r.destroyed) val = esc(r.name) + ' <span class="note">· in ruins: rebuild it at ' + esc(r.nodeName) + "</span>";
+      if (r.confiscation) val += ' <span class="lock">The new owners dispute it: settle it at ' + esc(r.nodeName) + "</span>";
       if (r.warned) val += ' <span class="lock">Seized next season unless your Standing recovers</span>';
       return lrow(r.nodeName, val);
     });
+    // The stash's balance (S7).
+    if (PC.stash && PC.stash.gold(state)) rows.unshift(lrow("Your stash", gold(PC.stash.gold(state)) + ' gold <span class="note">· buried at ' + esc(PC.world.placeName(PC.stash.nodeOf(state))) + "</span>"));
     if (v.trade) rows.push(lrow("Trade ship", "The " + esc(v.trade.name) + ' <span class="note">· enrolled at ' + esc(v.trade.node) + " · about " + gold(v.trade.income) + " a season · " + gold(v.trade.ledger) + " waiting</span>"));
     return '<div class="h4">Holdings</div>' + (rows.length ? '<table class="ledger wide">' + rows.join("") + "</table>" : '<p class="small">None yet.</p>') +
       '<p class="note">Earnings wait at each port and come to your purse when you arrive there.</p>';
@@ -3429,7 +3506,12 @@
         '<p class="small">Key\'s letter: ' + (PC.letters.letter(state) ? "held " + b("devletter", "Take it away", ' data-on="0"') : "none " + b("devletter", "Give it", ' data-on="1"')) +
         " · Key's regard (" + (state.regard && state.regard.key ? state.regard.key.v + ", " + PC.letters.band(state, "key") : "unmet") + "): " + [-5, -2, 0, 2, 4].map(function (v) { return b("devregard", String(v), ' data-v="' + v + '"'); }).join("") + "</p>") : "") +
       (state.location ? grp("Money and cargo", '<div class="actions">' + b("devgold", "+500 crew gold") + b("devpurse", "+500 purse") + b("devtreasure", "+10 clean treasure", ' data-dirty="0"') +
-        b("devtreasure", "+10 dirty treasure", ' data-dirty="1"') + b("devdamage", "Damage the hull (−5)") + b("devarrive", "The arrival popup (back from a hunt, 4 wounded)") + "</div>") : "") +
+        b("devtreasure", "+10 dirty treasure", ' data-dirty="1"') + b("devdamage", "Damage the hull (−5)") + b("devarrive", "The arrival popup (back from a hunt, 4 wounded)") + "</div>" +
+        // M10 PR 1: the stash and holdings' risks.
+        '<p class="small">Set stash: <select class="devstashnode">' + Object.keys(PC.data.nodes).filter(function (id) { return PC.stash.isPort(id); }).map(function (id) {
+          return '<option value="' + esc(id) + '"' + (id === N().here(state) ? " selected" : "") + ">" + esc(PC.data.nodes[id].name) + "</option>"; }).join("") + '</select> <input class="devstashgold" type="number" min="0" step="100" value="' + (PC.stash.gold(state) || 1000) + '" style="width:7em"> ' +
+          b("devstash", "Set") + (PC.stash.gold(state) ? ' <span class="note">Now: ' + gold(PC.stash.gold(state)) + " at " + esc(PC.world.placeName(PC.stash.nodeOf(state))) + "</span>" : "") + "</p>" +
+        '<p class="small">Holdings here: ' + b("devraid", "Raid the town (destroy them)") + b("devcontrol", "Change control to Avalon", ' data-f="avalon"') + "</p>") : "") +
       (state.location ? grp("Story", (PC.devtools && PC.devtools.skipQuests ? '<div class="actions">' + b("devskip", "Skip the mandatory quests") + "</div>" : "") +
         '<p class="small">Loss variant: ' + ["A", "B", "C"].map(function (x) { return '<button class="' + (state.captain.loss === x ? "primary" : "secondary") + '" data-act="devloss" data-loss="' + x + '">' + x + "</button>"; }).join(" ") +
         " · Frisian posture: " + PC.state.POSTURES.map(function (p) { return '<button class="' + (state.world.posture === p ? "primary" : "secondary") + '" data-act="devposture" data-posture="' + p + '">' + p + "</button>"; }).join(" ") + "</p>" +
@@ -3965,6 +4047,19 @@
     "holdbuy": function (el) { holdAct(el, PC.holdings.buy); },
     "holdup": function (el) { holdAct(el, PC.holdings.upgrade); },
     "holdsell": function (el) { holdAct(el, PC.holdings.sellBack); },
+    "holdrebuild": function (el) { holdAct(el, PC.holdings.rebuild); },
+    "holdabandon": function (el) { if (confirmFirst(el, "Leave it in ruins?", "It's gone for good, and everything you put into it with it.", "Leave it")) return; holdAct(el, PC.holdings.abandon); },
+    "holdconf": function (el) {
+      var id = N().here(state), s = PC.holdings.seller(state, id, el.dataset.type);
+      var r = PC.holdings.settleConfiscation(state, el.dataset.type, el.dataset.check);
+      say(s.npc, firstName(s.npc), r.line, null, null, { outcome: r.outcome, rollType: el.dataset.check, chips: r.paid ? [goldChip(-r.paid, "purse")] : r.seized ? [textChip("gold", "Seized", "bad")] : null });
+    },
+    // The stash (M10 PR 1).
+    "stashbury": function (el) { var r = PC.stash.bury(state, qty(el)); say(null, null, r.line, null, null, { chips: [goldChip(-r.gold, "purse"), textChip("treasure", gold(r.total) + " gold in your stash", "good")] }); },
+    "stashdig": function (el) { var r = PC.stash.dig(state, qty(el)); say(null, null, r.line, null, null, { chips: [goldChip(r.gold, "purse"), textChip("treasure", r.emptied ? "Nothing left buried" : gold(r.total) + " gold still buried")] }); },
+    "stashskim": function (el) { var r = PC.stash.skim(state, el.dataset.pct); say(null, null, r.line, null, null, { outcome: r.outcome, rollType: "Light Fingers", chips: r.chips }); },
+    "stashaccess": function (el) { var r = PC.stash.tryAccess(state, el.dataset.type); say(null, null, r.line, null, null, { outcome: r.outcome, rollType: el.dataset.type, chips: r.chips }); },
+    "splitbury": function (el) { var r = PC.stash.bury(state, qty(el), { split: true }); state.split.buried = (state.split.buried || 0) + r.gold; toast("Buried " + gold(r.gold) + " gold · " + gold(r.total) + " in your stash"); },
     "homehang": function (el) { PC.holdings.hang(state, el.dataset.item); },
     "hometake": function (el) { PC.holdings.takeDown(state, el.dataset.item); },
     "shopbuy": function (el) {
@@ -4648,7 +4743,7 @@
     "jserve": function () { jailSay = PC.prison.serve(state); },
     "jship": function (el) {
       if (el.dataset.id === "retire" && confirmFirst(el, "Retire?", "You hang up your cutlass, and your story ends here.", "Retire")) return;
-      jailSay = PC.prison.shiplessChoose(state, el.dataset.id);
+      jailSay = PC.prison.shiplessChoose(state, el.dataset.id, el.dataset.index);
     },
     "jplan": function (el) { jailSay = PC.escape.plan(state, el.dataset.id); },
     "jrecruit": function (el) { jailSay = PC.escape.recruit(state, el.dataset.what); },
@@ -4721,6 +4816,9 @@
     "fillap": function () { state.ap.left = state.ap.max; },
     "devgold": function () { state.money.crew += 500; },
     "devpurse": function () { state.money.purse += 500; },
+    "devstash": function () { PC.devtools.setStash(state, document.querySelector(".devstashnode").value, document.querySelector(".devstashgold").value); toast("Stash set"); },
+    "devraid": function () { var r = PC.devtools.raidHere(state); toast(r.destroyed.length ? "Destroyed: " + r.destroyed.join(", ") : "No holdings here"); },
+    "devcontrol": function (el) { var r = PC.devtools.controlHere(state, el.dataset.f); toast("Kept " + r.kept.length + " · to settle " + r.pending.length + " · seized " + r.seized.length); },
     "devtreasure": function (el) { state.cargo.treasure[el.dataset.dirty === "1" ? "dirty" : "clean"] += 10; },
     "devdamage": function () { state.ship.hull = Math.max(1, state.ship.hull - 5); },
     "devskip": function () { var r = PC.devtools.skipQuests(state); menu = null; toast(r); },

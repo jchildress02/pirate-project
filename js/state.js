@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 21;
+  var SAVE_VERSION = 22;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -344,6 +344,13 @@
       // Every count starts again; nobody loses a rung.
       Object.keys(data.npcs || {}).forEach(function (id) { var d = data.npcs[id]; if (d && typeof d === "object") { d.rungTicks = 0; d.tickStamp = null; } });
       data.saveVersion = 21;
+    }
+    if (data.saveVersion === 21) {
+      // Build 0.12, M10 PR 1: the stash and impounded ships on the books.
+      // A ship impounded before this build stays lost (it wasn't recorded).
+      data.stash = data.stash || { node: null, gold: 0, skimStamp: null, hinted: false, bPrompted: false };
+      data.impounded = data.impounded || [];
+      data.saveVersion = 22;
     }
     return data;
   }

@@ -297,7 +297,7 @@
   // The outside (§43.10): a ship in port waits with the Quartermaster at
   // -5 morale a season; the crew sail without you when morale falls to
   // Mutinous or the food runs out; an Admiralty port impounds her after one
-  // season. DEFAULT: an impounded ship is lost to the captain; officers at
+  // season. She can be bought back there for a year (S3, js/stash.js); officers at
   // Friend or better wait ashore for him, the rest sail with the crew.
   function outsideSeason(state, out) {
     var j = state.jail;
@@ -317,6 +317,8 @@
       // crew wait ashore (a crew rescue at the gallows retakes her, §43.12).
       j.ship = "impounded";
       j.impounded = JSON.parse(JSON.stringify(state.ship));
+      // On the books for a buy-back at this port (S3; M10 PR 1).
+      if (PC.stash) PC.stash.recordImpound(state, j.impounded, j.node);
       j.outside.push(fill(L().impounded));
       out.chips.push({ icon: "hull", text: "The " + state.ship.name + " is impounded", ink: "bad" });
       state.money.crew = 0; state.cargo = { goods: {}, treasure: { clean: 0, dirty: 0 } }; state.provisions = 0; state.fleet = [];
@@ -541,18 +543,26 @@
 
   // ---- The shipless popup (§43.13) -----------------------------------------------
 
-  function onHand(state) { return state.money.crew + state.money.purse; }
+  // Gold on hand: crew gold and the purse, and the stash when it's buried
+  // right here (§43.13, M10 PR 1).
+  function stashHere(state) { return PC.stash && PC.stash.isHere(state) && PC.stash.access(state).ok ? PC.stash.gold(state) : 0; }
+  function onHand(state) { return state.money.crew + state.money.purse + stashHere(state); }
 
   function shiplessOptions(state) {
-    var here = PC.node.here(state), nd = PC.data.nodes[here] || {};
-    var friend = nd.slots ? nd.slots.map(function (s) { return PC.node.slotNpc(here, s.key); }).filter(function (id) { var n = PC.npcs.get(state, id); return n && n.rung >= PC.npcs.RUNG_VALUE.Friend; })[0] : null;
-    return [
-      { id: "buy", label: "Buy a cutter outright", cost: P().CUTTER_PRICE, ok: onHand(state) >= P().CUTTER_PRICE, why: onHand(state) >= P().CUTTER_PRICE ? null : "Needs " + P().CUTTER_PRICE + " gold on hand" },
+    var friend = PC.stash ? PC.stash.friendHere(state) : null, sg = PC.stash ? PC.stash.gold(state) : 0, away = PC.stash && sg && !PC.stash.isHere(state);
+    var out = [
+      { id: "buy", label: "Buy a cutter outright", cost: P().CUTTER_PRICE, ok: onHand(state) >= P().CUTTER_PRICE, why: onHand(state) >= P().CUTTER_PRICE ? null : "Needs " + P().CUTTER_PRICE + " gold on hand" + (sg && !stashHere(state) ? " (your stash is elsewhere)" : "") },
       { id: "steal", label: "Steal a ship", check: { type: "Light Fingers", dr: P().STEAL_DR }, ok: true },
       { id: "work", label: "Work in town", ok: true, meta: "A season passes." },
-      { id: "stash", label: "Send someone for the stash", ok: false, why: friend ? "You have no stash yet" : "No friend here, and no stash yet" },
+      { id: "stash", label: "Send someone for the stash", ok: !!(friend && away && sg >= P().CUTTER_PRICE && !state.flags.stashFetchFailed),
+        why: !sg ? "You have no stash" : !away ? "Your stash is here: dig it up yourself" : !friend ? "No friend here to send" : sg < P().CUTTER_PRICE ? "Your stash won't buy a cutter" : state.flags.stashFetchFailed ? "Your last messenger never came back" : null, friend: friend },
       { id: "retire", label: "Retire", ok: true },
     ];
+    // An impounded ship on the books here (S3): buy her back.
+    if (PC.stash) PC.stash.buyBacks(state).forEach(function (b) {
+      out.unshift({ id: "buyback", index: b.index, label: "Buy back the " + b.name, cost: b.price, ok: b.ok, why: b.why, buyback: b });
+    });
+    return out;
   }
 
   // A cutter with her minimum crew (Green hands topping up whoever came
@@ -577,13 +587,23 @@
     return state.ship;
   }
 
-  function shiplessChoose(state, id) {
+  function shiplessChoose(state, id, index) {
     if (!state.shipless) throw new Error("You have a ship.");
     var opt = shiplessOptions(state).filter(function (o) { return o.id === id; })[0];
+    if (id === "buyback") {
+      var bb = PC.stash.buyBack(state, index);
+      var o2 = { lines: [bb.line], chips: [{ icon: "gold", text: "−" + bb.price + " gold" + (bb.fromStash ? " (" + bb.fromStash + " from your stash)" : ""), ink: "mid" }] };
+      if (state.location) state.location.popup = { title: "A ship of your own", text: o2.lines.join("\n\n"), lines: o2.lines, chips: o2.chips };
+      return o2;
+    }
     if (!opt || !opt.ok) throw new Error(opt ? opt.why : "Not an option.");
     var out = { lines: [], chips: [] };
     if (id === "buy") {
-      var paid = PC.crew.payFrom(state, P().CUTTER_PRICE);
+      // The stash here makes up what crew gold and the purse can't (§43.13).
+      var short = Math.max(0, P().CUTTER_PRICE - state.money.crew - state.money.purse);
+      if (short) { var sst = PC.stash.get(state); sst.gold -= short; if (sst.gold <= 0) { sst.gold = 0; sst.node = null; } }
+      var paid = PC.crew.payFrom(state, P().CUTTER_PRICE - short);
+      paid.purse += short;
       newCutter(state);
       out.lines.push(L().boughtCutter);
       out.chips.push({ icon: "gold", text: "−" + (paid.crew + paid.purse) + " gold", ink: "mid" });
@@ -609,6 +629,31 @@
       newCutter(state, { shabby: true });
       out.lines.push(L().worked);
       out.lines = out.lines.concat(t.lines || []);
+    } else if (id === "stash") {
+      // A season passes while the friend fetches it (§43.13). He buys a used
+      // cutter from it and brings the rest; an untrustworthy one runs off
+      // with it all, and the other choices stay open.
+      var who = PC.npcs.get(state, opt.friend), nm = who ? who.first : "Your friend";
+      var t2 = PC.world.endSeason(state);
+      if (state.ended) return out;
+      state.split = null;
+      var ss = PC.stash.get(state);
+      if (PC.stash.untrustworthy(state, opt.friend)) {
+        out.lines.push(PC.data.stash.lines.fetch.ranOff.replace("[Name]", nm));
+        out.chips.push({ icon: "gold", text: "Your stash is gone: " + ss.gold + " gold", ink: "bad" });
+        PC.state.addLog(state, nm + " ran off with your stash (" + ss.gold + " gold).");
+        ss.gold = 0; ss.node = null;
+        state.flags.stashFetchFailed = true;
+      } else {
+        var rest = ss.gold - P().CUTTER_PRICE;
+        ss.gold = 0; ss.node = null;
+        state.money.purse += rest;
+        newCutter(state);
+        out.lines.push(PC.data.stash.lines.fetch.brought.replace("[Name]", nm));
+        out.chips.push({ icon: "gold", text: "+" + rest + " gold to your purse, after the cutter", ink: "good" });
+        PC.state.addLog(state, nm + " brought your stash; a cutter bought from it.");
+      }
+      out.lines = out.lines.concat(t2.lines || []);
     } else if (id === "retire") {
       state.gameOver = { how: "retired", line: "retired" };
       PC.state.addLog(state, "Retired.");

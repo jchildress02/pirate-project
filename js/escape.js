@@ -257,7 +257,7 @@
   }
 
   // Out (§43.9): Heat +10 with the jailer; the ship if she's still in
-  // port, otherwise a stolen cutter to Ocracoke (no stash yet; D4b). Items
+  // port, otherwise a stolen cutter to the stash node (§43.9). Items
   // by beat 3's result: all on a clean, the 1-2 most valuable on a partial.
   function escaped(state, out, beat3) {
     var j = state.jail, items = j.items || [];
@@ -295,7 +295,9 @@
     // The stolen cutter: her crew are the escapees, officers first, then
     // the most experienced hands; the rest scatter (§43.9).
     Object.keys(hands).forEach(function (k) { if (hands[k]) PC.crew.addHands(state, k, hands[k]); });
-    var to = "ocracoke";
+    // To the stash node, or Ocracoke if there's none, it bars him or he just
+    // escaped from it (§43.9; M10 PR 1).
+    var to = PC.stash ? PC.stash.dropNode(state, j.node) : "ocracoke";
     state.location = { node: to, place: null, queue: [] };
     PC.node.initNode(state, to);
     PC.prison.newCutter(state, { dirty: true, escape: true });
@@ -401,8 +403,10 @@
     Object.keys(cell.tiers || {}).forEach(function (k) { if (cell.tiers[k]) PC.crew.addHands(state, k, cell.tiers[k]); });
     PC.state.addLog(state, "Twopenny got you out of " + j.name + ".");
     state.jail = null;
-    state.location = { node: "ocracoke", place: null, queue: [] };
-    PC.node.initNode(state, "ocracoke");
+    // He drops the captain at the stash node by §43.9's rule (§43.11).
+    var to = PC.stash ? PC.stash.dropNode(state, j.node) : "ocracoke";
+    state.location = { node: to, place: null, queue: [] };
+    PC.node.initNode(state, to);
     state.location.popup = { title: "Twopenny", text: out.lines.join("\n\n"), lines: out.lines, chips: out.chips };
     state.shipless = true; // his ship stayed where he was jailed
     state.current = { screen: "shipless" };
@@ -423,7 +427,7 @@
     if (j.how === "port" && state.crew.count > 0 && state.crew.morale >= E().RESCUE_MORALE && (j.ship === "port" || j.ship === "impounded")) {
       out.lines.push(E().lines.crewRescue);
       gallowsTag(state, out);
-      if (j.ship === "impounded" && j.impounded) { state.ship = j.impounded; }
+      if (j.ship === "impounded" && j.impounded) { state.ship = j.impounded; if (PC.stash) PC.stash.clearImpound(state, j.impounded); }
       j.ship = "port"; j.stage = "gallowsEscape";
       return escapedAtGallows(state, out);
     }

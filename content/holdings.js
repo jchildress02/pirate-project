@@ -30,6 +30,12 @@
       tavern: ["A Bigger Cellar", "The Back Room (+1 rumor)"],
     },
     SELL_BACK: 0.5,             // 50% of everything put in, at the current tier (§27.5)
+    REBUILD: 0.5,               // a destroyed holding: 50% of everything put in, at the current tier (§27.5)
+    // A change of control (§27.5, placeholders): Hostile with the new
+    // controller owes a check; a partial keeps it for 25% of everything put in.
+    CONFISCATION_CHECKS: ["Persuade", "Bribe"],
+    CONFISCATION_DR: 3,
+    CONFISCATION_FEE: 0.25,
     FRIENDSHIP: { "-1": 0.05, "0": 0, "1": -0.05, "2": -0.10, "3": -0.15 }, // the seller's Service Level
     // Home display spots by the home's price (§32.6): 2,000 / 5,000 / 10,000 / 25,000+.
     HOME_SPOTS: { "Very poor": 1, "Poor": 2, "Modest": 3, "Wealthy": 4 },
@@ -44,6 +50,18 @@
       ledger: "Your holdings here have earned {gold} gold since your last visit. It goes into your purse.",
       warn: "Word reaches you from {node}: with your Standing so low, your holdings there will be seized if nothing changes by next season.",
       seized: "Your holdings at {node} have been seized. Everything you put into them is gone.",
+      // M10 PR 1 (PLACEHOLDER lines, the Fill-In Sheet Part 4).
+      raided: "PLACEHOLDER: Your holdings at {node} lie in ruins. Whatever they'd earned is gone with them.",
+      rebuilt: "PLACEHOLDER: \"We'll have it standing again by next season.\"",
+      abandoned: "PLACEHOLDER: You leave the ruin to the gulls.",
+      confiscated: "PLACEHOLDER: The new masters of {node} have taken your holdings there. Everything you put into them is gone.",
+      confiscationOwed: "PLACEHOLDER: The new masters of {node} have questions about who owns what. Your holdings there pay nothing until you settle it in person.",
+      confiscation: {
+        clean: "PLACEHOLDER: \"Your papers seem to be in order. Keep it.\"",
+        partial: "PLACEHOLDER: \"There's a fee for keeping it, of course.\" You pay {gold} gold, and the matter is closed.",
+        cantPay: "PLACEHOLDER: \"The fee is {gold} gold.\" You don't have it. The property is seized.",
+        setback: "PLACEHOLDER: \"This property is forfeit.\" Everything you put into it is gone.",
+      },
     },
   };
 
