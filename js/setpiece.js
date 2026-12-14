@@ -34,6 +34,12 @@
   function lastBand(state) { var lb = state.world.lastLandBattle; return lb ? lb.band : null; }
   function isHurricane1754(state) { return PC.state.seasonName(state) === "Hurricane" && state.time.year === 1754; }
   function triggered(state) { return !!(state.flags.sp1_started || state.flags.sp1_key_joined); }
+  // Key's side opens (Part 2 §1): Hurricane 1754, A Wanted Man complete,
+  // not locked out by a caught lie, and neither side taken yet.
+  function keyReady(state) {
+    var F = state.flags;
+    return isHurricane1754(state) && !!F.a_wanted_man_done && !F.key_side_locked_ocracoke && !F.key_side_abandoned && !triggered(state);
+  }
 
   var CONDS = {
     sp1_freddyPresent: freddyPresent,
@@ -48,10 +54,24 @@
     sp1_woods: function (state) { var lb = state.world.lastLandBattle; return !!(lb && (lb.plan === "ambush" || lb.plan === "feigned")); },
     sp1_hasFleet: function (state) { return (state.fleet || []).some(function (f) { return f.kind === "fleet" && !f.out && !f.ally; }); },
     sp1_shortHanded: function (state) { return state.crew.count < (state.ship.crewMin || 5); },
+    // Key's side (PR 6).
+    sp1_ownsWarehouse: function (state) { var h = PC.holdings && PC.holdings.find(state, "ocracoke", "warehouse"); return !!(h && !h.destroyed); },
+    sp1_lbFlag: function (state, f) { var lb = state.world.lastLandBattle; return !!(lb && lb.flags && lb.flags[f]); },
+    sp1_keyReady: function (state) { return keyReady(state); },
+    sp1_keyReport: function (state) { var k = state.world.sp1Key; return !!(k && !k.paid); },
   };
 
   // ---- Firing (Part 1 §1) ---------------------------------------------------------
   // The arrival that opens the battle pays no harbor due.
+  // The Admiralty House in Hurricane 1754 (Part 2 §1): Key's side waits
+  // there (1 AP, needed), or the report-back afterwards; otherwise it's
+  // greyed out this season, with Key away with the fleet.
+  function placeLock(state, node, place) {
+    if (node !== "norfolk" || place !== "admiralty" || !isHurricane1754(state)) return null;
+    if (state.world.sp1Key && !state.world.sp1Key.paid) return null;
+    if (keyReady(state)) return state.ap.left >= 1 ? null : "Joining the attack needs 1 action";
+    return "Admiral Key is away with the fleet this season";
+  }
   function noDue(state, id) { return id === "ocracoke" && isHurricane1754(state) && !triggered(state); }
   // Ending Hurricane 1754 at Ocracoke without having gone in: the speech
   // fires first, free. Returns true when it did (the season doesn't turn).
@@ -90,6 +110,19 @@
         next: { screen: "scene", sceneId: "sp1_pir_land_end", phase: "choosing", pending: null },
       };
       return PC.landgame.begin(state, setup);
+    }
+    // Key's side (PR 6): the collapsing landing, with N2's carry-ins (B9).
+    if (mg.navy) {
+      var kw = F.sp1_kw_clean ? "clean" : F.sp1_kw_partial ? "partial" : "setback";
+      var aim = F.sp1_aim_2 ? 2 : F.sp1_aim_1 ? 1 : 0;
+      return PC.landgame.begin(state, {
+        id: "sp1_key", side: "navy", keepWatch: kw, gunAim: aim, gunResult: F.sp1_gun_clean ? "clean" : F.sp1_gun_partial ? "partial" : "setback",
+        // Warned the pirates, then fought for Key: four crews, and Twopenny may see you (B6a).
+        doubleAgent: !!(F.ocr_warned_twopenny || F.ocr_warned_keeper), freddy: freddyPresent(state), brother: brother,
+        // Told Key that Freddy was dead when he was spared (the Wanted Man's lie).
+        wantedManLie: !!F.wanted_spared, fromScene: true,
+        next: { screen: "scene", sceneId: "sp1_key_tide_end", phase: "choosing", pending: null },
+      });
     }
     throw new Error("Unknown setpiece battle.");
   }
@@ -159,6 +192,34 @@
       apply: function (state) { state.flags.a_wanted_man_failed = true; PC.state.addLog(state, "A Wanted Man: failed (Freddy fights beside you)."); return null; },
       chip: function () { return { icon: "tag", text: "A Wanted Man: failed", ink: "bad" }; },
     });
+    // Key's side: what the report-back owes (pay, and the regard Key hears
+    // of there). Bolting and changing your mind are settled at once.
+    F_.addHook("sp1_key_owe", {
+      apply: function (state, e) {
+        var k = (state.world.sp1Key = state.world.sp1Key || { pay: 0, regard: 0, paid: false });
+        k.pay += e.pay || 0; k.regard += e.regard || 0;
+        return null;
+      },
+      chip: function (state, e) { return e.pay ? { icon: "gold", text: e.pay + " gold owed at the Admiralty", ink: "good" } : null; },
+    });
+    // The report-back stand-in (D5): the pay into the purse, the regard applied.
+    F_.addHook("sp1_key_report", {
+      apply: function (state) {
+        var k = state.world.sp1Key;
+        if (!k || k.paid) return null;
+        state.money.purse += k.pay;
+        if (k.regard) PC.letters.addRegard(state, "key", k.regard);
+        k.paid = true;
+        PC.state.addLog(state, "Reported to Admiral Key: " + k.pay + " gold.");
+        return null;
+      },
+      chip: function (state) { var k = state.world.sp1Key; return k ? { icon: "gold", text: "+" + k.pay + " gold", ink: "good" } : null; },
+    });
+    // Ollie tied to a tree (N3): an Enemy for good; the Graveyard closes.
+    F_.addHook("sp1_ollie_enemy", {
+      apply: function (state) { var now = PC.npcs.rung(state, "ollie"); PC.npcs.moveRung(state, "ollie", PC.npcs.RUNG_VALUE.Enemy - now); state.flags.ollie_vengeful = true; return null; },
+      chip: function () { return { icon: "person", text: "Ollie will remember this", ink: "bad" }; },
+    });
     // Ocracoke's prosperity after the battle (the effects tables).
     F_.addHook("sp1_prosperity", {
       apply: function (state, e) { var n = state.nodes.ocracoke; if (n) n.prosperity = Math.max(0, (n.prosperity || 0) + e.delta); return null; },
@@ -218,13 +279,20 @@
   // The Tavern's setpiece marker: the battle (Hurricane 1754) or the
   // reveal (Spring or Summer 1754) is waiting there.
   function pending(state) {
+    if (state.location && state.location.node === "norfolk") return keyPending(state);
     if (!state.location || state.location.node !== "ocracoke" || !PC.data.scenes.sp1_pir_speech) return null;
     if (PC.scenes.canEnter(state, "sp1_pir_speech").ok) return "The Battle of Ocracoke";
     if (PC.scenes.canEnter(state, "sp1_pir_reveal").ok) return "Something's brewing";
     return null;
   }
+  function keyPending(state) {
+    if (!state.location || state.location.node !== "norfolk") return null;
+    if (keyReady(state) && state.ap.left >= 1) return "The Battle of Ocracoke";
+    if (state.world.sp1Key && !state.world.sp1Key.paid) return "Report to Admiral Key";
+    return null;
+  }
 
-  PC.setpiece = { pending: pending,
+  PC.setpiece = { pending: pending, placeLock: placeLock, keyReady: keyReady,
     freddyPresent: freddyPresent, planKnown: planKnown, noDue: noDue, beforeSeasonEnd: beforeSeasonEnd, launch: launch, triggered: triggered,
   };
   if (PC.sceneFns) hooks();

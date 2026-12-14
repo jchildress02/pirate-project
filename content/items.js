@@ -166,7 +166,10 @@
     ["Ship's Cutlass", "Stock", 0, "melee", "Ship's stock: a plain cutlass, no effect", {}, { weapon: "sword", stock: true, notSold: true }],
     ["Ship's Pistol", "Stock", 0, "ranged", "Ship's stock: a plain pistol, gun +0", {}, { gun: 0, pistol: true, stock: true, notSold: true }],
     // Quest keepsakes
-    ["Carved Ivory Mermaid", "Uncommon", 500, "inventory", "Geezer's keepsake, from his days on Lilyhook's crew", {}, { unique: true, notSold: true }],
+    // Geezer's keepsake. Rare, reroll Ghost Sense (Ocracoke Setpiece Q12; Ollie's peace offering on Key's side, M10 PR 6).
+    ["Carved Ivory Mermaid", "Rare", 2500, "trinket", "Geezer's keepsake, from his days on Lilyhook's crew: reroll Ghost Sense", { reroll: R(["Ghost Sense"]) }, { unique: true, notSold: true }],
+    // A marine's thanks after a Key-side win at the Battle of Ocracoke (§32.12, §39.2; M10 PR 6).
+    ["The Marine's Mermaid", "Rare", 2500, "trinket", "+1 Rally Crew", { edge: P(["Rally Crew"], 1) }, { unique: true, notSold: true }],
   ];
 
   var CAT = {};

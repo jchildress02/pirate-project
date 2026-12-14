@@ -81,6 +81,8 @@
     flankersRevealed: false,
     // From the game's scene (M10 PR 5): the scene asked between the barrages (b4: its choice) and said "Fire!".
     fromScene: false, b4: 0,
+    // Key's side (M10 PR 6): the bombardment's target (0 fire, 1 the sandbags, 2 the guns) and its Gunnery result.
+    gunAim: 0, gunResult: null,
   };
 
   D.DEFAULT_BEAT_TEXT = {

@@ -52,14 +52,26 @@
   }
   // The storm's success text, first paragraph (both paths); sp1_storm's
   // partial line follows it.
-  var STORM_PARA1 = ["You fight the storm for the next two days as it smashes your battle-worn [Ship Type]. Your crew works heroically to pump water from the hold, patch up any holes, and keep her afloat.",
-    W(fl("freddy_aboard"), " Freddy Fearless proves his name, as he takes on the most dangerous jobs atop the rigging without a second thought.")];
+  // Key's side (PR 6) has its own first paragraph; the storm's other scenes are shared.
+  var KEY = fl("sp1_key_joined");
+  var STORM_PARA1 = [W({ not: KEY }, "You fight the storm for the next two days as it smashes your battle-worn [Ship Type]. Your crew works heroically to pump water from the hold, patch up any holes, and keep her afloat."),
+    W({ all: [{ not: KEY }, fl("freddy_aboard")] }, " Freddy Fearless proves his name, as he takes on the most dangerous jobs atop the rigging without a second thought."),
+    W(KEY, "You fight the sea for the next two days as the raging tempest batters your [Ship Name]. Your crew works heroically to pump water from the hold, patch up any holes, and keep her afloat.")];
   var STORM_PARTIAL = "The [Ship Name] comes out the other side with a cracked mast, knee-deep seawater in the hold, and two fewer hands than she went in with.";
   var STRANDED = "With too few hands left to work the sails, the [Ship Name] drifts helplessly for several days before spotting sails on the horizon.";
   // Where the storm's survivors go next: the Rearguard's reunion, or the run's end.
-  var AFTER_STORM = [{ when: fl("rearguard"), to: "sp1_pir_ra_end" }, "sp1_pir_or_end"];
+  var AFTER_STORM = [{ when: KEY, to: "sp1_key_storm_end" }, { when: fl("rearguard"), to: "sp1_pir_ra_end" }, "sp1_pir_or_end"];
 
   var S = {};
+  // sp1_storm's check (Part 1 §2), shared by both sides' storm scenes.
+  function stormChoice() {
+    return { id: "ride", label: "Ride out the storm.", check: { type: "Ride Out Storm", dr: 3, bonusWhen: [{ when: fl("freddy_aboard"), label: "Freddy Fearless", value: 1 }] },
+      outcomes: {
+        clean: { text: STORM_PARA1, effects: [{ hook: "sp1_hull", pct: 0.05 }], exit: AFTER_STORM },
+        partial: { text: STORM_PARA1.concat(["\n\n" + STORM_PARTIAL]), effects: [{ hook: "sp1_hull", pct: 0.10 }, { hook: "sp1_hands", min: 1, max: 3 }], exit: AFTER_STORM },
+        setback: { text: "", exit: "sp1_pir_storm_breaking" },
+      } };
+  }
 
   // ==== P1: Revealing the Attack (Spring or Summer 1754) ============================
   S.sp1_pir_reveal = {
@@ -301,14 +313,7 @@
       W({ all: [LEFT_1B, { not: LEFT_1A }] }, "You leave Twopenny behind to face the warships on his own. You’ve done enough.\n\n"),
       "With the battle behind you, the storm is now your enemy.",
     ],
-    choices: [
-      { id: "ride", label: "Ride out the storm.", check: { type: "Ride Out Storm", dr: 3, bonusWhen: [{ when: fl("freddy_aboard"), label: "Freddy Fearless", value: 1 }] },
-        outcomes: {
-          clean: { text: STORM_PARA1, effects: [{ hook: "sp1_hull", pct: 0.05 }], exit: AFTER_STORM },
-          partial: { text: STORM_PARA1.concat(["\n\n" + STORM_PARTIAL]), effects: [{ hook: "sp1_hull", pct: 0.10 }, { hook: "sp1_hands", min: 1, max: 3 }], exit: AFTER_STORM },
-          setback: { text: "", exit: "sp1_pir_storm_breaking" },
-        } },
-    ],
+    choices: [stormChoice()],
   };
   // "She's breaking up" (§44.7, VE-W02's step): a second roll, three approaches.
   function breakingUp(id, label, type, small) {
@@ -566,5 +571,5 @@
     FE.tavern = ["sp1_pir_speech", "sp1_pir_reveal"].concat(FE.tavern || []);
   }
 
-  PC.data.setpiece = { RUBY: "The New Orleans Ruby" };
+  PC.data.setpiece = { RUBY: "The New Orleans Ruby", stormChoice: stormChoice };
 })();

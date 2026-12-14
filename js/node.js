@@ -276,8 +276,15 @@
       else if (split && p !== "ship") { out.locked = true; out.why = "The split takes the whole Winter"; }
       else if (firstVisit && p !== "tavern" && p !== "ship") { out.locked = true; out.why = "Come back after your first visit"; }
       else if (ocr && p === "graveyard" && !flag(state, F.dyingWish) && !flag(state, "dpw_retry")) { out.locked = true; out.hidden = true; out.why = "Come back after A Dying Pirate's Wish"; }
+      // Ollie, tied to a tree on Key's side of the Battle of Ocracoke, closes it for good (N3).
+      else if (ocr && p === "graveyard" && flag(state, "ollie_vengeful")) { out.locked = true; out.hidden = true; out.why = "Ollie won't take you diving again"; }
       // The setpiece's icon on the Tavern (§39.2, M10 PR 5).
-      if (p === "tavern" && PC.setpiece && PC.setpiece.pending(state)) out.setpiece = PC.setpiece.pending(state);
+      if (p === "tavern" && ocr && PC.setpiece && PC.setpiece.pending(state)) out.setpiece = PC.setpiece.pending(state);
+      // Key's side waits at the Admiralty House, greyed out otherwise that season (M10 PR 6).
+      if (p === "admiralty" && PC.setpiece && !out.locked) {
+        var spl = PC.setpiece.placeLock(state, state.location.node, p);
+        if (spl) { out.locked = true; out.why = spl; } else if (PC.setpiece.pending(state)) out.setpiece = PC.setpiece.pending(state);
+      }
       return out;
     });
     // The stash (§20.8, S6-S7; M10 PR 1): at its node, or at any port while
