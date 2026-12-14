@@ -621,6 +621,10 @@ h2.title.smallname { font-size: 28px; margin: 2px 0 8px; }
 .mapnode .lab { font-family: var(--sc); font-size: 17px; letter-spacing: .04em; color: var(--ink); background: rgba(239,227,198,.85); padding: 0 6px; border-radius: 2px; white-space: nowrap; }
 .mapnode.ocean .dot { width: 14px; height: 14px; background: var(--sea); border-radius: 3px; transform: rotate(45deg); }
 .mapnode.uncharted { opacity: .45; }
+/* The stash's chest beside its node (M10 PR 1, S8). */
+.stashchest { display: inline-flex; vertical-align: -3px; margin-left: 4px; color: #7a4a12; }
+.stashchest .placeicon { width: 18px; height: 18px; margin: 0; }
+.stashchest.locked { opacity: .45; }
 /* Live places bold; Uncharted names smaller and lighter, and on a phone only
    when tapped (Playtest Pins 0.8, #2). */
 .mapnode.live .lab { font-weight: bold; font-size: 18px; }

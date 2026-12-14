@@ -103,5 +103,20 @@
   function fillClock(state) { return PC.escape.devFillClock(state); }
   function toTrial(state) { return PC.escape.devToTrial(state); }
 
-  PC.devtools = { skipQuests: skipQuests, arriveNorfolkFirst: arriveNorfolkFirst, jumpTo: jumpTo, jumpable: jumpable, jumpPlace: jumpPlace, jail: jail, captured: captured, fillClock: fillClock, toTrial: toTrial };
+  // The stash (M10 PR 1, S7): set its node and amount outright. An amount
+  // of 0 clears it.
+  function setStash(state, node, amount) {
+    var st = PC.stash.get(state);
+    amount = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!amount) { st.gold = 0; st.node = null; return st; }
+    if (!PC.stash.isPort(node)) throw new Error("A stash can only be at a port.");
+    st.node = node; st.gold = amount;
+    return st;
+  }
+  // Holdings' risks, for testing (M10 PR 1): a raid here, or this node
+  // changing hands to a faction.
+  function raidHere(state) { return PC.holdings.raid(state, PC.node.here(state)); }
+  function controlHere(state, faction) { return PC.holdings.changeControl(state, PC.node.here(state), faction); }
+
+  PC.devtools = { setStash: setStash, raidHere: raidHere, controlHere: controlHere, skipQuests: skipQuests, arriveNorfolkFirst: arriveNorfolkFirst, jumpTo: jumpTo, jumpable: jumpable, jumpPlace: jumpPlace, jail: jail, captured: captured, fillClock: fillClock, toTrial: toTrial };
 })();

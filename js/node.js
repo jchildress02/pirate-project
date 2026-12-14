@@ -269,7 +269,7 @@
     var ocr = id === "ocracoke";
     var firstVisit = ocr && !flag(state, F.tavernDone);
     var split = PC.world && PC.world.splitWinter(state);
-    return (nd.placeOrder || ["tavern", "docks", "merchant", "graveyard", "ship"]).map(function (p) {
+    var list = (nd.placeOrder || ["tavern", "docks", "merchant", "graveyard", "ship"]).map(function (p) {
       var loc = nd.locations[p];
       var out = { id: p, name: loc.name, locked: false, why: null };
       if (loc.locked) { out.locked = true; out.why = loc.locked; }
@@ -278,6 +278,17 @@
       else if (ocr && p === "graveyard" && !flag(state, F.dyingWish) && !flag(state, "dpw_retry")) { out.locked = true; out.hidden = true; out.why = "Come back after A Dying Pirate's Wish"; }
       return out;
     });
+    // The stash (§20.8, S6-S7; M10 PR 1): at its node, or at any port while
+    // there's none yet (the first burial starts it), just before the Ship.
+    if (PC.stash && PC.stash.workable(state, id)) {
+      var SL = PC.data.stash.location, has = PC.stash.isHere(state, id);
+      var st = { id: "stash", name: SL.name, locked: false, why: null, pres: { heading: SL.heading, hint: has ? SL.hint : SL.hintNew, banner: "your stash" } };
+      if (split) { st.locked = true; st.why = "The split takes the whole Winter (bury from the split instead)"; }
+      else if (firstVisit) { st.locked = true; st.why = "Come back after your first visit"; }
+      var at = list.map(function (x) { return x.id; }).indexOf("ship");
+      list.splice(at < 0 ? list.length : at, 0, st);
+    }
+    return list;
   }
 
   // Entering a location. Returns a scene to play first, if one fires.
@@ -1248,6 +1259,9 @@
     if (ledger) lines.push("The Trade Master hands over your trade ship's earnings: " + ledger + " gold, into your purse.");
     var hl = PC.holdings ? PC.holdings.collect(state, id) : null;
     if (hl) lines.push(hl);
+    // The Quartermaster's stash hint, once (the Stash Handoff's default).
+    var sh = PC.stash ? PC.stash.arrivalHint(state, id) : null;
+    if (sh) lines.push(sh);
     if (firstScene) {
       state.location.queue = (state.location.queue || []).concat([firstScene]);
       var fall = pre.concat(lines);

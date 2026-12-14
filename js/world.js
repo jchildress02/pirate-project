@@ -273,6 +273,8 @@
     if (PC.holdings) { var hs = PC.holdings.season(state); out.lines = out.lines.concat(hs.lines); out.chips = out.chips.concat(hs.chips); }
     // Laid-up ships' anchorage runs up (§20.4), paid when she's taken back.
     PC.node.layUpSeason(state);
+    // Impounded ships' anchorage, and the year's end of a buy-back (S3).
+    if (PC.stash) { var isq = PC.stash.season(state); out.lines = out.lines.concat(isq.lines); }
     // The meters (§28): Heat bleed, Standing's drift, Dread's decay.
     var mt = PC.meters.seasonEnd(state);
     out.lines = out.lines.concat(mt.lines);

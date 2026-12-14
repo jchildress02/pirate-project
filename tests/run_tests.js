@@ -6,9 +6,9 @@
 var path = require("path");
 var root = path.join(__dirname, "..");
 [
-  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/devtools.js",
+  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/devtools.js",
   "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js",
+  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
@@ -4605,9 +4605,9 @@ test("Key's Spyglass at Trusted: given once; +1 Keep Watch and her captain's rat
   ok(a.parts.some(function (p) { return /Spyglass/.test(p.label); }), JSON.stringify(a.parts));
 });
 
-test("the build label reads Build 0.11", function () {
+test("the build label reads Build 0.12", function () {
   var src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "ui.js"), "utf8");
-  ok(/var BUILD = "Build 0\.11"/.test(src));
+  ok(/var BUILD = "Build 0\.12"/.test(src));
 });
 
 
@@ -5343,6 +5343,164 @@ test("3-19: the straggler line waits for the notice board", function () {
   ok(!PC.hunt.scoutView(s, g).ships[0].french, "hidden before");
   s.bounties = s.bounties || { notices: [], seen: 0 }; s.bounties.seen = 1;
   ok(PC.hunt.scoutView(s, g).ships[0].french, "shown after the board is read");
+});
+
+// ---- Milestone 10, PR 1: the stash and holdings' risks (Stash Handoff S1-S8; §27.5) ----
+console.log("Milestone 10, PR 1: the stash and holdings' risks");
+test("S6-S7: a Stash place at any port while there's none, then only at its node; bury and dig for 1 AP", function () {
+  var s = huntReady("st1"); s.money.purse = 3000;
+  ok(PC.node.places(s).some(function (p) { return p.id === "stash"; }), "offered at Ocracoke before any stash");
+  eq(PC.node.places(s).map(function (p) { return p.id; }).slice(-2).join(), "stash,ship", "just before the Ship");
+  PC.node.enter(s, "stash");
+  var r = PC.stash.bury(s, 2000);
+  ok(r.first); eq(s.money.purse, 1000); eq(s.ap.left, 6); eq(PC.stash.gold(s), 2000); eq(PC.stash.nodeOf(s), "ocracoke");
+  var d = PC.stash.dig(s, 500); eq(s.money.purse, 1500); eq(PC.stash.gold(s), 1500); eq(s.ap.left, 5); ok(!d.emptied);
+  ok(!PC.stash.isPort("hatteras"), "never an ocean node");
+  s.location.node = "norfolk"; s.location.place = null;
+  ok(!PC.node.places(s).some(function (p) { return p.id === "stash"; }), "elsewhere while it's buried at Ocracoke");
+  s.location.node = "ocracoke";
+  PC.stash.dig(s, 1500); ok(PC.stash.nodeOf(s) === null, "dug out: free to bury somewhere else");
+  s.location.node = "norfolk";
+  ok(PC.stash.workable(s), "now Norfolk can start one");
+});
+
+test("S1/S2: the skim takes crew gold, once a season, at 1,000+; caught keeps it in the chest", function () {
+  var s = huntReady("st2"); s.money.crew = 999;
+  eq(PC.stash.skimInfo(s).ok, false); s.money.crew = 2000;
+  var info = PC.stash.skimInfo(s); ok(info.ok); eq(info.tiers.map(function (t) { return t.pct + ":" + t.check.dr; }).join(), "5:1,10:2,15:3");
+  var outcomes = {};
+  for (var i = 0; i < 40; i++) {
+    var t = huntReady("st2-" + i); t.money.crew = 2000;
+    var m0 = t.crew.morale, r = PC.stash.skim(t, 15);
+    outcomes[r.outcome] = true;
+    if (r.outcome === "setback") { eq(t.money.crew, 2000); eq(PC.stash.gold(t), 0); eq(t.crew.morale, Math.max(0, m0 - 15)); }
+    else { eq(t.money.crew, 1700); eq(PC.stash.gold(t), 300); eq(PC.stash.nodeOf(t), "ocracoke"); }
+    var threw = false; try { PC.stash.skim(t, 5); } catch (e) { threw = true; } ok(threw, "once a season");
+  }
+  ok(outcomes.setback && outcomes.clean, JSON.stringify(outcomes));
+  eq(s.ap.left, 7, "no AP");
+});
+
+test("S4: an Enemy of the controller must get past the soldiers; a setback bars this visit and costs Heat; never jail", function () {
+  var s = huntReady("st3"); PC.devtools.setStash(s, "norfolk", 4000);
+  s.location.node = "norfolk"; s.location.place = null;
+  ok(PC.stash.access(s).ok, "no check at Neutral");
+  s.meters.standing.avalon = -80; s.meters.heat.avalon = 55;
+  ok(PC.stash.guarded(s)); eq(PC.stash.accessDR(s), 4, "DR 2 + Heat ÷ 25");
+  ok(PC.stash.access(s).needsCheck);
+  var seen = {};
+  for (var i = 0; i < 30; i++) {
+    var t = huntReady("st3-" + i); PC.devtools.setStash(t, "norfolk", 4000); t.location.node = "norfolk";
+    t.meters.standing.avalon = -80; t.meters.heat.avalon = 0;
+    var r = PC.stash.tryAccess(t, "Light Fingers"); seen[r.outcome] = true;
+    if (r.outcome === "setback") { ok(PC.stash.access(t).barred); eq(t.meters.heat.avalon, 5); ok(!t.jail); }
+    else ok(PC.stash.access(t).ok);
+  }
+  ok(seen.setback && seen.clean, JSON.stringify(seen));
+});
+
+test("the split buries from the purse for free, at the stash node", function () {
+  var s = huntReady("st4"); s.money.purse = 900; s.ap.left = 0;
+  var r = PC.stash.bury(s, 400, { split: true });
+  eq(r.gold, 400); eq(s.ap.left, 0); eq(s.money.purse, 500);
+});
+
+test("S3: an impounded ship goes on the books; bought back at her port for hull value plus anchorage, purse and the stash there; sold off after a year", function () {
+  var s = huntReady("st5");
+  var ship = JSON.parse(JSON.stringify(s.ship));
+  PC.stash.recordImpound(s, ship, "norfolk");
+  PC.stash.season(s); s.time.season = (s.time.season + 1) % 4;
+  var v = PC.data.hunt.HULL_VALUE[ship.type], owed = Math.round(v * PC.data.economy.LAYUP.SEASON);
+  eq(PC.stash.impounded(s)[0].owed, owed);
+  s.location.node = "norfolk"; s.shipless = true; s.crew.tiers = { Green: 0, Seasoned: 0, Veteran: 0 }; s.crew.count = 0;
+  s.money.purse = v; PC.devtools.setStash(s, "norfolk", owed + 10);
+  var o = PC.stash.buyBacks(s)[0]; eq(o.price, v + owed); ok(o.ok, o.why);
+  ok(PC.prison.shiplessOptions(s).some(function (x) { return x.id === "buyback" && x.ok; }), "offered on the shipless popup");
+  var r = PC.prison.shiplessChoose(s, "buyback", o.index);
+  ok(!s.shipless); eq(s.ship.name, ship.name); eq(s.money.purse, 0); eq(PC.stash.gold(s), 10);
+  eq(s.crew.count, s.ship.crewMin, "her minimum, in new hands");
+  eq(PC.stash.impounded(s).length, 0);
+  var t = huntReady("st5b"); PC.stash.recordImpound(t, JSON.parse(JSON.stringify(t.ship)), "norfolk");
+  var lines = [];
+  for (var i = 0; i < 4; i++) { lines = lines.concat(PC.stash.season(t).lines); PC.state.advanceSeason(t); }
+  eq(PC.stash.impounded(t).length, 0); ok(lines.some(function (l) { return /sold off/.test(l); }));
+});
+
+test("§43.13 with the stash: the cutter buys from a stash here; a friend fetches one from elsewhere (an untrustworthy one runs off)", function () {
+  var s = huntReady("st6"); s.shipless = true; s.money.crew = 0; s.money.purse = 200;
+  PC.devtools.setStash(s, "ocracoke", 2000);
+  var buy = PC.prison.shiplessOptions(s).filter(function (o) { return o.id === "buy"; })[0];
+  ok(buy.ok, "the stash here makes up the price");
+  PC.prison.shiplessChoose(s, "buy");
+  ok(!s.shipless); eq(s.money.purse + PC.stash.gold(s), 2200 - PC.data.prison.CUTTER_PRICE);
+  var t = huntReady("st6b"); t.shipless = true; PC.devtools.setStash(t, "norfolk", 3000);
+  var keeper = PC.node.slotNpc("ocracoke", "keeper"); PC.npcs.moveRung(t, keeper, 2 - PC.npcs.rung(t, keeper));
+  var f = PC.prison.shiplessOptions(t).filter(function (o) { return o.id === "stash"; })[0];
+  ok(f.ok, f.why);
+  var honest = !PC.stash.untrustworthy(t, keeper), p0 = t.money.purse;
+  PC.prison.shiplessChoose(t, "stash");
+  eq(PC.stash.gold(t), 0);
+  if (honest) { ok(!t.shipless); eq(t.money.purse, p0 + 3000 - PC.data.prison.CUTTER_PRICE); }
+  else { ok(t.shipless); ok(t.flags.stashFetchFailed); }
+});
+
+test("§43.9: an escape's cutter and Twopenny sail to the stash node, unless it's where he escaped from", function () {
+  var s = huntReady("st7");
+  eq(PC.stash.dropNode(s, "norfolk"), "ocracoke", "no stash: Ocracoke");
+  PC.devtools.setStash(s, "norfolk", 100);
+  eq(PC.stash.dropNode(s, "norfolk"), "ocracoke", "not back where he escaped from");
+  eq(PC.stash.dropNode(s, "elsewhere"), "norfolk");
+});
+
+test("the Quartermaster's hint comes once, at a port with 1,000+ in the purse and no stash", function () {
+  var s = huntReady("st8"); s.money.purse = 999;
+  eq(PC.stash.arrivalHint(s, "ocracoke"), null); s.money.purse = 1500;
+  ok(PC.stash.arrivalHint(s, "ocracoke")); eq(PC.stash.arrivalHint(s, "ocracoke"), null, "once");
+});
+
+test("the end screen's worth counts the purse, the stash and the holdings", function () {
+  var s = huntReady("st9"); s.money.purse = 1000; PC.devtools.setStash(s, "ocracoke", 500);
+  var v = PC.summary.summary(s); eq(v.worth, 1500); eq(v.stash.gold, 500);
+});
+
+test("§27.5 raids: holdings destroyed, ledger lost, no income; rebuilt at 50% of everything put in, paying from next season", function () {
+  var s = huntReady("hr1"); s.money.purse = 20000; PC.node.enter(s, "clerk");
+  PC.holdings.buy(s, "warehouse"); PC.holdings.season(s); PC.holdings.season(s);
+  var h = PC.holdings.find(s, "ocracoke", "warehouse"); eq(h.ledger, 120);
+  var r = PC.holdings.raid(s, "ocracoke"); eq(r.destroyed.join(), "Warehouse"); ok(r.line);
+  eq(h.ledger, 0); ok(h.destroyed);
+  PC.holdings.season(s); eq(h.ledger, 0, "pays nothing");
+  var threw = false; try { PC.holdings.sellBack(s, "warehouse"); } catch (e) { threw = true; } ok(threw, "a ruin doesn't sell");
+  var o = PC.holdings.offers(s, "ocracoke", "official").filter(function (x) { return x.type === "warehouse"; })[0];
+  eq(o.rebuild, 1500, "50% of the 3,000 put in");
+  var p0 = s.money.purse, rb = PC.holdings.rebuild(s, "warehouse");
+  eq(rb.paid, 1500); eq(s.money.purse, p0 - 1500); ok(!h.destroyed);
+  PC.holdings.season(s); eq(h.ledger, 0, "not the season it's rebuilt");
+  PC.holdings.season(s); eq(h.ledger, 120);
+});
+
+test("§27.5 confiscation: Wary+ keeps; Hostile owes Persuade or Bribe DR 3 (partial pays 25%); Enemy seized", function () {
+  var mk = function (seed, st) { var s = huntReady(seed); s.money.purse = 20000; PC.node.enter(s, "clerk"); PC.holdings.buy(s, "warehouse"); s.meters.standing.avalon = st; return s; };
+  var a = mk("cf1", 0); eq(PC.holdings.changeControl(a, "ocracoke", "avalon").kept.join(), "Warehouse");
+  var e = mk("cf2", -90); eq(PC.holdings.changeControl(e, "ocracoke", "avalon").seized.join(), "Warehouse"); eq(PC.holdings.list(e).length, 0);
+  var seen = {};
+  for (var i = 0; i < 30; i++) {
+    var h = mk("cf3-" + i, -50);
+    eq(PC.holdings.changeControl(h, "ocracoke", "avalon").pending.join(), "Warehouse");
+    var hh = PC.holdings.find(h, "ocracoke", "warehouse"); PC.holdings.season(h); PC.holdings.season(h); eq(hh.ledger, 0, "pays nothing meanwhile");
+    var p0 = h.money.purse, r = PC.holdings.settleConfiscation(h, "warehouse", "Bribe"); seen[r.outcome] = true;
+    if (r.outcome === "clean") ok(!hh.confiscation && PC.holdings.find(h, "ocracoke", "warehouse"));
+    if (r.outcome === "partial") { eq(r.paid, 750); eq(h.money.purse, p0 - 750); }
+    if (r.outcome === "setback") ok(!PC.holdings.find(h, "ocracoke", "warehouse"));
+  }
+  ok(Object.keys(seen).length >= 2, JSON.stringify(seen));
+});
+
+test("save 22: an old save gains an empty stash and no impounded ships", function () {
+  var s = huntReady("sv22"), old = JSON.parse(PC.state.serialize(s));
+  old.saveVersion = 21; delete old.stash; delete old.impounded;
+  var back = PC.state.deserialize(JSON.stringify(old));
+  eq(back.saveVersion, 22); eq(back.stash.gold, 0); eq(back.impounded, []);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

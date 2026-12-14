@@ -62,9 +62,11 @@
       captain: (state.captain.first + " " + (state.captain.last || "")).trim(),
       ship: { name: state.ship.name, type: state.ship.type },
       purse: state.money.purse, crew: state.money.crew,
-      // The captain's worth (§27.9) is purse, stash and holdings; the
-      // prototype has only the purse.
-      worth: state.money.purse,
+      // The captain's worth (§27.9): purse, stash and holdings (each at what
+      // it would sell back for today, DEFAULT; M10 PR 1).
+      stash: PC.stash ? { gold: PC.stash.gold(state), at: PC.stash.nodeOf(state) ? PC.world.placeName(PC.stash.nodeOf(state)) : null } : null,
+      holdingsWorth: PC.holdings ? PC.holdings.worth(state) : 0,
+      worth: state.money.purse + (PC.stash ? PC.stash.gold(state) : 0) + (PC.holdings ? PC.holdings.worth(state) : 0),
       prizes: state.records.prizes || 0, hullsSold: state.records.hullsSold || 0,
       dread: state.meters.dread,
       standing: state.meters.standing, heat: state.meters.heat,
