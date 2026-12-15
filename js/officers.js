@@ -162,11 +162,9 @@
 
   // ---- Hiring ---------------------------------------------------------------
 
-  // One action covers every hire on one Tavern visit (§25.7).
-  function apNeeded(state) {
-    var v = state.location && state.location.visit;
-    return state.officerVisit === v ? 0 : 1;
-  }
+  // Hiring an officer at the Tavern costs no action (build 0.12 playtest pin
+  // 1-13; it was one action a visit, §25.7).
+  function apNeeded(state) { return 0; }
 
   function hireCheck(state, c) {
     if (state.money.crew < FEE) return { ok: false, why: "Needs " + FEE + " crew gold" };

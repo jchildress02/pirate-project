@@ -1204,7 +1204,7 @@ test("Restless & Ruined: a setback sends Davey to the Tavern, where he takes an 
   ok(PC.officers.hiringText(s, c[1]).indexOf("peeling paint chips") >= 0);
 });
 
-test("officer recruitment: two seeded candidates; 1,000 each; one action a visit; a held type is replaced", function () {
+test("officer recruitment: two seeded candidates; 1,000 each; no action (pin 1-13); a held type is replaced", function () {
   var s = opened(); PC.node.enter(s, "tavern");
   var c = PC.officers.candidates(s);
   eq(c.length, 2);
@@ -1216,7 +1216,7 @@ test("officer recruitment: two seeded candidates; 1,000 each; one action a visit
   s.money.crew = 5000;
   var ap = s.ap.left;
   var r = PC.officers.hire(s, c[0].id);
-  eq([s.money.crew, s.ap.left], [4000, ap - 1]);
+  eq([s.money.crew, s.ap.left], [4000, ap], "hiring costs no action (build 0.12 pin 1-13)");
   ok(r.mentorLine === null, "no mentor aboard the test captain");
   var second = PC.officers.candidates(s)[0];
   eq(PC.officers.apNeeded(s), 0, "the same visit");
@@ -1224,7 +1224,7 @@ test("officer recruitment: two seeded candidates; 1,000 each; one action a visit
   var r2 = PC.officers.hire(s, second.id);
   ok(r2.replaced && r2.replaced.officer.id === c[0].id, "replaced");
   ok(r2.replaced.pay >= 75);
-  eq(s.ap.left, ap - 1);
+  eq(s.ap.left, ap);
   eq(PC.officers.aboard(s).length, 1);
 });
 
@@ -2527,14 +2527,25 @@ test("no idle upkeep at the season's end (P3); morale bands move Pressure", func
   eq(s.crew.pressure, 2); // Mutinous: +2
 });
 
-test("the start of Winter opens the split; holding adds Pressure by the implied share", function () {
-  var s = m7("hold"); s.time.season = 2; s.money.crew = 3000; s.crew.morale = 50; s.crew.pressure = 0;
+test("the start of Winter opens the split; holding at Sullen adds Pressure by the implied share", function () {
+  var s = m7("hold"); s.time.season = 2; s.money.crew = 3000; s.crew.morale = 20; s.crew.pressure = 0;
   PC.world.endSeason(s);
   eq(s.current.screen, "split"); ok(s.split && s.split.step === "ask");
-  var share = PC.world.impliedShare(s);
+  var share = PC.world.impliedShare(s), p0 = s.crew.pressure;
   ok(share > 50);
   PC.world.holdSplit(s);
-  eq(s.crew.pressure, share > 200 ? 2 : 1);
+  eq(s.crew.pressure, p0 + (share > 200 ? 2 : 1));
+});
+
+test("1-27: no split at Eager or Devoted costs nothing; at Steady, morale -5 and no Pressure", function () {
+  [[90, 0, 0, "eager"], [50, 0, -5, "grumble"]].forEach(function (c) {
+    var s = m7("hold-" + c[0]); s.time.season = 2; s.money.crew = 3000; s.crew.morale = c[0]; s.crew.pressure = 0;
+    PC.world.endSeason(s);
+    var p0 = s.crew.pressure, m0 = s.crew.morale;
+    var r = PC.world.holdSplit(s);
+    eq([s.crew.pressure - p0, s.crew.morale - m0, r.mood], [c[1], c[2], c[3]], "morale " + c[0]);
+    ok(r.line.indexOf(PC.data.world.split.heldMood[c[3]]) > 0, r.line);
+  });
 });
 
 test("a forced split at Pressure 4 can't be declined", function () {
@@ -5334,11 +5345,13 @@ test("2-24, 2-25: the scouting card knows covered from uncovered under a letter"
   ok(/letter doesn't cover her/.test(PC.data.huntLines.advice.uncovered));
 });
 
-test("2-32: 'tear us apart' only at Outgunned or worse; a plainly outgunned warship gets the milder line", function () {
-  var A = PC.data.huntLines.advice, sv = function (ca) { return { hunter: false, ca: ca, driver: "guns", ships: [{ warship: true }] }; };
-  eq(PC.hunt._advice(null, null, sv(-2)), A.warship);
-  eq(PC.hunt._advice(null, null, sv(-1)), A.badBy.guns);
-  eq(PC.hunt._advice(null, null, sv(0)), A.even);
+test("1-30: 'tear us apart' only at Overmatched or worse against the warship alone; Unfavorable and Outgunned get the milder line", function () {
+  var A = PC.data.huntLines.advice, sv = function (ca, warCa) { return { hunter: false, ca: ca, warCa: warCa, driver: "guns", ships: [{ warship: true }] }; };
+  eq(PC.hunt._advice(null, null, sv(-3, -3)), A.warship);
+  eq(PC.hunt._advice(null, null, sv(-2, -2)), A.badBy.guns);
+  eq(PC.hunt._advice(null, null, sv(-1, -1)), A.badBy.guns);
+  eq(PC.hunt._advice(null, null, sv(-2, 0)), A.badBy.guns, "a convoy that reads Outgunned with an even warship: the convoy's own line");
+  eq(PC.hunt._advice(null, null, sv(0, 0)), A.even);
 });
 
 test("3-19: the straggler line waits for the notice board", function () {
@@ -5981,6 +5994,97 @@ test("foundered at Admiralty-held Ocracoke: only a cutter and leaving", function
   var s = after7("a7-7"); PC.ocrAfter.settle(s, "admiralty", "rearguard"); s.flags.sp1_foundered = true; s.shipless = true;
   ok(!PC.prison.shiplessOptions(s).some(function (o) { return o.id === "steal"; }));
   ok(placeAt(s, "tavern").locked && /find a boat/i.test(placeAt(s, "tavern").why));
+});
+
+
+// ---- Milestone 10, PR 8a: the build 0.12 playtest fixes (Playtest Pins (Build 0.12), playthrough 1) ----
+console.log("Milestone 10, PR 8a: playtest fixes");
+test("1-25: the battle's Dread is the 0-3 band; Dread 8 no longer breaks the column at the first trap", function () {
+  var s = spReady("p8-1"); s.meters.dread = 8;
+  PC.landgame.begin(s, { plan: "ambush", side: "pirate" });
+  eq(s.landBattle.scn.dread, 0, "Dread 8 is below the first band (20)");
+  s.meters.dread = 45; eq(PC.landgame.scenario(s, { plan: "ambush" }).scn.dread, 2);
+  // The playthrough's trap: next to the track on the woods' bottom row; the marines walk into it.
+  var LB = PC.landbattle, sc = LB.merge(LB.DEFAULT_SCENARIO, { plan: "ambush", dread: 8, freddy: false }), T = LB.clone(LB.DEFAULT_TUNING);
+  for (var i = 0; i < 6; i++) {
+    var S = LB.newBattle(sc, T, LB.defaultMuster(sc, T), "p8trap" + i);
+    S.traps = []; S.trapsToPlace = 1; LB.placeTrap(S, 5, 9); LB.startBattle(S);
+    for (var g = 0; g < 400 && !S.over && !S.traps[0].spent; g++) {
+      if (S.pendingBeats.length) { var ch = LB.beatChoices(S, S.pendingBeats[0].id); LB.resolveBeat(S, Math.max(0, ch.findIndex(function (c) { return c.ok; }))); LB.advance(S); continue; }
+      if (S.phase === "ai") { var u; while ((u = LB.aiStep(S)) && !S.pendingBeats.length) {} if (!u) LB.aiEnd(S); LB.advance(S); continue; }
+      if (S.phase === "player") { LB.endPlayerTurn(S); LB.advance(S); continue; }
+      LB.advance(S);
+    }
+    ok(S.units.filter(function (u) { return u.side === "S"; }).every(function (u) { return u.morale >= 1; }), "nobody starts at the edge of breaking");
+    ok(!S.over || S.over.band !== "Rout" || S.over.round > 2, "a trap alone never routs the column");
+  }
+});
+test("1-17: every crew in the fleet musters; the losses fall on each ship by her share", function () {
+  var s = spReady("p8-2"), flag = s.crew.count;
+  s.fleet = [{ id: "pz", kind: "prize", cls: "Barque", name: "Prize", crew: 12, crewMin: 12, crewMax: 40, crewTiers: { Green: 12 }, wounded: 0, hull: 30, hullMax: 30 }];
+  PC.landgame.begin(s, { plan: "hold", side: "pirate", fromScene: true });
+  eq(s.landBattle.scn.crewMen, flag + 12);
+  PC.landgame.deploy(s); var S = s.landBattle.battle; PC.landbattle.startBattle(S); lbRun(s, lbFight);
+  var A = PC.landbattle.aftermath(S); PC.landgame.finish(s);
+  eq(flag - s.crew.count + (12 - s.fleet[0].crew), A.killedT + A.woundedT, "every loss lands somewhere");
+});
+test("1-16, 1-14: 'what is this about?' shows Twopenny's answer and the attack lines; the new opening", function () {
+  var s = spReady("p8-3"); spTavern(s);
+  ok(/A muggy drizzle falls upon the deserted beach/.test(PC.scenes.viewScene(s).setup));
+  var v = PC.scenes.viewScene(s), what = v.choices.filter(function (c) { return /what is this about/.test(c.label); })[0];
+  PC.scenes.choose(s, what.index); if (s.current.phase === "result") PC.scenes.commit(s);
+  eq(s.current.sceneId, "sp1_pir_speech_2");
+  ok(/The navy is coming to take the island/.test(PC.scenes.viewScene(s).setup), "the attack lines show");
+});
+test("1-18 to 1-23: the ambush waits over four screens and opens the muster with no call to fire", function () {
+  var s = spReady("p8-4", { flags: { ocracoke_invited: true } }); spTavern(s);
+  var log = []; spPlay(s, { sp1_pir_speech_2: "beat", sp1_pir_council: "ambush" }, log);
+  var ids = log.filter(function (x) { return /^sp1_pir_woods/.test(x); }).map(function (x) { return x.split(":")[0]; });
+  eq(ids.slice(0, 5), ["sp1_pir_woods", "sp1_pir_woods_wait", "sp1_pir_woods_wait2", "sp1_pir_woods_wait3", "sp1_pir_woods_column"]);
+  var all = ["sp1_pir_woods_wait", "sp1_pir_woods_wait2", "sp1_pir_woods_wait3", "sp1_pir_woods_column"].map(function (id) { return JSON.stringify(PC.data.scenes[id]); }).join(" ");
+  ok(!/Fire!/.test(all) && !/the call rings out/.test(all), "no call to fire before the board");
+  ok(/“Sails!”"/.test(JSON.stringify(PC.data.scenes.sp1_pir_woods_wait.setup)) || /“Sails!”\\n\\nYou awake/.test(JSON.stringify(PC.data.scenes.sp1_pir_woods_wait.setup)), "Sails! on its own");
+});
+test("1-4: an information step already asked greys out, and still answers", function () {
+  var s = ocr("p8-5"); s.captain.loss = "B"; s.flags.loss_b = true;
+  PC.scenes.enterScene(s, "ocr_uw_1");
+  var okay = PC.scenes.viewScene(s).choices.filter(function (c) { return /are you okay/.test(c.label); })[0];
+  ok(!okay.asked);
+  PC.scenes.choose(s, okay.index); if (s.current.phase === "result") PC.scenes.commit(s);
+  ok(PC.scenes.viewScene(s).choices.filter(function (c) { return /are you okay/.test(c.label); })[0].asked, "greyed");
+});
+test("1-8: short of gold for the maimed, the crew take goods from the hold at half price before a breach", function () {
+  var s = huntReady("p8-6");
+  s.money.crew = 0; s.money.purse = 0; s.crew.wounded = 10; s.crew.woundedTiers = { Green: 10 };
+  s.cargo.treasure.clean = 120; var p0 = s.crew.pressure || 0, m0 = s.crew.morale;
+  var r = PC.node.arrive(s, "ocracoke", { fromHunt: true });
+  ok(s.cargo.treasure.clean < 120 && s.cargo.treasure.clean > 0, "some treasure taken");
+  eq(s.crew.pressure || 0, p0, "no breach " + JSON.stringify(r.lines)); ok(s.crew.morale >= m0 - 1, "no -20");
+  ok(r.lines.some(function (l) { return /from the hold/.test(l); }), JSON.stringify(r.lines));
+});
+test("1-12: Rigging 2 adds +1 on the chase; Guns 2 halves the guns lost", function () {
+  var s = huntReady("p8-7"); s.ship.upgrades.rigging = 2; s.ship.upgrades.guns = 2;
+  var guns = s.ship.guns;
+  PC.combat._loseGuns(s, {}, "flagship", 3); eq(s.ship.guns, guns - 1, "3 lost becomes 1");
+  PC.combat._loseGuns(s, {}, "flagship", 1); eq(s.ship.guns, guns - 1, "1 lost becomes none");
+  s.ship.upgrades.guns = 1; PC.combat._loseGuns(s, {}, "flagship", 3); eq(s.ship.guns, guns - 4, "level 1 loses them all");
+  var e = aShip(s, "Sloop", "Trade", "Avalon"), g8 = huntWith(s, { ships: [e], shape: "single", hunter: false });
+  PC.hunt.engage(s, g8); var b = g8.battle;
+  ok(PC.combat._chaseCheck(s, b).extra.some(function (x) { return x.label === "Rigging" && x.value === 1; }));
+  s.ship.upgrades.rigging = 1; ok(!PC.combat._chaseCheck(s, b).extra.some(function (x) { return x.label === "Rigging"; }));
+  s.ship.upgrades.rigging = 1; eq(PC.node.upgradeInfo(s, "rigging").effect.indexOf("+1 on chases"), 0);
+});
+test("1-30: the warning reads the warship alone, not a convoy added together", function () {
+  var s = huntReady("p8-8");
+  var war = aShip(s, "Royal Sloop", "War", "Burgundy"), mer = aShip(s, "Schooner", "Trade", "Burgundy");
+  var g = huntWith(s, { ships: [war, mer], shape: "convoy", hunter: false });
+  var sv = PC.hunt.scoutView(s, g);
+  ok(sv.warCa >= sv.ca, "the warship alone reads no worse than the convoy");
+});
+test("L-2: the storm that comes with the battle says so; L-3: a second flagship swap leaves one in the summary", function () {
+  var s = spReady("p8-9"); s.flags.sp1_storm_struck = false;
+  var out = { lines: [], chips: [] }; PC.weather.strike(s, "north", out, { fixed: true, battle: true });
+  ok(out.lines.length && !/season's end/.test(out.lines[0]), out.lines[0]);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

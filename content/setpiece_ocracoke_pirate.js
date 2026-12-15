@@ -11,7 +11,7 @@
  *   P3 Variant 1              sp1_pir_escape, sp1_pir_ra_beach (1A), sp1_pir_or_ship (1B)
  *   the storm                 sp1_pir_storm, sp1_pir_storm_breaking, sp1_pir_ra_end, sp1_pir_or_end
  *   P4 Variant 2              sp1_pir_council, sp1_pir_prep, sp1_pir_position, sp1_pir_barrage,
- *                             sp1_pir_woods, sp1_pir_woods_wait, sp1_pir_land_end
+ *                             sp1_pir_woods, sp1_pir_woods_wait (2, 3, _column), sp1_pir_land_end
  *
  * Tokens: {keeper.first} is the tavern keeper ([Keeper] in the records),
  * [Ship Name], [Ship Type], [Quartermaster], [Brother], {captain.last}.
@@ -152,8 +152,8 @@
     firesWhen: { all: HURRICANE_1754.concat([nf("sp1_key_joined"), nf("sp1_started")]) },
     cast: ["twopenny"], setpiece: true,
     setup: [
-      P("Rain spits across an empty harbor. The pirates’ sloops bob up and down with nobody aboard. The beach seems deserted. You hear a commotion coming from the tavern.",
-        "As you approach the tavern, you hear a man’s muffled shouting carrying through the doors. You push open the doors to a gust of swelteringly hot air, and find that every pirate in town seems to be here. A colorful crowd of thieves, corsairs, and swashbucklers is packed wall-to-wall, the sweaty mass of pirates radiating all its corresponding smells.",
+      P("A muggy drizzle falls upon the deserted beach. The pirates’ sloops bob up and down in the harbor with nobody aboard. As you walk the beach, you hear a commotion coming from the tavern.",
+        "As you approach, you hear a man’s muffled shouting carrying through the thin walls. You push open the doors to a gust of hot air, and find that every pirate in town seems to be here. A colorful crowd of thieves, corsairs, and swashbucklers is packed wall-to-wall, the sweaty mass of pirates radiating all its corresponding smells.",
         "Most sit casually, facing away from the door, listening to an aggressive speech from the red-faced Beach Captain, Arthur Twopenny. He’s standing on a table on the far side of the room, a second gull feather in his hat now, still wearing his long black coat despite the oppressive heat. You walk into what appears to be a rant in progress."),
       "\n\n“...shameful! Disgraceful!” Twopenny points an accusatory finger out at the room. ",
       W({ not: WARNED }, "“Cowards, all of you! You aren’t fit to fly the black!"),
@@ -167,13 +167,13 @@
     ],
     choices: [
       { id: "what", label: "Uh, what is this about?", hiddenUnless: { not: WARNED },
-        result: { text: "Twopenny furrows his brow. “You haven’t heard?”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+        result: { text: "Twopenny furrows his brow. “You haven’t heard?”", effects: [START], exit: "sp1_pir_speech_2" } },
       { id: "right", label: "He’s right, Amber Jack will come back.",
-        result: { text: "Twopenny smiles. “See? I’m not the only one who knows the truth.”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+        result: { text: "Twopenny smiles. “See? I’m not the only one who knows the truth.”", effects: [START], exit: "sp1_pir_speech_2" } },
       { id: "nevermet", label: "Don’t ask me. Never met the guy.",
-        result: { text: "Twopenny’s face turns sour. “If you had, you’d know he’d do anything for his men.”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+        result: { text: "Twopenny’s face turns sour. “If you had, you’d know he’d do anything for his men.”", effects: [START], exit: "sp1_pir_speech_2" } },
       { id: "whocares", label: "Who cares?",
-        result: { text: "“Who cares?! I care!” shouts Twopenny, now incandescent with anger. “We all should care!”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+        result: { text: "“Who cares?! I care!” shouts Twopenny, now incandescent with anger. “We all should care!”", effects: [START], exit: "sp1_pir_speech_2" } },
     ],
   };
   // The rally's results: clean 4 crews, partial 3 → Variant 2; setback → Variant 1, sided.
@@ -491,21 +491,39 @@
       { id: "on", label: "Continue", result: { text: "", exit: "sp1_pir_woods_wait" } },
     ],
   };
+  // Split into four screens and the call cut (build 0.12 playtest pins 1-18
+  // to 1-20, 1-23): the ambush itself happens on the board, so the last
+  // screen ends as the column walks into the woods and the muster opens.
+  var WOODS_GO = { minigame: { land: true } };
+  var COLUMN = "You hear the cracking of brush as the first of the gold-coated marines appears down the track. They’re marching carefully in a single-file column, eyes darting nervously in all directions. They must be wondering where you are.";
   S.sp1_pir_woods_wait = {
     id: "sp1_pir_woods_wait", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
     setup: [
       W(HOLDING, P("You and the other pirates catch what little sleep you can overnight as a light rain begins to fall on the island.",
-        "“Sails!” You awake to the call, and you and the pirates quickly evacuate the town and melt back into the woods to wait for the arrival of the marines.",
-        "You wait in your hidden positions for the better part of the morning as your advance scouts bring back a steady drumbeat of news of the enemy fleet’s approach. Finally, the booming of an intense coordinated cannonade echoes across the island to signal the fleet’s arrival. You can only wonder what’s happening to the empty shacks on the beach as the fire continues unabated for several minutes.",
-        "When the cannonfire stops, your scouts bring back news that the marines are loading onto their boats and rowing into the harbor. The final preparations are made, the traps checked, the muskets loaded, and the men take up their hidden positions, clutching their weapons tightly in anticipation.",
-        "You hear the cracking of brush as the first of the gold-coated marines appears down the track. They’re marching carefully in a single-file column, eyes darting nervously in all directions. They must be wondering where you are.")),
+        "“Sails!”",
+        "You awake to the call, and you and the pirates quickly evacuate the town and melt back into the woods to wait for the arrival of the marines.")),
       W(FEIGNED, P("You and the other defenders take up your agreed-upon positions in the woods to wait for the Scottish marines.",
         "You hear the cracking of brush as the first of the gold-coated marines appears down the track. They’re marching slowly in a single-file column, bunched closely together, at relative ease, thinking you’ve fled.")),
-      "\n\nAs the front of the column passes the ambush point, the call rings out.",
     ],
     choices: [
-      { id: "fire", label: "Continue", result: { text: "“Fire!” Twopenny shouts, and the forest erupts with gunfire as your men reveal themselves on either side of the surprised marines.", effects: [{ minigame: { land: true } }], exit: "hub" } },
+      { id: "on", label: "Continue", hiddenUnless: HOLDING, result: { text: "", exit: "sp1_pir_woods_wait2" } },
+      { id: "fire", label: "Continue", hiddenUnless: FEIGNED, result: { text: "", effects: [WOODS_GO], exit: "hub" } },
     ],
+  };
+  S.sp1_pir_woods_wait2 = {
+    id: "sp1_pir_woods_wait2", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: "You wait in your hidden positions for the better part of the morning as your advance scouts bring back a steady drumbeat of news of the enemy fleet’s approach. Finally, the booming of an intense coordinated cannonade echoes across the island to signal the fleet’s arrival. You can only wonder what’s happening to the empty shacks on the beach as the fire continues unabated for several minutes.",
+    choices: [{ id: "on", label: "Continue", result: { text: "", exit: "sp1_pir_woods_wait3" } }],
+  };
+  S.sp1_pir_woods_wait3 = {
+    id: "sp1_pir_woods_wait3", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: "When the cannonfire stops, your scouts bring back news that the marines are loading onto their boats and rowing into the harbor. The final preparations are made, the traps checked, the muskets loaded, and the men take up their hidden positions, clutching their weapons tightly in anticipation.",
+    choices: [{ id: "on", label: "Continue", result: { text: "", exit: "sp1_pir_woods_column" } }],
+  };
+  S.sp1_pir_woods_column = {
+    id: "sp1_pir_woods_column", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: COLUMN,
+    choices: [{ id: "fire", label: "Continue", result: { text: "", effects: [WOODS_GO], exit: "hub" } }],
   };
 
   // After the land battle (2A and 2B): the retreat, or the celebration.

@@ -589,7 +589,13 @@
       if (shipRec.commission) { M().say(state, game, shipRec.commission); delete shipRec.commission; }
     } else if (ch.hull === "flagship") {
       swapFlagship(state, e);
+      // Pin L-3: a second swap in the same battle leaves only the flagship you
+      // end with in the summary; the one you moved off becomes a prize ship.
+      game.after.chips = game.after.chips.map(function (c) {
+        return c && /^New flagship: /.test(c.text || "") ? Object.assign({}, c, { text: c.text.replace(/^New flagship: /, "Prize ship: ") }) : c;
+      });
       chips.push({ icon: "ship", text: "New flagship: " + e.cls + (e.name ? " " + e.name : "") });
+      PC.state.addLog(state, "Made the " + e.cls + (e.name ? " " + e.name : "") + " your flagship.");
     } else if (ch.hull === "scuttle") chips.push({ icon: "ship", text: "Scuttled" });
     // The ships taken in this battle, in the order they were taken (3-22).
     if (shipRec && (shipRec.kind === "prize" || shipRec.kind === "fleet")) (game.after.newShips = game.after.newShips || []).push(shipRec.id);
@@ -918,8 +924,13 @@
     var them = g.ships.reduce(function (a, s) { return a + C().br(s); }, 0);
     var ca = C().caBand(me / Math.max(1, them));
     var myGuns = state.ship.guns;
+    // The warship warning reads each warship on her own, not a convoy's
+    // ships added together (build 0.12 playtest pin 1-30): the worst band
+    // against any one warship in sight.
+    var warCa = null;
+    g.ships.forEach(function (s) { if (s.role === "War" || s.hunter) { var c = C().caBand(me / Math.max(1, C().br(s))); warCa = warCa == null ? c : Math.min(warCa, c); } });
     return {
-      hunter: g.hunter, shape: g.shape, ca: ca, caName: C().caName(ca), driver: brDriver(state, g.ships),
+      hunter: g.hunter, shape: g.shape, ca: ca, caName: C().caName(ca), driver: brDriver(state, g.ships), warCa: warCa,
       ships: g.ships.map(function (s) {
         var lt = G().lootTypes(s);
         return { id: s.id, cls: s.cls, role: s.role, flag: s.flag, name: s.name, escort: !!s.escort,
@@ -996,9 +1007,12 @@
     // "She'll tear us apart" only when her Battle Rating is at least double
     // yours (Outgunned or worse); a warship that plainly outguns you gets
     // the milder line (Playtest Pins 0.10, 2-32; §21.3).
-    var war = sv.ships.some(function (s) { return s.warship; });
-    if (war && sv.ca <= -2) return A.warship;
-    if (war && sv.ca === -1) return (A.badBy && A.badBy.guns) || A.bad;
+    // Build 0.12 pin 1-30: the loud warning only at Overmatched or worse
+    // (her BR at least 3× yours), read against the warship alone; at
+    // Unfavorable or Outgunned the milder line.
+    var war = sv.warCa != null;
+    if (war && sv.warCa <= -3) return A.warship;
+    if (war && sv.warCa <= -1) return (A.badBy && A.badBy.guns) || A.bad;
     if (sv.ca >= 1) return A.good;
     if (sv.ca === 0) return A.even;
     // P12a: name what puts her ahead.

@@ -204,6 +204,7 @@
     // An option opened by the captain's own flaw, trait or tag gets a
     // manicule on screen (§41.1), so the player sees it is in character.
     if (v.status !== "hidden" && ch.hiddenUnless) v.opener = opener(state, ch.hiddenUnless);
+    if (v.status === "open" && state.current && state.current.sceneId === s.id && (state.current.asked || []).indexOf(index) >= 0) v.asked = true;
     if (ch.check && v.status !== "hidden") {
       v.check = PC.checks.assess(state, liveCheck(state, s, ch), { conditions: s.conditions || [] });
       if (v.status === "open" && v.check.locked) { v.status = "locked"; v.reason = "Needs a tag or a clock"; }
@@ -369,7 +370,10 @@
     if (exit === s.id) {
       // Back to the same menu (an information step, or a failed approach
       // that greys out): the answer stays on screen above the choices.
-      state.current = { screen: "scene", sceneId: s.id, phase: "choosing", pending: null, again: text || state.current.again || null };
+      // Pin 1-4: an information step already asked greys out (still tappable).
+      var asked = (state.current.asked || []).slice();
+      if ((ch.info || s.info) && asked.indexOf(p.choiceIndex) < 0) asked.push(p.choiceIndex);
+      state.current = { screen: "scene", sceneId: s.id, phase: "choosing", pending: null, again: text || state.current.again || null, asked: asked.length ? asked : undefined };
     } else {
       goTo(state, exit);
       // carry: the next menu opens on this result's line (Twopenny's "Ten

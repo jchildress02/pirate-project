@@ -505,7 +505,7 @@
       { hint: 'Your company −1 morale.', apply: S => { const cu = captainUnit(S); if (cu) setMorale(S, cu, cu.morale - 1); log(S, 'You stay with your men. A few of them look at you sideways.'); } },
     ],
     woodsWait: [
-      { check: 'Leadership', hint: 'Leadership. Clean: the column won\'t spot you until you fire, and +1 to your first volley. Partial: the column won\'t spot you until you fire. Setback: a hothead fires early, and the column comes on ready, spotting anyone it walks past.', apply: (S, r) => {
+      { check: 'Leadership', hint: 'Leadership', /* pin 1-24: the check's name only; the outcomes show after the roll */ apply: (S, r) => {
         if (r === 'clean') { S.flags.wellHidden = true; S.flags.silent = true; log(S, 'Not a sound. They won\'t see you until you fire.'); }
         else if (r === 'partial') { S.flags.wellHidden = true; log(S, 'They\'re quiet enough. They won\'t see you until you fire.'); }
         else { S.flags.hothead = true; log(S, 'A hothead fires early!', 'bad'); }
@@ -705,7 +705,7 @@
     S.captain.unitId = cu.id;
     if (sc.brother) (comps.find(u => u.type === 'marksmen') || comps[0]).brother = true;
     // Scots
-    const me = T.edge[F.marineTier] || 1, dread = sc.dread || 0;
+    const me = T.edge[F.marineTier] || 1, dread = Math.max(0, Math.min(3, sc.dread || 0)); // the 0-3 band (§45.3), never the raw meter
     if (S.mapId === 'beach') {
       const w1 = [[1, 8], [3, 8], [6, 8]], w2 = [[1, 11], [3, 11], [6, 11]];
       for (let i = 0; i < Math.min(3, F.marineCompanies); i++) {

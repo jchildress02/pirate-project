@@ -321,10 +321,20 @@
     return Math.round(state.money.crew * (1 - W().CARRYOVER) / Math.max(1, totalShares(state)));
   }
 
-  function holdPressure(state) {
+  // No split this Winter (build 0.12 playtest pin 1-27): how the crew take it
+  // goes by their morale, not the chest alone. Eager or Devoted: they're glad
+  // to fatten their shares for another year (no Pressure). Steady: they
+  // grumble (no Pressure, morale -5). Sullen or Mutinous: Pressure by the
+  // implied share, as before (§24.13). A chest too small to split asks nothing.
+  function holdMood(state) {
     var s = impliedShare(state);
-    return s < 50 ? 0 : s <= 200 ? 1 : 2;
+    if (s < 50) return { key: "small", pressure: 0, morale: 0 };
+    var b = PC.crew.band(state.crew.morale);
+    if (b === "Eager" || b === "Devoted") return { key: "eager", pressure: 0, morale: 0 };
+    if (b === "Steady") return { key: "grumble", pressure: 0, morale: W().split.HOLD_STEADY_MORALE };
+    return { key: "restless", pressure: s <= 200 ? 1 : 2, morale: 0 };
   }
+  function holdPressure(state) { return holdMood(state).pressure; }
 
   // The Quartermaster's reading (§26.9): only from an officer at Neutral or
   // better (or the Acting Quartermaster); a ringleader always says "hold".
@@ -349,12 +359,14 @@
     var sp = state.split;
     if (!sp || sp.step !== "ask") throw new Error("No split to decide.");
     if (sp.forced) throw new Error("The crew won't take no for an answer.");
-    var dp = holdPressure(state);
+    var mood = holdMood(state), dp = mood.pressure;
     state.crew.pressure = clamp((state.crew.pressure || 0) + dp, 0, 5);
-    PC.state.addLog(state, "No split this Winter" + (dp ? " (the crew's patience wears thinner)" : "") + ".");
+    if (mood.morale) PC.crew.addMorale(state, mood.morale);
+    var moodLine = (W().split.heldMood || {})[mood.key] || "";
+    PC.state.addLog(state, "No split this Winter." + (moodLine ? " " + moodLine : ""));
     state.split = null;
     state.current = { screen: "node" };
-    return { pressure: dp, line: W().split.held };
+    return { pressure: dp, morale: mood.morale, mood: mood.key, line: W().split.held + (moodLine ? " " + moodLine : "") };
   }
 
   // The weighted shares: hands 1 each, officers and fleet captains by the

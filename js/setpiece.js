@@ -186,7 +186,8 @@
         if (state.flags.sp1_storm_struck) return null;
         state.flags.sp1_storm_struck = true;
         var out = { lines: [], chips: [] };
-        PC.weather.strike(state, "north", out, { fixed: true });
+        // Fought in the battle, so the battle's own line, not the season's end (pin L-2).
+        PC.weather.strike(state, "north", out, { fixed: true, battle: true });
         (out.lines || []).forEach(function (l) { PC.state.addLog(state, l); });
         return null;
       },

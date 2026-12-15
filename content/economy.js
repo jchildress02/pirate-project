@@ -8,6 +8,7 @@
   PC.data = PC.data || {};
 
   PC.data.economy = {
+    CREW_IN_KIND: 0.5,            // the hold as the third payer: goods at half their sale price (build 0.12 pin 1-8)
     // §20.2 Prosperity tiers. goods: the goods-and-services multiplier;
     // treasure: what a merchant pays per 100-gold treasure unit (×100);
     // lodging: gold per crewman per AP (§20.4). Only the numbers the
