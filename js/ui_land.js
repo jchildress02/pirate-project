@@ -120,7 +120,9 @@
     if (!capChoice) h += '<p class="small">You stand ' + where + ", as you chose before the battle.</p>";
     var jobs = scn.officers.map(function (t, i) { return t && TYPE_JOB[t] ? "<b>" + esc(lb.officerNames[i] || t) + "</b> (" + esc(t) + "): " + TYPE_JOB[t] : ""; }).filter(Boolean);
     h += '<p class="small">' + (jobs.length ? "Your officers' jobs: " + jobs.join(" · ") + ". Any officer lets a unit rally." : "No officers aboard: your companies can't rally once they break.") + "</p>";
-    h += "<p>" + (pr.aboard ? "<b>" + pr.aboard + " men</b> stay aboard as a ship's guard." : "Every man goes ashore.") + "</p>";
+    // Pin 1-21: "goes ashore" only fits the boats; the pirates are already on the island.
+    var allIn = scn.side === "navy" ? "Every man goes ashore." : (scn.plan === "ambush" || scn.plan === "feigned") ? "Every man takes to the woods." : "Every man stands to the beach.";
+    h += "<p>" + (pr.aboard ? "<b>" + pr.aboard + " men</b> stay aboard as a ship's guard." : allIn) + "</p>";
     if (pr.problems.length) h += '<ul class="lb-probs">' + pr.problems.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
     h += '<div class="actions"><button class="primary" data-m="go"' + (pr.problems.length ? " disabled" : "") + '>To the field</button><button class="secondary" data-m="even">Even split</button><button class="secondary" data-m="reset">Start over</button>' +
       (lb.setup.dev ? '<button class="link" data-m="abandon">Abandon the test</button>' : "") + "</div></div>";
@@ -150,7 +152,12 @@
     else if (b.dataset.m === "even") setCount(lb, m.companies.length);
     else if (b.dataset.m === "reset") lb.muster = LB().defaultMuster(lb.scn, T);
     else if (b.dataset.m === "abandon") { root.onclick = root.onchange = null; if (hooks.abandon) hooks.abandon(); return; }
-    else if (b.dataset.m === "go") { root.onclick = root.onchange = null; PC.landgame.deploy(game); save(); mount(root, game, hooks); return; }
+    else if (b.dataset.m === "go") {
+      root.onclick = root.onchange = null; PC.landgame.deploy(game); save(); mount(root, game, hooks);
+      // Pin 1-22: the battle opens at the top of the page, not where the muster's button was.
+      if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
+      return;
+    }
     else return;
     save(); renderMuster(lb);
   }
@@ -488,7 +495,7 @@
   function showAftermath() {
     if (!S || !root || !$("card")) return; // left already
     var A = LB().aftermath(S), et = A.enemyTotal;
-    openModal("<h2>" + esc(A.band) + "</h2><p>" + esc(S.over.reason) + " Round " + S.over.round + ".</p><h3>Your side</h3>" + table(A.friends) +
+    openModal("<h2>" + esc(A.band) + " · " + S.over.round + (S.over.round === 1 ? " Round" : " Rounds") + "</h2><p>" + esc(S.over.reason) + "</p><h3>Your side</h3>" + table(A.friends) +
       "<p>Your crew: " + A.lostTotal + " lost (" + A.killedT + " killed, " + A.woundedT + " wounded" + (A.surgeon ? ", after the Surgeon" : "") + "). Crew morale " + sign(A.casualty) + " for casualties, " + sign(A.bandMod) + " for the result: <b>" + sign(A.morale) + "</b>.</p>" +
       (A.captainFallen ? '<p class="lb-setback">You were carried from the field Wounded.</p>' : A.captainWounded ? '<p class="lb-setback">You came through it Wounded.</p>' : "") +
       (A.officerWounds.length ? "<p>Officers wounded: " + esc(A.officerWounds.join(", ")) + ".</p>" : "") +

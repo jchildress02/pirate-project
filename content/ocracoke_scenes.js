@@ -2431,7 +2431,7 @@
             "loss": "B"
           },
           "result": {
-            "text": "He ponders for a moment, then perks up. \"Yes, yes, Bobby has seen such a necklace. And many other jewels with it besides. But Bobby sold them. To who? Well, Bobby only tells such things to Bobby's friends.\"",
+            "text": "He ponders for a moment, then perks up. \"Yes, yes, Bobby has seen such a necklace. And many other jewels with it besides. But Bobby sold them. To whom? Well, Bobby only tells such things to Bobby's friends.\"",
             "effects": [],
             "exit": "ocr_uw_1"
           }

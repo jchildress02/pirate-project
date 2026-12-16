@@ -33,8 +33,12 @@
   }
   // The crew's quality as one tier: its average edge, nearest tier (DEFAULT).
   function crewTier(state, T) {
-    var tiers = state.crew.tiers || {}, n = 0, sum = 0;
-    Object.keys(tiers).forEach(function (t) { var k = tiers[t] || 0; n += k; sum += k * (T.edge[t] || 0); });
+    var n = 0, sum = 0;
+    // Every crew in the fleet musters (playtest pin 1-17), so the prize and
+    // fleet ships' hands count toward the tier too.
+    [state.crew.tiers || {}].concat(fleetShips(state).map(function (f) { return f.crewTiers || {}; })).forEach(function (tiers) {
+      Object.keys(tiers).forEach(function (t) { var k = tiers[t] || 0; n += k; sum += k * (T.edge[t] || 0); });
+    });
     if (!n) return "Seasoned";
     var avg = sum / n, best = "Seasoned", d = 99;
     Object.keys(T.edge).forEach(function (t) { var dd = Math.abs(T.edge[t] - avg); if (dd < d) { d = dd; best = t; } });
@@ -44,6 +48,15 @@
     // On the flagship (an officer captaining a fleet ship stays with her).
     return PC.officers.aboard(state).filter(function (o) { return !o.aboard || o.aboard === "flagship"; });
   }
+  // The other ships' crews (prize and fleet ships; laid-up ships aren't in
+  // the fleet). Build 0.12 playtest pin 1-17: in a battle at a node, every
+  // crew in the fleet musters, with nobody left aboard.
+  function fleetShips(state) { return (state.fleet || []).filter(function (f) { return (f.crew || 0) > 0; }); }
+  function fleetMen(state) { return fleetShips(state).reduce(function (a, f) { return a + (f.crew || 0); }, 0); }
+  // The battle's Dread modifier is the §11.8.5 band (0 to 3), not the raw
+  // meter: Dread 8 took 8 off every marine's morale and broke the column at
+  // the first trap (playtest pin 1-25).
+  function dreadMod(state) { return PC.meters && PC.meters.dreadBonus ? PC.meters.dreadBonus(state) : 0; }
   function hasTag(state, t) { return (state.captain.tags || []).indexOf(t) >= 0 || ((state.crew && state.crew.tags) || []).indexOf(t) >= 0; }
 
   // setup: { id, side, plan, speech, readWeather, freddy, brother, prep,
@@ -58,9 +71,9 @@
     var scn = {
       side: setup.side === "navy" ? "navy" : "pirate",
       plan: setup.side === "navy" ? "navy" : setup.plan || "hold",
-      crewMen: state.crew.count, crewTier: crewTier(state, T),
+      crewMen: state.crew.count + fleetMen(state), crewTier: crewTier(state, T),
       moraleBand: BAND[PC.crew.band(state.crew.morale)] || "Steady",
-      dread: (state.meters && state.meters.dread) || 0,
+      dread: dreadMod(state),
       officers: offs.map(function (o) { return o.type; }),
       captain: cap,
       tags: { formerMarines: hasTag(state, "Former Marines"), irishGunners: hasTag(state, "Irish Gunners"), nativeScouts: hasTag(state, "Native Scouts") },
@@ -109,16 +122,29 @@
   function finish(state) {
     var lb = state.landBattle;
     if (!lb || !lb.battle || !lb.battle.over) throw new Error("The battle isn't over.");
+    logProgress(state);
     var S = lb.battle, A = LB().aftermath(S), out = { band: A.band, won: S.over.won, lines: [], chips: [], dev: !!lb.setup.dev };
     if (!lb.setup.dev) {
-      var killed = Math.min(A.killedT, state.crew.count), wounded = Math.min(A.woundedT, state.crew.count - killed);
-      if (killed) PC.hunt.takeHands(state, killed);
-      if (wounded) {
-        var wt = PC.hunt.takeHands(state, wounded);
-        state.crew.wounded = (state.crew.wounded || 0) + wounded;
+      var total = state.crew.count + fleetMen(state);
+      var killed = Math.min(A.killedT, total), wounded = Math.min(A.woundedT, total - killed);
+      // The losses fall on each crew by its share of the men who fought
+      // (pin 1-17): the flagship's share first, the rest ship by ship.
+      var share = total ? state.crew.count / total : 1;
+      var kF = Math.min(state.crew.count, Math.round(killed * share)), wF = Math.min(state.crew.count - kF, Math.round(wounded * share));
+      if (kF) PC.hunt.takeHands(state, kF);
+      if (wF) {
+        var wt = PC.hunt.takeHands(state, wF);
+        state.crew.wounded = (state.crew.wounded || 0) + wF;
         state.crew.woundedTiers = state.crew.woundedTiers || {};
         Object.keys(wt).forEach(function (k) { state.crew.woundedTiers[k] = (state.crew.woundedTiers[k] || 0) + wt[k]; });
       }
+      var kLeft = killed - kF, wLeft = wounded - wF;
+      fleetShips(state).forEach(function (f) {
+        var k = Math.min(kLeft, f.crew); takeFleetHands(f, k); kLeft -= k;
+        var w = Math.min(wLeft, f.crew); takeFleetHands(f, w); f.wounded = (f.wounded || 0) + w; wLeft -= w;
+      });
+      // Anything the shares couldn't place comes off the flagship.
+      if (kLeft > 0) PC.hunt.takeHands(state, Math.min(kLeft, state.crew.count));
       if (killed) out.chips.push({ icon: "cond", text: killed + " killed", ink: "bad" });
       if (wounded) out.chips.push({ icon: "cond", text: wounded + " wounded (aboard until the next port)", ink: "mid" });
       if (A.morale) { PC.crew.addMorale(state, A.morale); out.chips.push({ icon: "morale", text: "Morale " + (A.morale > 0 ? "+" : "") + A.morale, ink: A.morale > 0 ? "good" : "bad" }); }
@@ -143,6 +169,42 @@
     state.current = next;
     return out;
   }
+  // A prize or fleet ship's hands, greenest first (as PC.hunt.takeHands).
+  function takeFleetHands(f, n) {
+    if (!n) return;
+    f.crew = Math.max(0, (f.crew || 0) - n);
+    var tiers = f.crewTiers || {};
+    PC.data.economy.TIER_ORDER.forEach(function (t) { var k = Math.min(n, tiers[t] || 0); if (k) { tiers[t] -= k; n -= k; } });
+  }
+
+  // The run log (playtest pin L-1): a land battle used to leave one line. Each
+  // call writes what's new since the last: the seed and the muster once,
+  // the traps and where every unit stands when the battle starts and at each
+  // round, and every line of the battle's own log. Called whenever the board
+  // saves, and at the end.
+  function logProgress(state) {
+    var RL = PC.runlog, lb = state && state.landBattle;
+    if (!RL || !RL.on || !lb || !lb.battle) return;
+    var S = lb.battle, put = function (t) { RL.note("Land battle · " + t); };
+    if (!lb.logged) {
+      lb.logged = { n: 0, round: -1, placed: false };
+      put("seed " + S.seed + " · " + LB().planName(lb.scn.plan) + " · " + lb.scn.crewMen + " men · Dread " + lb.scn.dread + " · morale band " + lb.scn.moraleBand);
+      put("muster: " + lb.muster.companies.map(function (c, i) { return (i + 1) + ") " + c.men + " " + c.type; }).join(", "));
+    }
+    var L = lb.logged;
+    if (!L.placed && S.phase !== "deploy") {
+      L.placed = true;
+      if (S.traps && S.traps.length) put("traps at " + S.traps.map(function (t) { return "(" + t.x + "," + t.y + ")"; }).join(" "));
+    }
+    if (S.phase !== "deploy" && S.round !== L.round) {
+      L.round = S.round;
+      put("round " + S.round + " positions: " + S.units.filter(function (u) { return !u.gone; }).map(function (u) {
+        return (u.short || u.name) + "@" + u.x + "," + u.y + " hp" + u.hp + " m" + u.morale + (u.routing ? " routing" : "") + (u.hidden ? " hidden" : "");
+      }).join(" · "));
+    }
+    for (; L.n < S.log.length; L.n++) put("r" + S.log[L.n].r + " " + S.log[L.n].msg);
+  }
+
   // Leave a test battle without a result (Developer only).
   function abandon(state) {
     var lb = state.landBattle;
@@ -152,5 +214,5 @@
     state.landBattle = null;
   }
 
-  PC.landgame = { scenario: scenario, begin: begin, musterCheck: musterCheck, deploy: deploy, finish: finish, abandon: abandon, crewTier: crewTier, BAND: BAND };
+  PC.landgame = { scenario: scenario, begin: begin, musterCheck: musterCheck, deploy: deploy, finish: finish, abandon: abandon, logProgress: logProgress, crewTier: crewTier, BAND: BAND };
 })();

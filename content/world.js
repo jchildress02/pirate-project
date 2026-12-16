@@ -117,6 +117,9 @@
       reading: { hold: "\"The men will hold.\"", grumbling: "\"There's grumbling.\"", trouble: "\"Trouble's coming.\"" },
       forced: "The crew won't wait any longer. They want their shares, and they want them now.",
       held: "You tell the crew there'll be no split this winter.",
+      // How they take it, by morale (build 0.12 pin 1-27; PLACEHOLDER lines for the author).
+      heldMood: { eager: "The crew are eager for another year to fatten their shares.", grumble: "The crew grumbles.", restless: "The crew grows restless.", small: "" },
+      HOLD_STEADY_MORALE: -5,
       payout: "The prize ships are sold off and the crew's chest is opened on the deck. The Quartermaster counts out every man's share.",
       // Each hand's take and the mood word (Playtest Pins 0.8, #25; D1, placeholders).
       perHand: "Each hand takes away {gold} gold, and the hands are {mood}.",

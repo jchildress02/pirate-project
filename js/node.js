@@ -762,8 +762,8 @@
     if (kb === "Distrusted" || kb === "Sworn enemy") { out.locked = "Not for a captain the Admiral " + (kb === "Distrusted" ? "distrusts" : "has sworn against"); out.gated = true; }
     out.cost = Math.round(E().UPGRADE[next] * E().SIZE_UPGRADE[state.ship.size] * craftMult(state) * (kb === "Trusted" ? 1 - PC.data.letterRules.KEY_TRUSTED_YARD : 1));
     out.effect = track === "hull" ? "Max hull +" + (hullMaxAt(state, next) - state.ship.hullMax)
-      : track === "rigging" ? (next === 3 ? "+1 Speed" : next === 5 ? "+1 Handling" : (state.ship.rigging === "frayed" ? "Fixes the frayed rigging" : "No change until level 3"))
-      : (next === 3 || next === 5 ? "+1 Gunnery" : "No change until level 3");
+      : track === "rigging" ? (next === 2 ? "+1 on chases" + (state.ship.rigging === "frayed" ? "; fixes the frayed rigging" : "") : next === 3 ? "+1 Speed" : next === 5 ? "+1 Handling" : (state.ship.rigging === "frayed" ? "Fixes the frayed rigging" : "No change"))
+      : (next === 2 ? "Half as many guns lost in battle" : next === 3 || next === 5 ? "+1 Gunnery" : "No change");
     return out;
   }
 
@@ -855,6 +855,8 @@
       if (n - k) { paid += n - k; }
     });
     var paidOff = paid ? PC.crew.payFrom(state, paid * each, true) : { crew: 0, purse: 0 };
+    // Short of gold for them: the hold pays the rest (pin 1-8).
+    if (paidOff.short) { var pk = crewTakeInKind(state, here(state), paidOff.short); paidOff.taken = pk.taken; }
     // What no longer fits in the smaller hold goes over the side (A9).
     var thrown = PC.crew.jettisonOverflow(state);
     PC.state.addLog(state, "Sold the " + f.cls + (f.name ? " " + f.name : "") + " to the yard for " + p.total + " crew gold.");
@@ -1213,6 +1215,32 @@
     return { fee: fee, paid: paid, fromCrew: pay.crew, fromPurse: pay.purse, taken: taken, stocks: short > 0, lines: lines };
   }
 
+  // The hold as the third payer (build 0.12 playtest pin 1-8): when crew
+  // gold and the purse together fall short of what the crew are owed (the
+  // maimed's lump sums, hands paid off at a hull sale), the crew take goods
+  // from the hold at half their local sale price, the most valuable units
+  // first, before anyone calls it a breach. Provisions are never taken.
+  // Returns { taken: ["3 Indigo", ...], short } (what's still unpaid).
+  function crewTakeInKind(state, id, short) {
+    var taken = [], items = [];
+    var tPrice = E().TREASURE_UNIT * tierOf(state, id).treasure;
+    ["clean", "dirty"].forEach(function (k) {
+      if (state.cargo.treasure[k] > 0) items.push({ label: (k === "dirty" ? "dirty " : "") + "treasure", have: state.cargo.treasure[k], price: tPrice, take: function (n) { state.cargo.treasure[k] -= n; } });
+      Object.keys(state.cargo.goods).forEach(function (g) {
+        var have = (state.cargo.goods[g] || {})[k] || 0, pr = salePrice(state, id, g) || (PC.data.goods[g] ? PC.data.goods[g].base : 0);
+        if (have > 0 && pr > 0) items.push({ label: (k === "dirty" ? "dirty " : "") + g, have: have, price: pr, take: function (n) { PC.crew.removeGood(state, g, n, k === "dirty"); } });
+      });
+    });
+    items.sort(function (a, b) { return b.price - a.price; });
+    items.forEach(function (it) {
+      var each = Math.max(1, Math.floor(it.price * E().CREW_IN_KIND));
+      if (short <= 0) return;
+      var n = Math.min(it.have, Math.ceil(short / each));
+      it.take(n); short -= n * each; taken.push(n + " " + it.label);
+    });
+    return { taken: taken, short: Math.max(0, short) };
+  }
+
   // Every arrival (a hunt's return counts): the wounded, the maimed, the
   // captives, holdings, then the port fee (§24.9). Returns the popup.
   function arrive(state, id, opts) {
@@ -1264,9 +1292,15 @@
           lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + paidFrom(mp) + ")");
         } else {
           var part = PC.crew.payFrom(state, cost, true);
-          PC.crew.addMorale(state, -20);
-          c.pressure = Math.min(5, (c.pressure || 0) + 2); // §24.13: a breach of the Articles
-          lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + (part.crew + part.purse ? paidFrom(part) + " of " + cost : "nothing paid of " + cost) + ")" + " There isn't enough crew gold to pay them their due: the crew call it a breach of the Articles.");
+          var kind = crewTakeInKind(state, id, part.short);
+          var paidLine = part.crew + part.purse ? paidFrom(part) + " of " + cost : "nothing paid of " + cost;
+          var tookLine = kind.taken.length ? "; they take " + kind.taken.join(", ") + " from the hold for the rest" : "";
+          if (kind.short > 0) {
+            PC.crew.addMorale(state, -20);
+            c.pressure = Math.min(5, (c.pressure || 0) + 2); // §24.13: a breach of the Articles
+            lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + paidLine + tookLine + ")" + " There isn't enough gold or goods to pay them their due: the crew call it a breach of the Articles.");
+          } else lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + paidLine + tookLine + ").");
+          if (kind.taken.length) PC.state.addLog(state, "Short of gold for the maimed: the crew took " + kind.taken.join(", ") + " from the hold.");
         }
       }
     }

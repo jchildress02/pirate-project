@@ -61,7 +61,7 @@
   // the battle log.
   function fearDeed(state, game, why) {
     var chips = PC.meters.fearDeed(state, null);
-    if (chips.length) say(state, game, chips.map(function (c) { return c.text; }).join(" · ") + " (a fear deed: " + why + ").");
+    if (chips.length) say(state, game, chips.map(function (c) { return c.text; }).join(" · ") + " (" + why + ").");
   }
 
   // ---- The player's ships ---------------------------------------------------
@@ -185,6 +185,8 @@
     else (fleetShip(state, id) || enemyRec(b, id)).hull = Math.max(0, hp);
   }
   function loseGuns(state, b, id, n) {
+    // Guns level 2 or better: half as many guns lost, rounded down (build 0.12 pin 1-12).
+    if (id === "flagship" && ((state.ship.upgrades || {}).guns || 1) >= 2) n = Math.floor(n / 2);
     if (id === "flagship") state.ship.guns = Math.max(0, state.ship.guns - n);
     else { var s = fleetShip(state, id) || enemyRec(b, id); s.guns = Math.max(0, s.guns - n); }
   }
@@ -831,6 +833,8 @@
     var en = ship(state, b, b.pairs.flagship);
     var extra = [{ label: "Speed", value: clamp(fleetSpeed(state, b) - en.speed, -2, 2) }];
     if (onFlagship(state, "Navigator")) extra.push({ label: "Navigator", value: 1 });
+    // Rigging level 2 or better: +1 on the chase, chasing or fleeing (build 0.12 pin 1-12).
+    if (((state.ship.upgrades || {}).rigging || 1) >= 2) extra.push({ label: "Rigging", value: 1 });
     var fleeing = b.chaseMode === "flee" || (b.chase && b.chase.mode === "flee");
     if (fleeing) extra = extra.concat(weatherParts(state, b, "flee"));
     if (fleeing && b.script && b.script.fleeBonus) extra.push({ label: b.script.fleeBonusLabel || "The window", value: b.script.fleeBonus }); // S7
@@ -1353,6 +1357,7 @@
     rollEffect: rollEffect, prizeRung: prizeRung,
     _woundCaptain: woundCaptain, // for the tests (Bug Log B5)
     _knockOut: knockOut, // for the tests (#31)
+    _loseGuns: loseGuns, _chaseCheck: chaseCheck, // for the tests (pin 1-12)
     weatherParts: weatherParts,
     caBand: caBand, caName: caName, br: br, manned: manned, ship: ship, dreadBonus: dreadBonus, playerGunnery: playerGunnery,
     fleetSpeed: fleetSpeed, fleetCA: fleetCA, pairCA: pairCA, fleeChance: fleeChance, effResolve: effResolve,

@@ -312,7 +312,7 @@
     lost: "Your flagship is taken.",
     sinking: "Your flagship is going down.",
     repair: { clean: "The crew patches her up well.", partial: "You stop the worst of the leaks.", setback: "The patches won't hold. She'll need a real shipwright." },
-    treat: { clean: "The surgeon stitches you up properly. You'll live.", partial: "The surgeon does what he can. It'll hold until port.", setback: "The surgeon shakes his head. The wound will have to heal on its own." }, // #5: the author rewords these
+    treat: { clean: "The surgeon stitches you up properly. You'll live.", partial: "The surgeon does what he can. It'll hold until port.", setback: "The surgeon shakes his head. Your wound will have to heal on its own." }, // #5: the author rewords these
     backgroundYou: "Your {ship} rakes the {enemy}.",
     backgroundBoth: "Your {ship} and the {enemy} trade broadsides.",
     backgroundThem: "The {enemy} hammers your {ship}.",

@@ -129,11 +129,11 @@
       out.lines.push(fill(D().lines.elsewhere));
       out.hurricane.push({ zone: zone, outlook: o, hit: false, elsewhere: true });
     } else if (ex.safe) {
-      out.lines.push(fill(D().lines.spared));
+      out.lines.push(fill(opts.battle ? D().lines.battleSpared : D().lines.spared));
       out.hurricane.push({ zone: zone, outlook: o, hit: false });
     } else {
       var hits = strikeShips(state, r);
-      out.lines.push(fill(opts.start ? D().lines.hitStart : D().lines.hit));
+      out.lines.push(fill(opts.battle ? D().lines.battleHit : opts.start ? D().lines.hitStart : D().lines.hit));
       hits.forEach(function (h) { out.chips.push({ icon: "hull", text: "Hurricane: the " + h.name + " loses " + h.lost + " hull", ink: "bad" }); });
       out.hurricane.push({ zone: zone, outlook: o, hit: true, hits: hits });
       PC.state.addLog(state, "A hurricane struck " + waters + ": " + hits.map(function (h) { return h.name + " −" + h.lost; }).join(", ") + ".");

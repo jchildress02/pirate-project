@@ -198,7 +198,8 @@
     var bs = addStanding(state, "pirates", R().FEAR_DEED_BLACK);
     seasonRec(state).deed = true;
     var out = [];
-    if (dd) out.push({ icon: "dread", text: "Dread +" + dd + (why ? " (" + why + ")" : ""), ink: "bad" });
+    // Pin 1-7: a deed shows as its seal (§38.6: fear is the skull, oxblood).
+    if (dd) out.push({ icon: "dfear", text: "Fear deed: Dread +" + dd + (why ? " (" + why + ")" : ""), ink: "bad" });
     if (bs) out.push({ icon: "standing", text: "Pirate Standing +" + bs, ink: "pirates" });
     return out;
   }

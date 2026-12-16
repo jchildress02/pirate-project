@@ -1600,7 +1600,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var bs = addStanding(state, "pirates", R().FEAR_DEED_BLACK);
     seasonRec(state).deed = true;
     var out = [];
-    if (dd) out.push({ icon: "dread", text: "Dread +" + dd + (why ? " (" + why + ")" : ""), ink: "bad" });
+    // Pin 1-7: a deed shows as its seal (§38.6: fear is the skull, oxblood).
+    if (dd) out.push({ icon: "dfear", text: "Fear deed: Dread +" + dd + (why ? " (" + why + ")" : ""), ink: "bad" });
     if (bs) out.push({ icon: "standing", text: "Pirate Standing +" + bs, ink: "pirates" });
     return out;
   }
@@ -4238,8 +4239,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (kb === "Distrusted" || kb === "Sworn enemy") { out.locked = "Not for a captain the Admiral " + (kb === "Distrusted" ? "distrusts" : "has sworn against"); out.gated = true; }
     out.cost = Math.round(E().UPGRADE[next] * E().SIZE_UPGRADE[state.ship.size] * craftMult(state) * (kb === "Trusted" ? 1 - PC.data.letterRules.KEY_TRUSTED_YARD : 1));
     out.effect = track === "hull" ? "Max hull +" + (hullMaxAt(state, next) - state.ship.hullMax)
-      : track === "rigging" ? (next === 3 ? "+1 Speed" : next === 5 ? "+1 Handling" : (state.ship.rigging === "frayed" ? "Fixes the frayed rigging" : "No change until level 3"))
-      : (next === 3 || next === 5 ? "+1 Gunnery" : "No change until level 3");
+      : track === "rigging" ? (next === 2 ? "+1 on chases" + (state.ship.rigging === "frayed" ? "; fixes the frayed rigging" : "") : next === 3 ? "+1 Speed" : next === 5 ? "+1 Handling" : (state.ship.rigging === "frayed" ? "Fixes the frayed rigging" : "No change"))
+      : (next === 2 ? "Half as many guns lost in battle" : next === 3 || next === 5 ? "+1 Gunnery" : "No change");
     return out;
   }
 
@@ -4331,6 +4332,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       if (n - k) { paid += n - k; }
     });
     var paidOff = paid ? PC.crew.payFrom(state, paid * each, true) : { crew: 0, purse: 0 };
+    // Short of gold for them: the hold pays the rest (pin 1-8).
+    if (paidOff.short) { var pk = crewTakeInKind(state, here(state), paidOff.short); paidOff.taken = pk.taken; }
     // What no longer fits in the smaller hold goes over the side (A9).
     var thrown = PC.crew.jettisonOverflow(state);
     PC.state.addLog(state, "Sold the " + f.cls + (f.name ? " " + f.name : "") + " to the yard for " + p.total + " crew gold.");
@@ -4689,6 +4692,32 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return { fee: fee, paid: paid, fromCrew: pay.crew, fromPurse: pay.purse, taken: taken, stocks: short > 0, lines: lines };
   }
 
+  // The hold as the third payer (build 0.12 playtest pin 1-8): when crew
+  // gold and the purse together fall short of what the crew are owed (the
+  // maimed's lump sums, hands paid off at a hull sale), the crew take goods
+  // from the hold at half their local sale price, the most valuable units
+  // first, before anyone calls it a breach. Provisions are never taken.
+  // Returns { taken: ["3 Indigo", ...], short } (what's still unpaid).
+  function crewTakeInKind(state, id, short) {
+    var taken = [], items = [];
+    var tPrice = E().TREASURE_UNIT * tierOf(state, id).treasure;
+    ["clean", "dirty"].forEach(function (k) {
+      if (state.cargo.treasure[k] > 0) items.push({ label: (k === "dirty" ? "dirty " : "") + "treasure", have: state.cargo.treasure[k], price: tPrice, take: function (n) { state.cargo.treasure[k] -= n; } });
+      Object.keys(state.cargo.goods).forEach(function (g) {
+        var have = (state.cargo.goods[g] || {})[k] || 0, pr = salePrice(state, id, g) || (PC.data.goods[g] ? PC.data.goods[g].base : 0);
+        if (have > 0 && pr > 0) items.push({ label: (k === "dirty" ? "dirty " : "") + g, have: have, price: pr, take: function (n) { PC.crew.removeGood(state, g, n, k === "dirty"); } });
+      });
+    });
+    items.sort(function (a, b) { return b.price - a.price; });
+    items.forEach(function (it) {
+      var each = Math.max(1, Math.floor(it.price * E().CREW_IN_KIND));
+      if (short <= 0) return;
+      var n = Math.min(it.have, Math.ceil(short / each));
+      it.take(n); short -= n * each; taken.push(n + " " + it.label);
+    });
+    return { taken: taken, short: Math.max(0, short) };
+  }
+
   // Every arrival (a hunt's return counts): the wounded, the maimed, the
   // captives, holdings, then the port fee (§24.9). Returns the popup.
   function arrive(state, id, opts) {
@@ -4740,9 +4769,15 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
           lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + paidFrom(mp) + ")");
         } else {
           var part = PC.crew.payFrom(state, cost, true);
-          PC.crew.addMorale(state, -20);
-          c.pressure = Math.min(5, (c.pressure || 0) + 2); // §24.13: a breach of the Articles
-          lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + (part.crew + part.purse ? paidFrom(part) + " of " + cost : "nothing paid of " + cost) + ")" + " There isn't enough crew gold to pay them their due: the crew call it a breach of the Articles.");
+          var kind = crewTakeInKind(state, id, part.short);
+          var paidLine = part.crew + part.purse ? paidFrom(part) + " of " + cost : "nothing paid of " + cost;
+          var tookLine = kind.taken.length ? "; they take " + kind.taken.join(", ") + " from the hold for the rest" : "";
+          if (kind.short > 0) {
+            PC.crew.addMorale(state, -20);
+            c.pressure = Math.min(5, (c.pressure || 0) + 2); // §24.13: a breach of the Articles
+            lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + paidLine + tookLine + ")" + " There isn't enough gold or goods to pay them their due: the crew call it a breach of the Articles.");
+          } else lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + paidLine + tookLine + ").");
+          if (kind.taken.length) PC.state.addLog(state, "Short of gold for the maimed: the crew took " + kind.taken.join(", ") + " from the hold.");
         }
       }
     }
@@ -5101,6 +5136,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // An option opened by the captain's own flaw, trait or tag gets a
     // manicule on screen (§41.1), so the player sees it is in character.
     if (v.status !== "hidden" && ch.hiddenUnless) v.opener = opener(state, ch.hiddenUnless);
+    if (v.status === "open" && state.current && state.current.sceneId === s.id && (state.current.asked || []).indexOf(index) >= 0) v.asked = true;
     if (ch.check && v.status !== "hidden") {
       v.check = PC.checks.assess(state, liveCheck(state, s, ch), { conditions: s.conditions || [] });
       if (v.status === "open" && v.check.locked) { v.status = "locked"; v.reason = "Needs a tag or a clock"; }
@@ -5266,7 +5302,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (exit === s.id) {
       // Back to the same menu (an information step, or a failed approach
       // that greys out): the answer stays on screen above the choices.
-      state.current = { screen: "scene", sceneId: s.id, phase: "choosing", pending: null, again: text || state.current.again || null };
+      // Pin 1-4: an information step already asked greys out (still tappable).
+      var asked = (state.current.asked || []).slice();
+      if ((ch.info || s.info) && asked.indexOf(p.choiceIndex) < 0) asked.push(p.choiceIndex);
+      state.current = { screen: "scene", sceneId: s.id, phase: "choosing", pending: null, again: text || state.current.again || null, asked: asked.length ? asked : undefined };
     } else {
       goTo(state, exit);
       // carry: the next menu opens on this result's line (Twopenny's "Ten
@@ -5820,11 +5859,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
 
   // ---- Hiring ---------------------------------------------------------------
 
-  // One action covers every hire on one Tavern visit (§25.7).
-  function apNeeded(state) {
-    var v = state.location && state.location.visit;
-    return state.officerVisit === v ? 0 : 1;
-  }
+  // Hiring an officer at the Tavern costs no action (build 0.12 playtest pin
+  // 1-13; it was one action a visit, §25.7).
+  function apNeeded(state) { return 0; }
 
   function hireCheck(state, c) {
     if (state.money.crew < FEE) return { ok: false, why: "Needs " + FEE + " crew gold" };
@@ -8968,7 +9005,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // the battle log.
   function fearDeed(state, game, why) {
     var chips = PC.meters.fearDeed(state, null);
-    if (chips.length) say(state, game, chips.map(function (c) { return c.text; }).join(" · ") + " (a fear deed: " + why + ").");
+    if (chips.length) say(state, game, chips.map(function (c) { return c.text; }).join(" · ") + " (" + why + ").");
   }
 
   // ---- The player's ships ---------------------------------------------------
@@ -9092,6 +9129,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     else (fleetShip(state, id) || enemyRec(b, id)).hull = Math.max(0, hp);
   }
   function loseGuns(state, b, id, n) {
+    // Guns level 2 or better: half as many guns lost, rounded down (build 0.12 pin 1-12).
+    if (id === "flagship" && ((state.ship.upgrades || {}).guns || 1) >= 2) n = Math.floor(n / 2);
     if (id === "flagship") state.ship.guns = Math.max(0, state.ship.guns - n);
     else { var s = fleetShip(state, id) || enemyRec(b, id); s.guns = Math.max(0, s.guns - n); }
   }
@@ -9738,6 +9777,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var en = ship(state, b, b.pairs.flagship);
     var extra = [{ label: "Speed", value: clamp(fleetSpeed(state, b) - en.speed, -2, 2) }];
     if (onFlagship(state, "Navigator")) extra.push({ label: "Navigator", value: 1 });
+    // Rigging level 2 or better: +1 on the chase, chasing or fleeing (build 0.12 pin 1-12).
+    if (((state.ship.upgrades || {}).rigging || 1) >= 2) extra.push({ label: "Rigging", value: 1 });
     var fleeing = b.chaseMode === "flee" || (b.chase && b.chase.mode === "flee");
     if (fleeing) extra = extra.concat(weatherParts(state, b, "flee"));
     if (fleeing && b.script && b.script.fleeBonus) extra.push({ label: b.script.fleeBonusLabel || "The window", value: b.script.fleeBonus }); // S7
@@ -10260,6 +10301,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     rollEffect: rollEffect, prizeRung: prizeRung,
     _woundCaptain: woundCaptain, // for the tests (Bug Log B5)
     _knockOut: knockOut, // for the tests (#31)
+    _loseGuns: loseGuns, _chaseCheck: chaseCheck, // for the tests (pin 1-12)
     weatherParts: weatherParts,
     caBand: caBand, caName: caName, br: br, manned: manned, ship: ship, dreadBonus: dreadBonus, playerGunnery: playerGunnery,
     fleetSpeed: fleetSpeed, fleetCA: fleetCA, pairCA: pairCA, fleeChance: fleeChance, effResolve: effResolve,
@@ -10866,7 +10908,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       if (shipRec.commission) { M().say(state, game, shipRec.commission); delete shipRec.commission; }
     } else if (ch.hull === "flagship") {
       swapFlagship(state, e);
+      // Pin L-3: a second swap in the same battle leaves only the flagship you
+      // end with in the summary; the one you moved off becomes a prize ship.
+      game.after.chips = game.after.chips.map(function (c) {
+        return c && /^New flagship: /.test(c.text || "") ? Object.assign({}, c, { text: c.text.replace(/^New flagship: /, "Prize ship: ") }) : c;
+      });
       chips.push({ icon: "ship", text: "New flagship: " + e.cls + (e.name ? " " + e.name : "") });
+      PC.state.addLog(state, "Made the " + e.cls + (e.name ? " " + e.name : "") + " your flagship.");
     } else if (ch.hull === "scuttle") chips.push({ icon: "ship", text: "Scuttled" });
     // The ships taken in this battle, in the order they were taken (3-22).
     if (shipRec && (shipRec.kind === "prize" || shipRec.kind === "fleet")) (game.after.newShips = game.after.newShips || []).push(shipRec.id);
@@ -11195,8 +11243,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var them = g.ships.reduce(function (a, s) { return a + C().br(s); }, 0);
     var ca = C().caBand(me / Math.max(1, them));
     var myGuns = state.ship.guns;
+    // The warship warning reads each warship on her own, not a convoy's
+    // ships added together (build 0.12 playtest pin 1-30): the worst band
+    // against any one warship in sight.
+    var warCa = null;
+    g.ships.forEach(function (s) { if (s.role === "War" || s.hunter) { var c = C().caBand(me / Math.max(1, C().br(s))); warCa = warCa == null ? c : Math.min(warCa, c); } });
     return {
-      hunter: g.hunter, shape: g.shape, ca: ca, caName: C().caName(ca), driver: brDriver(state, g.ships),
+      hunter: g.hunter, shape: g.shape, ca: ca, caName: C().caName(ca), driver: brDriver(state, g.ships), warCa: warCa,
       ships: g.ships.map(function (s) {
         var lt = G().lootTypes(s);
         return { id: s.id, cls: s.cls, role: s.role, flag: s.flag, name: s.name, escort: !!s.escort,
@@ -11273,9 +11326,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // "She'll tear us apart" only when her Battle Rating is at least double
     // yours (Outgunned or worse); a warship that plainly outguns you gets
     // the milder line (Playtest Pins 0.10, 2-32; §21.3).
-    var war = sv.ships.some(function (s) { return s.warship; });
-    if (war && sv.ca <= -2) return A.warship;
-    if (war && sv.ca === -1) return (A.badBy && A.badBy.guns) || A.bad;
+    // Build 0.12 pin 1-30: the loud warning only at Overmatched or worse
+    // (her BR at least 3× yours), read against the warship alone; at
+    // Unfavorable or Outgunned the milder line.
+    var war = sv.warCa != null;
+    if (war && sv.warCa <= -3) return A.warship;
+    if (war && sv.warCa <= -1) return (A.badBy && A.badBy.guns) || A.bad;
     if (sv.ca >= 1) return A.good;
     if (sv.ca === 0) return A.even;
     // P12a: name what puts her ahead.
@@ -11843,10 +11899,20 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     return Math.round(state.money.crew * (1 - W().CARRYOVER) / Math.max(1, totalShares(state)));
   }
 
-  function holdPressure(state) {
+  // No split this Winter (build 0.12 playtest pin 1-27): how the crew take it
+  // goes by their morale, not the chest alone. Eager or Devoted: they're glad
+  // to fatten their shares for another year (no Pressure). Steady: they
+  // grumble (no Pressure, morale -5). Sullen or Mutinous: Pressure by the
+  // implied share, as before (§24.13). A chest too small to split asks nothing.
+  function holdMood(state) {
     var s = impliedShare(state);
-    return s < 50 ? 0 : s <= 200 ? 1 : 2;
+    if (s < 50) return { key: "small", pressure: 0, morale: 0 };
+    var b = PC.crew.band(state.crew.morale);
+    if (b === "Eager" || b === "Devoted") return { key: "eager", pressure: 0, morale: 0 };
+    if (b === "Steady") return { key: "grumble", pressure: 0, morale: W().split.HOLD_STEADY_MORALE };
+    return { key: "restless", pressure: s <= 200 ? 1 : 2, morale: 0 };
   }
+  function holdPressure(state) { return holdMood(state).pressure; }
 
   // The Quartermaster's reading (§26.9): only from an officer at Neutral or
   // better (or the Acting Quartermaster); a ringleader always says "hold".
@@ -11871,12 +11937,14 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var sp = state.split;
     if (!sp || sp.step !== "ask") throw new Error("No split to decide.");
     if (sp.forced) throw new Error("The crew won't take no for an answer.");
-    var dp = holdPressure(state);
+    var mood = holdMood(state), dp = mood.pressure;
     state.crew.pressure = clamp((state.crew.pressure || 0) + dp, 0, 5);
-    PC.state.addLog(state, "No split this Winter" + (dp ? " (the crew's patience wears thinner)" : "") + ".");
+    if (mood.morale) PC.crew.addMorale(state, mood.morale);
+    var moodLine = (W().split.heldMood || {})[mood.key] || "";
+    PC.state.addLog(state, "No split this Winter." + (moodLine ? " " + moodLine : ""));
     state.split = null;
     state.current = { screen: "node" };
-    return { pressure: dp, line: W().split.held };
+    return { pressure: dp, morale: mood.morale, mood: mood.key, line: W().split.held + (moodLine ? " " + moodLine : "") };
   }
 
   // The weighted shares: hands 1 each, officers and fleet captains by the
@@ -12361,11 +12429,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       out.lines.push(fill(D().lines.elsewhere));
       out.hurricane.push({ zone: zone, outlook: o, hit: false, elsewhere: true });
     } else if (ex.safe) {
-      out.lines.push(fill(D().lines.spared));
+      out.lines.push(fill(opts.battle ? D().lines.battleSpared : D().lines.spared));
       out.hurricane.push({ zone: zone, outlook: o, hit: false });
     } else {
       var hits = strikeShips(state, r);
-      out.lines.push(fill(opts.start ? D().lines.hitStart : D().lines.hit));
+      out.lines.push(fill(opts.battle ? D().lines.battleHit : opts.start ? D().lines.hitStart : D().lines.hit));
       hits.forEach(function (h) { out.chips.push({ icon: "hull", text: "Hurricane: the " + h.name + " loses " + h.lost + " hull", ink: "bad" }); });
       out.hurricane.push({ zone: zone, outlook: o, hit: true, hits: hits });
       PC.state.addLog(state, "A hurricane struck " + waters + ": " + hits.map(function (h) { return h.name + " −" + h.lost; }).join(", ") + ".");
@@ -17973,7 +18041,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       { hint: 'Your company −1 morale.', apply: S => { const cu = captainUnit(S); if (cu) setMorale(S, cu, cu.morale - 1); log(S, 'You stay with your men. A few of them look at you sideways.'); } },
     ],
     woodsWait: [
-      { check: 'Leadership', hint: 'Leadership. Clean: the column won\'t spot you until you fire, and +1 to your first volley. Partial: the column won\'t spot you until you fire. Setback: a hothead fires early, and the column comes on ready, spotting anyone it walks past.', apply: (S, r) => {
+      { check: 'Leadership', hint: 'Leadership', /* pin 1-24: the check's name only; the outcomes show after the roll */ apply: (S, r) => {
         if (r === 'clean') { S.flags.wellHidden = true; S.flags.silent = true; log(S, 'Not a sound. They won\'t see you until you fire.'); }
         else if (r === 'partial') { S.flags.wellHidden = true; log(S, 'They\'re quiet enough. They won\'t see you until you fire.'); }
         else { S.flags.hothead = true; log(S, 'A hothead fires early!', 'bad'); }
@@ -18173,7 +18241,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     S.captain.unitId = cu.id;
     if (sc.brother) (comps.find(u => u.type === 'marksmen') || comps[0]).brother = true;
     // Scots
-    const me = T.edge[F.marineTier] || 1, dread = sc.dread || 0;
+    const me = T.edge[F.marineTier] || 1, dread = Math.max(0, Math.min(3, sc.dread || 0)); // the 0-3 band (§45.3), never the raw meter
     if (S.mapId === 'beach') {
       const w1 = [[1, 8], [3, 8], [6, 8]], w2 = [[1, 11], [3, 11], [6, 11]];
       for (let i = 0; i < Math.min(3, F.marineCompanies); i++) {
@@ -18682,8 +18750,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   }
   // The crew's quality as one tier: its average edge, nearest tier (DEFAULT).
   function crewTier(state, T) {
-    var tiers = state.crew.tiers || {}, n = 0, sum = 0;
-    Object.keys(tiers).forEach(function (t) { var k = tiers[t] || 0; n += k; sum += k * (T.edge[t] || 0); });
+    var n = 0, sum = 0;
+    // Every crew in the fleet musters (playtest pin 1-17), so the prize and
+    // fleet ships' hands count toward the tier too.
+    [state.crew.tiers || {}].concat(fleetShips(state).map(function (f) { return f.crewTiers || {}; })).forEach(function (tiers) {
+      Object.keys(tiers).forEach(function (t) { var k = tiers[t] || 0; n += k; sum += k * (T.edge[t] || 0); });
+    });
     if (!n) return "Seasoned";
     var avg = sum / n, best = "Seasoned", d = 99;
     Object.keys(T.edge).forEach(function (t) { var dd = Math.abs(T.edge[t] - avg); if (dd < d) { d = dd; best = t; } });
@@ -18693,6 +18765,15 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // On the flagship (an officer captaining a fleet ship stays with her).
     return PC.officers.aboard(state).filter(function (o) { return !o.aboard || o.aboard === "flagship"; });
   }
+  // The other ships' crews (prize and fleet ships; laid-up ships aren't in
+  // the fleet). Build 0.12 playtest pin 1-17: in a battle at a node, every
+  // crew in the fleet musters, with nobody left aboard.
+  function fleetShips(state) { return (state.fleet || []).filter(function (f) { return (f.crew || 0) > 0; }); }
+  function fleetMen(state) { return fleetShips(state).reduce(function (a, f) { return a + (f.crew || 0); }, 0); }
+  // The battle's Dread modifier is the §11.8.5 band (0 to 3), not the raw
+  // meter: Dread 8 took 8 off every marine's morale and broke the column at
+  // the first trap (playtest pin 1-25).
+  function dreadMod(state) { return PC.meters && PC.meters.dreadBonus ? PC.meters.dreadBonus(state) : 0; }
   function hasTag(state, t) { return (state.captain.tags || []).indexOf(t) >= 0 || ((state.crew && state.crew.tags) || []).indexOf(t) >= 0; }
 
   // setup: { id, side, plan, speech, readWeather, freddy, brother, prep,
@@ -18707,9 +18788,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var scn = {
       side: setup.side === "navy" ? "navy" : "pirate",
       plan: setup.side === "navy" ? "navy" : setup.plan || "hold",
-      crewMen: state.crew.count, crewTier: crewTier(state, T),
+      crewMen: state.crew.count + fleetMen(state), crewTier: crewTier(state, T),
       moraleBand: BAND[PC.crew.band(state.crew.morale)] || "Steady",
-      dread: (state.meters && state.meters.dread) || 0,
+      dread: dreadMod(state),
       officers: offs.map(function (o) { return o.type; }),
       captain: cap,
       tags: { formerMarines: hasTag(state, "Former Marines"), irishGunners: hasTag(state, "Irish Gunners"), nativeScouts: hasTag(state, "Native Scouts") },
@@ -18758,16 +18839,29 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function finish(state) {
     var lb = state.landBattle;
     if (!lb || !lb.battle || !lb.battle.over) throw new Error("The battle isn't over.");
+    logProgress(state);
     var S = lb.battle, A = LB().aftermath(S), out = { band: A.band, won: S.over.won, lines: [], chips: [], dev: !!lb.setup.dev };
     if (!lb.setup.dev) {
-      var killed = Math.min(A.killedT, state.crew.count), wounded = Math.min(A.woundedT, state.crew.count - killed);
-      if (killed) PC.hunt.takeHands(state, killed);
-      if (wounded) {
-        var wt = PC.hunt.takeHands(state, wounded);
-        state.crew.wounded = (state.crew.wounded || 0) + wounded;
+      var total = state.crew.count + fleetMen(state);
+      var killed = Math.min(A.killedT, total), wounded = Math.min(A.woundedT, total - killed);
+      // The losses fall on each crew by its share of the men who fought
+      // (pin 1-17): the flagship's share first, the rest ship by ship.
+      var share = total ? state.crew.count / total : 1;
+      var kF = Math.min(state.crew.count, Math.round(killed * share)), wF = Math.min(state.crew.count - kF, Math.round(wounded * share));
+      if (kF) PC.hunt.takeHands(state, kF);
+      if (wF) {
+        var wt = PC.hunt.takeHands(state, wF);
+        state.crew.wounded = (state.crew.wounded || 0) + wF;
         state.crew.woundedTiers = state.crew.woundedTiers || {};
         Object.keys(wt).forEach(function (k) { state.crew.woundedTiers[k] = (state.crew.woundedTiers[k] || 0) + wt[k]; });
       }
+      var kLeft = killed - kF, wLeft = wounded - wF;
+      fleetShips(state).forEach(function (f) {
+        var k = Math.min(kLeft, f.crew); takeFleetHands(f, k); kLeft -= k;
+        var w = Math.min(wLeft, f.crew); takeFleetHands(f, w); f.wounded = (f.wounded || 0) + w; wLeft -= w;
+      });
+      // Anything the shares couldn't place comes off the flagship.
+      if (kLeft > 0) PC.hunt.takeHands(state, Math.min(kLeft, state.crew.count));
       if (killed) out.chips.push({ icon: "cond", text: killed + " killed", ink: "bad" });
       if (wounded) out.chips.push({ icon: "cond", text: wounded + " wounded (aboard until the next port)", ink: "mid" });
       if (A.morale) { PC.crew.addMorale(state, A.morale); out.chips.push({ icon: "morale", text: "Morale " + (A.morale > 0 ? "+" : "") + A.morale, ink: A.morale > 0 ? "good" : "bad" }); }
@@ -18792,6 +18886,42 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     state.current = next;
     return out;
   }
+  // A prize or fleet ship's hands, greenest first (as PC.hunt.takeHands).
+  function takeFleetHands(f, n) {
+    if (!n) return;
+    f.crew = Math.max(0, (f.crew || 0) - n);
+    var tiers = f.crewTiers || {};
+    PC.data.economy.TIER_ORDER.forEach(function (t) { var k = Math.min(n, tiers[t] || 0); if (k) { tiers[t] -= k; n -= k; } });
+  }
+
+  // The run log (playtest pin L-1): a land battle used to leave one line. Each
+  // call writes what's new since the last: the seed and the muster once,
+  // the traps and where every unit stands when the battle starts and at each
+  // round, and every line of the battle's own log. Called whenever the board
+  // saves, and at the end.
+  function logProgress(state) {
+    var RL = PC.runlog, lb = state && state.landBattle;
+    if (!RL || !RL.on || !lb || !lb.battle) return;
+    var S = lb.battle, put = function (t) { RL.note("Land battle · " + t); };
+    if (!lb.logged) {
+      lb.logged = { n: 0, round: -1, placed: false };
+      put("seed " + S.seed + " · " + LB().planName(lb.scn.plan) + " · " + lb.scn.crewMen + " men · Dread " + lb.scn.dread + " · morale band " + lb.scn.moraleBand);
+      put("muster: " + lb.muster.companies.map(function (c, i) { return (i + 1) + ") " + c.men + " " + c.type; }).join(", "));
+    }
+    var L = lb.logged;
+    if (!L.placed && S.phase !== "deploy") {
+      L.placed = true;
+      if (S.traps && S.traps.length) put("traps at " + S.traps.map(function (t) { return "(" + t.x + "," + t.y + ")"; }).join(" "));
+    }
+    if (S.phase !== "deploy" && S.round !== L.round) {
+      L.round = S.round;
+      put("round " + S.round + " positions: " + S.units.filter(function (u) { return !u.gone; }).map(function (u) {
+        return (u.short || u.name) + "@" + u.x + "," + u.y + " hp" + u.hp + " m" + u.morale + (u.routing ? " routing" : "") + (u.hidden ? " hidden" : "");
+      }).join(" · "));
+    }
+    for (; L.n < S.log.length; L.n++) put("r" + S.log[L.n].r + " " + S.log[L.n].msg);
+  }
+
   // Leave a test battle without a result (Developer only).
   function abandon(state) {
     var lb = state.landBattle;
@@ -18801,7 +18931,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     state.landBattle = null;
   }
 
-  PC.landgame = { scenario: scenario, begin: begin, musterCheck: musterCheck, deploy: deploy, finish: finish, abandon: abandon, crewTier: crewTier, BAND: BAND };
+  PC.landgame = { scenario: scenario, begin: begin, musterCheck: musterCheck, deploy: deploy, finish: finish, abandon: abandon, logProgress: logProgress, crewTier: crewTier, BAND: BAND };
 })();
 </script>
   <script>
@@ -19323,7 +19453,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         if (state.flags.sp1_storm_struck) return null;
         state.flags.sp1_storm_struck = true;
         var out = { lines: [], chips: [] };
-        PC.weather.strike(state, "north", out, { fixed: true });
+        // Fought in the battle, so the battle's own line, not the season's end (pin L-2).
+        PC.weather.strike(state, "north", out, { fixed: true, battle: true });
         (out.lines || []).forEach(function (l) { PC.state.addLog(state, l); });
         return null;
       },
@@ -20747,6 +20878,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   PC.data = PC.data || {};
 
   PC.data.economy = {
+    CREW_IN_KIND: 0.5,            // the hold as the third payer: goods at half their sale price (build 0.12 pin 1-8)
     // §20.2 Prosperity tiers. goods: the goods-and-services multiplier;
     // treasure: what a merchant pays per 100-gold treasure unit (×100);
     // lodging: gold per crewman per AP (§20.4). Only the numbers the
@@ -23918,7 +24050,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
             "loss": "B"
           },
           "result": {
-            "text": "He ponders for a moment, then perks up. \"Yes, yes, Bobby has seen such a necklace. And many other jewels with it besides. But Bobby sold them. To who? Well, Bobby only tells such things to Bobby's friends.\"",
+            "text": "He ponders for a moment, then perks up. \"Yes, yes, Bobby has seen such a necklace. And many other jewels with it besides. But Bobby sold them. To whom? Well, Bobby only tells such things to Bobby's friends.\"",
             "effects": [],
             "exit": "ocr_uw_1"
           }
@@ -25221,7 +25353,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     lost: "Your flagship is taken.",
     sinking: "Your flagship is going down.",
     repair: { clean: "The crew patches her up well.", partial: "You stop the worst of the leaks.", setback: "The patches won't hold. She'll need a real shipwright." },
-    treat: { clean: "The surgeon stitches you up properly. You'll live.", partial: "The surgeon does what he can. It'll hold until port.", setback: "The surgeon shakes his head. The wound will have to heal on its own." }, // #5: the author rewords these
+    treat: { clean: "The surgeon stitches you up properly. You'll live.", partial: "The surgeon does what he can. It'll hold until port.", setback: "The surgeon shakes his head. Your wound will have to heal on its own." }, // #5: the author rewords these
     backgroundYou: "Your {ship} rakes the {enemy}.",
     backgroundBoth: "Your {ship} and the {enemy} trade broadsides.",
     backgroundThem: "The {enemy} hammers your {ship}.",
@@ -25390,6 +25522,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       reading: { hold: "\"The men will hold.\"", grumbling: "\"There's grumbling.\"", trouble: "\"Trouble's coming.\"" },
       forced: "The crew won't wait any longer. They want their shares, and they want them now.",
       held: "You tell the crew there'll be no split this winter.",
+      // How they take it, by morale (build 0.12 pin 1-27; PLACEHOLDER lines for the author).
+      heldMood: { eager: "The crew are eager for another year to fatten their shares.", grumble: "The crew grumbles.", restless: "The crew grows restless.", small: "" },
+      HOLD_STEADY_MORALE: -5,
       payout: "The prize ships are sold off and the crew's chest is opened on the deck. The Quartermaster counts out every man's share.",
       // Each hand's take and the mood word (Playtest Pins 0.8, #25; D1, placeholders).
       perHand: "Each hand takes away {gold} gold, and the hands are {mood}.",
@@ -25479,6 +25614,10 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       elsewhere: "Word comes of a hurricane in [Waters].",
       // Hurricane 1754's fixed strike uses the season-end line (the author, December 2026).
       hitStart: "A hurricane tore through [Waters] at season's end. You took in the [Ship]'s sails and rode it out at anchor, but she'll need repairs.",
+      // Hurricane 1754's storm when the captain fought in the Battle of Ocracoke:
+      // it breaks over the battle, not at season's end (build 0.12 pin L-2; PLACEHOLDER).
+      battleHit: "The storm that broke over the battle rages on through the night. The [Ship] rides it out at anchor, but she'll need repairs.",
+      battleSpared: "The storm that broke over the battle rages on through the night. Safely ensconced in the shallows, the [Ship] barely feels it.",
       stormBatch: { clean: "The storm howls, but she rides it out.", partial: "The sea crashes across your deck, causing some damage. Nothing that can't be fixed.", setback: "The storm batters the {ship} for hours. The crew are soaked, sick and sullen." },
       // Ollie's line, the first Graveyard visit each Winter (§42.8; the author's line, final).
       ollieWinter: "Some new wrecks washed up with the latest storm. Should be some good finds out there.",
@@ -28209,7 +28348,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
  *   P3 Variant 1              sp1_pir_escape, sp1_pir_ra_beach (1A), sp1_pir_or_ship (1B)
  *   the storm                 sp1_pir_storm, sp1_pir_storm_breaking, sp1_pir_ra_end, sp1_pir_or_end
  *   P4 Variant 2              sp1_pir_council, sp1_pir_prep, sp1_pir_position, sp1_pir_barrage,
- *                             sp1_pir_woods, sp1_pir_woods_wait, sp1_pir_land_end
+ *                             sp1_pir_woods, sp1_pir_woods_wait (2, 3, _column), sp1_pir_land_end
  *
  * Tokens: {keeper.first} is the tavern keeper ([Keeper] in the records),
  * [Ship Name], [Ship Type], [Quartermaster], [Brother], {captain.last}.
@@ -28350,8 +28489,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     firesWhen: { all: HURRICANE_1754.concat([nf("sp1_key_joined"), nf("sp1_started")]) },
     cast: ["twopenny"], setpiece: true,
     setup: [
-      P("Rain spits across an empty harbor. The pirates’ sloops bob up and down with nobody aboard. The beach seems deserted. You hear a commotion coming from the tavern.",
-        "As you approach the tavern, you hear a man’s muffled shouting carrying through the doors. You push open the doors to a gust of swelteringly hot air, and find that every pirate in town seems to be here. A colorful crowd of thieves, corsairs, and swashbucklers is packed wall-to-wall, the sweaty mass of pirates radiating all its corresponding smells.",
+      P("A muggy drizzle falls upon the deserted beach. The pirates’ sloops bob up and down in the harbor with nobody aboard. As you walk the beach, you hear a commotion coming from the tavern.",
+        "As you approach, you hear a man’s muffled shouting carrying through the thin walls. You push open the doors to a gust of hot air, and find that every pirate in town seems to be here. A colorful crowd of thieves, corsairs, and swashbucklers is packed wall-to-wall, the sweaty mass of pirates radiating all its corresponding smells.",
         "Most sit casually, facing away from the door, listening to an aggressive speech from the red-faced Beach Captain, Arthur Twopenny. He’s standing on a table on the far side of the room, a second gull feather in his hat now, still wearing his long black coat despite the oppressive heat. You walk into what appears to be a rant in progress."),
       "\n\n“...shameful! Disgraceful!” Twopenny points an accusatory finger out at the room. ",
       W({ not: WARNED }, "“Cowards, all of you! You aren’t fit to fly the black!"),
@@ -28365,13 +28504,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     ],
     choices: [
       { id: "what", label: "Uh, what is this about?", hiddenUnless: { not: WARNED },
-        result: { text: "Twopenny furrows his brow. “You haven’t heard?”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+        result: { text: "Twopenny furrows his brow. “You haven’t heard?”", effects: [START], exit: "sp1_pir_speech_2" } },
       { id: "right", label: "He’s right, Amber Jack will come back.",
-        result: { text: "Twopenny smiles. “See? I’m not the only one who knows the truth.”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+        result: { text: "Twopenny smiles. “See? I’m not the only one who knows the truth.”", effects: [START], exit: "sp1_pir_speech_2" } },
       { id: "nevermet", label: "Don’t ask me. Never met the guy.",
-        result: { text: "Twopenny’s face turns sour. “If you had, you’d know he’d do anything for his men.”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+        result: { text: "Twopenny’s face turns sour. “If you had, you’d know he’d do anything for his men.”", effects: [START], exit: "sp1_pir_speech_2" } },
       { id: "whocares", label: "Who cares?",
-        result: { text: "“Who cares?! I care!” shouts Twopenny, now incandescent with anger. “We all should care!”", effects: [START], exit: "sp1_pir_speech_2", carry: true } },
+        result: { text: "“Who cares?! I care!” shouts Twopenny, now incandescent with anger. “We all should care!”", effects: [START], exit: "sp1_pir_speech_2" } },
     ],
   };
   // The rally's results: clean 4 crews, partial 3 → Variant 2; setback → Variant 1, sided.
@@ -28689,21 +28828,39 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       { id: "on", label: "Continue", result: { text: "", exit: "sp1_pir_woods_wait" } },
     ],
   };
+  // Split into four screens and the call cut (build 0.12 playtest pins 1-18
+  // to 1-20, 1-23): the ambush itself happens on the board, so the last
+  // screen ends as the column walks into the woods and the muster opens.
+  var WOODS_GO = { minigame: { land: true } };
+  var COLUMN = "You hear the cracking of brush as the first of the gold-coated marines appears down the track. They’re marching carefully in a single-file column, eyes darting nervously in all directions. They must be wondering where you are.";
   S.sp1_pir_woods_wait = {
     id: "sp1_pir_woods_wait", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
     setup: [
       W(HOLDING, P("You and the other pirates catch what little sleep you can overnight as a light rain begins to fall on the island.",
-        "“Sails!” You awake to the call, and you and the pirates quickly evacuate the town and melt back into the woods to wait for the arrival of the marines.",
-        "You wait in your hidden positions for the better part of the morning as your advance scouts bring back a steady drumbeat of news of the enemy fleet’s approach. Finally, the booming of an intense coordinated cannonade echoes across the island to signal the fleet’s arrival. You can only wonder what’s happening to the empty shacks on the beach as the fire continues unabated for several minutes.",
-        "When the cannonfire stops, your scouts bring back news that the marines are loading onto their boats and rowing into the harbor. The final preparations are made, the traps checked, the muskets loaded, and the men take up their hidden positions, clutching their weapons tightly in anticipation.",
-        "You hear the cracking of brush as the first of the gold-coated marines appears down the track. They’re marching carefully in a single-file column, eyes darting nervously in all directions. They must be wondering where you are.")),
+        "“Sails!”",
+        "You awake to the call, and you and the pirates quickly evacuate the town and melt back into the woods to wait for the arrival of the marines.")),
       W(FEIGNED, P("You and the other defenders take up your agreed-upon positions in the woods to wait for the Scottish marines.",
         "You hear the cracking of brush as the first of the gold-coated marines appears down the track. They’re marching slowly in a single-file column, bunched closely together, at relative ease, thinking you’ve fled.")),
-      "\n\nAs the front of the column passes the ambush point, the call rings out.",
     ],
     choices: [
-      { id: "fire", label: "Continue", result: { text: "“Fire!” Twopenny shouts, and the forest erupts with gunfire as your men reveal themselves on either side of the surprised marines.", effects: [{ minigame: { land: true } }], exit: "hub" } },
+      { id: "on", label: "Continue", hiddenUnless: HOLDING, result: { text: "", exit: "sp1_pir_woods_wait2" } },
+      { id: "fire", label: "Continue", hiddenUnless: FEIGNED, result: { text: "", effects: [WOODS_GO], exit: "hub" } },
     ],
+  };
+  S.sp1_pir_woods_wait2 = {
+    id: "sp1_pir_woods_wait2", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: "You wait in your hidden positions for the better part of the morning as your advance scouts bring back a steady drumbeat of news of the enemy fleet’s approach. Finally, the booming of an intense coordinated cannonade echoes across the island to signal the fleet’s arrival. You can only wonder what’s happening to the empty shacks on the beach as the fire continues unabated for several minutes.",
+    choices: [{ id: "on", label: "Continue", result: { text: "", exit: "sp1_pir_woods_wait3" } }],
+  };
+  S.sp1_pir_woods_wait3 = {
+    id: "sp1_pir_woods_wait3", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: "When the cannonfire stops, your scouts bring back news that the marines are loading onto their boats and rowing into the harbor. The final preparations are made, the traps checked, the muskets loaded, and the men take up their hidden positions, clutching their weapons tightly in anticipation.",
+    choices: [{ id: "on", label: "Continue", result: { text: "", exit: "sp1_pir_woods_column" } }],
+  };
+  S.sp1_pir_woods_column = {
+    id: "sp1_pir_woods_column", kind: "choice", title: "Ambush", where: "Ocracoke, the woods", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: COLUMN,
+    choices: [{ id: "fire", label: "Continue", result: { text: "", effects: [WOODS_GO], exit: "hub" } }],
   };
 
   // After the land battle (2A and 2B): the retreat, or the celebration.
@@ -29790,7 +29947,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (!capChoice) h += '<p class="small">You stand ' + where + ", as you chose before the battle.</p>";
     var jobs = scn.officers.map(function (t, i) { return t && TYPE_JOB[t] ? "<b>" + esc(lb.officerNames[i] || t) + "</b> (" + esc(t) + "): " + TYPE_JOB[t] : ""; }).filter(Boolean);
     h += '<p class="small">' + (jobs.length ? "Your officers' jobs: " + jobs.join(" · ") + ". Any officer lets a unit rally." : "No officers aboard: your companies can't rally once they break.") + "</p>";
-    h += "<p>" + (pr.aboard ? "<b>" + pr.aboard + " men</b> stay aboard as a ship's guard." : "Every man goes ashore.") + "</p>";
+    // Pin 1-21: "goes ashore" only fits the boats; the pirates are already on the island.
+    var allIn = scn.side === "navy" ? "Every man goes ashore." : (scn.plan === "ambush" || scn.plan === "feigned") ? "Every man takes to the woods." : "Every man stands to the beach.";
+    h += "<p>" + (pr.aboard ? "<b>" + pr.aboard + " men</b> stay aboard as a ship's guard." : allIn) + "</p>";
     if (pr.problems.length) h += '<ul class="lb-probs">' + pr.problems.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
     h += '<div class="actions"><button class="primary" data-m="go"' + (pr.problems.length ? " disabled" : "") + '>To the field</button><button class="secondary" data-m="even">Even split</button><button class="secondary" data-m="reset">Start over</button>' +
       (lb.setup.dev ? '<button class="link" data-m="abandon">Abandon the test</button>' : "") + "</div></div>";
@@ -29820,7 +29979,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     else if (b.dataset.m === "even") setCount(lb, m.companies.length);
     else if (b.dataset.m === "reset") lb.muster = LB().defaultMuster(lb.scn, T);
     else if (b.dataset.m === "abandon") { root.onclick = root.onchange = null; if (hooks.abandon) hooks.abandon(); return; }
-    else if (b.dataset.m === "go") { root.onclick = root.onchange = null; PC.landgame.deploy(game); save(); mount(root, game, hooks); return; }
+    else if (b.dataset.m === "go") {
+      root.onclick = root.onchange = null; PC.landgame.deploy(game); save(); mount(root, game, hooks);
+      // Pin 1-22: the battle opens at the top of the page, not where the muster's button was.
+      if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
+      return;
+    }
     else return;
     save(); renderMuster(lb);
   }
@@ -30158,7 +30322,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function showAftermath() {
     if (!S || !root || !$("card")) return; // left already
     var A = LB().aftermath(S), et = A.enemyTotal;
-    openModal("<h2>" + esc(A.band) + "</h2><p>" + esc(S.over.reason) + " Round " + S.over.round + ".</p><h3>Your side</h3>" + table(A.friends) +
+    openModal("<h2>" + esc(A.band) + " · " + S.over.round + (S.over.round === 1 ? " Round" : " Rounds") + "</h2><p>" + esc(S.over.reason) + "</p><h3>Your side</h3>" + table(A.friends) +
       "<p>Your crew: " + A.lostTotal + " lost (" + A.killedT + " killed, " + A.woundedT + " wounded" + (A.surgeon ? ", after the Surgeon" : "") + "). Crew morale " + sign(A.casualty) + " for casualties, " + sign(A.bandMod) + " for the result: <b>" + sign(A.morale) + "</b>.</p>" +
       (A.captainFallen ? '<p class="lb-setback">You were carried from the field Wounded.</p>' : A.captainWounded ? '<p class="lb-setback">You came through it Wounded.</p>' : "") +
       (A.officerWounds.length ? "<p>Officers wounded: " + esc(A.officerWounds.join(", ")) + ".</p>" : "") +
@@ -30288,9 +30452,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // oxblood with a small black spot after it, never color alone; hover or
   // tap says what it means. Clean ones are unmarked.
   var DIRTY_TIP = "Dirty: only a fence will buy it.";
-  function dirtyName(name, dirty, raw) {
+  // A ship is sold at a yard, not a fence (pin 1-9).
+  var DIRTY_HULL_TIP = "Dirty: only a no-control yard or a fence will buy her.";
+  function dirtyName(name, dirty, raw, hull) {
     var n = raw ? name : esc(name);
-    return dirty ? '<span class="dirty" title="' + DIRTY_TIP + '" tabindex="0">' + n + '<span class="spot" aria-label="dirty"> ●</span></span>' : n;
+    return dirty ? '<span class="dirty" title="' + (hull ? DIRTY_HULL_TIP : DIRTY_TIP) + '" tabindex="0">' + n + '<span class="spot" aria-label="dirty"> ●</span></span>' : n;
   }
   // Effect chips for the node's services (G4): gold, morale, hull.
   function goldChip(n, pot) { return n ? { icon: "gold", text: (n > 0 ? "+" : "−") + gold(Math.abs(n)) + " " + (pot === "purse" ? "your purse" : "crew gold"), ink: n > 0 ? "good" : "mid" } : null; }
@@ -30427,6 +30593,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   //     top of the box that changed, with its name header showing.
   //  8. Battle stays anchored on the side-by-side ships.
   var townScroll = 0;
+  var menuReturn = null; // the menu an officer's Notes return to (pin 1-29)
 
   // What counts as a change of setting (rule 2). Scenes, voyage events and a
   // place's own menu are all "the story" at that port, so moving between
@@ -30518,6 +30685,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (menu && menu !== snap.menu) return;                       // a menu opened over the page
     if (!menu && snap.menu) return;                               // a menu closed
     if (modal && menu) {
+      // Pin 1-6: a new Ship tab opens at the top, with the tab buttons in view.
+      if (snap.act === "shiptab") { modal.scrollTop = 0; return; }
       modal.scrollTop = snap.panelTop;
       if (snap.stay) return; // rule 4: picking an Article leaves the page where it is (3-8)
       var mNew = firstNewLine(modal, snap.modalLines);
@@ -30556,9 +30725,24 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var spots = root.querySelectorAll(".stage [data-land]");
       return spots.length ? scrollToAnchor(spots[spots.length - 1]) : scrollTop();
     }
+    // Build 0.12 pin 1-1: arriving in a place from a scene (Twopenny's exit
+    // to the Tavern) lands on the place's title, not its first line of text.
+    var nowPlace = state && state.current && state.current.screen === "node" && state.location ? state.location.place : null;
+    if (nowPlace && (snap.scr !== "node" || snap.anyPlace !== nowPlace)) {
+      var ptitle = root.querySelector(".stage h2.title, .stage h2");
+      if (ptitle) return scrollToAnchor(ptitle);
+    }
     // 1. The story: the first new line of text, or stay put.
     var fresh = firstNewLine(root.querySelector(".stage"), snap.lines);
     if (!fresh) return;
+    // Pin 1-2: a new line inside someone's reply (the keeper's answers,
+    // Bobby on the French) lands on the speaker's name card or box header,
+    // so the name is never cut off above it.
+    var said = fresh.closest && fresh.closest(".say");
+    if (said) {
+      var sb = said.closest(".block, .svc"), nc = sb && (sb.querySelector(":scope > .namecard") || boxHead(sb));
+      return scrollToAnchor(nc && (nc.compareDocumentPosition(said) & 4) ? nc : said);
+    }
     // 7. A place with several boxes: the top of the box that changed (the
     // one the click came from), its name header showing.
     if (snap.box && state && state.current && state.current.screen === "node") {
@@ -30610,7 +30794,9 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       var onNode = state && state.current && state.current.screen === "node" && state.location;
       var snap = { land: landKey(), menu: menu, panelTop: modal ? modal.scrollTop : 0, place: onNode ? state.location.place : undefined,
         lines: snapLines(root.querySelector(".stage")), modalLines: modal ? snapLines(modal) : {}, y: globalThis.scrollY || 0, box: onNode && state.location.place ? boxOf(el) : null,
-        stay: !!(el && el.dataset && STAY_PUT[el.dataset.act]) };
+        stay: !!(el && el.dataset && STAY_PUT[el.dataset.act]),
+        scr: state && state.current ? state.current.screen : null, anyPlace: state && state.location ? state.location.place : null,
+        act: el && el.dataset ? el.dataset.act : null };
       if (onNode && !state.location.place && !menu) townScroll = globalThis.scrollY || 0;
       // The run log (Playtest Pins 0.9, PR A): the choice, then what changed.
       var RL = PC.runlog;
@@ -30667,7 +30853,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   // The land battle's hooks back into the game (M10 PR 3): keep the save
   // current, write the aftermath back, or drop a test battle.
   var LAND_HOOKS = {
-    save: function () { if (state) PC.state.saveToBrowser(state); },
+    save: function () { if (state) { PC.landgame.logProgress(state); PC.state.saveToBrowser(state); } },
     done: function () {
       var r = PC.landgame.finish(state);
       if (r.dev) toast("Test battle: " + r.band + ". Nothing changed in your save.");
@@ -31167,7 +31353,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       if (v.auto && state.current.again == null) body += '<p class="note autochk">' + esc(v.auto.type) + " (automatic): " + badge(v.auto.outcome) + "</p>";
       body += DIVIDER;
       body += opts(v.choices.map(function (c) {
-        return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: c.label, check: c.check, lock: c.status === "locked" ? c.reason : null,
+        return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: c.label, check: c.check, lock: c.status === "locked" ? c.reason : null, done: !!c.asked,
           meta: c.cost && c.cost.gold ? "Costs " + gold(c.cost.gold) + " gold from " + (c.cost.pot === "purse" ? "your purse" : "crew gold") : null, opener: c.opener });
       }));
     } else {
@@ -31849,7 +32035,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var html = '<div class="block"><div class="h4">Officers for hire</div>' + sayFor("officers");
     var chk = N().tavernServiceCheck(state, 0);
     if (!chk.ok) return html + '<p class="note">' + esc(chk.why) + ".</p></div>";
-    html += '<p class="note">Hiring takes 1 action, however many you hire this visit.' + (PC.officers.apNeeded(state) ? "" : " This visit's action is already spent.") + "</p>";
+    html += '<p class="note">Hiring takes no action.</p>';
     PC.officers.candidates(state).forEach(function (c) {
       var held = PC.officers.holding(state, c.type);
       var hc = PC.officers.hireCheck(state, c);
@@ -31934,7 +32120,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     // what's used and what's free.
     var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
     html += '<div class="svc"><h4>The hold</h4>' + holdBarHtml(holdNow()) + '<table class="grid"><tr><th>Ship</th><th>Adds</th></tr>' +
-      PC.crew.holdByShip(state).map(function (h) { return "<tr><td>" + (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>, your flagship" : dirtyName(h.name, h.dirty) + ' <span class="note">' + esc(h.cls + " · " + (h.kind === "fleet" ? "fleet ship" : "prize ship")) + "</span>") + "</td><td>" + h.cargo + "</td></tr>"; }).join("") +
+      PC.crew.holdByShip(state).map(function (h) { return "<tr><td>" + (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>, your flagship" : dirtyName(h.name, h.dirty, false, true) + ' <span class="note">' + esc(h.cls + " · " + (h.kind === "fleet" ? "fleet ship" : "prize ship")) + "</span>") + "</td><td>" + h.cargo + "</td></tr>"; }).join("") +
       "<tr><th>Total</th><th>" + PC.crew.holdCapacity(state) + " · " + PC.crew.slotsUsed(state) + " used, " + PC.crew.slotsFree(state) + " free</th></tr></table></div>";
     // Your other ships: sell a prize hull, or strip her guns (§22.7, Milestone 5).
     if (fl.length) {
@@ -31942,7 +32128,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         var p = N().hullSalePrice(state, f);
         var room = state.ship.gunsMax - state.ship.guns;
         var hh = N().hullSaleHold(state, f.id);
-        return '<div class="buyrow" style="flex-wrap:wrap"><span><b>' + dirtyName(f.name || f.cls, f.dirty) + '</b> <span class="note">' + esc(f.cls + " · " + (f.kind === "fleet" ? "fleet ship" : "prize ship") +
+        return '<div class="buyrow" style="flex-wrap:wrap"><span><b>' + dirtyName(f.name || f.cls, f.dirty, false, true) + '</b> <span class="note">' + esc(f.cls + " · " + (f.kind === "fleet" ? "fleet ship" : "prize ship") +
           " · hull " + Math.round(f.hull) + "/" + f.hullMax + " · " + f.guns + " guns · " + f.crew + " aboard") + "</span></span> " +
           (p.ok ? '<button class="secondary" data-act="sellhull" data-ship="' + esc(f.id) + '">Sell her · ' + gold(p.total) + " gold</button>" : '<span class="note">' + esc(p.why) + "</span>") +
           (f.guns && room > 0 ? '<button class="secondary" data-act="stripguns" data-ship="' + esc(f.id) + '">Move ' + Math.min(f.guns, room) + " guns to your flagship</button>" : "") +
@@ -31964,7 +32150,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
         N().laidUpHere(state).length + " of " + N().layUpSlots(N().here(state)) + " berths used.</p>" +
         lu.map(function (l) {
           var r = N().canRecover(state, l.ship.id);
-          return '<div class="buyrow" style="flex-wrap:wrap"><span><b>' + dirtyName(l.ship.name || l.ship.cls, l.ship.dirty) + '</b> <span class="note">' + esc(l.ship.cls + " · needs " + (l.ship.crewMin || 0) + " hands" + (l.owed ? " · anchorage so far " + l.owed + " gold, paid when you take her back" : "")) + "</span></span> " +
+          return '<div class="buyrow" style="flex-wrap:wrap"><span><b>' + dirtyName(l.ship.name || l.ship.cls, l.ship.dirty, false, true) + '</b> <span class="note">' + esc(l.ship.cls + " · needs " + (l.ship.crewMin || 0) + " hands" + (l.owed ? " · anchorage so far " + l.owed + " gold, paid when you take her back" : "")) + "</span></span> " +
             (r.ok ? '<button class="secondary" data-act="recover" data-ship="' + esc(l.ship.id) + '">Take her back</button>' : '<span class="note">' + esc(r.why) + "</span>") + "</div>";
         }).join("") + "</div>";
     }
@@ -32439,10 +32625,12 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     for (var i = from; i <= lines.length; i++) {
       var here = byAt[i] || [], line = i < lines.length ? lines[i] : null;
       if (wb && i === wb.at) { line = null; } // the banner says it
-      if (line) out += "<p>" + inline(noPh(line)) + here.map(tag).join("") + "</p>";
+      if (line) out += "<p>" + (/^Fear deed: /.test(line) ? med("dfear", "bad") + " " : "") + inline(noPh(line)) + here.map(tag).join("") + "</p>";
       else here.forEach(function (r) {
         if (strikeEnd(r)) { out += "<p>She strikes her colors." + tag(r) + "</p>"; return; }
-        out += '<p class="small">' + esc(tagName(r) + (r.effect ? ": " + r.effect : "")) + tag(r) + "</p>";
+        // Pin 1-10: a convoy's strike roll names the ship that rolled it.
+        var who = isStrike(r) && /^Strike roll, /.test(r.label || "") ? "Strike roll (the " + r.label.replace(/^Strike roll, /, "") + ")" : tagName(r);
+        out += '<p class="small">' + esc(who + (r.effect ? ": " + r.effect : "")) + tag(r) + "</p>";
       });
     }
     if (lr && lr.chips && lr.chips.length) out += chips(lr.chips);
@@ -32665,7 +32853,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     }
     var rows = [["Guns", s.guns + " (" + s.gunsRange + ")"], ["Crew", s.crewRange], ["Hull", s.hull],
       ["Speed", s.speed + " · " + s.handling], ["Loot", s.loot]]; // Draft and Carries are off the small card (R4)
-    return '<div class="scout">' + shipArtHtml(s.cls) + '<div>' + flagTag(s.flag, s.role, true) + '<h4 style="margin:0">' + (s.escort ? "Her escort: " : "") + dirtyName("A " + s.cls + (s.name ? ", the " + s.name : ""), s.flag !== "Pirate") + "</h4>" +
+    return '<div class="scout">' + shipArtHtml(s.cls) + '<div>' + flagTag(s.flag, s.role, true) + '<h4 style="margin:0">' + (s.escort ? "Her escort: " : "") + dirtyName("A " + s.cls + (s.name ? ", the " + s.name : ""), s.flag !== "Pirate", false, true) + "</h4>" +
       '<table class="ledger">' + rows.map(function (r) { return lrow(r[0], esc(r[1])); }).join("") + "</table>" +
       '<p class="small" style="margin:4px 0"><i>The lookout: ' + esc(PC.text.render(s.cue, state).replace(/^PLACEHOLDER: /, "")) + "</i></p>" +
       // Covered: bigger and green; outside the letter: bigger and red (2-24, 2-25).
@@ -32707,8 +32895,8 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       html += '<div class="beside"><div class="bmain">' + sv.ships.map(function (s) { return scoutCard(s, H); }).join("") + "</div>" +
         '<div class="bside2">' + qmSays(H.advice, H) + "</div></div>";
       var war = sv.ships.some(function (s) { return s.warship; });
-      // Only for a near-hopeless fight: her Battle Rating at least double yours (2-32).
-      if (war && sv.ca <= -2 && !sv.hunter) html += '<p class="notice warn">☠ A warship at these odds will tear a ship your size apart. Let her go unless you mean it.</p>';
+      // Only for a near-hopeless fight: one warship's Battle Rating at least 3× yours (pin 1-30).
+      if (sv.warCa != null && sv.warCa <= -3 && !sv.hunter) html += '<p class="notice warn">☠ A warship at these odds will tear a ship your size apart. Let her go unless you mean it.</p>';
       // The Quartermaster's caution right before Engage when she's outside the letter (2-24).
       if (!sv.hunter && sv.ships.some(function (s) { return s.legitKind === "uncovered"; })) html += '<p class="notice warn qmcaution">' + esc(PC.text.render(PC.data.huntLines.advice.uncovered, state).replace(/^PLACEHOLDER: /, "")) + "</p>";
       html += sv.hunter ? '<div class="actions"><button class="primary" data-act="hhunter">Face her</button></div>' :
@@ -32841,7 +33029,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       '<div class="small"><b>' + esc(s.name ? s.name : "A " + s.cls) + '</b> <span class="note">' + esc(s.cls) + " · prize</span>" + (outWord ? ' <span class="badge-out">' + esc(outWord) + "</span>" : "") +
       '<div class="hbar" style="height:6px;max-width:120px;margin:2px 0"><i style="width:' + hp + "%;background:" + (hp < 50 ? "#8f2a1c" : "#5e4528") + '"></i></div></div></div>';
     return '<div class="bship' + (s.out ? " out" : "") + (target ? " target" : "") + (prize ? " prizeship" : "") + '">' + shipArtHtml(s.cls, !!s.out, prize ? 0.55 : 1) +
-      '<div>' + (enemy ? flagTag(s.flag, s.role) + " " : "") + '<b>' + dirtyName(s.name ? s.name : "A " + s.cls, enemy && s.flag && s.flag !== "Pirate") + '</b> <span class="note">' + esc(s.cls + (s.kind === "prize" ? " · prize" : "") + (s.escort ? " · escort" : "")) + "</span>" +
+      '<div>' + (enemy ? flagTag(s.flag, s.role) + " " : "") + '<b>' + dirtyName(s.name ? s.name : "A " + s.cls, enemy && s.flag && s.flag !== "Pirate", false, true) + '</b> <span class="note">' + esc(s.cls + (s.kind === "prize" ? " · prize" : "") + (s.escort ? " · escort" : "")) + "</span>" +
       (outWord ? ' <span class="badge-out">' + esc(outWord) + "</span>" : "") +
       '<div class="hbar" style="height:9px;max-width:200px;margin:3px 0"><i style="width:' + hp + "%;background:" + (hp < 50 ? "#8f2a1c" : "#5e4528") + '"></i></div>' +
       // Her full stats sit in a drop-down (A12); hull and her state stay in view.
@@ -33021,7 +33209,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
   function prizeCard(p, a) {
     pickRows = [];
     var title = p.name ? "The " + p.name : "A " + p.cls;
-    var html = '<div class="svc prize"><h4 style="margin:0">' + dirtyName(title, p.dirty) + ' <span class="note">· ' + esc(p.flag + " " + p.cls + " · " + p.level) + "</span>" + (a.left ? ' <span class="note">· ' + a.left + " more to settle</span>" : "") + "</h4>" +
+    var html = '<div class="svc prize"><h4 style="margin:0">' + dirtyName(title, p.dirty, false, true) + ' <span class="note">· ' + esc(p.flag + " " + p.cls + " · " + p.level) + "</span>" + (a.left ? ' <span class="note">· ' + a.left + " more to settle</span>" : "") + "</h4>" +
       (p.captain ? '<p class="small" style="margin:2px 0 8px">' + esc((p.title ? p.title + " " : "") + p.captain) + " hands over her papers. Her ship's chest holds " + gold(p.chest) + " gold.</p>" : '<p class="small" style="margin:2px 0 8px">Her ship\'s chest holds ' + gold(p.chest) + " gold.</p>");
     // Her cargo: what she carries, with steppers; defaults fill the free
     // space densest first, as before.
@@ -33315,7 +33503,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
     var cap = PC.crew.holdCapacity(state);
     var html = '<div class="svc"><h4>The hold</h4>' + holdBarHtml(holdNow()) + '<p class="small">One shared hold: every ship adds her space to the total. ' +
-      PC.crew.holdByShip(state).map(function (h) { return (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>" : dirtyName(h.name, h.dirty)) + " " + h.cargo; }).join(" + ") + " = " + cap + ".</p></div>";
+      PC.crew.holdByShip(state).map(function (h) { return (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>" : dirtyName(h.name, h.dirty, false, true)) + " " + h.cargo; }).join(" + ") + " = " + cap + ".</p></div>";
     html += sayFor("ship:fleet");
     var sh = state.ship, c = state.crew;
     var offsOn = function (id) { return aboard().filter(function (o) { return (o.aboard || "flagship") === id; }); };
@@ -33326,7 +33514,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     if (!fl.length) return html + '<p class="note">No other ships yet. After a battle you can keep a captured ship as a prize ship (her hold joins yours) or a fleet ship (an officer captains her and she fights beside you).</p>';
     fl.forEach(function (f) {
       var capt = f.officer ? (state.officers || []).filter(function (o) { return o.id === f.officer && !o.gone; })[0] : null;
-      html += '<div class="fleetship">' + shipArtHtml(f.cls) + '<div class="pmain"><b>' + dirtyName(f.name || f.cls, f.dirty) + '</b> <span class="note">' + esc(f.cls) + " · " + (f.kind === "fleet" ? "fleet ship" : "prize ship") + "</span>" +
+      html += '<div class="fleetship">' + shipArtHtml(f.cls) + '<div class="pmain"><b>' + dirtyName(f.name || f.cls, f.dirty, false, true) + '</b> <span class="note">' + esc(f.cls) + " · " + (f.kind === "fleet" ? "fleet ship" : "prize ship") + "</span>" +
         '<p class="small" style="margin:2px 0">' + (f.kind === "fleet" ? "Captain: " + (capt ? esc(capt.first + " " + (capt.last || "")) + " (" + esc(capt.type) + ")" : "none") + " · " : "") +
         "Crew " + f.crew + " of " + f.crewMax + " (at least " + f.crewMin + ")" + (f.wounded ? " · " + f.wounded + " wounded" : "") + " · hull " + Math.round(f.hull) + "/" + f.hullMax + " · " + f.guns + " guns · adds " + (f.cargo || 0) + " to the hold</p>";
       if (f.kind === "fleet") {
@@ -33958,7 +34146,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       // Every hull sale confirms first, with her hands and the net (3-26).
       var pv = N().hullSalePreview(state, el.dataset.ship);
       if (pv) {
-        var txt = (pv.home ? "Her " + plural(pv.home, "hand") + " come" + (pv.home === 1 ? "s" : "") + " home" : "None of her hands can come home") +
+        var txt = (pv.home ? plural(pv.home, "hand") + " come" + (pv.home === 1 ? "s" : "") + " home" /* pin 1-11: no "Her" (it isn't her whole crew) */ : "None of her hands can come home") +
           (pv.paid ? "; " + pv.paid + " can't be berthed and " + (pv.paid === 1 ? "is" : "are") + " paid off (" + gold(pv.cost) + " gold)." : ".") +
           " Sale: " + gold(pv.sale) + ". Net: " + gold(pv.net) + ".";
         if (hh && hh.over) txt += "\n\nSelling her also takes " + hh.loses + " slots out of your hold. What's left won't fit, so this goes over the side:\n\n" +
@@ -34282,7 +34470,7 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     "splitgo": function () { PC.world.doSplit(state); },
     "splithold": function () {
       var r = PC.world.holdSplit(state);
-      state.location.popup = { title: "No split this Winter", text: r.line, chips: r.pressure ? [{ icon: "pressure", text: "The crew grow restless", ink: "bad" }] : [] };
+      state.location.popup = { title: "No split this Winter", text: r.line, chips: [r.pressure ? { icon: "pressure", text: "Pressure +" + r.pressure, ink: "bad" } : null, r.morale ? { icon: "morale", text: "Morale " + r.morale, ink: "bad" } : null].filter(Boolean) };
     },
     "splitdepart": function () { PC.world.departures(state); articleDraft = state.split && state.split.oldTerms ? JSON.parse(JSON.stringify(state.split.oldTerms)) : null; },
     "splitarticles": function () { menu = "ship"; state.location.tab = "articles"; state.location.say = null; },
@@ -35019,11 +35207,13 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
     "pickfile": pickSaveFile,
     "loadpasted": function () { var t = document.querySelector(".pastebox").value; if (t.trim()) loadSaveText(t); else toast("Paste a save first."); },
     "openmenu": function (el) {
+      // Pin 1-29: an officer's Notes opened from the Ship menu close back to it.
+      menuReturn = menu === "ship" && /^officer:/.test(el.dataset.menu || "") ? "ship" : null;
       menu = el.dataset.menu;
       if (menu === "journal") { journalTab = journalTab || "quests"; state.journalDot = false; }
       if (menu === "ship" && state.location) { if (state.location.say && /^ship/.test(state.location.say.to || "")) state.location.say = null; state.location.bark = null; }
     },
-    "closemenu": function () { menu = null; },
+    "closemenu": function () { menu = menuReturn && /^officer:/.test(menu || "") ? menuReturn : null; menuReturn = null; },
     "jtab": function (el) { journalTab = el.dataset.tab; },
     "allskills": function () { showAllSkills = !showAllSkills; },
     "setreduce": function () { settings.reduceMotion = !settings.reduceMotion; saveSettings(); },
@@ -35229,7 +35419,11 @@ PC.assets = {"assets/art/amberjack_1745.webp": "data:image/webp;base64,UklGRlojA
       });
     });
     root.querySelectorAll(".stepper input").forEach(function (box) {
-      box.addEventListener("input", refreshTotals);
+      // Pin 1-5: a number typed past the box's maximum snaps to it at once.
+      box.addEventListener("input", function () {
+        if (box.max !== "" && Number(box.value) > Number(box.max)) box.value = box.max;
+        refreshTotals();
+      });
       box.addEventListener("change", function () {
         var n = Math.floor(Number(box.value)) || 0;
         box.value = Math.max(Number(box.min), Math.min(Number(box.max), n));

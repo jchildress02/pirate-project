@@ -50,6 +50,10 @@
       elsewhere: "Word comes of a hurricane in [Waters].",
       // Hurricane 1754's fixed strike uses the season-end line (the author, December 2026).
       hitStart: "A hurricane tore through [Waters] at season's end. You took in the [Ship]'s sails and rode it out at anchor, but she'll need repairs.",
+      // Hurricane 1754's storm when the captain fought in the Battle of Ocracoke:
+      // it breaks over the battle, not at season's end (build 0.12 pin L-2; PLACEHOLDER).
+      battleHit: "The storm that broke over the battle rages on through the night. The [Ship] rides it out at anchor, but she'll need repairs.",
+      battleSpared: "The storm that broke over the battle rages on through the night. Safely ensconced in the shallows, the [Ship] barely feels it.",
       stormBatch: { clean: "The storm howls, but she rides it out.", partial: "The sea crashes across your deck, causing some damage. Nothing that can't be fixed.", setback: "The storm batters the {ship} for hours. The crew are soaked, sick and sullen." },
       // Ollie's line, the first Graveyard visit each Winter (§42.8; the author's line, final).
       ollieWinter: "Some new wrecks washed up with the latest storm. Should be some good finds out there.",
