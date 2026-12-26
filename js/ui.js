@@ -640,18 +640,18 @@
 
   // The cell's actions (§43.7) and the escape clock (§43.8).
   function escapeBlock(ev) {
-    var lock = ev.canAct.ok ? null : ev.canAct.why;
+    var lock = ev.canAct.ok ? null : ev.canAct.why, late = lock || ev.noTime; // 2-15: no time left on a Held stay
     var rec = ev.recruits, recN = Object.keys(rec.tiers).reduce(function (a, k) { return a + rec.tiers[k]; }, 0);
     var dots = function (n, max) { var o = ""; for (var i = 0; i < max; i++) o += i < n ? "●" : "○"; return o; };
     return '<div class="svc"><h4>Planning an escape</h4><p class="small">The escape clock ' + dots(ev.clock, ev.clockMax) + " · escape points " + (ev.points < 0 ? "−1 (the guards are watching you)" : dots(ev.points, ev.pointsCap)) +
       " · " + plural(ev.escapees, "escapee") + " (each officer counts two)" + (recN || rec.officers.length ? " · cellmates waiting to come: " + [recN ? plural(recN, "hand") : null].concat(rec.officers.map(function (o) { return o.first + " (" + o.type + ")"; })).filter(Boolean).join(", ") : "") + ".</p>" +
       '<p class="note">Each plan fills the clock: +2 clean, +1 partial, −1 setback. A full clock is an escape point; spend one before a beat of the break-out for +1.</p></div>' +
       opts(ev.planList.map(function (p) {
-        return opt({ act: "jplan", attrs: 'data-id="' + p.id + '"', label: p.label + (ev.plans[p.id] ? " ✓" : ""), check: p.assess, lock: lock,
+        return opt({ act: "jplan", attrs: 'data-id="' + p.id + '"', label: p.label + (ev.plans[p.id] ? " ✓" : ""), check: p.assess, lock: late,
           meta: "One cell action. Unlocks " + esc(p.unlocks) + (p.note ? ". " + esc(p.note) : "") + "." });
       }).concat([
-        opt({ act: "jrecruit", attrs: 'data-what="crew"', label: "Work the cellmates: a few hands", lock: lock || (ev.usedCrew ? "Once a season" : null), meta: "One cell action. Seasoned and Veteran hands who join for free, if they get out with you." }),
-        opt({ act: "jrecruit", attrs: 'data-what="officer"', label: "Work the cellmates: an officer", lock: lock || (rec.officers.length ? "One a stay" : null), meta: "One cell action. An officer who joins for free, if he gets out with you." }),
+        opt({ act: "jrecruit", attrs: 'data-what="crew"', label: "Work the cellmates: a few hands", lock: late || (ev.usedCrew ? "Once a season" : null), meta: "One cell action. Seasoned and Veteran hands who join for free, if they get out with you." }),
+        opt({ act: "jrecruit", attrs: 'data-what="officer"', label: "Work the cellmates: an officer", lock: late || (rec.officers.length ? "One a stay" : null), meta: "One cell action. An officer who joins for free, if he gets out with you." }),
         opt({ act: "jbreak", label: "Break out", lock: lock, meta: "One cell action, then three beats: the cell, the guards, the jail. Caught: your trial gets harder, or your sentence longer." }),
       ]));
   }

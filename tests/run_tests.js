@@ -1752,6 +1752,18 @@ test("Liar's Dice: a raise bids more dice, or the same number of a higher face",
   eq(Math.round(PC.liarsdice.atLeast(1, 3) * 1000), 421);
 });
 
+test("2-19: Liar's Dice: he never calls an opening bid of one or two dice; later bids he still calls", function () {
+  var s = at(inTown(), "tavern"); s.money.purse = 200;
+  PC.liarsdice.start(s); PC.liarsdice.newGame(s, 50);
+  var g = s.minigame.round;
+  g.mine = [6, 6]; g.his = [1, 2, 3]; g.myN = 2; g.hisN = 3; g.bids = 0; g.bid = null; g.turn = "me"; g.revealed = null;
+  PC.liarsdice.bid(s, 2, 5); // impossible from his side (he holds no fives) but an opener
+  ok(!g.revealed && g.bid && g.bid.by === "him", "he raises instead of calling");
+  g.turn = "me"; g.bid = { q: 1, f: 4, by: "him" }; g.bids = 2;
+  PC.liarsdice.bid(s, 4, 6); // a later bid he can't believe
+  ok(g.revealed, "a later bid is called");
+});
+
 test("Liar's Dice: a call the count meets costs the caller a die; the last with dice takes the pot", function () {
   var s = at(inTown(), "tavern"); s.money.purse = 200;
   PC.liarsdice.start(s); PC.liarsdice.newGame(s, 50);
@@ -4188,6 +4200,20 @@ test("3-29: Held costs 3 actions in all; the cell's actions count toward them, a
   eq(PC.prison.view(s).left, 2, "a plan counts");
   PC.prison.wait(s); PC.prison.wait(s);
   ok(!s.jail, "out after three"); eq(s.ap.left, 3);
+});
+
+test("2-15: on a Held stay with one action left, the plans and the cellmates grey out; Break out stays", function () {
+  var s = atNorfolk("h215"); s.meters.heat.avalon = 10; s.money.crew = 1000; s.ap.left = 6;
+  PC.prison.enter(s, { node: "norfolk", faction: "avalon", how: "port" });
+  ok(!PC.escape.noTime(s), "time enough at first");
+  PC.prison.wait(s);
+  ok(!PC.escape.noTime(s));
+  PC.prison.wait(s);
+  ok(PC.escape.noTime(s), "the fine falls due at the next action");
+  eq(PC.escape.view(s).noTime, "You'll be free before you could use it");
+  var threw = false; try { PC.escape.plan(s, "study"); } catch (e) { threw = /free before/.test(e.message); } ok(threw, "no plan");
+  threw = false; try { PC.escape.recruit(s, "crew"); } catch (e) { threw = /free before/.test(e.message); } ok(threw, "no cellmates");
+  var t = jailedAt("h215b", 50); ok(!PC.escape.noTime(t), "a longer stay isn't touched");
 });
 
 test("3-28: a cell plan's result carries its outcome for the result chip", function () {
