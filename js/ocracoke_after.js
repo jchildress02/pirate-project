@@ -39,6 +39,10 @@
     if (!D() || !state || !state.world) return;
     var adm = admiralty(state);
     PC.data.nodes.ocracoke = adm ? D().ADMIRALTY : D().PIRATE;
+    // Its people are drawn at once: the captain may be standing in port when it
+    // changes hands, with no arrival to do it (the Tavern wouldn't open). This
+    // also mends a save made before the fix.
+    if (adm && state.nodes && state.nodes.ocracoke) D().ADMIRALTY.slots.forEach(function (sl) { PC.npcs.fillSlot(state, sl); });
     // The Colonial Officer drinks and dices here now (1.4).
     var mg = PC.data.minigames;
     ["drinking", "dice"].forEach(function (k) {

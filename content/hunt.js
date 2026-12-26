@@ -370,4 +370,16 @@
     overNote: "This is the end of the run for the prototype. Imprisonment and heirs come in later builds.",
     nobody: "Nobody is talking about you. Yet.",
   };
+
+  // A prize ship the hands left can't crew (P-1): sold at the yard, or
+  // abandoned and why. [Ship] is her name, [N] the price.
+  PC.data.shortPrize = {
+    title: "Not Enough Hands",
+    sold: "PLACEHOLDER: You don't have the hands left to sail the [Ship]. The shipwright takes her off you for [N] gold.",
+    sea: "PLACEHOLDER: You don't have the hands left to sail the [Ship]. You bring her crew back aboard and leave her to the sea.",
+    closed: "PLACEHOLDER: You don't have the hands left to sail the [Ship], and the yard is closed. You leave her where she lies.",
+    refuses: "PLACEHOLDER: You don't have the hands left to sail the [Ship], and the shipwright won't deal with you. You leave her where she lies.",
+    dirty: "PLACEHOLDER: You don't have the hands left to sail the [Ship], and this yard won't touch a dirty hull. You leave her where she lies.",
+    noYard: "PLACEHOLDER: You don't have the hands left to sail the [Ship], and there's no yard here to buy her. You leave her where she lies.",
+  };
 })();

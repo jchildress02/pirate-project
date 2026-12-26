@@ -8,13 +8,11 @@
  * --size: Size him up before the first game (Cards & Dice, DR 3).
  */
 "use strict";
-var path = require("path");
+var path = require("path"), fs = require("fs");
 var root = path.join(__dirname, "..");
-[
-  "js/rng.js", "js/checks.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/devtools.js",
-  "content/art.js", "content/check_types.js", "content/modifiers.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js",
-].forEach(function (f) { require(path.join(root, f)); });
+// The same files the tests load, in the same order.
+var lists = fs.readFileSync(path.join(root, "tests/run_tests.js"), "utf8").match(/\[\s*\n\s*"js\/rng\.js"[\s\S]*?\]\.forEach/)[0];
+lists.match(/"[^"]+\.js"/g).forEach(function (f) { require(path.join(root, f.slice(1, -1))); });
 var PC = globalThis.PC, L = PC.liarsdice;
 
 var SITTINGS = Number(process.argv[2]) || 2000, GAMES = Number(process.argv[3]) || 10;

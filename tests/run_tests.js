@@ -5111,6 +5111,74 @@ test("save 18 loads as 19 with no holdings", function () {
   eq(t.saveVersion, PC.state.SAVE_VERSION); eq(t.holdings.length, 0);
 });
 
+// ---- Build 0.13, PR 2.1: the small fixes ----
+function shortFleet(node) {
+  var s = PC.state.newGame(PC.data.testCaptain, { seed: "short" });
+  PC.devtools.skipQuests(s); s.flags.ocr_first_tavern_done = true;
+  PC.node.initNode(s, node); s.location = { node: node, place: null, queue: [] }; s.current = { screen: "node" };
+  s.crew.tiers = { Green: 8 }; s.crew.count = 8; s.crew.wounded = 0; s.ship.crewMin = 5; s.ship.crewMax = 30; s.money.crew = 0;
+  s.fleet = [{ id: "p1", kind: "prize", cls: "Brig", name: "Hopeful", hull: 40, hullMax: 40, guns: 0, gunsMax: 10, crew: 2, crewMin: 8, crewMax: 60, crewTiers: { Green: 2 }, cargo: 100, size: 2, speed: 3, dirty: false, wounded: 0 }];
+  return s;
+}
+test("P-1: a prize ship nobody can sail is sold at an open yard, with a popup giving the price", function () {
+  var s = shortFleet("ocracoke"), price = PC.node.hullSalePrice(s, s.fleet[0]).total;
+  var r = PC.node.checkPrizeCrews(s);
+  eq(r.sold.length, 1); eq(r.moved, 0); ok(r.chips.some(function (c) { return c.text === "2 hands back aboard"; })); eq(s.fleet.length, 0); eq(s.money.crew, price); eq(s.crew.count, 10);
+  ok(s.location.popup.text.indexOf(price.toLocaleString("en-US")) > 0 && s.location.popup.text.indexOf("PLACEHOLDER") < 0);
+  eq(PC.node.checkPrizeCrews(s), null);
+});
+test("P-1: she's abandoned where the yard won't take her: a dirty hull at Norfolk, a closed yard, at sea", function () {
+  var s = shortFleet("norfolk"); s.fleet[0].dirty = true;
+  eq(PC.node.checkPrizeCrews(s).abandoned[0].why, "dirty"); eq(s.fleet.length, 0); eq(s.money.crew, 0); eq(s.crew.count, 10);
+  s = shortFleet("ocracoke"); s.time.season = 2; s.flags.sp1_started = true; s.world.ocracoke = { holder: "pirate", since: PC.state.stamp(s) };
+  eq(PC.node.checkPrizeCrews(s).abandoned[0].why, "closed");
+  s = shortFleet("ocracoke"); s.current = { screen: "minigame" }; s.minigame = { kind: "hunt", phase: "batchEnd" };
+  eq(PC.node.checkPrizeCrews(s).abandoned[0].why, "sea");
+});
+test("P-1: spare hands fill her first; the cheapest of several goes first; a short flagship takes a prize crew", function () {
+  var s = shortFleet("ocracoke"); s.crew.count = 11; s.crew.tiers.Green = 11;
+  var r = PC.node.checkPrizeCrews(s);
+  eq(r.moved, 6); eq(r.lines.length, 0); eq(s.fleet[0].crew, 8); eq(s.crew.count, 5); ok(!s.location.popup);
+  s = shortFleet("ocracoke");
+  s.fleet.push({ id: "p2", kind: "prize", cls: "Cutter", name: "Wren", hull: 10, hullMax: 10, guns: 0, gunsMax: 4, crew: 3, crewMin: 3, crewMax: 15, crewTiers: { Green: 3 }, cargo: 10, size: 1, speed: 4, dirty: false, wounded: 2 });
+  r = PC.node.checkPrizeCrews(s); // 8 + 2 + 3 = 13 hands: the brig (8) and the sloop (5) sail once the cutter goes
+  eq(r.sold.map(function (x) { return x.name; }).join(), "Wren"); eq(s.fleet[0].crew, 8); eq(s.crew.count, 5); eq(s.crew.wounded, 2);
+  s = shortFleet("ocracoke"); s.crew.count = 3; s.crew.tiers.Green = 3; s.fleet[0].crew = 8; s.fleet[0].crewTiers.Green = 8;
+  PC.node.checkPrizeCrews(s); eq(s.fleet.length, 0); eq(s.crew.count, 11);
+});
+test("P-1: nothing happens in a scene, in a battle, over a popup, or with every ship crewed", function () {
+  var s = shortFleet("ocracoke"); s.current = { screen: "scene" }; eq(PC.node.checkPrizeCrews(s), null);
+  s = shortFleet("ocracoke"); s.location.popup = { title: "x" }; eq(PC.node.checkPrizeCrews(s), null);
+  s = shortFleet("ocracoke"); s.current = { screen: "minigame" }; s.minigame = { kind: "hunt", phase: "battle" }; eq(PC.node.checkPrizeCrews(s), null);
+  s = shortFleet("ocracoke"); s.fleet[0].crew = 8; eq(PC.node.checkPrizeCrews(s), null); eq(s.fleet.length, 1);
+});
+test("the Rearguard: a captain killed by a second wound is dead, not jailed; a lost ship is still a capture", function () {
+  var run = function (over, dev) {
+    var s = PC.state.newGame(PC.data.testCaptain, { seed: "rgdeath" }); PC.devtools.skipQuests(s); s.time.season = 2; s.current = { screen: "node" };
+    var g = PC.seaScript.start(s, { mode: "1A", freddy: true, brother: true, dev: dev });
+    g.script.cards = []; g.gameOver = over; g.battle.step = "over"; PC.hunt._check ? PC.hunt._check(s, g) : PC.seaScript.tick(s, g);
+    g.phase = "scripted"; g.over = true;
+    return { s: s, g: g, r: PC.seaScript.finish(s, g) };
+  };
+  var d = run({ how: "died", line: "battle" });
+  eq(d.r.kind, "died"); eq(d.g.script.outcome.extra.length, 0); ok(!d.s.jail); eq(d.s.current.screen, "end"); eq(d.s.ended.how, "died"); eq(d.s.minigame, null);
+  var c = run({ how: "captured", sunk: true });
+  eq(c.r.kind, "sunk"); ok(c.s.jail); ok(!c.s.ended);
+  var t = run({ how: "died", line: "battle" }, true);
+  ok(!t.s.ended && !t.s.gameOver); eq(t.s.current.screen, "node");
+});
+test("Ocracoke under the Admiralty: its people are there at once for a captain already in port", function () {
+  var s = PC.state.newGame(PC.data.testCaptain, { seed: "adm" }); PC.devtools.skipQuests(s);
+  PC.node.initNode(s, "ocracoke"); s.location = { node: "ocracoke", place: null, queue: [] }; s.time.season = 2;
+  PC.world.endSeason(s);
+  eq(PC.ocrAfter.holder(s), "admiralty");
+  PC.data.nodes.ocracoke.slots.forEach(function (sl) { ok(PC.npcs.get(s, sl.id), sl.id); });
+  ok(PC.rumors.talkCheck(s));
+  delete s.generated.ocr_adm_keeper; // a save from before the fix
+  ok(PC.npcs.get(PC.state.deserialize(PC.state.serialize(s)), "ocr_adm_keeper"));
+  PC.ocrAfter.sync(PC.state.newGame(PC.data.testCaptain, { seed: "adm2" }));
+});
+
 // ---- Build 0.11: the rebalance (S31 §8; §37.12 B1-B9) ----------------------
 
 test("B1: Hurricane at Sea's DRs come down and She's Breaking Up loses the small-ship +1", function () {

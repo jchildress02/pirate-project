@@ -297,11 +297,13 @@
   // The end of the battle (S12): what happened, then on to the next scene
   // or the cells.
   function scriptEnd() {
-    var g = state.minigame, o = g.script.outcome || {}, t = PC.data.seaScript.OUTCOMES[o.kind] || { title: "", text: "" };
+    var g = state.minigame, o = g.script.outcome || {}, t = PC.data.seaScript.OUTCOMES[o.kind] || { title: "", text: "" }, died = o.kind === "died";
+    // A dead captain gets the ordinary ending (the author's line), then the end screen.
+    if (died) t = { title: t.title, text: PC.data.huntLines.gameOver.died };
     return '<h3 class="title">' + esc(t.title) + '</h3><div class="prose dropcap">' + prose(t.text) + "</div>" +
       (o.extra || []).map(function (x) { return '<p class="prose">' + esc(x) + "</p>"; }).join("") +
       (g.script.setup.dev ? '<p class="note">A test battle: your ship and crew are put back.</p>' : "") +
-      '<div class="actions"><button class="primary" data-top="1" data-act="mgleave">Continue</button></div>';
+      '<div class="actions"><button class="primary" data-top="1" data-act="mgleave">' + (died && !g.script.setup.dev ? "See how it ended" : "Continue") + "</button></div>";
   }
 
   function battlePanel(b, H, latest) {
