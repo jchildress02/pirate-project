@@ -14,6 +14,11 @@ var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
 
 var passed = 0, failed = 0;
+// Every drawing file's text (js/ui.js was split up in build 0.13).
+function uiSource() {
+  var fs = require("fs"), dir = require("path").join(__dirname, "..", "js");
+  return fs.readdirSync(dir).filter(function (f) { return /^ui.*\.js$/.test(f); }).map(function (f) { return fs.readFileSync(dir + "/" + f, "utf8"); }).join("\n");
+}
 function test(name, fn) {
   try { fn(); passed++; console.log("  ok   " + name); }
   catch (e) { failed++; console.log("  FAIL " + name + "\n       " + e.message); }
@@ -4092,8 +4097,7 @@ test("2-10: a Wounded captain may lead and duel, with a warning; a second wound 
 });
 
 test("#38: Read Weather is gone from the batch's end menu (it rolls itself)", function () {
-  var src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "ui.js"), "utf8");
-  ok(src.indexOf('act: "hreadwx"') < 0);
+  ok(uiSource().indexOf('act: "hreadwx"') < 0);
 });
 
 test("the run log records choices, checks with their keys and state changes, and exports the save", function () {
@@ -4750,9 +4754,21 @@ test("Key's Spyglass at Trusted: given once; +1 Keep Watch and her captain's rat
   ok(a.parts.some(function (p) { return /Spyglass/.test(p.label); }), JSON.stringify(a.parts));
 });
 
+test("every button has a handler, no handler is written twice, and every drawing file is loaded", function () {
+  var fs = require("fs"), path = require("path"), src = uiSource(), names = {};
+  src.split("UI.handle({").slice(1).forEach(function (part) {
+    part.split("\n  });")[0].replace(/^    "([a-z]+)":/gim, function (m, k) { ok(!names[k], "two handlers for " + k); names[k] = true; return m; });
+  });
+  var used = {};
+  src.replace(/data-act="([a-z]+)"|\bact: "([a-z]+)"/gi, function (m, a, b) { used[a || b] = true; return m; });
+  delete used.toggleodds; // opens its box in js/ui.js's wiring, with no redraw
+  Object.keys(used).forEach(function (k) { ok(names[k], "no handler for the button " + k); });
+  var html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  fs.readdirSync(path.join(__dirname, "..", "js")).forEach(function (f) { ok(html.indexOf('src="js/' + f + '"') > 0, f + " isn't loaded by index.html"); });
+});
+
 test("the build label reads Build 0.13", function () {
-  var src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "ui.js"), "utf8");
-  ok(/var BUILD = "Build 0\.13"/.test(src));
+  ok(/var BUILD = "Build 0\.13"/.test(uiSource()));
 });
 
 

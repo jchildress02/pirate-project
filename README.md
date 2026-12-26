@@ -73,12 +73,12 @@ Next: the art overhaul (build 0.13).
 | Folder | What's in it |
 | --- | --- |
 | `index.html` | The page that loads everything |
-| `js/` | The engine: rules, dice, scenes, saving (`ui.js` draws the screen) |
+| `js/` | The engine: rules, dice, scenes, saving (the `ui*.js` files draw the screens) |
 | `content/` | Game data: check types, modifiers, the creator's lists, the test captain, scenes |
 | `assets/` | The art, by folder (see `assets/README.md`), and the fonts |
 | `css/` | The look (placeholder until the UI chat) |
 | `tests/` | Engine tests: `node tests/run_tests.js` |
-| `tools/` | Simulators, and `build_single.py`, which packs the game into one file on request |
+| `tools/` | Simulators, `screens.py` (opens every main screen in a real browser and checks it), and `build_single.py`, which packs the game into one file on request |
 | `dist/` | Only a signpost from the old single-file address to the game |
 
 Content is data and the engine reads it, so the same engine can be reskinned for another setting by swapping the `content/` folder.

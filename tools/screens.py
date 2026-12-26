@@ -37,6 +37,9 @@ class Walk:
         self.page.on("pageerror", lambda e: self.errors.append("error: " + str(e.stack or e)))
         self.page.on("console", lambda m: self.errors.append("console: " + m.text) if m.type == "error" else None)
         self.page.set_default_timeout(3000)
+        # The same clock and the same new-game seeds every time, so two runs match.
+        self.page.clock.set_fixed_time("2026-01-01T12:00:00Z")
+        self.page.add_init_script("(() => { let n = 7; Math.random = () => (n = (n * 1103515245 + 12345) % 2147483648) / 2147483648; })()")
 
     def load(self):
         self.page.goto(self.url)
@@ -137,8 +140,10 @@ def compare(new, old):
         a, b = Image.open(f.with_suffix(".png")).convert("RGB"), Image.open(o.with_suffix(".png")).convert("RGB")
         if a.size != b.size:
             words.append("size %s, was %s" % (a.size, b.size))
-        elif ImageChops.difference(a, b).getbbox():
-            words.append("the picture differs at %s" % (ImageChops.difference(a, b).getbbox(),))
+        else:  # the browser rounds colors a little differently from run to run
+            box = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 8 else 0).getbbox()
+            if box:
+                words.append("the picture differs at %s" % (box,))
         if words:
             diff += 1
             print("  DIFF", rel.with_suffix(""), "·", "; ".join(words))
