@@ -167,9 +167,9 @@
     seen = now;
     return g;
   }
-  function objectRow() {
+  function objectRow(only) {
     var open = UI.menu === "journal" && UI.journalTab() === "notes" ? "notes" : UI.menu === "ship" && UI.shipTab() === "articles" ? "articles" : UI.menu;
-    return OBJECTS.map(function (o) {
+    return (only ? only.map(function (k) { return OBJECTS.filter(function (o) { return o[0] === k; })[0]; }) : OBJECTS).map(function (o) {
       var fresh = o[0] === "journal" ? state.journalDot : o[0] === "rumors" ? UI.rumorDot : false;
       var pic = PC.data.art.path("object/" + o[0]);
       return '<button class="tobj tobj-' + o[0] + (open === o[0] ? " on" : "") + (fresh ? " fresh" : "") + '" data-act="openmenu" data-menu="' + o[2] + '"' + (o[3] ? ' data-tab="' + o[3] + '"' : "") +
@@ -177,6 +177,9 @@
         "<span>" + o[1] + "</span>" + (fresh ? '<i class="newdot" aria-hidden="true"></i>' : "") + "</button>";
     }).join("");
   }
+
+  // The same objects, big, on the captain's table (js/ui_map.js).
+  UI.tableObjects = objectRow;
 
   UI.stampFlash = false;
   // The season and actions with the seal beside them, and one slim line of

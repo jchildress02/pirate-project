@@ -23,7 +23,7 @@
   function frame(inner, look) {
     look = look || (state && PC.mood.of(state)) || { mood: "shore", ornament: "rope" };
     document.documentElement.className = "mood-" + look.mood + (reducedMotion() ? " reduce-motion" : "");
-    return '<div class="desk mood-' + look.mood + " orn-" + look.ornament + (reducedMotion() ? " reduce-motion" : "") + '"><div class="page">' + inner + "</div></div>";
+    return '<div class="desk mood-' + look.mood + " orn-" + look.ornament + (state && state.current ? " scr-" + state.current.screen : "") + (reducedMotion() ? " reduce-motion" : "") + '"><div class="page">' + inner + "</div></div>";
   }
 
   function draw() {
@@ -41,6 +41,7 @@
     UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + '">' + content + "</main>" + tabBar()) +
       popupHtml() + menuHtml();
     wire();
+    if (screen === "map") UI.mapMounted();
     // The land battle draws its own box (js/ui_land.js; M10 PR 2-3).
     if (screen === "landbattle" && PC.uiLand) PC.uiLand.mount(UI.root.querySelector("#lb-root"), state, LAND_HOOKS);
   }

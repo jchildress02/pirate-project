@@ -4809,6 +4809,16 @@ test("the stylesheet names no colors of its own: every var() it uses is a token"
   css.replace(/--([a-z0-9-]+):/g, function (m, k) { own[k] = true; return m; });
   (css + uiSource()).replace(/var\(--([a-z0-9-]+)/g, function (m, k) { ok(T[k] || own[k] || k === "c" || k === "fw", "no token --" + k); return m; });
 });
+test("the sea chart: every place has a spot on it, nothing secret does, and each stretch of coast has a holder", function () {
+  var W = PC.data.world, ids = W.places.map(function (p) { return p.id; });
+  ok(PC.data.art.path(W.chart.slot), "the chart is in the art list");
+  W.live.forEach(function (id) { ok(ids.indexOf(id) >= 0, id); });
+  ok(ids.indexOf("haven") < 0 && !/islet|haven/i.test(W.places.map(function (p) { return p.label; }).join()));
+  W.places.forEach(function (p) {
+    ok(p.x - p.w / 2 > 0 && p.x + p.w / 2 < 1 && p.y - p.h / 2 > 0 && p.y + p.h / 2 < 1 && p.ly > 0 && p.ly < 1, p.id);
+    if (!p.ocean && p.id !== "talanee") ok(/^M/.test(W.coast[p.id].band) && ["avalon", "frisia", "pirates"].indexOf(W.coast[p.id].holder) >= 0, p.id);
+  });
+});
 test("each screen takes its mood and its divider", function () {
   var s = PC.state.newGame(PC.data.testCaptain, { seed: "mood" }); PC.devtools.skipQuests(s);
   var at = function (node, place) { PC.node.initNode(s, node); s.location = { node: node, place: place || null, queue: [] }; s.current = { screen: "node" }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };

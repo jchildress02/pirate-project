@@ -70,7 +70,7 @@
 
     ["sea-hatteras", function () { return at(base(), "hatteras"); }, [], "Open Water"],
     ["sea-bahama", function () { return at(base(), "bahama"); }, [], "Open Water"],
-    ["map", base, ['[data-act="openmap"]'], "The Chart"],
+    ["map", base, ['[data-act="openmap"]'], "The Hatteras Banks"],
     ["map-norfolk", function () { var s = base(); PC.devtools.setStash(s, "ocracoke", 400); return s; }, ['[data-act="openmap"]', '[data-act="mapsel"][data-node="norfolk"]'], "from here"],
 
     ["scene-first-visit", function () { var s = base(); return scene(s, "ocr_twopenny_fee"); }, [], "The Beach"],

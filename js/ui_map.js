@@ -10,99 +10,109 @@
   var esc = UI.esc, gold = UI.gold, placeIcon = UI.placeIcon, N = UI.N, assetUrl = UI.assetUrl, INK = UI.INK,
     CONTROL = UI.CONTROL, flagSvg = UI.flagSvg, plural = UI.plural;
 
-  // ---- The chart (§41.4, §38.8; Milestone 7) -----------------------------------
-  // A PLACEHOLDER map drawn in code from the author's layout guide: north to
-  // the left, the coast running left to right. The hotspots are data
-  // (content/world.js), laid over the picture by fraction, so the author's
-  // art drops in by swapping the picture (PC.data.world.mapArt).
+  // ---- The captain's table and the sea chart (Art Overhaul Build Plan, PR 4) ----
+  // Set Sail opens the table: the author's chart in the middle, lit by a skull
+  // candle, with the menus around it as the objects they are. The picture is
+  // the art list's; its hotspots and control bands are data (content/world.js).
   var mapSel = null;
-  var MAP_SVG = null;
-  function mapSvg() {
-    if (MAP_SVG) return MAP_SVG;
-    var land = "#e6d3a3", ink = "#4a3418", sea = "#c9d6cf", sound = "#dbe2d7";
-    var coast = "M0,598 L40,575 L75,552 L112,543 L138,512 L152,500 L176,507 L210,527 L236,541 L248,560 L262,585 L276,612 L283,642 L296,664 L318,674 L330,652 L342,612 L362,590 L382,580 L412,586 L440,606 L470,598 L494,590 L522,604 L556,612 L598,588 L636,576 L662,592 L702,600 L740,617 L782,632 L830,656 L878,664 L906,636 L922,666 L962,690 L1010,712 L1050,716 L1085,742 L1092,760 L1128,742 L1166,756 L1196,780 L1238,782 L1290,800 L1310,826 L1336,852 L1372,838 L1418,832 L1448,834 L1500,846 L1544,849 L1566,840 L1604,842 L1662,826 L1702,812 L1800,795 L1800,1200 L0,1200 Z";
-    var chesapeake = "M0,350 L36,368 L70,392 L100,420 L124,442 L134,474 L94,472 L40,466 L0,462 Z";
-    var soundPoly = "M0,462 L192,482 L300,430 L405,388 L460,420 L532,452 L652,560 L636,576 L598,588 L556,612 L522,604 L494,590 L470,598 L440,606 L412,586 L382,580 L362,590 L342,612 L330,652 L318,674 L296,664 L283,642 L276,612 L262,585 L248,560 L236,541 L210,527 L176,507 L152,500 L138,512 L112,543 L75,552 L40,575 L0,598 Z";
-    var banks = '<path d="M195,486 L300,431 L398,390 Q420,384 436,396 L458,418" fill="none" stroke="' + ink + '" stroke-width="15" stroke-linecap="round"/>' +
-      '<path d="M195,486 L300,431 L398,390 Q420,384 436,396 L458,418" fill="none" stroke="' + land + '" stroke-width="11" stroke-linecap="round"/>' +
-      '<path d="M468,428 L528,452" fill="none" stroke="' + ink + '" stroke-width="15" stroke-linecap="round"/><path d="M468,428 L528,452" fill="none" stroke="' + land + '" stroke-width="11" stroke-linecap="round"/>' +
-      '<path d="M546,462 L654,560" fill="none" stroke="' + ink + '" stroke-width="15" stroke-linecap="round"/><path d="M546,462 L654,560" fill="none" stroke="' + land + '" stroke-width="11" stroke-linecap="round"/>';
-    var isle = function (cx, cy, rx, ry, rot) { return '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" transform="rotate(' + rot + " " + cx + " " + cy + ')" fill="' + land + '" stroke="' + ink + '" stroke-width="2"/>'; };
-    var isles = isle(1525, 158, 80, 12, 12) + isle(1676, 178, 66, 9, -14) + isle(1432, 310, 12, 64, 2) + isle(1700, 432, 26, 40, 6) + isle(1745, 308, 8, 36, -32) +
-      isle(1611, 342, 16, 6, 0) + isle(1475, 204, 7, 5, 0) + isle(1566, 239, 5, 4, 0) + isle(1637, 263, 6, 5, 0) + isle(1731, 270, 6, 5, 0) + isle(1709, 288, 5, 4, 0) + isle(1548, 383, 6, 5, 0) + isle(1741, 360, 6, 5, 0) + isle(1781, 204, 6, 5, 0);
-    var river = function (d) { return '<path d="' + d + '" fill="none" stroke="#5f8796" stroke-width="3"/>'; };
-    var rivers = river("M836,656 C832,690 806,700 808,730 C802,760 786,780 788,810 C760,830 768,840 756,852") + river("M1088,760 C1060,770 1042,800 1020,806 C1018,830 990,836 958,860 C930,876 918,900 914,930 C900,940 886,950 880,962") +
-      river("M1198,782 C1186,800 1164,830 1164,860 C1150,880 1160,900 1152,912") + river("M1222,782 C1222,820 1228,850 1258,862 L1260,900") + river("M1418,836 C1432,850 1430,870 1414,882 C1398,920 1384,960 1380,1000 C1370,1020 1344,1030 1342,1050 C1350,1060 1350,1070 1346,1080");
-    var lbl = function (x, y, t, size, style) { return '<text x="' + x + '" y="' + y + '" font-family="IM Fell English, Georgia, serif" font-size="' + (size || 22) + '" fill="' + ink + '"' + (style ? ' font-style="italic"' : "") + ' text-anchor="middle">' + t + "</text>"; };
-    MAP_SVG = '<svg class="mapsvg" viewBox="0 0 1800 1200" preserveAspectRatio="xMidYMid meet" role="img" aria-label="A placeholder chart of the Carolina coast">' +
-      '<defs><pattern id="mapwave" width="60" height="30" patternUnits="userSpaceOnUse"><path d="M0,15 Q15,5 30,15 T60,15" fill="none" stroke="#9fb4ad" stroke-width="1"/></pattern></defs>' +
-      '<rect width="1800" height="1200" fill="' + sea + '"/><rect width="1800" height="1200" fill="url(#mapwave)" opacity=".5"/>' +
-      '<path d="' + soundPoly + '" fill="' + sound + '"/>' +
-      '<path d="' + chesapeake + '" fill="' + land + '" stroke="' + ink + '" stroke-width="2.5"/>' +
-      '<path d="' + coast + '" fill="' + land + '" stroke="' + ink + '" stroke-width="2.5"/>' + banks + isles + rivers +
-      '<ellipse cx="207" cy="636" rx="60" ry="36" fill="#a29c70" opacity=".75"/>' +
-      '<ellipse cx="450" cy="204" rx="180" ry="96" fill="none" stroke="#7a2416" stroke-width="3" stroke-dasharray="10 8"/>' +
-      '<ellipse cx="1530" cy="624" rx="180" ry="96" fill="none" stroke="#7a2416" stroke-width="3" stroke-dasharray="10 8"/>' +
-      lbl(62, 505, "Chesapeake Bay", 19, true) + lbl(324, 528, "Pamlico Sound", 19, true) + lbl(423, 350, "Cape Hatteras", 18, true) + lbl(968, 620, "Cape Fear", 18, true) + lbl(207, 703, "Great Dismal Swamp", 17, true) +
-      lbl(540, 1040, "The Carolinas", 34, true) + lbl(1650, 1172, "The French gulf shore lies beyond", 17, true) +
-      '<g transform="translate(60,60)"><path d="M100,0 L0,0" stroke="' + ink + '" stroke-width="3"/><path d="M0,0 L14,-8 L14,8 Z" fill="' + ink + '"/>' + lbl(48, 44, "NORTH", 22) + "</g>" +
-      "</svg>";
-    return MAP_SVG;
+  var scrollX = null; // where a phone's chart was scrolled to, kept over redraws
+
+  // The stash's chest beside its node (S8): locked while the captain can't
+  // get at it. Hover or tap for the gold and the reason.
+  function stashChest(id) {
+    if (!PC.stash || !PC.stash.isHere(state, id)) return "";
+    var a = PC.stash.access(state), g = PC.stash.gold(state);
+    var tip = "Your stash: " + gold(g) + " gold" + (a.ok ? "" : " (out of reach: " + a.why + ")");
+    return '<span class="stashchest' + (a.ok ? "" : " locked") + '" title="' + esc(tip) + '">' + placeIcon("stash") + "</span>";
   }
 
-  // The stash's chest beside its node (S8): a tooltip with the amount, dimmed
-  // while soldiers stand between the captain and it (S4).
-  function stashChest(id) {
-    if (!PC.stash || PC.stash.nodeOf(state) !== id) return "";
-    var locked = PC.stash.guarded(state, id);
-    return ' <span class="stashchest' + (locked ? " locked" : "") + '" title="' + esc("Your stash: " + gold(PC.stash.gold(state)) + " gold" + (locked ? " (guarded: you're an Enemy here)" : "")) + '">' +
-      placeIcon("stash") + "</span>";
+  // Who holds a port, in the words the town screen uses, with its flag.
+  function holder(n) {
+    var c = CONTROL[n.control] || [n.control, "none"];
+    return { ink: c[1], line: flagSvg(c[1]) + esc(c[0]) + (n.freePort ? " · Free Port" : "") + " · " + esc((n.present || {}).prosperityWord || n.tier) };
+  }
+
+  // The bands of color along the coast. Ocracoke turns gold with the Admiralty.
+  function bands() {
+    var W = PC.data.world, C = W.chart;
+    return '<svg class="bands" viewBox="0 0 ' + C.w + " " + C.h + '" aria-hidden="true">' + Object.keys(W.coast).map(function (id) {
+      var h = id === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state) ? "avalon" : W.coast[id].holder;
+      return '<path class="band-' + h + '" d="' + W.coast[id].band + '"/>';
+    }).join("") + "</svg>";
+  }
+  var TOKEN = '<svg class="token" viewBox="0 0 24 24" role="img" aria-label="You are here"><circle cx="12" cy="12" r="11" fill="#9e2a22" stroke="#5e140f" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#d9877d" stroke-width=".8"/>' +
+    '<path d="M12 6v11M8.500 9h7M7.500 14c1 3 8 3 9 0" fill="none" stroke="#f0c9b8" stroke-width="1.600" stroke-linecap="round"/></svg>';
+
+  // One place on the chart: a hotspot over its drawing and printed name.
+  function spot(d) {
+    var n = d.live ? PC.data.nodes[d.id] : null, top = d.y - d.h / 2, bottom = Math.max(d.y + d.h / 2, d.ly + 0.016);
+    if (d.ly < d.y - d.h / 2) { top = d.ly - 0.016; bottom = d.y + d.h / 2; }
+    var pct = function (v) { return (v * 100).toFixed(2) + "%"; };
+    var tip = d.live ? (n.kind === "ocean" ? "Open water · hunting grounds" : holder(n).line) + '<span class="tcost">' + (d.here ? "You are here" : plural(d.cost, "action") + " away") + "</span>" : esc(PC.data.world.lines.uncharted);
+    return '<button class="spot' + (d.ocean ? " ocean" : "") + (d.live ? " live" : " uncharted") + (d.here ? " here" : "") + (mapSel === d.id ? " sel" : "") + (d.x > 0.8 ? " east" : d.x < 0.2 ? " west" : "") + (top < 0.2 ? " high" : "") + (d.id === "ocracoke" || d.id === "nassau" ? " water" : "") +
+      '" style="left:' + pct(d.x - d.w / 2) + ";top:" + pct(top) + ";width:" + pct(d.w) + ";height:" + pct(bottom - top) + '" data-act="mapsel" data-node="' + esc(d.id) + '" aria-label="' + esc(d.label + (d.live ? "" : ", uncharted")) + '">' +
+      (d.ocean ? '<span class="sealab">' + esc(d.label) + "</span>" : '<span class="portlab" style="top:' + pct((d.ly - top) / (bottom - top)) + '">' + esc(d.label) + "</span>") + (d.here ? TOKEN : "") + stashChest(d.id) +
+      '<span class="spottip"><b>' + esc(d.label) + "</b>" + tip + "</span></button>";
   }
 
   function mapPanel() {
-    var here = N().here(state), nd = N().nodeData(here);
-    var dests = PC.world.destinations(state);
-    var html = '<div class="where">' + esc((nd.kind === "ocean" ? nd.title : nd.name) + " · Set Sail") + '</div><h2 class="title">The Chart</h2>' +
-      '<p class="note" style="max-width:680px">Pick where to sail. A voyage costs 1-3 actions by distance and burns provisions on the way. Uncharted places aren\'t on your charts yet.</p>';
-    var art = PC.data.world.mapArt;
-    html += '<div class="mapwrap mood-paper"><div class="mapbox">' + (art ? '<img class="mapimg" src="' + assetUrl(art) + '" alt="">' : mapSvg());
-    dests.forEach(function (d) {
-      var cls = "mapnode" + (d.ocean ? " ocean" : "") + (d.live ? " live" : " uncharted") + (d.here ? " here" : "") + (mapSel === d.id ? " sel" : "");
-      html += '<button class="' + cls + '" style="left:' + (d.x * 100) + "%;top:" + (d.y * 100) + '%" data-act="mapsel" data-node="' + esc(d.id) + '" title="' + esc(d.live ? d.label : d.label + ": " + PC.data.world.lines.uncharted) + '">' +
-        '<span class="dot"></span><span class="lab"' + (d.labelDx || d.labelDy ? ' style="transform:translate(' + d.labelDx + "px," + d.labelDy + 'px)"' : "") + ">" + esc(d.label) + (d.here ? " (here)" : "") + stashChest(d.id) + "</span></button>";
-    });
-    html += "</div></div>";
+    var here = N().here(state), nd = N().nodeData(here), W = PC.data.world;
+    var dests = PC.world.destinations(state), art = PC.data.art.path(W.chart.slot);
     var sel = mapSel && dests.filter(function (d) { return d.id === mapSel; })[0];
-    if (sel) html += destCard(sel);
-    else html += '<p class="note">Tap a place on the chart.</p>';
-    html += '<div class="actions"><button class="secondary" data-act="closemap">‹ Back to ' + esc(nd.kind === "ocean" ? nd.title : nd.name) + "</button></div>";
-    return html;
+    var name = nd.kind === "ocean" ? nd.title : nd.name, c = state.captain, sh = state.ship;
+    return '<h2 class="sronly">The Chart</h2><div class="table">' + clutter() +
+      '<nav class="things left" aria-label="On the table">' + UI.tableObjects(["journal", "articles", "captain"]) + "</nav>" +
+      '<div class="chartspot"><div class="chartframe mood-paper"><div class="mapwrap"><div class="mapbox">' +
+        (art ? '<img class="mapimg" src="' + assetUrl(art) + '" alt="A chart of the Carolina coast, from the Chesapeake to St. Augustine and the Bahamas">' : "") +
+        bands() + dests.map(spot).join("") + "</div></div>" + CORNER.map(function (k) { return '<svg class="iron ' + k + '" viewBox="0 0 70 70" aria-hidden="true"><path d="M5 66C5 30 34 30 34 50C34 61 20 61 20 52M66 5C30 5 30 34 50 34C61 34 61 20 52 20M5 5L26 26" /><circle cx="27" cy="27" r="3.500"/></svg>'; }).join("") + "</div>" +
+        '<div class="sailcard mood-paper' + (sel ? (sel.x < 0.4 ? " right" : "") : " idle") + '">' + (sel ? destCard(sel) : '<p class="note">Pick where to sail. A voyage costs actions by distance, and the crew eat on the way.</p>') + "</div></div>" +
+      '<nav class="things right" aria-label="On the table">' + UI.tableObjects(["rumors", "notes", "ship", "menu"]) + "</nav>" +
+      '<div class="tablefoot"><button class="secondary" data-act="closemap">‹ Back to ' + esc(name) + "</button>" +
+        '<div class="plaque"><b>Captain ' + esc(c.last || c.first) + (state.shipless ? "" : " · the " + esc(sh.name)) + "</b><span>" +
+        (state.shipless ? "" : "Hull " + Math.round(sh.hull) + " of " + sh.hullMax + " · ") + "Crew " + state.crew.count + " · Morale " + state.crew.morale + " · Purse " + gold(state.money.purse) + "</span></div></div></div>";
+  }
+  var CORNER = ["tl", "tr", "bl", "br"];
+
+  // What else lies on the table. Only for looks.
+  function clutter() {
+    return '<svg class="candle" viewBox="0 0 90 120" aria-hidden="true"><path d="M45 54C28 54 22 66 22 76c0 10 6 14 8 22h30c2-8 8-12 8-22c0-10-6-22-23-22z" fill="#e6d8b8"/><path d="M30 98h30v5q-15 6-30 0z" fill="#cbb98f"/><path d="M37 98v7M45 99v7M53 98v7" stroke="#7a6844" stroke-width="1.500"/>' +
+      '<ellipse cx="37" cy="76" rx="6" ry="7" fill="#1a0a06"/><ellipse cx="53" cy="76" rx="6" ry="7" fill="#1a0a06"/><path d="M45 83l-4 7h8z" fill="#1a0a06"/><path d="M36 56c0-10 4-14 9-16c5 2 9 6 9 16z" fill="#f2e8d0"/><path d="M38 54c-2 6-4 12-3 16M52 55c2 7 3 11 1 17" stroke="#f2e8d0" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<path d="M45 40v-7" stroke="#1a0a06" stroke-width="1.500"/><g class="flame"><path d="M45 6C40 16 37 21 37 27a8 8 0 0 0 16 0C53 21 50 16 45 6z" fill="#ffc760"/><path d="M45 18c-2 5-3.500 7-3.500 10a3.500 3.500 0 0 0 7 0c0-3-1.500-5-3.500-10z" fill="#fff4d0"/></g></svg>' +
+      '<svg class="ropecoil" viewBox="0 0 160 80" aria-hidden="true"><g fill="none" stroke="#b08a58" stroke-width="8"><ellipse cx="78" cy="42" rx="68" ry="29"/><ellipse cx="78" cy="42" rx="49" ry="20"/><ellipse cx="78" cy="42" rx="30" ry="11"/><path d="M142 52q14 10 10 24"/></g><g fill="none" stroke="#5e4424" stroke-width="8" stroke-dasharray="1.500 6"><ellipse cx="78" cy="42" rx="68" ry="29"/><ellipse cx="78" cy="42" rx="49" ry="20"/><ellipse cx="78" cy="42" rx="30" ry="11"/></g></svg>' +
+      '<svg class="dividers" viewBox="0 0 90 110" aria-hidden="true"><path d="M45 14L16 104M45 14l29 90" stroke="#b8862b" stroke-width="5" stroke-linecap="round"/><path d="M19 95l-4 12M71 95l4 12" stroke="#d8d4c8" stroke-width="3"/><path d="M31 57q14 8 28 0" fill="none" stroke="#8a6420" stroke-width="3"/><circle cx="45" cy="13" r="8" fill="#d9a441" stroke="#6b4a10" stroke-width="2"/></svg>' +
+      '<svg class="tankard" viewBox="0 0 80 80" aria-hidden="true"><path d="M14 18l3 50q19 9 38 0l3-50z" fill="#6b4226" stroke="#2a1608" stroke-width="2.500"/><path d="M15 34q21 8 42 0M17 56q19 8 38 0" fill="none" stroke="#b8862b" stroke-width="4"/><path d="M57 28q20 0 18 16t-20 14" fill="none" stroke="#2a1608" stroke-width="5"/><ellipse cx="36" cy="18" rx="22" ry="7" fill="#f2e8d0"/><path d="M16 18q-3 14 3 18q5-3 3-15" fill="#f2e8d0"/></svg>' +
+      '<svg class="coins" viewBox="0 0 90 50" aria-hidden="true"><g fill="#d9a441" stroke="#6b4a10" stroke-width="1.500"><ellipse cx="26" cy="32" rx="15" ry="7"/><ellipse cx="26" cy="27" rx="15" ry="7"/><ellipse cx="26" cy="22" rx="15" ry="7"/><ellipse cx="54" cy="38" rx="15" ry="7"/><ellipse cx="72" cy="26" rx="13" ry="6"/></g><path d="M22 21h8M50 37h8M69 25h7" stroke="#8a6420" stroke-width="1.500"/></svg>';
   }
 
-  // The destination card: what the town screen's top line says, the cost
-  // from here, and the weather outlook (weather, PR 3).
+  // The sailing card: what the town screen's top line says, the cost from
+  // here, and the weather outlook (weather, PR 3).
   function destCard(d) {
-    var html = '<div class="svc destcard"><h4>' + esc(d.label) + stashChest(d.id) + "</h4>";
-    if (!d.live) return html + '<p class="small">' + esc(PC.data.world.lines.uncharted) + "</p></div>";
-    var n = PC.data.nodes[d.id];
-    if (n.kind === "ocean") html += '<p class="small" style="color:' + INK.sea + '">Open water · hunting grounds · no port fee, no merchant, no crew</p>';
-    else {
-      var c = CONTROL[n.control] || [n.control, "none"];
-      html += '<p class="small" style="color:' + INK[c[1]] + '">' + flagSvg(c[1]) + esc(c[0]) + (n.freePort ? " · Free Port" : "") + " · " + esc((n.present || {}).prosperityWord || n.tier) + "</p>";
-    }
+    var html = "<h3>" + esc(d.label) + stashChest(d.id) + "</h3>";
+    if (!d.live) return html + '<p class="small">' + esc(PC.data.world.lines.uncharted) + "</p>";
+    var n = PC.data.nodes[d.id], h = n.kind === "ocean" ? null : holder(n);
+    html += h ? '<p class="small" style="color:' + INK[h.ink] + '">' + h.line + "</p>" : '<p class="small" style="color:' + INK.sea + '">Open water · hunting grounds · no port fee, no merchant, no crew</p>';
     if (PC.weather && PC.weather.outlookLine) html += '<p class="small">' + PC.weather.outlookLine(state, d.zone) + "</p>";
-    if (d.here) return html + '<p class="small">You are here.</p></div>';
-    html += '<p class="small">' + plural(d.cost, "action") + " from here · about " + Math.ceil(PC.world.headsAtSea(state) / 5 * d.cost) + " provisions lots" + (PC.state.seasonName(state) === "Winter" ? " (more in Winter)" : "") + "</p>";
-    html += '<div class="actions" style="margin-top:6px"><button class="primary" data-act="sail" data-node="' + esc(d.id) + '"' + (d.ok ? ' data-cost-ap="' + d.cost + '"' : " disabled") + ">Sail for " + esc(n.kind === "ocean" ? n.title : n.name) + (UI.devFreeSail ? " (free)" : "") + "</button>" +
-      (d.ok ? "" : '<span class="lock">' + esc(d.why) + "</span>") + "</div></div>";
-    return html;
+    if (d.here) return html + '<p class="small">You are here.</p>';
+    html += '<p class="small">' + plural(d.cost, "action") + " from here · about " + plural(Math.ceil(PC.world.headsAtSea(state) / 5 * d.cost), "lot") + " of provisions" + (PC.state.seasonName(state) === "Winter" ? " (more in Winter)" : "") + "</p>";
+    return html + '<div class="actions"><button class="primary" data-act="sail" data-node="' + esc(d.id) + '"' + (d.ok ? ' data-cost-ap="' + d.cost + '"' : " disabled") + ">Sail here" + (UI.devFreeSail ? " (free)" : "") + "</button>" +
+      (d.ok ? "" : '<span class="lock">' + esc(d.why) + "</span>") + "</div>";
   }
+
+  // After the redraw: a phone's chart goes back to where it was scrolled, or
+  // to the captain's own port when it opens.
+  UI.mapMounted = function () {
+    var w = UI.root.querySelector(".mapwrap"), at = UI.root.querySelector(".spot.here");
+    if (!w) return;
+    w.scrollLeft = scrollX != null ? scrollX : at ? at.offsetLeft + at.offsetWidth / 2 - w.clientWidth / 2 : 0;
+    scrollX = w.scrollLeft;
+    w.addEventListener("scroll", function () { scrollX = w.scrollLeft; }, { passive: true });
+  };
 
   // ---- What the buttons do ----
 
   UI.handle({
     // ---- Milestone 7: the chart, voyages, the season loop ----
-    "openmap": function () { mapSel = null; UI.menu = null; state.current = { screen: "map" }; },
+    "openmap": function () { mapSel = null; scrollX = null; UI.menu = null; state.current = { screen: "map" }; },
     "closemap": function () { mapSel = null; state.current = { screen: "node" }; },
     "mapsel": function (el) { mapSel = mapSel === el.dataset.node ? null : el.dataset.node; },
     "sail": function (el) {

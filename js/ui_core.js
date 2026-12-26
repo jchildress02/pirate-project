@@ -375,6 +375,8 @@
       if (mNew) scrollToAnchor(mNew);
       return;
     }
+    // The captain's table: picking a port leaves the page where it is.
+    if (state && state.current && state.current.screen === "map") return snap.scr === "map" ? scrollToY(snap.y) : scrollTop();
     var same = landKey() === snap.land;
     // 5. The creator, inside a step: stay exactly where it was.
     if (same && !state && UI.creating) return scrollToY(snap.y);
