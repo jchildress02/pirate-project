@@ -363,6 +363,9 @@
       // choices both stay in view; the header only when the dive starts.
       var dive = mg && mg.classList.contains("mg-dive") ? mg : null;
       var res = dive && dive.querySelector(".mglatest");
+      // Build 0.12, 2-6: after every dive action the breath gauge lands at the top.
+      var gauge = dive && dive.querySelector('[data-anchor="dive"]');
+      if (res && gauge) return scrollToAnchor(gauge);
       if (res) {
         var next = dive.querySelector(".hotmenu") || dive.querySelector(".actions");
         var sy = globalThis.scrollY || 0, top = res.getBoundingClientRect().top + sy - stickyOffset();
@@ -1757,7 +1760,7 @@
         var fix = freeRep ? missing : Math.max(1, Math.min(missing, afford(per)));
         html += '<div class="buyrow">' + qstep("q-repair", fix, fix) + '<button class="secondary" data-act="repair" data-for="q-repair">Repair</button> ' +
           totalSlot(function () { var n = val("q-repair"); return n + " points · " + priceOf(n) + (N().repairTakesAP(state, n) ? " · 1 action" : ""); }) + "</div>" +
-          '<div class="actions" style="margin-top:8px"><button class="secondary" data-act="repair" data-all="1"' + (N().repairTakesAP(state, missing) ? ' data-cost-ap="1"' : "") + ">Repair all · " + priceOf(missing) + (N().repairTakesAP(state, missing) ? " · 1 action" : "") + "</button></div>" +
+          '<div class="actions" style="margin-top:8px"><button class="secondary" data-act="repair" data-all="1"' + (N().repairTakesAP(state, missing) ? ' data-cost-ap="1"' + lockAttr(state.ap.left < 1 ? "No actions left this season" : null) : "") + ">Repair all · " + priceOf(missing) + (N().repairTakesAP(state, missing) ? " · 1 action" : "") + "</button></div>" +
           (state.flags.nor_free_repair && N().here(state) === "norfolk" ? '<p class="note">Christoph owes you one repair: your next one here is free.</p>' : "") +
           '<p class="note">' + gold(per) + " gold a point. A repair of " + Math.ceil(0.25 * sh.hullMax) + " points or more takes an action." + (sh.rigging === "frayed" ? " Any repair fixes the frayed rigging." : "") + "</p>";
       } else html += '<p class="note">Nothing to fix.</p>';
@@ -2209,8 +2212,7 @@
       html += '<div class="wreck"><div class="wthumb">Woodcut<br>a ' + esc(w.type) + " wreck</div><div><h4>A " + esc(titleCase(w.type)) + "</h4>" + '<p class="small">' + esc(w.flavor) + "</p>" +
         '<p class="small">' + zoneTiers(w.type) + "</p>" +
         '<div class="actions" style="margin-top:6px"><button class="primary" data-act="divewreck" data-cost-ap="1" data-wreck="' + esc(w.id) + '"' + (cd.ok ? "" : " disabled") + ">Dive (1 action)</button>" +
-        '<button class="secondary" data-act="divequick" data-cost-ap="1" data-wreck="' + esc(w.id) + '"' + (cd.ok ? "" : " disabled") + ">Quick Dive (1 action)</button></div>" +
-        '<p class="note" style="margin:6px 0 0">Dive: choose every grab yourself. Hazards below; relics possible.<br>Quick Dive: one roll, no hazards, no relics. Clean brings up four finds, partial two; a setback brings up nothing.</p></div></div>';
+        '<button class="secondary" data-act="divequick" data-cost-ap="1" data-wreck="' + esc(w.id) + '"' + (cd.ok ? "" : " disabled") + ">Quick Dive (1 action)</button></div></div></div>"; // the Dive / Quick Dive note is cut (2-7)
     });
     return html + "</div>";
   }
