@@ -156,7 +156,7 @@
         meta: "No action · once a season, only when the crew is Sullen or Mutinous. Clean: Pressure −2, Discipline +1 for the season, Dread up. Partial: Pressure −1, morale −5. Setback: morale −5.", lock: shipLock(false) || (ex.ok ? null : ex.why) }),
     ]);
     var giveMax = state.money.purse;
-    html += '<div class="svc"><h4>Give to the crew</h4>' + sayFor("ship:give") + '<p class="small">Move gold from your purse into crew gold: +1 morale for every ' + PC.data.economy.GIFT_GOLD_PER_MORALE + ' gold a head (at most +10 a gift, +15 a season).</p>' +
+    html += '<div class="svc"><h4>Give to the crew</h4>' + sayFor("ship:give") + '<p class="small">Move gold from your purse into crew gold: +1 morale for every ' + PC.data.meterRules.GIFT_GOLD_PER_MORALE + ' gold a head (at most +10 a gift, +15 a season).</p>' +
       // The purse beside the stepper (B33).
       (giveMax > 0 ? '<div class="buyrow"><span class="small">Your purse: <b>' + gold(state.money.purse) + "</b></span>" + qstep("q-give", Math.min(giveMax, c.count * 5 * 2), giveMax) + '<button class="secondary" data-act="give" data-for="q-give"' + lockAttr(shipLock(false)) + '>Give</button> ' +
         totalSlot(function () { var n = val("q-give"); return gold(n) + " gold · morale +" + (n > 0 ? PC.crew.giftMorale(state, n) : 0); }) + "</div>" : '<p class="note">Your purse is empty.</p>') + "</div>";
@@ -233,7 +233,7 @@
       '</b><span class="role">Acting Quartermaster</span></div><p class="small">With no officers aboard, the crew elected one of their own. No officer slot, no bonuses; a real officer wins the next vote.</p></div></div>' : "";
     if (!list.length) return q + '<p class="note">No officers aboard.</p>';
     return q + list.map(function (o) { return officerCard(o); }).join("") +
-      '<p class="note">Officers are hired at the Tavern: 1,000 crew gold each, one action a visit. One of each type; a new hire of a type you hold replaces the old one.</p>';
+      '<p class="note">Officers are hired at the Tavern: 1,000 crew gold each. One of each type; a new hire of a type you hold replaces the old one.</p>';
   }
 
   function cargoTab() {

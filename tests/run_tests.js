@@ -6,7 +6,7 @@
 var path = require("path");
 var root = path.join(__dirname, "..");
 [
-  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/ocracoke_after.js", "js/devtools.js",
+  "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/ocracoke_after.js", "js/mood.js", "js/devtools.js",
   "content/art.js", "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
   "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js", "content/ocracoke_after.js",
 ].forEach(function (f) { require(path.join(root, f)); });
@@ -4765,6 +4765,63 @@ test("every button has a handler, no handler is written twice, and every drawing
   Object.keys(used).forEach(function (k) { ok(names[k], "no handler for the button " + k); });
   var html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   fs.readdirSync(path.join(__dirname, "..", "js")).forEach(function (f) { ok(html.indexOf('src="js/' + f + '"') > 0, f + " isn't loaded by index.html"); });
+});
+
+// The seven moods (Art Overhaul Build Plan §4): css/moods.css and js/mood.js.
+function moodTokens() {
+  var css = require("fs").readFileSync(require("path").join(__dirname, "..", "css", "moods.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""), base = {}, out = {};
+  css.replace(/((?::root, )?\.mood-[a-z]+) \{([\s\S]*?)\n\}/g, function (m, sel, body) {
+    var t = {}; body.replace(/--([a-z0-9-]+): ([^;]+);/g, function (x, k, v) { t[k] = v.trim(); });
+    if (/:root/.test(sel)) base = t;
+    out[sel.replace(/.*\.mood-/, "")] = Object.assign({}, base, t); return m;
+  });
+  return out;
+}
+function rgbOf(v, under) {
+  if (v[0] === "#") return [1, 3, 5].map(function (i) { return parseInt(v.slice(i, i + 2), 16); });
+  var n = v.match(/[\d.]+/g).map(Number);
+  return [0, 1, 2].map(function (i) { return n[i] * n[3] + under[i] * (1 - n[3]); });
+}
+function contrast(a, b) {
+  var lum = function (c) { var l = c.map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+test("every mood's text is readable on its page, its panels and its hover", function () {
+  var M = moodTokens();
+  eq(Object.keys(M).sort().join(), PC.mood.ALL.concat("paper").sort().join());
+  Object.keys(M).forEach(function (m) {
+    var T = M[m], low = [];
+    ["bg0", "bg1", "solid"].forEach(function (bg) {
+      var under = rgbOf(T[bg]);
+      [null, "card", "card2", "wash"].forEach(function (over) {
+        var back = over ? rgbOf(T[over], under) : under;
+        ["ink", "head", "faded", "accent", "good", "mid", "bad", "sea"].forEach(function (k) {
+          var c = contrast(rgbOf(T[k]), back); if (c < 4.5) low.push(k + " on " + bg + (over ? "+" + over : "") + " " + c.toFixed(1));
+        });
+      });
+    });
+    ["btn1", "btn2"].forEach(function (b) { if (contrast(rgbOf(T.btnink), rgbOf(T[b])) < 4.5) low.push("btnink on " + b); });
+    eq(low.join("; "), "", m);
+  });
+});
+test("the stylesheet names no colors of its own: every var() it uses is a token", function () {
+  var css = require("fs").readFileSync(require("path").join(__dirname, "..", "css", "style.css"), "utf8"), T = moodTokens().shore, own = {};
+  css.replace(/--([a-z0-9-]+):/g, function (m, k) { own[k] = true; return m; });
+  (css + uiSource()).replace(/var\(--([a-z0-9-]+)/g, function (m, k) { ok(T[k] || own[k] || k === "c" || k === "fw", "no token --" + k); return m; });
+});
+test("each screen takes its mood and its divider", function () {
+  var s = PC.state.newGame(PC.data.testCaptain, { seed: "mood" }); PC.devtools.skipQuests(s);
+  var at = function (node, place) { PC.node.initNode(s, node); s.location = { node: node, place: place || null, queue: [] }; s.current = { screen: "node" }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };
+  eq(at("ocracoke"), "shore rope"); eq(at("ocracoke", "tavern"), "revelry rope"); eq(at("ocracoke", "graveyard"), "grotto rope"); eq(at("ocracoke", "stash"), "grotto rope");
+  eq(at("norfolk"), "daylight iron"); eq(at("norfolk", "admiralty"), "daylight iron"); eq(at("norfolk", "tavern"), "revelry rope"); eq(at("hatteras"), "shore rope");
+  at("ocracoke");
+  var scene = function (id) { s.current = { screen: "scene", sceneId: id }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };
+  eq(scene("sp1_pir_speech"), "revelry skull"); eq(scene("sp1_pir_barrage"), "battle skull"); eq(scene("sp1_pir_storm"), "storm skull"); eq(scene("sp1_key_plan"), "daylight skull");
+  s.current = { screen: "minigame" }; s.minigame = { kind: "hunt", phase: "scout", batch: { condition: "Clear" } }; eq(PC.mood.of(s).mood, "battle");
+  s.minigame.batch.condition = "Storm"; eq(PC.mood.of(s).mood, "storm"); s.minigame = { kind: "dive" }; eq(PC.mood.of(s).mood, "grotto");
+  s.current = { screen: "jail" }; eq(PC.mood.of(s).mood, "storm");
+  s.minigame = null; s.world.ocracoke = { holder: "pirate", since: PC.state.stamp(s) }; eq(at("ocracoke"), "battle rope");
+  s.world.ocracoke = { holder: "admiralty", since: PC.state.stamp(s) }; PC.ocrAfter.sync(s); eq(at("ocracoke"), "daylight iron"); s.world.ocracoke = null; PC.ocrAfter.sync(s);
 });
 
 test("the build label reads Build 0.13", function () {

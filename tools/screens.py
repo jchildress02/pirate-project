@@ -9,7 +9,7 @@
 
 The list of screens is tools/screen_states.js. A screen fails the walk if it
 raises an error, a picture is missing, it comes up empty, its expected words
-aren't there, or it scrolls sideways on a phone. Beside each picture the walk
+aren't there, its text is hard to read, or it scrolls sideways on a phone. Beside each picture the walk
 saves the screen's HTML, so two versions can be compared exactly.
 Needs Python's playwright with Chromium, and Pillow for --compare.
 """
@@ -81,12 +81,42 @@ class Walk:
         return entry
 
 
+# Text that's hard to read: every visible piece of text against the solid
+# colors behind it (pictures and gradients count as their fallback color).
+DIM = """() => {
+  const num = c => { const m = c.match(/[\\d.]+/g).map(Number); return m.length < 4 ? [...m, 1] : m; };
+  const lum = c => { const l = c.slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; };
+  const out = [], seen = new Set(), walk = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const n = walk.currentNode, el = n.parentElement;
+    if (!n.textContent.trim() || !el.offsetParent || el.closest('svg, option, .pro, .hidden')) continue;
+    let layers = [], faint = false;
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e), b = num(s.backgroundColor);
+      if (Number(s.opacity) < .9) faint = true;
+      if (b[3] > 0) { layers.push(b); if (b[3] === 1) break; }
+    }
+    if (faint) continue; // greyed out on purpose
+    let back = [5, 10, 18];
+    for (const l of layers.reverse()) back = back.map((v, i) => l[i] * l[3] + v * (1 - l[3]));
+    const a = lum(num(getComputedStyle(el).color)), b = lum(back), c = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    if (c < 3.8) { const key = el.className + c.toFixed(1); if (!seen.has(key)) { seen.add(key); out.push('"' + n.textContent.trim().slice(0, 28) + '" ' + c.toFixed(1)); } }
+  }
+  return out.slice(0, 6); }"""
+
+
 def look(w, size, name):
     """What's wrong with the screen now showing, as a list of words."""
     p, bad = w.page, list(w.errors)
     text = p.inner_text("#app")
     if len(text.strip()) < 20 and name != "prologue":
         bad.append("the screen is empty")
+    dim = p.evaluate(DIM)
+    if dim:
+        bad.append("hard to read: " + ", ".join(dim))
+    for word in ("undefined", "NaN", "[object"):
+        if word in text:
+            bad.append('the text says "%s"' % word)
     for t in p.eval_on_selector_all(".artmissing", "e => e.map(x => x.textContent)"):
         bad.append(t)
     if size == "phone":

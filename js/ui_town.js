@@ -727,7 +727,7 @@
   // provisions, goods, treasure (five units a slot), then whatever is being
   // taken on (hatched), then the free space. extra: { slots, label } for
   // the cargo picker; cap overrides the capacity (a hull being kept).
-  var HOLD_INK = { prov: "var(--gilt)", goods: "var(--faded)", treasure: "var(--gilt)", dirtyT: "var(--accent)", add: "var(--good)", over: "var(--bad)" };
+  var HOLD_INK = { prov: "var(--sea)", goods: "var(--faded)", treasure: "var(--gilt)", dirtyT: "var(--accent)", add: "var(--good)", over: "var(--bad)" };
   function holdBarHtml(o) {
     var per = PC.data.economy.TREASURE_PER_SLOT;
     var cap = o.cap, tSlots = Math.ceil(o.treasure / per), used = o.prov + o.goods + tSlots + (o.add || 0);

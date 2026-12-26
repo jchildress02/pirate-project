@@ -70,7 +70,7 @@
 }
 .mood-storm {
   --bg0: #0a0d10; --bg1: #242b32; --bg2: #56606a;
-  --ink: #e8e8de; --head: #f2f6f6; --faded: #aebac3; --accent: #9fd8ff;
+  --ink: #e8e8de; --bad: #ffa898; --head: #f2f6f6; --faded: #aebac3; --accent: #9fd8ff;
   --rule: rgba(174,186,195,.5); --rule-soft: rgba(174,186,195,.24); --frame: #6d7880;
   --card: rgba(180,205,220,.07); --card2: rgba(180,205,220,.13); --wash: rgba(159,216,255,.18);
   --solid: #13191e; --btn1: #e4ecef; --btn2: #93a7b2; --btnink: #0a0d10; --glow: rgba(190,228,255,.8);
@@ -83,15 +83,15 @@
   --frisia: #8f3f0e; --avalon: #6e4c04; --pirates: #2b2622;
   --rule: rgba(110,80,46,.6); --rule-soft: rgba(110,80,46,.3); --frame: #7a5a36;
   --card: rgba(255,252,240,.55); --card2: rgba(255,252,240,.8); --wash: rgba(44,143,176,.18);
-  --solid: #efe1c0; --btn1: #237b99; --btn2: #1d5a70; --btnink: #fbf3df; --glow: rgba(44,143,176,.6);
+  --solid: #efe1c0; --btn1: #1f6f8b; --btn2: #1d5a70; --btnink: #fbf3df; --glow: rgba(44,143,176,.6);
   color-scheme: light;
 }
 /* Paper: popups, the chart, and anything else written on a sheet. */
 .mood-paper {
   --bg0: #efe0bc; --bg1: #e6d2a6; --bg2: #c8ac78;
   --ink: #2e1d10; --head: #2e1d10; --faded: #59432c; --accent: #7a2416;
-  --good: #2c5a20; --mid: #6e4c04; --bad: #8a2618; --sea: #1a5268; --gilt: #a8741a;
-  --frisia: #8f3f0e; --avalon: #6e4c04; --pirates: #2b2622;
+  --good: #2c5a20; --mid: #664602; --bad: #8a2618; --sea: #1a5268; --gilt: #a8741a;
+  --frisia: #8f3f0e; --avalon: #664602; --pirates: #2b2622;
   --rule: rgba(110,80,46,.65); --rule-soft: rgba(110,80,46,.32); --frame: #6b5030;
   --card: rgba(255,250,232,.4); --card2: rgba(255,250,232,.65); --wash: rgba(180,130,40,.22);
   --solid: #efe0bc; --btn1: #a8362a; --btn2: #6e1a12; --btnink: #f8ead0; --glow: rgba(168,54,42,.4);

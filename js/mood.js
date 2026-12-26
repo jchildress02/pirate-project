@@ -25,7 +25,7 @@
     if (p === "tavern") return "revelry";
     if (nd.kind === "ocean") return "shore";
     if (node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.ruined(state)) return "battle";
-    if (nd.control === "Avalon" || node === "norfolk") return "daylight";
+    if (node === "norfolk" || (node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state))) return "daylight";
     return p && p !== "beach" && p !== "outside" && p !== "arrival" && p !== "ship" ? "revelry" : "shore";
   }
   function here(state) { return state.location ? PC.node.here(state) : null; }

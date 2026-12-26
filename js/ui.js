@@ -22,7 +22,7 @@
   // Every screen sits on its mood's night (or day): css/moods.css.
   function frame(inner, look) {
     look = look || (state && PC.mood.of(state)) || { mood: "shore", ornament: "rope" };
-    document.documentElement.className = "mood-" + look.mood;
+    document.documentElement.className = "mood-" + look.mood + (reducedMotion() ? " reduce-motion" : "");
     return '<div class="desk mood-' + look.mood + " orn-" + look.ornament + (reducedMotion() ? " reduce-motion" : "") + '"><div class="page">' + inner + "</div></div>";
   }
 
