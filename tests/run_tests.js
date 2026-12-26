@@ -4216,6 +4216,26 @@ test("2-15: on a Held stay with one action left, the plans and the cellmates gre
   var t = jailedAt("h215b", 50); ok(!PC.escape.noTime(t), "a longer stay isn't touched");
 });
 
+test("2-16: the tavern keeper never tells a rumor about himself", function () {
+  var s = atNorfolk("r216"), about = 0, mine = 0;
+  for (var i = 0; i < 60; i++) {
+    var r = PC.rumors.draw(s, { "Node": 1 }, "r216|" + i, "tavern keeper", "Node", { teller: "horace" });
+    if (r) { about++; if (/horace/.test(r.id || "") || (r.extra && r.extra.npc === "horace")) mine++; }
+    s.rumors = []; s.flags = s.flags || {};
+  }
+  eq(mine, 0, "none about Horace");
+  var control = 0;
+  for (var k = 0; k < 60; k++) { var c = PC.rumors.draw(s, { "Node": 1 }, "r216|" + k, "tavern keeper", "Node"); if (c && /horace/.test(c.id || "")) control++; s.rumors = []; }
+  ok(control > 0, "without the rule he would: " + control);
+});
+
+test("2-12: no forging while a scene is on screen", function () {
+  var s = atNorfolk("f212"); s.ap.left = 5; s.cargo.goods.Sugar = { clean: 0, dirty: 4 };
+  ok(PC.forgery.canForge(s).ok, PC.forgery.canForge(s).why);
+  s.current = { screen: "scene", sceneId: "x", phase: "choosing" };
+  eq(PC.forgery.canForge(s).why, "Not in the middle of a scene");
+});
+
 test("3-28: a cell plan's result carries its outcome for the result chip", function () {
   var s = jailedAt("c28", 50);
   var r; withDice([6, 6], function () { r = PC.escape.plan(s, "study"); });

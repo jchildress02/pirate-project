@@ -1598,7 +1598,7 @@
           meta: (PC.norfolk.dsOpen(state) ? "Drunken Sailors: " + PC.norfolk.delivered(state) + " of 30 delivered. He pays half again Norfolk's price for clean liquor, the plain price for dirty." :
             "A quarter over Norfolk's price for clean liquor, the plain price for dirty.") + " No action · " + plural(have, "unit") + " aboard" + (PC.norfolk.pendragonOpen(state) ? " (no wine)" : "") + ".",
           lock: have ? null : "No good liquor aboard" }));
-        list.push(opt({ act: "horaceask", attrs: 'data-q="advert"', label: NL.horaceAsk.advert, meta: "No action" }));
+        list.push(opt({ act: "horaceask", attrs: 'data-q="advert"', label: NL.horaceAsk.advert, meta: "No action", done: !!f.asked_horace_advert })); // greyed once asked (2-17)
         if (PC.norfolk.variantCActive(state) && !f.gregoire_bill_lead) list.push(opt({ act: "horaceask", attrs: 'data-q="bill"', label: NL.horaceAsk.bill, meta: "No action" }));
         if (!f.godfrey_hired && !PC.officers.aboard(state).some(function (o) { return o.id === "godfrey"; })) {
           list.push(opt({ act: "enter", attrs: 'data-scene="' + (f.godfrey_met ? "nor_godfrey_pay" : "nor_godfrey_talk") + '"', label: f.godfrey_met ? NL.horaceAsk.godfreyAgain : NL.horaceAsk.godfrey, meta: "No action" }));
@@ -3268,7 +3268,7 @@
         var used = 0; stk.forEach(function (s, i) { used += val("q-forge-" + i) * s.weight; });
         return used > f.budget ? '<b style="color:#8f2a1c">' + used + " of " + f.budget + " units: too many</b>" : used + " of " + f.budget + " units";
       }) + "</p>" +
-      '<div class="actions"><button class="primary" data-act="forgeapply">Make them clean</button></div>';
+      '<div class="actions"><button class="primary" data-act="forgeapply"' + lockAttr(state.current.screen === "scene" ? "Not in the middle of a scene" : null) + '>Make them clean</button></div>';
     return html + "</div>";
   }
 
@@ -4109,6 +4109,7 @@
         say(id, firstName(id), A.billReply, null, null, { ask: A.bill, heardNote: "A lead · Journal updated." });
         return;
       }
+      state.flags.asked_horace_advert = true;
       say(id, firstName(id), A.advertReply, null, null, { ask: A.advert });
     },
     // ---- Milestone 7: the chart, voyages, the season loop ----
