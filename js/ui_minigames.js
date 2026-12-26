@@ -254,7 +254,7 @@
     var marks = v.marks || 0;
     var susp = '<span class="susp" title="Suspicion: ' + marks + ' of 2 marks. Two and you\'re caught.">' + [0, 1].map(function (i) { return '<i class="' + (i < marks ? "on" : "") + '"></i>'; }).join("") + "</span>";
     if (!g.cheated) {
-      html += '<details class="svc"><summary class="sc" style="cursor:pointer;color:#5e4528">Cheat: peek under his cup (once a game) · suspicion ' + susp + " " + marks + " of 2</summary>" +
+      html += '<details class="svc"><summary class="sc" style="cursor:pointer;color:var(--faded)">Cheat: peek under his cup (once a game) · suspicion ' + susp + " " + marks + " of 2</summary>" +
         opts([opt({ act: "nop", label: "Peek at a die", check: v.cheatAssess, meta: "Clean: you see the die, and he's none the wiser. Partial: you see it, but he's suspicious: a suspicion mark (two marks and you're caught). Setback: caught at once: the pot and Standing with the pirates are lost." })]) +
         '<div class="actions">' + g.his.map(function (d, i) { return '<button class="secondary" data-act="mgcheat" data-i="' + i + '">Die ' + (i + 1) + "</button>"; }).join("") + "</div></details>";
     } else if (marks) html += '<p class="small">Suspicion ' + susp + " " + marks + " of 2: one more mark and you're caught.</p>";

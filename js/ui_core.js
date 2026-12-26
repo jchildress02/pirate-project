@@ -79,8 +79,8 @@
 
   // ---- Inks, icons and ornaments (§38.2, §38.6) ---------------------------
 
-  var INK = { ink: "#2a1c10", faded: "#5e4528", oxblood: "#7a2416", good: "#2f5a22", mid: "#7a5608", bad: "#8f2a1c",
-    frisia: "#a14c17", avalon: "#8a6414", pirates: "#2b2622", sea: "#235066", none: "#5e4528" };
+  var INK = { ink: "var(--ink)", faded: "var(--faded)", oxblood: "var(--accent)", good: "var(--good)", mid: "var(--mid)", bad: "var(--bad)",
+    frisia: "var(--frisia)", avalon: "var(--avalon)", pirates: "var(--pirates)", sea: "var(--sea)", none: "var(--faded)" };
   var FACTION = { frisia: "Frisia", avalon: "Avalon", pirates: "Pirates" };
 
   var I = {
@@ -139,18 +139,23 @@
   function moraleChip(n) { return n ? { icon: "morale", text: "Crew morale " + (n > 0 ? "+" : "−") + Math.abs(n), ink: n > 0 ? "good" : "bad" } : null; }
   function textChip(icon, text, ink) { return text ? { icon: icon, text: text, ink: ink || null } : null; }
 
-  var CORNER_SVG = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M6 56V24Q6 6 24 6H56" fill="none" stroke="#8a6414" stroke-width="2"/><path d="M11 56V26Q11 11 26 11H56" fill="none" stroke="#c99f45" stroke-width="1"/><path d="M6 38q12 0 12-12q0-7-7-7" fill="none" stroke="#8a6414" stroke-width="1.4"/><path d="M38 6q0 12-12 12q-7 0-7-7" fill="none" stroke="#8a6414" stroke-width="1.4"/><path d="M20 12L22 18L28 20L22 22L20 28L18 22L12 20L18 18Z" fill="#7a2416"/></svg>';
-  var CORNERS = [["left:6px;top:6px", ""], ["right:6px;top:6px", "transform:scaleX(-1)"], ["left:6px;bottom:6px", "transform:scaleY(-1)"], ["right:6px;bottom:6px", "transform:scale(-1,-1)"]]
-    .map(function (p) { return '<div class="corner" style="' + p[0] + ";" + p[1] + '">' + CORNER_SVG + "</div>"; }).join("");
-  var DIVIDER = '<svg class="divider" viewBox="0 0 680 18" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M90 9H318M362 9H590" stroke="#8c6c3c" stroke-width="1"/><path d="M318 9q-10-8-20 0q10 8 20 0M362 9q10-8 20 0q-10 8-20 0" fill="none" stroke="#8c6c3c" stroke-width="1"/><path d="M340 2L347 9L340 16L333 9Z" fill="#7a2416"/><circle cx="326" cy="9" r="2" fill="#8a6414"/><circle cx="354" cy="9" r="2" fill="#8a6414"/></svg>';
+  // The divider (§38 as replaced by the overhaul): rope, wrought iron, or a
+  // skull over crossed cutlasses. All three are drawn; the screen's ornament
+  // (js/mood.js) shows one (css .dv-*).
+  var ROPE = (function () { var d = "M10 9"; for (var x = 10; x < 670; x += 20) d += "q5 -7 10 0t10 0"; return d; })();
+  var DIVIDER = '<svg class="divider" viewBox="0 0 680 26" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+    '<g class="dv dv-rope" transform="translate(0 4)"><path d="' + ROPE + '" fill="none" stroke="var(--gilt)" stroke-width="3.4" opacity=".75"/><path d="' + ROPE + '" fill="none" stroke="var(--bg0)" stroke-width=".9" stroke-dasharray="3 5"/></g>' +
+    '<g class="dv dv-iron" fill="none" stroke="currentColor" stroke-width="1.8" transform="translate(0 2)"><path d="M60 11H296M384 11H620"/><path d="M296 11c10-11 26-11 26 0c0 7-10 7-10 1M384 11c-10-11-26-11-26 0c0 7 10 7 10 1"/><path d="M340 2l6 9l-6 9l-6-9z" fill="var(--gilt)"/></g>' +
+    '<g class="dv dv-skull"><path d="M60 13H290M390 13H620" stroke="var(--rule)" stroke-width="1.4"/><path d="M302 5q30 4 62 19M378 5q-30 4-62 19" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/><path d="M302 24l9-4M378 24l-9-4" stroke="var(--gilt)" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M340 2c-7 0-10 4.500-10 9c0 3 1.600 4.500 2.400 7.500h15.200c.8-3 2.400-4.500 2.400-7.500c0-4.500-3-9-10-9z" fill="var(--head)"/><circle cx="336.300" cy="11" r="2.300" fill="var(--bg0)"/><circle cx="343.700" cy="11" r="2.300" fill="var(--bg0)"/><path d="M336 18.500v4.500M340 18.500v4.500M344 18.500v4.500" stroke="var(--head)" stroke-width="2.600"/></g></svg>';
   var CARET = '<svg class="caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 
   // The generated officer's silhouette: hatched head and shoulders, no hat (§38.3).
   var silN = 0;
   function sil(w, h) {
     var id = "hx" + (silN++);
-    return '<svg class="sil" viewBox="0 0 44 66" role="img" aria-label="No portrait yet" style="width:' + w + "px;height:" + h + 'px;background:#e2d2ad">' +
-      '<defs><pattern id="' + id + '" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.2" height="3" fill="#2a1c10"/></pattern></defs>' +
+    return '<svg class="sil" viewBox="0 0 44 66" role="img" aria-label="No portrait yet" style="width:' + w + "px;height:" + h + 'px;background:var(--card2)">' +
+      '<defs><pattern id="' + id + '" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.2" height="3" fill="var(--ink)"/></pattern></defs>' +
       '<ellipse cx="22" cy="27" rx="9" ry="11" fill="url(#' + id + ')"/><path d="M4 66Q4 46 22 43Q40 46 40 66Z" fill="url(#' + id + ')"/></svg>';
   }
   function officerFace(o, w, h) {
@@ -811,7 +816,7 @@
   });
 
   // For the files after this one.
-  Object.assign(UI, { reducedMotion: reducedMotion, CORNERS: CORNERS, moraleBandNotice: moraleBandNotice,
+  Object.assign(UI, { reducedMotion: reducedMotion, moraleBandNotice: moraleBandNotice,
     toast: toast, badge: badge, inline: inline, chips: chips, rbox: rbox, esc: esc, banner: banner, prose: prose,
     opts: opts, opt: opt, plural: plural, OUTCOME: OUTCOME, N: N, gold: gold, assetUrl: assetUrl, sil: sil,
     settings: settings, DIVIDER: DIVIDER, BUILD: BUILD, ic: ic, meters: meters, officerFace: officerFace,

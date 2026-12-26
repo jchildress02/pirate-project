@@ -224,10 +224,10 @@
   // The flag (P6): a swatch, the nation in bold and the role in plain
   // words ("Pirate raider", "Avalon navy"). Never the color alone (§41.1).
   function flagTag(flag, role, big) {
-    var H = PC.data.hunt, look = (H.FLAG_LOOK || {})[flag] || { color: "#5e4528", adj: flag || "Unknown" };
+    var H = PC.data.hunt, look = (H.FLAG_LOOK || {})[flag] || { color: "var(--faded)", adj: flag || "Unknown" };
     var word = flag === "Pirate" ? "raider" : (H.ROLE_WORD || {})[role] || "";
     return '<span class="flagtag' + (big ? " big" : "") + '"><svg class="flag" viewBox="0 0 22 15" aria-hidden="true"><rect width="22" height="15" fill="' + look.color + '"/>' +
-      (flag === "Pirate" ? '<circle cx="11" cy="6.5" r="2.6" fill="#efe3c6"/><path d="M6.5 11.5l9-3M6.5 8.5l9 3" stroke="#efe3c6" stroke-width="1.1"/>' : "") +
+      (flag === "Pirate" ? '<circle cx="11" cy="6.5" r="2.6" fill="var(--solid)"/><path d="M6.5 11.5l9-3M6.5 8.5l9 3" stroke="var(--solid)" stroke-width="1.1"/>' : "") +
       "</svg><b>" + esc(look.adj) + "</b>" + (word ? " " + esc(word) : "") + "</span>";
   }
 
@@ -240,13 +240,13 @@
     // bar (Playtest Pins 0.10, 2-23, 3-27, 3-31).
     if (prize) return '<div class="bship prizeship' + (s.out ? " out" : "") + '">' + shipArtHtml(s.cls, !!s.out, 0.4) +
       '<div class="small"><b>' + esc(s.name ? s.name : "A " + s.cls) + '</b> <span class="note">' + esc(s.cls) + " · prize</span>" + (outWord ? ' <span class="badge-out">' + esc(outWord) + "</span>" : "") +
-      '<div class="hbar" style="height:6px;max-width:120px;margin:2px 0"><i style="width:' + hp + "%;background:" + (hp < 50 ? "#8f2a1c" : "#5e4528") + '"></i></div></div></div>';
+      '<div class="hbar" style="height:6px;max-width:120px;margin:2px 0"><i style="width:' + hp + "%;background:" + (hp < 50 ? "var(--bad)" : "var(--faded)") + '"></i></div></div></div>';
     return '<div class="bship' + (s.out ? " out" : "") + (target ? " target" : "") + (prize ? " prizeship" : "") + '">' + shipArtHtml(s.cls, !!s.out, prize ? 0.55 : 1) +
       '<div>' + (enemy ? flagTag(s.flag, s.role) + " " : "") + '<b>' + dirtyName(s.name ? s.name : "A " + s.cls, enemy && s.flag && s.flag !== "Pirate", false, true) + '</b> <span class="note">' + esc(s.cls + (s.kind === "prize" ? " · prize" : "") + (s.escort ? " · escort" : "")) + "</span>" +
       (outWord ? ' <span class="badge-out">' + esc(outWord) + "</span>" : "") +
-      '<div class="hbar" style="height:9px;max-width:200px;margin:3px 0"><i style="width:' + hp + "%;background:" + (hp < 50 ? "#8f2a1c" : "#5e4528") + '"></i></div>' +
+      '<div class="hbar" style="height:9px;max-width:200px;margin:3px 0"><i style="width:' + hp + "%;background:" + (hp < 50 ? "var(--bad)" : "var(--faded)") + '"></i></div>' +
       // Her full stats sit in a drop-down (A12); hull and her state stay in view.
-      (enemy ? '<span class="small">Hull ' + s.hull + "/" + s.hullMax + (s.shaken ? ' · <span style="color:#8f2a1c">Shaken ' + s.shaken + "</span>" : "") + (s.leaderless ? ' · <span style="color:#8f2a1c">Leaderless</span>' : "") + "</span>" +
+      (enemy ? '<span class="small">Hull ' + s.hull + "/" + s.hullMax + (s.shaken ? ' · <span style="color:var(--bad)">Shaken ' + s.shaken + "</span>" : "") + (s.leaderless ? ' · <span style="color:var(--bad)">Leaderless</span>' : "") + "</span>" +
         '<details class="stats" data-keep="en:' + esc(s.id) + '"' + (UI.keepOpen["en:" + s.id] ? " open" : "") + '><summary>Her stats</summary>Guns ' + s.guns + " · Crew " + s.crew + (s.speed != null ? " · Speed " + s.speed : "") + "</details>" :
         '<span class="small">Hull ' + s.hull + "/" + s.hullMax + " · Guns " + s.guns + " · Crew " + s.crew + (s.speed != null ? " · Speed " + s.speed : "") + "</span>") + "</div></div>";
   }

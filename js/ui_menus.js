@@ -16,7 +16,7 @@
     signed = UI.signed, CARET = UI.CARET, assetUrl = UI.assetUrl, aOrAn = UI.aOrAn, foodWords = UI.foodWords,
     seaTime = UI.seaTime, meters = UI.meters, alliesBlock = UI.alliesBlock, seal = UI.seal, N = UI.N,
     chips = UI.chips, say = UI.say, textChip = UI.textChip, moraleChip = UI.moraleChip, qty = UI.qty,
-    goldChip = UI.goldChip, toast = UI.toast, saveSettings = UI.saveSettings;
+    goldChip = UI.goldChip, DIVIDER = UI.DIVIDER, toast = UI.toast, saveSettings = UI.saveSettings;
 
 
   // ---- The Ship (§41.11) ----
@@ -65,7 +65,7 @@
   var PURPOSE = { share: "Your cut of every haul.", officers: "What your officers and fleet captains take.", compensation: "What the maimed and the dismissed are paid.",
     quarter: "Whether captives may be executed.", discipline: "How hard you may drive the crew.", quarrels: "How feuds between officers are settled.", chest: "Where a prize's ship's chest goes." };
 
-  function greedWord(n) { return n == null ? "" : n < 0 ? '<span style="color:#2f5a22">Generous</span>' : n > 0 ? '<span style="color:#8f2a1c">Harsh</span>' : "Fair"; }
+  function greedWord(n) { return n == null ? "" : n < 0 ? '<span style="color:var(--good)">Generous</span>' : n > 0 ? '<span style="color:var(--bad)">Harsh</span>' : "Fair"; }
 
   // The Greed gauge: a needle across Generous · Fair · Harsh · Cruel.
   function greedGauge(g) {
@@ -79,10 +79,10 @@
       var a0 = Math.PI * (1 - i / 4), a1 = Math.PI * (1 - (i + 1) / 4);
       return '<path d="M' + (cx + r * Math.cos(a0)) + " " + (cy - r * Math.sin(a0)) + " A" + r + " " + r + " 0 0 1 " + (cx + r * Math.cos(a1)) + " " + (cy - r * Math.sin(a1)) + '" stroke="' + color + '" stroke-width="16" fill="none"/>';
     };
-    var lab = function (i, t) { var a = Math.PI * (1 - (i + 0.5) / 4); return '<text x="' + (cx + (r + 22) * Math.cos(a)) + '" y="' + (cy - (r + 22) * Math.sin(a) + 4) + '" text-anchor="middle" font-family="IM Fell English SC, Georgia, serif" font-size="13" fill="#5e4528">' + t + "</text>"; };
+    var lab = function (i, t) { var a = Math.PI * (1 - (i + 0.5) / 4); return '<text x="' + (cx + (r + 22) * Math.cos(a)) + '" y="' + (cy - (r + 22) * Math.sin(a) + 4) + '" text-anchor="middle" font-family="Spectral, Georgia, serif" font-size="13" fill="var(--faded)">' + t + "</text>"; };
     return '<svg viewBox="-34 0 308 130" style="width:300px;max-width:100%" role="img" aria-label="Greed: ' + esc(b.name) + '">' +
-      arc(0, "#2f5a22") + arc(1, "#b89a66") + arc(2, "#a8604a") + arc(3, "#8f2a1c") + lab(0, "Generous") + lab(1, "Fair") + lab(2, "Harsh") + lab(3, "Cruel") +
-      '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + (r - 8) * Math.cos(ang)) + '" y2="' + (cy - (r - 8) * Math.sin(ang)) + '" stroke="#2a1c10" stroke-width="3" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#7a2416"/></svg>';
+      arc(0, "var(--good)") + arc(1, "var(--rule)") + arc(2, "#a8604a") + arc(3, "var(--bad)") + lab(0, "Generous") + lab(1, "Fair") + lab(2, "Harsh") + lab(3, "Cruel") +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + (r - 8) * Math.cos(ang)) + '" y2="' + (cy - (r - 8) * Math.sin(ang)) + '" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="6" fill="var(--accent)"/></svg>';
   }
 
   function articlesTab() {
@@ -123,11 +123,11 @@
 
   function crewTab() {
     var c = state.crew, C = PC.crew, sh = state.ship;
-    var colors = { Green: "#b89a66", Able: "#8a6414", Seasoned: "#5e4528", Veteran: "#2a1c10" };
+    var colors = { Green: "var(--rule)", Able: "var(--gilt)", Seasoned: "var(--faded)", Veteran: "var(--ink)" };
     var bar = '<div class="hbar" style="height:18px;display:flex;max-width:680px">' + PC.data.economy.TIER_ORDER.map(function (t) {
       var n = c.tiers[t] || 0;
       return n ? '<i title="' + n + " " + t + '" style="position:static;display:inline-block;height:100%;width:' + (100 * n / sh.crewMax) + "%;background:" + colors[t] + '"></i>' : "";
-    }).join("") + (c.wounded ? '<i title="' + c.wounded + ' wounded" style="position:static;display:inline-block;height:100%;width:' + (100 * c.wounded / sh.crewMax) + '%;background:repeating-linear-gradient(45deg,#8f2a1c 0 2px,transparent 2px 5px)"></i>' : "") + "</div>";
+    }).join("") + (c.wounded ? '<i title="' + c.wounded + ' wounded" style="position:static;display:inline-block;height:100%;width:' + (100 * c.wounded / sh.crewMax) + '%;background:repeating-linear-gradient(45deg,var(--bad) 0 2px,transparent 2px 5px)"></i>' : "") + "</div>";
     var html = '<div class="svc"><h4>Hands · ' + c.count + " of " + sh.crewMax + (c.wounded ? " · " + c.wounded + " wounded" : "") + "</h4>" + bar +
       '<p class="small">' + PC.data.economy.TIER_ORDER.filter(function (t) { return c.tiers[t]; }).map(function (t) { return '<span title="' + esc(TIER_TIP[t]) + '" style="border-bottom:1px dotted">' + c.tiers[t] + " " + t + "</span>"; }).join(" · ") + "</p></div>";
     // Prisoners and captives (§17.4.4; M9 PR 3): listed together; a prisoner can be released or killed.
@@ -138,7 +138,7 @@
         return '<p class="small" style="margin:4px 0"><b>' + esc(p.name) + "</b> · " + (p.kind === "bounty" ? "wanted by the Admiralty: Lieutenant Howe pays the alive rate" : p.kind === "wanted" ? "the Admiral's man: bring him to the Admiralty House in Norfolk" : "a French straggler: Lieutenant Howe pays " + PC.data.bounties.STRAGGLER_REWARD) +
           ' <button class="secondary" data-act="prisrelease" data-id="' + esc(p.id) + '">Let him go</button> <button class="secondary" data-act="priskill" data-id="' + esc(p.id) + '">Kill him</button></p>';
       }).join("") + "</div>";
-    html += '<div class="svc"><h4>Morale · ' + c.morale + " · " + esc(C.band(c.morale)) + '</h4><div class="hbar" style="height:12px;max-width:680px"><i style="width:' + c.morale + '%;background:#2f5a22"></i></div></div>';
+    html += '<div class="svc"><h4>Morale · ' + c.morale + " · " + esc(C.band(c.morale)) + '</h4><div class="hbar" style="height:12px;max-width:680px"><i style="width:' + c.morale + '%;background:var(--good)"></i></div></div>';
     html += '<table class="ledger wide">' +
       '<tr><th><span title="The average worth of your hands (Green 0 to Veteran 3), less 1 in a season when raw hands are over a quarter of the crew." style="border-bottom:1px dotted">Skill</span></th><td>' + C.skill(state) + (c.raw > 0.25 * c.count ? ' <span class="note">(raw hands this season: −1)</span>' : "") + "</td></tr>" +
       '<tr><th><span title="How well the crew follow orders. Fed by your Quartermaster, Strict Articles and Make an Example." style="border-bottom:1px dotted">Discipline</span></th><td>' + C.discipline(state) + "</td></tr>" +
@@ -171,7 +171,7 @@
   // Rename a ship (3-23): free, in port or at sea, never in a battle.
   function renameRow(id, name) {
     var lk = shipLock(false);
-    return '<details class="rename" style="margin-top:4px"><summary class="small" style="cursor:pointer;color:#5e4528">Rename her</summary><div class="buyrow" style="margin:4px 0">' +
+    return '<details class="rename" style="margin-top:4px"><summary class="small" style="cursor:pointer;color:var(--faded)">Rename her</summary><div class="buyrow" style="margin:4px 0">' +
       '<input type="text" id="rn-' + esc(id) + '" maxlength="' + PC.crew.NAME_MAX + '" value="' + esc(name) + '" style="font:inherit;padding:4px 6px;max-width:240px">' +
       '<button class="secondary" data-act="renameship" data-ship="' + esc(id) + '"' + lockAttr(lk) + '>Rename</button></div><p class="note" style="margin:0">No "the": the log adds its own.</p></details>';
   }
@@ -283,7 +283,7 @@
       }).join("") + "</table>" +
       '<p class="small">' + totalSlot(function () {
         var used = 0; stk.forEach(function (s, i) { used += val("q-forge-" + i) * s.weight; });
-        return used > f.budget ? '<b style="color:#8f2a1c">' + used + " of " + f.budget + " units: too many</b>" : used + " of " + f.budget + " units";
+        return used > f.budget ? '<b style="color:var(--bad)">' + used + " of " + f.budget + " units: too many</b>" : used + " of " + f.budget + " units";
       }) + "</p>" +
       '<div class="actions"><button class="primary" data-act="forgeapply"' + lockAttr(state.current.screen === "scene" ? "Not in the middle of a scene" : null) + '>Make them clean</button></div>';
     return html + "</div>";
@@ -310,7 +310,7 @@
   }
 
   function cabinTab() {
-    return '<div class="hotframe" style="display:flex;align-items:center;justify-content:center"><p class="note" style="text-align:center;background:rgba(239,227,198,.85);padding:6px 14px">Woodcut · your cabin (simple)<br>16 : 10 · 1600 × 1000</p></div>' +
+    return '<div class="hotframe" style="display:flex;align-items:center;justify-content:center"><p class="note" style="text-align:center;background:var(--solid);padding:6px 14px">Woodcut · your cabin (simple)<br>16 : 10 · 1600 × 1000</p></div>' +
       cabinBlock();
   }
 
@@ -331,7 +331,7 @@
       UI.menu = null;
       return UI.dialogHtml();
     }
-    return '<div class="modal" data-act="closemenu"><div class="panel' + (UI.menu === "captain" || UI.menu === "dev" || UI.menu === "ship" ? " wide" : "") + '" data-stop="1">' +
+    return '<div class="modal mood-revelry orn-rope" data-act="closemenu"><div class="panel woodpanel' + (UI.menu === "captain" || UI.menu === "dev" || UI.menu === "ship" ? " wide" : "") + '" data-stop="1">' +
       '<button class="secondary close" data-act="closemenu" aria-label="Close">' + ic("x") + "</button>" + body + "</div></div>" + UI.dialogHtml();
   }
 
@@ -568,14 +568,16 @@
 
   // ---- Popups ----
 
+  // The popup's wax: a skull over crossed bones (the overhaul's popup mockup).
+  var WAX = '<svg class="popwax" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="30" fill="#8a2a1f"/><circle cx="35" cy="35" r="22" fill="none" stroke="#5a1a12" stroke-width="2"/><path d="M35 20C27 20 24 26 24 31c0 4 3 6 4 9h14c1-3 4-5 4-9c0-5-3-11-11-11z" fill="#f0c8a8"/><ellipse cx="31" cy="31" rx="3" ry="3.500" fill="#5a1a12"/><ellipse cx="39" cy="31" rx="3" ry="3.500" fill="#5a1a12"/><path d="M26 48l18-6M26 42l18 6" stroke="#f0c8a8" stroke-width="2.500"/></svg>';
   function popupHtml() {
     var p = state.location && state.location.popup;
     if (!p) return "";
     var list = (p.chips || p.lines.map(function (l) { return { icon: "rumor", text: l }; }));
     // 3-24: an earned rung is an achievement, shown big.
-    if (p.achievement) return '<div class="modal popup"><div class="panel achievement" style="max-width:560px"><div class="ach-kicker">Achievement</div><h2 class="ach-title">' + esc(p.title) + "</h2>" + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") +
+    if (p.achievement) return '<div class="modal popup orn-rope"><div class="panel popcard mood-paper achievement">' + WAX + '<div class="ach-kicker">Achievement</div><h2 class="ach-title">' + esc(p.title) + "</h2>" + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") +
       '<div class="actions"><button class="primary" data-act="closepopup">Continue</button></div></div></div>';
-    return '<div class="modal popup"><div class="panel" style="max-width:560px"><h2>' + esc(p.title) + "</h2>" + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") + chips(list) +
+    return '<div class="modal popup orn-rope"><div class="panel popcard mood-paper">' + WAX + "<h2>" + esc(p.title) + "</h2>" + DIVIDER + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") + chips(list) +
       '<div class="actions">' + (p.back ? '<button class="secondary" data-act="' + p.back + '">Go back</button>' : "") +
       '<button class="primary" data-act="' + (p.ok || "closepopup") + '">' + esc(p.okLabel || "Continue") + "</button></div></div></div>";
   }
@@ -660,7 +662,8 @@
       // Pin 1-29: an officer's Notes opened from the Ship menu close back to it.
       UI.menuReturn = UI.menu === "ship" && /^officer:/.test(el.dataset.menu || "") ? "ship" : null;
       UI.menu = el.dataset.menu;
-      if (UI.menu === "journal") { journalTab = journalTab || "quests"; state.journalDot = false; }
+      if (UI.menu === "journal") { journalTab = el.dataset.tab || journalTab || "quests"; if (journalTab !== "notes") state.journalDot = false; }
+      if (UI.menu === "ship" && el.dataset.tab && state.location) state.location.tab = el.dataset.tab;
       if (UI.menu === "ship" && state.location) { if (state.location.say && /^ship/.test(state.location.say.to || "")) state.location.say = null; state.location.bark = null; }
     },
     "closemenu": function () { UI.menu = UI.menuReturn && /^officer:/.test(UI.menu || "") ? UI.menuReturn : null; UI.menuReturn = null; },
@@ -676,5 +679,7 @@
   });
 
   // For the files after this one.
+  UI.journalTab = function () { return journalTab; };
+  UI.shipTab = function () { return state && state.location ? state.location.tab || (state.articles ? "crew" : "articles") : null; };
   Object.assign(UI, { popupHtml: popupHtml, menuHtml: menuHtml, shipMenu: shipMenu, lockAttr: lockAttr });
 })();

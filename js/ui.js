@@ -7,20 +7,23 @@
   var PC = (globalThis.PC = globalThis.PC || {});
   var UI = PC.ui;
   var state; UI.follow(function (s) { state = s; });
-  var reducedMotion = UI.reducedMotion, CORNERS = UI.CORNERS, drawCreator = UI.drawCreator, drawTitle = UI.drawTitle,
+  var reducedMotion = UI.reducedMotion, drawCreator = UI.drawCreator, drawTitle = UI.drawTitle,
     expiryWarning = UI.expiryWarning, moraleBandNotice = UI.moraleBandNotice, drawEnd = UI.drawEnd,
     hubPanel = UI.hubPanel, noActionsBanner = UI.noActionsBanner, nodePanel = UI.nodePanel,
     minigamePanel = UI.minigamePanel, mapPanel = UI.mapPanel, splitPanel = UI.splitPanel, jailPanel = UI.jailPanel,
     shiplessPanel = UI.shiplessPanel, mutinyPanel = UI.mutinyPanel, eventPanel = UI.eventPanel,
-    scenePanel = UI.scenePanel, topBar = UI.topBar, phoneStrip = UI.phoneStrip, strip = UI.strip, tabBar = UI.tabBar,
+    scenePanel = UI.scenePanel, topBar = UI.topBar, tabBar = UI.tabBar,
     popupHtml = UI.popupHtml, menuHtml = UI.menuHtml, toast = UI.toast, startCreator = UI.startCreator,
     scrollTop = UI.scrollTop, esc = UI.esc, confirmFirst = UI.confirmFirst, plural = UI.plural,
     wireFields = UI.wireFields, act = UI.act, refreshTotals = UI.refreshTotals, syncBidFaces = UI.syncBidFaces,
     watchPictures = UI.watchPictures, BUILD = UI.BUILD;
 
 
-  function frame(inner) {
-    return '<div class="desk' + (reducedMotion() ? " reduce-motion" : "") + '"><div class="rope"><div class="page">' + CORNERS + inner + "</div></div></div>";
+  // Every screen sits on its mood's night (or day): css/moods.css.
+  function frame(inner, look) {
+    look = look || (state && PC.mood.of(state)) || { mood: "shore", ornament: "rope" };
+    document.documentElement.className = "mood-" + look.mood;
+    return '<div class="desk mood-' + look.mood + " orn-" + look.ornament + (reducedMotion() ? " reduce-motion" : "") + '"><div class="page">' + inner + "</div></div>";
   }
 
   function draw() {
@@ -35,8 +38,7 @@
     if (screen === "end") return drawEnd();
     var content = screen === "hub" ? hubPanel() : screen === "node" ? noActionsBanner() + nodePanel() : screen === "minigame" ? minigamePanel() :
       screen === "map" ? mapPanel() : screen === "landbattle" && PC.uiLand ? PC.uiLand.panel() : screen === "split" ? splitPanel() : screen === "jail" ? jailPanel() : screen === "shipless" ? shiplessPanel() : screen === "mutiny" && PC.mutiny ? mutinyPanel() : screen === "event" && PC.voyageEvents ? eventPanel() : scenePanel();
-    UI.root.innerHTML = frame(topBar() + phoneStrip() +
-      '<div class="cols"><aside class="strip">' + strip() + '</aside><main class="stage">' + content + "</main></div>" + tabBar()) +
+    UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + '">' + content + "</main>" + tabBar()) +
       popupHtml() + menuHtml();
     wire();
     // The land battle draws its own box (js/ui_land.js; M10 PR 2-3).
@@ -132,14 +134,14 @@
 
   function dialogHtml() {
     if (dialog === "export") {
-      return '<div class="modal" data-act="closedialog"><div class="panel" onclick="event.stopPropagation()">' +
+      return '<div class="modal popup orn-rope" data-act="closedialog"><div class="panel popcard mood-paper" onclick="event.stopPropagation()">' +
         "<h2>Save file</h2><p>Keep your game outside this browser. Download it, or copy it and paste it into a text file.</p>" +
         '<textarea class="savetext" readonly>' + esc(PC.state.serialize(state)) + "</textarea>" +
         '<div class="actions"><button data-act="download" class="primary">Download</button><button data-act="copy" class="secondary">Copy</button><button data-act="closedialog" class="secondary">Close</button></div>' +
         "</div></div>";
     }
     if (dialog === "import") {
-      return '<div class="modal" data-act="closedialog"><div class="panel" onclick="event.stopPropagation()">' +
+      return '<div class="modal popup orn-rope" data-act="closedialog"><div class="panel popcard mood-paper" onclick="event.stopPropagation()">' +
         "<h2>Load a save</h2><p>Choose a save file, or paste a copied save into the box.</p>" +
         '<p><input type="file" accept=".json,.txt,application/json,text/plain" data-act="pickfile"></p>' +
         '<textarea class="savetext pastebox" placeholder="Paste a save here"></textarea>' +
@@ -147,13 +149,13 @@
         "</div></div>";
     }
     if (dialog === "confirmquick") {
-      return '<div class="modal" data-act="closedialog"><div class="panel" onclick="event.stopPropagation()">' +
+      return '<div class="modal popup orn-rope" data-act="closedialog"><div class="panel popcard mood-paper" onclick="event.stopPropagation()">' +
         "<h2>Quick start?</h2><p>The test captain replaces the game saved in this browser. Use Save file first if you want to keep it.</p>" +
         '<div class="actions"><button data-act="quickstart" class="primary">Quick start</button><button data-act="closedialog" class="secondary">Cancel</button></div>' +
         "</div></div>";
     }
     if (dialog === "confirmnew") {
-      return '<div class="modal" data-act="closedialog"><div class="panel" onclick="event.stopPropagation()">' +
+      return '<div class="modal popup orn-rope" data-act="closedialog"><div class="panel popcard mood-paper" onclick="event.stopPropagation()">' +
         "<h2>Start a new game?</h2><p>The game saved in this browser will be replaced. Use Save file first if you want to keep it.</p>" +
         '<div class="actions"><button data-act="newconfirmed" class="primary">Start a new game</button><button data-act="closedialog" class="secondary">Cancel</button></div>' +
         "</div></div>";
