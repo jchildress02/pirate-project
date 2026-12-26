@@ -70,7 +70,7 @@
   function setById(id) { return D().PORTRAIT_SETS.filter(function (s) { return s.id === id; })[0] || null; }
 
   function portraitPath(setId, bandName, patch) {
-    return "assets/portraits/" + setId + "_" + bandName + (patch ? "_patch" : "") + ".webp";
+    return PC.data.art.captain(setId, bandName, patch);
   }
 
   // Every portrait file the game can show (the single-file build inlines these).
@@ -91,7 +91,11 @@
     return portraitPath(captain.portrait.set, b.band, patch);
   }
 
+  // A Named officer has his own portrait (PC.data.art); the mentor draws from
+  // the captains' sets; a generated officer has none yet (the silhouette).
   function officerPortrait(officer) {
+    var own = officer && officer.named && PC.data.art.person(officer.id);
+    if (own && own.ready) return own.file;
     if (!officer || !officer.portrait || !officer.portrait.set) return null;
     return portraitPath(officer.portrait.set, officer.portrait.band || "old", false);
   }

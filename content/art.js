@@ -1,0 +1,78 @@
+/* The art list (§37.7, the Art Overhaul Build Plan PR 1): every picture slot
+ * in the game, the file it wants, its size, and whether the file is here yet.
+ *
+ * To drop a new picture in: save it under the slot's file name in assets/,
+ * then set ready to true. Until then the game shows a labeled stand-in, and
+ * it does the same if a file ever goes missing. The captains' 48 portraits
+ * and the ship woodcuts follow a naming rule, so they aren't listed one by one.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+  PC.data = PC.data || {};
+
+  var slots = {};
+  function add(kind, folder, size, rows) {
+    rows.forEach(function (r) {
+      slots[kind + "/" + r[0]] = { file: "assets/" + folder + "/" + r[0] + ".webp", size: size, label: r[1], ready: !!r[2], color: !!r[3] };
+    });
+  }
+
+  // Characters (§38.3 as replaced by the overhaul handoff §5): woodcuts for
+  // Named officers and main characters, color for Legendaries.
+  add("character", "portraits/characters", [640, 960], [
+    ["twopenny", "Arthur Twopenny", true],
+    ["bobby_rats", "Bobby Rats", true],
+    ["davey_dell", "Davey Dell", true],
+    ["godfrey", "Nicholas Godfrey", true],
+    ["howe", "Lieutenant Howe", true],
+    ["finch", "Commodore Finch", true],
+    ["freddy_kane", "Freddy Fearless", true],
+    ["gauthier", "Philippe Gauthier", true],
+    ["key", "Admiral Key", true, true],
+    ["amber_jack_1745", "Amber Jack", true, true],
+    ["deadman_1751", "Captain Deadman", true, true],
+    ["amber_jack_1755", "Amber Jack", true, true], // waits for his Spring 1755 introduction (§39.7)
+    ["ollie", "Ollie Flanagan"],
+    ["geezer", "Geezer Flanagan"],
+    ["horace", "Horace Daley"],
+  ]);
+  // The overhaul's art, by the build plan's §9. Nothing draws these yet.
+  add("object", "objects", [1024, 1024], [
+    ["journal", "Logbook (Journal)"], ["rumors", "Spyglass (Rumors)"], ["captain", "Skull in a tricorn (Captain)"], ["notes", "Conch inkwell and quill (Notes)"],
+    ["ship", "Ship in a bottle (Ship)"], ["articles", "Sealed scroll (Articles)"], ["menu", "Compass (Menu)"],
+  ]);
+  add("node", "nodes", [1600, 1000], [["ocracoke", "Ocracoke by moonlight"], ["norfolk", "Norfolk by day"], ["beaufort", "Beaufort's bayou"]]);
+  add("plate", "plates", [1500, 1000], [["ocracoke_barrage", "The barrage at Ocracoke"], ["ocracoke_landing", "The marines land at Ocracoke"], ["ocracoke_rearguard", "The Rearguard"]]);
+  add("ui", "ui", [1600, 1000], [["title", "The title screen"]]);
+  add("map", "map", [3000, 2000], [["world_chart", "The sea chart"]]);
+
+  // Which character slot each person in the game uses.
+  var PEOPLE = {
+    twopenny: "twopenny", bobby: "bobby_rats", davey: "davey_dell", godfrey: "godfrey", howe: "howe", finch: "finch",
+    freddy: "freddy_kane", gauthier: "gauthier", key: "key", ollie: "ollie", geezer: "geezer", horace: "horace",
+  };
+
+  // Scenes whose frames differ from the scene's own person: the setpiece's
+  // scenes name none, and Finch stands beside Key at the turn-in.
+  var SCENE_CAST = {
+    nor_wm_shared: ["key", "finch"], nor_wm_return: ["key", "finch"], nor_wm_plan: ["key", "finch"], nor_wm_turnin_after: ["howe"],
+    sp1_pir_reveal: ["twopenny"], sp1_pir_reveal_out: ["twopenny"], sp1_pir_speech: ["twopenny"], sp1_pir_speech_2: ["twopenny"],
+    sp1_pir_escape: ["twopenny"], sp1_pir_ra_beach: ["twopenny"], sp1_pir_ra_end: ["twopenny"], sp1_pir_council: ["twopenny"],
+    sp1_pir_prep: ["twopenny"], sp1_pir_barrage: ["twopenny"], sp1_pir_land_end: ["twopenny"],
+    sp1_key_departure: ["key", "finch"], sp1_key_departure_2: ["key", "finch"], sp1_key_plan: ["key", "finch"],
+    sp1_key_wharf: ["key"], sp1_key_report: ["key"],
+  };
+
+  PC.data.art = {
+    slots: slots,
+    people: PEOPLE,
+    sceneCast: SCENE_CAST,
+    slot: function (id) { return slots[id] || null; },
+    // A slot's file, or null while the art is still to come.
+    path: function (id) { return slots[id] && slots[id].ready ? slots[id].file : null; },
+    person: function (npc) { return PEOPLE[npc] ? slots["character/" + PEOPLE[npc]] : null; },
+    captain: function (set, band, patch) { return "assets/portraits/captains/" + set + "_" + band + (patch ? "_patch" : "") + ".webp"; },
+    ship: function (art) { return "assets/ships/" + art + ".webp"; },
+  };
+})();

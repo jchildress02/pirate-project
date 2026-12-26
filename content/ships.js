@@ -30,7 +30,7 @@
   ];
 
   function shipClass(id) { return CLASSES.filter(function (c) { return c.id === id; })[0] || null; }
-  function shipArt(id) { var c = shipClass(id); return c ? "assets/ships/" + c.art + ".webp" : null; }
+  function shipArt(id) { var c = shipClass(id); return c ? PC.data.art.ship(c.art) : null; }
 
   PC.data.shipClasses = CLASSES;
   PC.data.shipClass = shipClass;

@@ -256,9 +256,6 @@
     scenes: {},
   };
 
-  PC.data.npcPortraits = PC.data.npcPortraits || {};
-  ["horace", "christoph"].forEach(function (id) { if (!(id in PC.data.npcPortraits)) PC.data.npcPortraits[id] = null; });
-
   // ---- Norfolk's rumor pool (Part 4, §13) ----------------------------------
   // Lines carry node: "norfolk". Rows whose system isn't built yet wait on a
   // flag nothing sets in this build (bounties, letters, the revolution).
