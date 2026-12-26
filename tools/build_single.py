@@ -2,7 +2,9 @@
 
     python3 tools/build_single.py
 
-Writes dist/pirate-chronicle.html: every stylesheet and script from
+Optional: the game ships as index.html with its folders (GitHub's Download ZIP
+is the offline copy). Run this only when one file is wanted. Writes
+build/pirate-chronicle.html, which git ignores: every stylesheet and script from
 index.html inlined, and every image under assets/ embedded (and the IM Fell fonts), so the game
 runs from a single file with no folder around it (to keep offline, email,
 or open on another machine). No packages needed.
@@ -47,7 +49,7 @@ out = re.sub(r'<link rel="stylesheet" href="([^"]+)">', inline_css, src)
 out = re.sub(r'<script src="([^"]+)"></script>', inline_js, out)
 out = out.replace("  <!-- Engine", assets_js + "  <!-- Engine", 1)
 
-dist = ROOT / "dist"
-dist.mkdir(exist_ok=True)
-(dist / "pirate-chronicle.html").write_text(out, encoding="utf-8")
-print("wrote", dist / "pirate-chronicle.html", f"({len(out):,} bytes, {len(assets)} images)")
+out_dir = ROOT / "build"
+out_dir.mkdir(exist_ok=True)
+(out_dir / "pirate-chronicle.html").write_text(out, encoding="utf-8")
+print("wrote", out_dir / "pirate-chronicle.html", f"({len(out):,} bytes, {len(assets)} images)")

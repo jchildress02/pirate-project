@@ -161,6 +161,17 @@ h2.title { font-family: var(--gp); font-size: 42px; margin: 0 0 6px; line-height
 .castframe .frame { width: 150px; aspect-ratio: 2/3; border: 1px solid #6b5030; box-shadow: 0 0 0 4px var(--parchment), 0 0 0 5px var(--rule); display: flex; align-items: center; justify-content: center; text-align: center; font-style: italic; font-size: 15px; color: var(--faded);
   background: repeating-linear-gradient(135deg, rgba(90,62,26,.10) 0 1px, transparent 1px 9px), rgba(205,185,145,.35); padding: 8px; }
 .castframe img.frame { padding: 0; object-fit: cover; }
+.castframe.small { flex: 0 0 var(--fw); margin-bottom: 14px; }
+.castframe.small .frame { width: var(--fw); font-size: 12px; padding: 4px; overflow: hidden; }
+.castframe.small img.frame { padding: 0; }
+.castcol { display: flex; flex-direction: column; gap: 18px; flex: 0 0 150px; }
+.castcol .castframe { flex: none; }
+.castcol.onphone { display: none; }
+/* A Legendary's color portrait: the prologue's gilt frame and nameplate. */
+.castframe.oil .frame { border: 7px solid; border-image: linear-gradient(135deg, #6e4a0c, #e8cf86 22%, #a47a26 48%, #f2dc9a 70%, #7d5612) 1; box-shadow: 0 6px 18px rgba(60,40,10,.4), inset 0 0 0 1px #3b2a12; }
+.castframe.oil .cap:not(:empty) { padding: 3px 8px 4px; background: linear-gradient(#d9b866, #a47a26); color: var(--ink); border: 1px solid #6e4a0c; }
+.artmissing { display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 6px; min-height: 60px; border: 1px dashed var(--rule); background: rgba(205,185,145,.35); color: var(--faded); font-size: 12px; font-style: italic; overflow-wrap: anywhere; box-sizing: border-box; }
+.board .notice.pinned .castframe { float: left; margin: 2px 12px 6px 0; }
 .castframe .cap { font-family: var(--sc); font-size: 15px; letter-spacing: .06em; margin-top: 10px; color: var(--faded); }
 .say { position: relative; max-width: 680px; margin: 6px 0 18px; padding: 12px 16px 12px 18px; background: rgba(255,251,238,.55); border: 1px solid var(--rule-soft); font-size: 19.5px; font-style: italic; }
 .say .who { font-style: normal; font-size: 17.5px; margin-bottom: 3px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -433,7 +444,11 @@ button.big { font-size: 22px; padding: 12px 30px; }
   .prose { font-size: 18px; }
   .scene-cols { flex-direction: column; gap: 6px; }
   .castframe { display: flex; gap: 12px; align-items: center; flex: none; }
-  .castframe .frame { width: 80px; font-size: 12px; }
+  .castframe:not(.small) .frame { width: 80px; font-size: 12px; }
+  .castcol.besides { display: none; }
+  .castcol.onphone { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px 18px; margin: 8px 0 14px; }
+  .castcol.onphone .castframe { flex-direction: column; gap: 0; }
+  .castcol.onphone .cap { margin-top: 8px; font-size: 13.5px; }
   .banner { aspect-ratio: 2.4/1; box-shadow: none; }
   .bark { position: static; width: auto; margin: 6px 0; }
   .panel { padding: 22px 18px; }

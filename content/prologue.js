@@ -26,9 +26,9 @@
     { bg: "night", paras: [{ cls: "year", html: "1754", rule: true }] },
     { bg: "page", paras: [
       { html: "The east coast of North America is one of the last great hotbeds of piracy. For decades, the leaders of the region’s four major colonial powers—the merchant companies of <span class=\"pw pw-frisia\">Frisia</span>, the noble families of <span class=\"pw pw-avalon\">Scotland</span>, the senators of the <span class=\"pw pw-sweden\">Swedish Republic</span>, and the princes of <span class=\"pw pw-france\">France</span>—have made extensive use of privateers in a bid to expand their New World empires.", cue: "powers" }] },
-    { bg: "page", portrait: { src: "assets/art/amberjack_1745.webp", cap: "Amber Jack", sub: "Privateer of Avalon, 1745" }, paras: [
+    { bg: "page", portrait: { src: PC.data.art.path("character/amber_jack_1745"), cap: "Amber Jack", sub: "Privateer of Avalon, 1745" }, paras: [
       { html: "Ten years ago, the governors of Scotland’s colonies in the New World, collectively known as Avalon, began hiring privateers to choke off trade between France and its colonies. The leader of these privateers, a cunning archpirate named Amber Jack, laid waste to the coasts of French Mexico and Louisiana.", cue: "jackRaids" }] },
-    { bg: "page", portrait: { src: "assets/art/deadman_1751.webp", cap: "Captain Deadman", sub: "French Privateer, 1751" }, paras: [
+    { bg: "page", portrait: { src: PC.data.art.path("character/deadman_1751"), cap: "Captain Deadman", sub: "French Privateer, 1751" }, paras: [
       { html: "Two years ago, France answered with the largest privateer fleet ever assembled in the region, led by a fearsome and experienced officer the colonists call Captain Deadman. At Cape Fear, Deadman broke Amber Jack’s fleet. Disgraced, Amber Jack slipped away across the sea.", cue: "capeFear" }] },
     { bg: "page", paras: [
       { html: "For nearly two years, Deadman’s fleet ravaged Avalon’s coast. Baltimore fell first. Savannah burned the following summer. Then Charleston, the jewel of southern Avalon, was put to the torch.", cue: "route" }] },

@@ -7,7 +7,7 @@ var path = require("path");
 var root = path.join(__dirname, "..");
 [
   "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/ocracoke_after.js", "js/devtools.js",
-  "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
+  "content/art.js", "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
   "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js", "content/ocracoke_after.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
@@ -456,12 +456,12 @@ test("an unfinished draft won't build", function () {
 
 test("the captain's portrait ages and takes the eyepatch with One Eye", function () {
   var s = PC.state.newGame(C.build(goodDraft(), "s"), { seed: "s" });
-  eq(C.captainPortrait(s.captain), "assets/portraits/flinty_mid.webp");
+  eq(C.captainPortrait(s.captain), "assets/portraits/captains/flinty_mid.webp");
   s.captain.age = 37;
-  eq(C.captainPortrait(s.captain), "assets/portraits/flinty_old.webp");
+  eq(C.captainPortrait(s.captain), "assets/portraits/captains/flinty_old.webp");
   s.captain.tags.push("One Eye");
-  eq(C.captainPortrait(s.captain), "assets/portraits/flinty_old_patch.webp");
-  eq(C.officerPortrait(s.officers[0]), "assets/portraits/skully_old.webp");
+  eq(C.captainPortrait(s.captain), "assets/portraits/captains/flinty_old_patch.webp");
+  eq(C.officerPortrait(s.officers[0]), "assets/portraits/captains/skully_old.webp");
 });
 
 test("random drafts are always complete and build", function () {
@@ -545,6 +545,32 @@ test("a built captain can play the test scenes", function () {
   eq(PC.validate(s).errors, []);
   PC.scenes.choose(s, 0);
   PC.scenes.commit(s, "crew");
+});
+
+test("the art list: every ready picture is in its folder, every picture in the folders is known, everyone named has a slot", function () {
+  var fs = require("fs"), A = PC.data.art, known = {};
+  Object.keys(A.slots).forEach(function (id) {
+    var s = A.slots[id];
+    eq(fs.existsSync(path.join(root, s.file)), s.ready, id + (s.ready ? " is marked ready but the file is missing" : " has its file: mark it ready"));
+    known[s.file] = true;
+  });
+  PC.creator.allPortraitPaths().forEach(function (p) { ok(fs.existsSync(path.join(root, p)), "missing " + p); known[p] = true; });
+  PC.data.shipClasses.forEach(function (c) { known[PC.data.shipArt(c.id)] = true; });
+  (function walk(d) {
+    fs.readdirSync(path.join(root, d), { withFileTypes: true }).forEach(function (e) {
+      var p = d + "/" + e.name;
+      if (e.isDirectory()) return walk(p);
+      if (/\.(webp|png|jpe?g)$/i.test(p)) ok(known[p], p + " isn't on the art list (content/art.js)");
+    });
+  })("assets");
+  Object.keys(A.people).forEach(function (id) { ok(A.person(id), id + " has no slot"); });
+  Object.keys(A.sceneCast).forEach(function (id) { ok(PC.data.scenes[id], "no scene " + id); A.sceneCast[id].forEach(function (n) { ok(A.person(n), n); }); });
+});
+
+test("a Named officer shows his own portrait; a generated one still has none", function () {
+  eq(PC.creator.officerPortrait({ id: "davey", named: true }), "assets/portraits/characters/davey_dell.webp");
+  eq(PC.creator.officerPortrait({ id: "godfrey", named: true }), "assets/portraits/characters/godfrey.webp");
+  eq(PC.creator.officerPortrait({ id: "o1" }), null);
 });
 
 test("every ship class has its woodcut (§21.2)", function () {
@@ -4724,9 +4750,9 @@ test("Key's Spyglass at Trusted: given once; +1 Keep Watch and her captain's rat
   ok(a.parts.some(function (p) { return /Spyglass/.test(p.label); }), JSON.stringify(a.parts));
 });
 
-test("the build label reads Build 0.12", function () {
+test("the build label reads Build 0.13", function () {
   var src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "ui.js"), "utf8");
-  ok(/var BUILD = "Build 0\.12"/.test(src));
+  ok(/var BUILD = "Build 0\.13"/.test(src));
 });
 
 

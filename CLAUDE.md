@@ -5,7 +5,8 @@ The author is not a programmer. Claude writes all the code; explain changes in p
 ## Ground rules
 
 - **The design docs are the source of truth** (the claude.ai project "Pirate Chronicle"; § numbers are global). Code comments cite the § they implement. If code and docs disagree, flag it to the author; don't invent around it.
-- **The look is §38 and each screen's contents §41.** `css/style.css` holds the §38.2 token sheet (inks, IM Fell, the page and rope); the IM Fell fonts live in `assets/fonts/` and ride inside the single-file build.
+- **The look is §38 and each screen's contents §41.** `css/style.css` holds the §38.2 token sheet (inks, IM Fell, the page and rope); the IM Fell fonts live in `assets/fonts/` and are replaced by the overhaul (the Art Overhaul Build Plan doc).
+- **Pictures go through the art list,** `content/art.js` (`PC.data.art`): every slot's file, size and `ready` flag, who uses which portrait (`people`), and scenes with their own frames (`sceneCast`). Never write an `assets/` path anywhere else. Load pictures by relative path, never by fetch, so a double-click still works. The tests check that the list and the folders agree.
 - **Rules in `js/`, data in `content/`, drawing in `js/ui*.js` (`js/ui.js`, and from Milestone 10 the land battle board in its own `js/ui_land.js`; the prologue screens in `js/prologue.js`) only.** Engine files never touch the DOM, so `tests/run_tests.js` can load them in Node.
 - Developer tools that change game state live in `js/devtools.js` (Skip the mandatory quests, §41.12).
 - **The run log** (`js/runlog.js`, the build 0.9 playtest pins, PR A) records every choice, roll (with its seeded key), screen change, state summary and error while the game runs; Developer → Run log exports it as a text file with the save attached. When the author attaches one, read it to see exactly what happened; the seeds let a run be replayed.
@@ -24,7 +25,8 @@ The author is not a programmer. Claude writes all the code; explain changes in p
 
 1. `node tests/run_tests.js` — all pass.
 2. The content check passes with no errors (run by the tests; also in the Developer panel).
-3. `python3 tools/build_single.py` to refresh `dist/pirate-chronicle.html`.
+
+The game ships as `index.html` with its folders; GitHub's Download ZIP is the offline copy. `python3 tools/build_single.py` still makes a one-file copy in `build/` (ignored by git) when the author asks for one. `dist/` holds only a redirect from the old address.
 
 ## Not built yet (deliberately)
 
@@ -42,6 +44,6 @@ The author is not a programmer. Claude writes all the code; explain changes in p
 - Rumors: only the base Patrol danger spot rolls (Heat-driven spots, Hunter's Waters and the Frisian Sweep wait for Heat and the hunt); a Prize rumor is recorded but adds no ship until Milestone 5; the Hidden Haven's chart reveal waits for the map.
 - Officers: approval points, barks (only the mentor's first-Articles line shows), bonds and officer events. The Acting Quartermaster and the Quartermaster's vote are built (§25.9): a vacancy is held by the Acting Quartermaster until the vote at the next action at sea (the M5 playtest patch). Officers join, show their traits and can be replaced (dismissed); nothing reads their likes yet.
 - Quest deadlines and their expiry outcomes beyond the warning popup (§16.4): only What Was Lost carries a deadline, and nothing expires it yet.
-- Named NPC portraits: Twopenny, Bobby, Davey, Ollie and Geezer show labeled frames until the art lands in `PC.data.npcPortraits` (content/ocracoke.js).
+- Portraits still to come (labeled frames until then): Ollie, Geezer, Horace. Generated officers keep the silhouette until their pool is made. `amber_jack_1755` is in the folder but waits for his Spring 1755 introduction (§39.7); Gauthier's shows once he can be met.
 - The Drunkard/Heavy Drinker temptations and world-state price modifiers. (The No Quarter tag, its lag and its Dread are built: `js/meters.js`, PR 1E.)
 - Captain ageing over the years: the portrait already follows `captain.age`, but nothing advances it yet.
