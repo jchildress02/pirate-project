@@ -160,8 +160,7 @@
     choices: [
       C("Read the letter.", [], R("It's just as he says—a license to hunt for Avalon. There is, however, mention of a small tax paid to the Crown on all plundered goods, a fact that the Admiral has conveniently left out.", [{ flag: "key_letter_read" }], "sp1_key_4"),
         { info: true, hiddenUnless: { notFlag: "key_letter_read" } }),
-      C("Accept the letter", [], R("He smiles wide as you take the letter. \"You've made the right decision. Now it's my responsibility to prove it to you.\"", [{ hook: "key_letter" }, { flag: "key_letter_accepted" }], "sp1_key_close", ON()),
-        { lockedUnless: { fn: "canTakeKeyLetter" }, lockedReason: "Needs Avalon Standing 0 or better" }),
+      C("Accept the letter", [], R("He smiles wide as you take the letter. \"You've made the right decision. Now it's my responsibility to prove it to you.\"", [{ hook: "key_letter" }, { flag: "key_letter_accepted" }], "sp1_key_close", ON())),
       C("Tell him that you need to think about it.", [], R("Disappointment flashes across his eyes, but he nods. \"I understand. The offer stands whenever you're ready for it.\"", [{ flag: "key_letter_pending" }], "sp1_key_close", ON())),
       C("Refuse the letter", [], R("\"I see.\" He casts his eyes downward, clearly disappointed.", [{ flag: "key_letter_refused" }], "sp1_key_close", ON())),
     ],

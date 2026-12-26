@@ -118,7 +118,7 @@
   var TAKE_IT = "The soldiers haul the goods away as the official writes your name in his ledger.";
   var SEARCH = "\"As you may be aware, Admiral Key has ordered Avalon's port officials to crack down on smuggling. I've got orders to search every suspicious ship that docks here for illicit cargo. That includes yours, newcomer. We'll need to step aboard to conduct the search.\"";
   var FEE = function (eyebrow) {
-    return "\"Is that so?\" he remarks" + (eyebrow ? ", raising an eyebrow" : "") + ". You pay the port fee to avoid any trouble, but he doesn't turn to leave.\n\n" + SEARCH;
+    return "\"Is that so?\" he remarks" + (eyebrow ? ", raising an eyebrow" : "") + ". You pay the port fee to avoid any trouble, but he doesn't turn to leave.";
   };
   var feeFx = [{ hook: "nor_port_fee" }, { flag: "nor_first_inspection_done" }, { meet: "snodgrass" }];
   var HEAT5 = { heat: { faction: "avalon", delta: 5 } };

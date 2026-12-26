@@ -214,27 +214,34 @@
   });
 
   var INVITED = { flag: "ocracoke_invited" }, HURRICANE = { season: "Hurricane" };
+  var NO_LETTER = { not: { flag: "key_letter_accepted" } };
+  var FAREWELL = [
+    { when: { all: [INVITED, { not: HURRICANE }] }, text: "\"Come back after the end of summer, once we have the plans and necessary provisions in place,\" says the Admiral. \"I look forward to your return.\"" },
+    { when: { all: [INVITED, HURRICANE] }, text: "\"Come back shortly, once we have the plans and necessary provisions in place,\" says the Admiral. \"I look forward to your return.\"" },
+    { when: { all: [{ not: INVITED }, { not: HURRICANE }] }, text: "\"Come back after the end of summer if you change your mind,\" the Admiral says. \"I wish you good fortune.\"" },
+    { when: { all: [{ not: INVITED }, HURRICANE] }, text: "\"Come back shortly if you change your mind,\" the Admiral says. \"I wish you good fortune.\"" },
+    "\n\nHe nods, and you leave the Admiralty House.",
+  ];
+  var CLOSE_FX = [
+    { gold: 1500, pot: "purse", when: { all: [ALIVE, { not: { flag: "wm_paid" } }] } },
+    { gold: 750, pot: "purse", when: { all: [{ not: ALIVE }, { not: { flag: "wm_paid" } }] } },
+    { hook: "key_regard", delta: 1, when: { not: { flag: "wm_regard" } } },
+    { flag: "wm_regard" }, { flag: "wm_paid" }, { flag: "a_wanted_man_done" }, { flag: "turnin_unfinished", value: false }];
   S("nor_wm_close", {
     setup: [
       "The Admiral smiles and rises to his feet, prompting you and the Commodore to do the same.",
       { when: { all: [{ not: { flag: "wm_paid" } }, HOWE_BACK] }, text: "\n\nAt that moment, Lieutenant Howe reappears with a hefty pouch of gold. \"Your reward for the bounty,\" he says. You accept it quickly." },
       { when: { all: [{ not: { flag: "wm_paid" } }, { not: HOWE_BACK }] }, text: "\n\nAt that moment, Lieutenant Howe steps forward with a hefty pouch of gold. \"Your reward for the bounty,\" he says. You accept it quickly." },
-      { when: { not: { flag: "key_letter_accepted" } }, text: "\n\nThe Lieutenant also hands you a sealed envelope. \"And here's the Admiral's letter of marque. We thought you might reconsider.\"" },
-      { when: { all: [INVITED, { not: HURRICANE }] }, text: "\n\n\"Come back after the end of summer, once we have the plans and necessary provisions in place,\" says the Admiral. \"I look forward to your return.\"" },
-      { when: { all: [INVITED, HURRICANE] }, text: "\n\n\"Come back shortly, once we have the plans and necessary provisions in place,\" says the Admiral. \"I look forward to your return.\"" },
-      { when: { all: [{ not: INVITED }, { not: HURRICANE }] }, text: "\n\n\"Come back after the end of summer if you change your mind,\" the Admiral says. \"I wish you good fortune.\"" },
-      { when: { all: [{ not: INVITED }, HURRICANE] }, text: "\n\n\"Come back shortly if you change your mind,\" the Admiral says. \"I wish you good fortune.\"" },
-      "\n\nHe nods, and you leave the Admiralty House.",
+      // Howe asks instead of handing it over (Playtest Pins 0.12, 2-32). PLACEHOLDER (Fill-In Sheet Part 5, slot 2A).
+      { when: NO_LETTER, text: "\n\nThe Lieutenant also holds out a sealed envelope. \"The Admiral's letter of marque, Captain. Will you take it?\"" },
     ],
-    choices: [C("Continue", [], R("", [
-      { gold: 1500, pot: "purse", when: { all: [ALIVE, { not: { flag: "wm_paid" } }] } },
-      { gold: 750, pot: "purse", when: { all: [{ not: ALIVE }, { not: { flag: "wm_paid" } }] } },
-      { hook: "key_regard", delta: 1, when: { not: { flag: "wm_regard" } } },
-      // The letter: accepted (binding) on Choices 1-2; Howe's standing offer on 3-4.
-      { hook: "key_letter", when: { all: [INVITED, { not: { flag: "key_letter_accepted" } }] } },
-      { flag: "key_letter_accepted", when: INVITED },
-      { flag: "key_letter_pending", when: { all: [{ not: INVITED }, { not: { flag: "key_letter_accepted" } }] } },
-      { flag: "wm_regard" }, { flag: "wm_paid" }, { flag: "a_wanted_man_done" }, { flag: "turnin_unfinished", value: false }]))],
+    choices: [
+      // Key's offer is always free (2-26). PLACEHOLDER reply (slot 2B).
+      C("Yes, thank you.", [], R(["\"Splendid. Welcome to His Majesty's service.\"\n\n", FAREWELL], CLOSE_FX.concat([{ hook: "key_letter" }, { flag: "key_letter_accepted" }])), { hiddenUnless: NO_LETTER }),
+      // The offer stays open with Howe; joining Key's attack doesn't need it. PLACEHOLDER reply (slot 2C).
+      C("I'm still thinking.", [], R(["\"Of course. The offer stands whenever you're ready.\"\n\n", FAREWELL], CLOSE_FX.concat([{ flag: "key_letter_pending" }])), { hiddenUnless: NO_LETTER }),
+      C("Continue.", [], R(FAREWELL, CLOSE_FX), { hiddenUnless: { flag: "key_letter_accepted" } }),
+    ],
   });
 
   // ---- Key's Spyglass at Trusted (Part 4 §10; D9) ---------------------------------

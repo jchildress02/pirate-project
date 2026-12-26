@@ -90,7 +90,7 @@
     ],
     choices: [
       { id: "outside", label: "Twopenny, there’s something I need to tell you. Preferably not here.",
-        result: { text: "He raises an eyebrow above his eyepatch and glances around nervously, before clearing his throat. “Ah yes, important business I’m sure. Let’s talk outside.” He throws a poisonous glance in the tavern keeper’s direction as you leave.", exit: "sp1_pir_reveal_out", carry: true } },
+        result: { text: "He raises an eyebrow above his eyepatch and glances around nervously, before clearing his throat. “Ah yes, important business I’m sure. Let’s talk outside.” He throws a poisonous glance in the tavern keeper’s direction as you leave.", exit: "sp1_pir_reveal_out" } },
       { id: "insult", label: "You’re a short man with a shorter temper. My business is with {keeper.first}.",
         result: { text: "Twopenny huffs and storms out the door. As soon as he leaves, {keeper.first} leans in and whispers, “The rum isn’t really gone. Me and a few of the boys just wanted to see how red his face can get. Now, what can I do for you?”", exit: "sp1_pir_reveal_keeper", carry: true } },
       { id: "rum", label: "Is the rum really stolen, or was it given away?",
@@ -425,9 +425,9 @@
       W(FREDDY, " Freddy Fearless and his crew sharpen their swords and axes, along with breaking open a cask of rum."),
     ],
     choices: [
-      { id: "close", label: "Prepare your men for hand-to-hand combat.", result: { text: "Your men sharpen their weapons and practice sparring with one another in preparation for a bloody close-quarters battle.", effects: [{ flag: "sp1_prep_close" }], exit: "sp1_pir_position", carry: true } },
-      { id: "muskets", label: "Make sure your men are equipped with muskets, and know how to use them", result: { text: "Your men ensure that their muskets are working and sighted, and practice reloading all afternoon.", effects: [{ flag: "sp1_prep_muskets" }], exit: "sp1_pir_position", carry: true } },
-      { id: "guns", label: "Bring as many of your guns as possible onto the beach", result: { text: "With great effort, your men haul two guns onto the beach to join Twopenny’s in the tree line.", effects: [{ flag: "sp1_prep_guns" }], exit: "sp1_pir_position", carry: true } },
+      { id: "close", label: "Prepare your men for hand-to-hand combat.", result: { text: "Your men sharpen their weapons and practice sparring with one another in preparation for a bloody close-quarters battle.", effects: [{ flag: "sp1_prep_close" }], exit: "sp1_pir_position" } },
+      { id: "muskets", label: "Make sure your men are equipped with muskets, and know how to use them", result: { text: "Your men ensure that their muskets are working and sighted, and practice reloading all afternoon.", effects: [{ flag: "sp1_prep_muskets" }], exit: "sp1_pir_position" } },
+      { id: "guns", label: "Bring as many of your guns as possible onto the beach", result: { text: "With great effort, your men haul two guns onto the beach to join Twopenny’s in the tree line.", effects: [{ flag: "sp1_prep_guns" }], exit: "sp1_pir_position" } },
     ],
   };
   S.sp1_pir_position = {

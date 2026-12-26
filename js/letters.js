@@ -99,6 +99,13 @@
     if (other) PC.meters.addStanding(state, other, -L().ACCEPT_OTHER);
     state.letter = { issuer: id, faction: is.faction, since: PC.state.stamp(state), covered: {} };
     capOther(state);
+    // Key's letter is a pardon (2-26): you're on Avalon's side now.
+    if (id === "key") {
+      var heat = state.meters.heat.avalon || 0;
+      if ((state.meters.standing.avalon || 0) < 0) state.meters.standing.avalon = 0;
+      state.meters.heat.avalon = 0;
+      if (heat) lines.push("Avalon Heat cleared (" + heat + ").");
+    }
     PC.state.addLog(state, "Took " + is.name + "'s letter of marque.");
     lines.push("You now sail under " + is.name + "'s letter of marque.");
     return { lines: lines };

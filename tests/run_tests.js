@@ -3466,7 +3466,26 @@ test("Key's regard: hidden -5..+5, unmet until met; a band line in the log; Dist
   s.regard.key.v = -2; ok(!PC.letters.canTake(s, "key").ok);
   s.regard.key.v = -4; s.meters.heat.avalon = 10; eq(PC.letters.huntHeat(s, "avalon"), 30);
   s.regard.key.v = 0; eq(PC.letters.huntHeat(s, "avalon"), 10);
-  s.meters.standing.avalon = -5; ok(!PC.letters.canTake(s, "key").ok, "needs Avalon 0+");
+  // 2-26: Key's letter is open down to Hostile; Enemy is shut out.
+  s.meters.standing.avalon = -5; ok(PC.letters.canTake(s, "key").ok, "open at Wary");
+  s.meters.standing.avalon = -75; ok(!PC.letters.canTake(s, "key").ok, "not at Enemy");
+});
+
+test("2-26: Key's letter is a pardon: Standing up to 0 and Heat to 0; free in his office or at Neutral, priced by Standing from Howe; the House shut at Enemy", function () {
+  var s = fresh("lt26"); PC.letters.meet(s, "key"); s.flags.key_met = true;
+  s.meters.standing.avalon = -30; s.meters.heat.avalon = 40;
+  eq(PC.admiralty.letterPrice(s), 1200);
+  s.money.purse = 100; ok(!PC.admiralty.letterOffer(s).ok, "can't afford it");
+  s.money.purse = 2000; var r = PC.admiralty.takeLetter(s);
+  eq(r.price, 1200); eq(s.money.purse, 800);
+  eq(s.meters.standing.avalon, 0); eq(s.meters.heat.avalon, 0);
+  var t = fresh("lt26b"); t.meters.standing.avalon = -5; t.meters.heat.avalon = 25; t.flags.key_met = true; PC.letters.meet(t, "key");
+  eq(PC.admiralty.letterPrice(t), 0, "free at Neutral");
+  t.meters.standing.avalon = 15; PC.letters.take(t, "key", { force: true });
+  eq(t.meters.standing.avalon, 15, "good Standing is kept"); eq(t.meters.heat.avalon, 0);
+  var u = atNorfolk("lt26c"); u.meters.standing.avalon = -80;
+  var adm = PC.node.places(u).filter(function (p) { return p.id === "admiralty"; })[0];
+  ok(adm && adm.locked, "the Admiralty House is shut at Enemy");
 });
 
 test("Norfolk's level 4: refused to a captain Key distrusts, 15% off for one he trusts", function () {
@@ -4564,7 +4583,8 @@ function playTurnin(s, picks) {
 test("the turn-in, alive: Freddy handed over, the plan and Finch, the invitation; 1,500 and Key's regard +1; the letter handed over", function () {
   var s = wantedReady("wm6"); PC.wanted.settleCaptain(s, { wanted: "freddy" }, "bring");
   var p0 = s.money.purse, r0 = PC.letters.regard(s, "key");
-  playTurnin(s, [/^Continue/, /^Yes, please/, /^Of course/, /^Continue/]);
+  playTurnin(s, [/^Continue/, /^Yes, please/, /^Of course/, /^Yes, thank you/]);
+  ok(PC.letters.letter(s) && PC.letters.letter(s).issuer === "key", "2-32: the letter taken at Howe's question");
   eq(s.money.purse, p0 + 1500); eq(PC.letters.regard(s, "key"), r0 + 1);
   ok(s.flags.a_wanted_man_done && s.flags.ocracoke_invited && s.flags.key_letter_accepted);
   eq(PC.bounties.prisoners(s).length, 0, "Freddy handed over");
@@ -4573,7 +4593,8 @@ test("the turn-in, alive: Freddy handed over, the plan and Finch, the invitation
 
 test("2-26: 'I'll need to think about it' opens the Battle of Ocracoke's entry, undecided", function () {
   var s = wantedReady("wm226"); PC.wanted.settleCaptain(s, { wanted: "freddy" }, "bring");
-  playTurnin(s, [/^Continue/, /^Yes, please/, /^I'll need to think/, /^Continue/]);
+  playTurnin(s, [/^Continue/, /^Yes, please/, /^I'll need to think/, /^I'm still thinking/]);
+  ok(!PC.letters.letter(s) && s.flags.key_letter_pending, "2-32: still thinking leaves Howe's offer open");
   var j = PC.quests.journal(s);
   var bo = j.filter(function (x) { return x.id === "battle_of_ocracoke"; })[0];
   ok(bo && bo.status === "open" && bo.undecided, "the entry, undecided");
@@ -4581,11 +4602,11 @@ test("2-26: 'I'll need to think about it' opens the Battle of Ocracoke's entry, 
   var wm = j.filter(function (x) { return x.id === "a_wanted_man"; })[0];
   ok(wm.status === "done", "A Wanted Man is done");
   var y = wantedReady("wm226b"); PC.wanted.settleCaptain(y, { wanted: "freddy" }, "bring");
-  playTurnin(y, [/^Continue/, /^Yes, please/, /^Of course/, /^Continue/]);
+  playTurnin(y, [/^Continue/, /^Yes, please/, /^Of course/, /^I'm still thinking/]);
   var by = PC.quests.journal(y).filter(function (x) { return x.id === "battle_of_ocracoke"; })[0];
   ok(by && !by.undecided && /join the attack/.test(by.objective), "a yes opens it too");
   var n = wantedReady("wm226c"); PC.wanted.settleCaptain(n, { wanted: "freddy" }, "bring");
-  playTurnin(n, [/^Continue/, /^Yes, please/, /^Find somebody/, /^Continue/]);
+  playTurnin(n, [/^Continue/, /^Yes, please/, /^Find somebody/, /^I'm still thinking/]);
   ok(!PC.quests.journal(n).some(function (x) { return x.id === "battle_of_ocracoke"; }), "a no doesn't");
 });
 
