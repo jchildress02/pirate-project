@@ -11,7 +11,7 @@
 
   var state = null;
   var root = null;
-  var BUILD = "Build 0.12";
+  var BUILD = "Build 0.13";
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -966,16 +966,42 @@
   function plate(label) {
     return '<div class="plate"><div class="art"><p>Color plate · ' + esc(label) + '<br><small>replaces the banner for this scene · 3 : 2 · art spec 1500 × 1000</small></p></div></div>';
   }
-  // A Named NPC's portrait frame, unnamed until met (§41.1).
-  function castFrame(id) {
-    if (!id || !(id in (PC.data.npcPortraits || {}))) return "";
-    var n = PC.npcs.get(state, id);
-    if (!n) return "";
-    var known = PC.npcs.known(state, id);
-    var name = known ? n.full || (n.first + " " + n.last) : (n.label ? titleCase(n.label.replace(/^the /, "")) : "A stranger");
-    var art = PC.data.npcPortraits[id];
-    return '<div class="castframe">' + (art ? '<img class="frame" src="' + assetUrl(art) + '" alt="">' : '<div class="frame"><span>Portrait<br>' + esc(name) + "<br><small>2 : 3 · 640 × 960</small></span></div>") +
-      '<div class="cap">' + esc(known ? name : "") + "</div></div>";
+  // The labeled stand-in for a picture that isn't here yet (PC.data.art).
+  function artStand(label, size) {
+    return '<div class="frame"><span>Portrait<br>' + esc(label) + "<br><small>" + esc(size.join(" × ")) + "</small></span></div>";
+  }
+  // A character's portrait frame, unnamed until met (§41.1): a woodcut in the
+  // printed frame, or a Legendary's color portrait in the gilt frame with its
+  // nameplate, as in the prologue. opts: w (a smaller frame, in px), known
+  // (his name is already on the screen beside it).
+  function castFrame(id, o) {
+    o = o || {};
+    var art = PC.data.art.person(id), n = art && PC.npcs.get(state, id);
+    if (!art) return "";
+    var known = o.known || PC.npcs.known(state, id);
+    var name = known ? art.label : (n && n.label ? titleCase(n.label.replace(/^the /, "")) : "A stranger");
+    return '<div class="castframe' + (art.color ? " oil" : "") + (o.w ? " small" : "") + '"' + (o.w ? ' style="--fw:' + o.w + 'px"' : "") + ">" +
+      (art.ready ? '<img class="frame" src="' + assetUrl(art.file) + '" alt="' + esc(known ? "Portrait of " + art.label : "Portrait") + '">' : artStand(name, art.size)) +
+      (o.w ? "" : '<div class="cap">' + esc(known ? name : "") + "</div>") + "</div>";
+  }
+  // Everyone framed beside a scene: the art list's own cast, else its person.
+  function castFrames(sceneId, person) {
+    var ids = PC.data.art.sceneCast[sceneId] || (person ? [person] : []);
+    return ids.map(function (id) { return castFrame(id); }).join("");
+  }
+  // A picture that fails to load (a missing or misnamed file) becomes a
+  // labeled box instead of a broken image.
+  function watchPictures(el) {
+    el.addEventListener("error", function (ev) {
+      var im = ev.target;
+      if (!im || im.tagName !== "IMG" || !im.parentNode) return;
+      var box = document.createElement("span"), cs = globalThis.getComputedStyle(im);
+      box.className = (im.className ? im.className + " " : "") + "artmissing";
+      box.style.cssText = im.style.cssText;
+      if (cs.width && parseFloat(cs.width) > 30) box.style.width = cs.width;
+      box.textContent = "Picture missing: " + String(im.getAttribute("src") || "").split("/").pop();
+      im.parentNode.replaceChild(box, im);
+    }, true);
   }
 
   // ---- Scenes ---------------------------------------------------------------
@@ -1003,9 +1029,12 @@
     var v = PC.scenes.viewScene(state);
     var h = sceneHead(v);
     // P7: a scene step lands with its woodcut (or plate) at the top.
+    // Beside the text on desktop, above it on a phone (§41.1).
+    var frames = castFrames(v.id, h.person);
     var html = '<div class="where">' + esc(h.line) + "</div>" + '<div data-anchor="scene">' + (h.plate ? plate(h.plate) : banner(h.banner)) + "</div>" +
       (h.quest ? '<div class="ribbon">' + esc(h.quest) + (h.ap ? '<span class="apnote">(' + plural(h.ap, "action") + ")</span>" : "") + "</div>" : "") +
-      '<h2 class="title">' + esc(h.heading) + "</h2>";
+      // Above the title, so the landing keeps title and new text together.
+      (frames ? '<div class="castcol onphone">' + frames + "</div>" : "") + '<h2 class="title">' + esc(h.heading) + "</h2>";
     var body = "";
     if (v.phase === "choosing") {
       var lead = state.current.lead;
@@ -1022,7 +1051,7 @@
     } else {
       body += resultPanel(v.result);
     }
-    return '<div class="scene-cols"><div class="scene-main">' + html + body + "</div>" + castFrame(h.person) + "</div>";
+    return '<div class="scene-cols"><div class="scene-main">' + html + body + "</div>" + (frames ? '<div class="castcol besides">' + frames + "</div>" : "") + "</div>";
   }
 
   function diceLine(roll) {
@@ -1625,8 +1654,8 @@
   // The Admiralty House (§17.4.3; js/admiralty.js): Lieutenant Howe's menu.
   function admiraltyMenu() {
     var A = PC.admiralty, LA = N().nodeData("norfolk").lines.admiralty, f = state.flags;
-    var html = '<div class="block">' + nameCard("howe", "Flag Lieutenant");
-    html += state.location.say && state.location.say.to === "howe" ? sayFor("howe") : '<div class="say">' + inline(PC.text.render(A.greeting(state), state)) + "</div>";
+    var html = '<div class="block"><div class="person">' + castFrame("howe", { w: 100 }) + '<div class="pmain">' + nameCard("howe", "Flag Lieutenant");
+    html += (state.location.say && state.location.say.to === "howe" ? sayFor("howe") : '<div class="say">' + inline(PC.text.render(A.greeting(state), state)) + "</div>") + "</div></div>";
     if (A.refused(state)) return html + '<p class="note">Lieutenant Howe won\'t deal with you.</p></div>';
     var list = [];
     // An audience with the Admiral.
@@ -1662,7 +1691,7 @@
       html += DIVIDER + '<div class="block"><div class="h4">The Notice Board</div><p class="small">' + esc(LA.boardBlurb) + "</p>";
       // A notice board (2-19): the notices pinned side by side, wrapping,
       // each with its stamp.
-      var freddy = f.a_wanted_man_done ? "" : '<div class="svc notice pinned"><p class="sc">Wanted · by Order of the Admiralty of Avalon</p><p><b>Frederick Kane, called “Freddy Fearless”</b></p>' +
+      var freddy = f.a_wanted_man_done ? "" : '<div class="svc notice pinned">' + castFrame("freddy", { w: 84, known: true }) + '<p class="sc">Wanted · by Order of the Admiralty of Avalon</p><p><b>Frederick Kane, called “Freddy Fearless”</b></p>' +
         '<p class="small">For piracy against the shipping of Avalon. A known associate of Amber Jack. Last seen near Ocracoke. Sails the <i>Deadly Delight</i>, a well-armed sloop.</p>' +
         '<p class="small"><b>1,500 gold alive · 750 gold dead</b></p><p class="small">Key\'s wax seal · Assigned to Captain ' + esc(state.captain.last) + '</p><span class="sc stamp s-taken">Taken</span></div>';
       if (PC.bounties && PC.bounties.posting(state)) html += bountyCards(freddy);
@@ -1702,8 +1731,8 @@
     PC.officers.candidates(state).forEach(function (c) {
       var held = PC.officers.holding(state, c.type);
       var hc = PC.officers.hireCheck(state, c);
-      var art = c.named && PC.data.npcPortraits && (c.id in PC.data.npcPortraits) ? castFrame(c.id) : null;
-      html += '<div class="person" style="margin:14px 0">' + (art ? art.replace('class="castframe"', 'class="castframe" style="flex:0 0 72px"').replace(/width:150px/, "") : sil(72, 108)) +
+      var art = c.named ? castFrame(c.id, { w: 72, known: true }) : "";
+      html += '<div class="person" style="margin:14px 0">' + (art || sil(72, 108)) +
         '<div class="pmain"><div class="namecard"><b>' + esc(c.full || (c.first + " " + c.last)) + '</b><span class="role">' + esc(c.type) + ", " + c.age + "</span></div>" +
         '<div class="prose" style="font-size:18.5px">' + prose(PC.officers.hiringText(state, c)) + "</div>" +
         (held ? '<p class="note">Hiring ' + esc(c.first) + " replaces " + esc(held.first) + (held.mentor ? ", your mentor," : "") + " (your " + esc(held.type) + "), who is dismissed with " + PC.officers.dismissPay(state) + " crew gold.</p>" : "") +
@@ -2121,7 +2150,7 @@
     if (N().fenceOpen(state)) {
       var f = N().nodeData(id).fence;
       var fg = N().greeting(state, id, f.npc, "fence");
-      html += mcard("m:fence", f.npc, "Fence") + '<div class="person">' + castFrame(f.npc).replace('class="castframe"', 'class="castframe" style="flex:0 0 100px"').replace(/width:150px/g, "width:100px") +
+      html += mcard("m:fence", f.npc, "Fence") + '<div class="person">' + castFrame(f.npc, { w: 100 }) +
         '<div class="pmain">' +
         (state.location.say && state.location.say.to === f.npc ? sayFor(f.npc) : '<div class="say">' + inline(fg.line) + "</div>") + "</div></div>";
       if (!fg.refuse) {
@@ -2194,7 +2223,7 @@
     var greet = (S.greetings || {})[String(Math.max(-1, Math.min(3, PC.npcs.rung(state, "ollie"))))] || (S.greetings || {})["0"] || "";
     // Ollie's Winter line, the first Graveyard visit each Winter (§42.8).
     if (state.location.ollieWinter) greet = PC.data.weather.lines.ollieWinter;
-    var html = '<div class="block"><div class="person">' + castFrame("ollie").replace('class="castframe"', 'class="castframe" style="flex:0 0 100px"').replace(/width:150px/g, "width:100px") +
+    var html = '<div class="block"><div class="person">' + castFrame("ollie", { w: 100 }) +
       '<div class="pmain">' + nameCard("ollie", "Dive host") + '<div class="say">' + inline(greet) + "</div></div></div>";
     // A Dying Pirate's Wish: the Miranda is the only wreck until the mermaid comes up (§18.2).
     if (PC.salvage.mirandaPending(state)) {
@@ -2911,7 +2940,7 @@
       radio("h-crew", "recruit", "Recruit the willing", p.volunteers ? p.volunteers + " " + p.volTier + " hands want to sign on" : null, p.volunteers ? null : "Nobody wants to", false) +
       radio("h-crew", "execute", "Execute them", "Half the Heat, Dread +3" + (p.execute.legal ? "" : ". " + p.execute.why), null, false);
     // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
-    if (p.captainFate) html += '<div class="h4">Her captain, ' + esc(p.captainFate.name || "") + "</div>" + '<p class="small" style="margin:0 0 4px">' + inline(p.captainFate.setup) + "</p>" +
+    if (p.captainFate) html += '<div class="h4">Her captain, ' + esc(p.captainFate.name || "") + "</div>" + '<div class="person">' + (p.captainFate.person ? castFrame(p.captainFate.person, { w: 100, known: true }) : "") + '<p class="small pmain" style="margin:0 0 4px">' + inline(p.captainFate.setup) + "</p></div>" +
       p.captainFate.options.map(function (o, i) { return radio("h-capt", o.id, o.label, o.note, null, i === 0); }).join("");
     if (p.captives) html += '<div class="h4">' + plural(p.captives, "captive") + " aboard her</div>" +
       radio("h-cap", "free", "Take them aboard to free them", "Freed at a free port for a reward", null, true) +
@@ -5160,6 +5189,7 @@
   function start(rootEl) {
     root = rootEl;
     startRunLog();
+    watchPictures(document);
     draw();
   }
 

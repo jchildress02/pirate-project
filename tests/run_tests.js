@@ -547,6 +547,32 @@ test("a built captain can play the test scenes", function () {
   PC.scenes.commit(s, "crew");
 });
 
+test("the art list: every ready picture is in its folder, every picture in the folders is known, everyone named has a slot", function () {
+  var fs = require("fs"), A = PC.data.art, known = {};
+  Object.keys(A.slots).forEach(function (id) {
+    var s = A.slots[id];
+    eq(fs.existsSync(path.join(root, s.file)), s.ready, id + (s.ready ? " is marked ready but the file is missing" : " has its file: mark it ready"));
+    known[s.file] = true;
+  });
+  PC.creator.allPortraitPaths().forEach(function (p) { ok(fs.existsSync(path.join(root, p)), "missing " + p); known[p] = true; });
+  PC.data.shipClasses.forEach(function (c) { known[PC.data.shipArt(c.id)] = true; });
+  (function walk(d) {
+    fs.readdirSync(path.join(root, d), { withFileTypes: true }).forEach(function (e) {
+      var p = d + "/" + e.name;
+      if (e.isDirectory()) return walk(p);
+      if (/\.(webp|png|jpe?g)$/i.test(p)) ok(known[p], p + " isn't on the art list (content/art.js)");
+    });
+  })("assets");
+  Object.keys(A.people).forEach(function (id) { ok(A.person(id), id + " has no slot"); });
+  Object.keys(A.sceneCast).forEach(function (id) { ok(PC.data.scenes[id], "no scene " + id); A.sceneCast[id].forEach(function (n) { ok(A.person(n), n); }); });
+});
+
+test("a Named officer shows his own portrait; a generated one still has none", function () {
+  eq(PC.creator.officerPortrait({ id: "davey", named: true }), "assets/portraits/characters/davey_dell.webp");
+  eq(PC.creator.officerPortrait({ id: "godfrey", named: true }), "assets/portraits/characters/godfrey.webp");
+  eq(PC.creator.officerPortrait({ id: "o1" }), null);
+});
+
 test("every ship class has its woodcut (§21.2)", function () {
   var fs = require("fs");
   eq(PC.data.shipClasses.length, 15);
@@ -4724,9 +4750,9 @@ test("Key's Spyglass at Trusted: given once; +1 Keep Watch and her captain's rat
   ok(a.parts.some(function (p) { return /Spyglass/.test(p.label); }), JSON.stringify(a.parts));
 });
 
-test("the build label reads Build 0.12", function () {
+test("the build label reads Build 0.13", function () {
   var src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "ui.js"), "utf8");
-  ok(/var BUILD = "Build 0\.12"/.test(src));
+  ok(/var BUILD = "Build 0\.13"/.test(src));
 });
 
 

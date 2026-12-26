@@ -70,7 +70,7 @@
   function captainOptions(state, e) {
     if (!e || !e.wanted) return null;
     var t = W().targets[e.wanted], D = W();
-    return { kind: "wanted", name: t.name, setup: t.irons, options: [
+    return { kind: "wanted", person: e.wanted, name: t.name, setup: t.irons, options: [
       { id: "bring", label: "Bring him in alive.", note: "He's a prisoner until Norfolk: " + D.ALIVE + " gold." },
       { id: "release", label: "Let him go.", note: "Pirate Standing +" + D.RELEASE_STANDING + ". The Admiral will want an answer." },
       { id: "kill", label: "Kill him.", note: "Dread +" + D.KILL_DREAD + (e.wanted === "freddy" ? ", Pirate Standing " + D.KILL_STANDING : "") + ". Dump the body over the side." },
