@@ -5,12 +5,14 @@ Jack's Pirate Project: a browser-based, choice-driven pirate RPG. The design doc
 ## Playing it
 
 - **On your computer:** download the repo (green **Code** button → **Download ZIP**), unzip it and double-click `index.html`. It opens in your browser. No install, no internet needed.
-- **As one file:** `dist/pirate-chronicle.html` is the whole game in a single file. Download it and open it.
+- **As one file:** `python3 tools/build_single.py` packs the whole game into `build/pirate-chronicle.html`. It isn't kept in the repo; ask Claude for one any time.
 - **Online:** if GitHub Pages is switched on, the game is at the link shown under **Settings → Pages**.
 
 The game saves itself in your browser after every action. **Save file** downloads your save; **Load file** brings it back, on the same or another computer. A browser save only lives in that browser, so download a save file before you clear your browser data.
 
 ## Where things stand
+
+**The art overhaul, build 0.13** (the "Art Overhaul Build Plan" doc) has begun: the art is in its own folders with a list, and the first ten character portraits are in.
 
 **The Milestone 5 playtest patch** (the "Playtest Pins (Milestone 5)" doc):
 
@@ -64,7 +66,7 @@ Menu entries for later milestones show what's coming.
 
 **Milestone 0: the engine.** The check system, seeded dice, the scene runner, effects, pronoun tokens, seasons and actions, autosave and save files, the content checker and the Developer panel.
 
-Next: the Norfolk node and the art drop-in.
+Next: the art overhaul (build 0.13).
 
 ## Folders
 
@@ -73,10 +75,10 @@ Next: the Norfolk node and the art drop-in.
 | `index.html` | The page that loads everything |
 | `js/` | The engine: rules, dice, scenes, saving (`ui.js` draws the screen) |
 | `content/` | Game data: check types, modifiers, the creator's lists, the test captain, scenes |
-| `assets/` | Images: the 48 captain portraits |
+| `assets/` | The art, by folder (see `assets/README.md`), and the fonts |
 | `css/` | The look (placeholder until the UI chat) |
 | `tests/` | Engine tests: `node tests/run_tests.js` |
-| `tools/` | `build_single.py` bundles the game, images included, into `dist/` |
-| `dist/` | The single-file build |
+| `tools/` | Simulators, and `build_single.py`, which packs the game into one file on request |
+| `dist/` | Only a signpost from the old single-file address to the game |
 
 Content is data and the engine reads it, so the same engine can be reskinned for another setting by swapping the `content/` folder.
