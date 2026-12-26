@@ -5218,6 +5218,16 @@ test("a pirate win at Ocracoke: the survivors fill every ship to her minimum, on
   s = won("key_defeat"); ok(!PC.node.checkPrizeCrews(s).volunteers); // he fought for Key
   s = won("pirate_win"); s.fleet = []; eq(PC.node.checkPrizeCrews(s).volunteers, 2); // his own ship alone
 });
+test("P-1: a short-handed fleet ship follows the same rule, after the prize ships; her officer comes home", function () {
+  var fleetShip = function (crew) { return { id: "f1", kind: "fleet", cls: "Sloop", name: "Wren", hull: 20, hullMax: 20, guns: 0, gunsMax: 10, crew: crew, crewMin: 5, crewMax: 30, crewTiers: { Able: crew }, cargo: 50, size: 1, speed: 3 }; };
+  var s = shortFleet("ocracoke"); s.crew.count = 6; s.crew.tiers = { Green: 6 }; s.fleet = [fleetShip(2)];
+  s.officers = [{ id: "o1", first: "Ann", type: "Gunner", rung: 1, aboard: "f1" }];
+  var r = PC.node.checkPrizeCrews(s);
+  eq(r.sold[0].name, "Wren"); eq(s.fleet.length, 0); eq(s.crew.count, 8); eq(s.officers[0].aboard, "flagship");
+  s = shortFleet("ocracoke"); s.crew.count = 5; s.crew.tiers = { Green: 5 }; s.fleet.push(fleetShip(3)); // the brig goes, her two hands fill the sloop
+  r = PC.node.checkPrizeCrews(s);
+  eq(r.sold.map(function (x) { return x.name; }).join(), "Hopeful"); eq(s.fleet[0].name, "Wren"); eq(s.fleet[0].crew, 5);
+});
 test("P-1: nothing happens in a scene, in a battle, over a popup, or with every ship crewed", function () {
   var s = shortFleet("ocracoke"); s.current = { screen: "scene" }; eq(PC.node.checkPrizeCrews(s), null);
   s = shortFleet("ocracoke"); s.location.popup = { title: "x" }; eq(PC.node.checkPrizeCrews(s), null);

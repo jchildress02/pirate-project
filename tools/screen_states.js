@@ -86,6 +86,24 @@
     ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Battle"],
     ["battle-later", function () { return hunt(base()); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], null],
     ["rearguard", function () { var s = base(); s.time.season = 2; PC.seaScript.start(s, { mode: "1A", dev: true }); return s; }, [], "Rearguard"],
+    // A wounded captain leads the charge: the warning, then "Do it anyway".
+    ["battle-wounded-charge", function () {
+      for (var k = 0; k < 40; k++) {
+        var s = base(); s.world.seed = "charge" + k; s.crew.tiers = { Seasoned: 30 }; s.crew.count = 30; hunt(s);
+        var g = s.minigame, B = function (f, a) { PC.hunt.battle(s, g, f, a); };
+        if (g.phase !== "scout") continue;
+        PC.hunt.engage(s, g);
+        for (var i = 0; i < 60 && g.phase === "battle" && g.battle.step !== "clash"; i++) {
+          if (g.pending) { PC.minigames.settle(s); continue; }
+          var st = g.battle.step;
+          if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition"); else if (st === "posChoice") B("choosePosition", "close");
+          else if (st === "exchange") B("doExchange", "round"); else if (st === "decision") B("decide", "board"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
+          else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "showOfForce") B("showOfForce", false); else break;
+        }
+        if (g.phase === "battle" && g.battle.step === "clash") { s.captain.tags.push("Wounded"); return s; }
+      }
+      throw new Error("no boarding fight found");
+    }, ['[data-act="hb"][data-warn]', '[data-act="confirmok"]'], "Battle"],
     ["rearguard-killed", function () {
       var s = base(); s.time.season = 2; var g = PC.seaScript.start(s, { mode: "1A" });
       g.script.cards = []; g.gameOver = { how: "died", line: "battle" }; g.battle.step = "over"; PC.seaScript.tick(s, g); g.phase = "scripted"; g.over = true; return s;

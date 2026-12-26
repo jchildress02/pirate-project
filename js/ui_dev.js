@@ -120,7 +120,7 @@
     "devcontrol": function (el) { var r = PC.devtools.controlHere(state, el.dataset.f); toast("Kept " + r.kept.length + " · to settle " + r.pending.length + " · seized " + r.seized.length); },
     "devtreasure": function (el) { state.cargo.treasure[el.dataset.dirty === "1" ? "dirty" : "clean"] += 10; },
     "devdamage": function () { state.ship.hull = Math.max(1, state.ship.hull - 5); },
-    "devskip": function () { var r = PC.devtools.skipQuests(state); UI.menu = null; toast(r); },
+    "devskip": function () { var r = PC.devtools.skipQuests(state); toast(r); },
     // Switch the loss variant (§12.5): the tag, the flag and the quest follow.
     "devloss": function (el) {
       var c = state.captain, v = el.dataset.loss;
@@ -137,15 +137,14 @@
       var f = { kind: el.dataset.kind, flag: el.dataset.flag || null, cls: el.dataset.cls || null };
       if (state.minigame && state.minigame.kind === "hunt") { state.minigame.force = f; toast("The next batch starts with that ship."); }
       else { UI.devForce = f; toast("Your next hunt starts with that ship."); }
-      UI.menu = null;
     },
     "devfleet": function (el) { var r = PC.hunt.devFleetShip(state, el.dataset.cls); toast("A " + r.ship + " joins your fleet under " + r.officer + "."); },
     "devheat": function (el) { state.meters.heat[el.dataset.f] = Number(el.dataset.v); },
     "devjail": function (el) { PC.devtools.jail(state, el.dataset.charge); UI.menu = null; },
     "devcaptured": function (el) { PC.devtools.captured(state, el.dataset.flag); UI.menu = null; },
     "devsecret": function () { state.flags.fenceUsed_bobby = true; },
-    "devfreddy": function () { UI.menu = null; state.flags.a_wanted_man_assigned = true; state.flags.admiralty_board_open = true; PC.wanted.heardRumor(state); toast("Freddy Fearless is in the next hunt batch on the Hatteras Banks."); },
-    "devbounties": function () { UI.menu = null; var n = PC.bounties.devOpen(state); toast(n.length ? n.length + " notices posted on the Norfolk board." : "The board is open; no new notices this season."); },
+    "devfreddy": function () { state.flags.a_wanted_man_assigned = true; state.flags.admiralty_board_open = true; PC.wanted.heardRumor(state); toast("Freddy Fearless is in the next hunt batch on the Hatteras Banks."); },
+    "devbounties": function () { var n = PC.bounties.devOpen(state); toast(n.length ? n.length + " notices posted on the Norfolk board." : "The board is open; no new notices this season."); },
     "devmutiny": function () { UI.menu = null; PC.mutiny.devFire(state); },
     "devpressure": function (el) { state.crew.pressure = Number(el.dataset.v); if (state.crew.pressure < 3) state.crew.qmWarned = false; },
     "devfullcrew": function () { var add = state.ship.crewMax - state.crew.count - (state.crew.wounded || 0); if (add > 0) PC.crew.addHands(state, "Able", add); state.ship.hull = state.ship.hullMax; state.ship.guns = state.ship.gunsMax; },
