@@ -5146,6 +5146,21 @@ test("P-1: spare hands fill her first; the cheapest of several goes first; a sho
   s = shortFleet("ocracoke"); s.crew.count = 3; s.crew.tiers.Green = 3; s.fleet[0].crew = 8; s.fleet[0].crewTiers.Green = 8;
   PC.node.checkPrizeCrews(s); eq(s.fleet.length, 0); eq(s.crew.count, 11);
 });
+test("a pirate win at Ocracoke: the survivors fill every ship to her minimum, once, with a popup", function () {
+  var won = function (why) {
+    var s = shortFleet("ocracoke"); s.time.season = 2; s.flags.sp1_started = true;
+    s.world.ocracoke = { holder: "pirate", since: PC.state.stamp(s), why: why };
+    s.crew.count = 3; s.crew.tiers = { Green: 3 };
+    s.fleet.push({ id: "f1", kind: "fleet", cls: "Sloop", name: "Wren", hull: 20, hullMax: 20, guns: 0, gunsMax: 10, crew: 4, crewMin: 5, crewMax: 30, crewTiers: { Able: 4 }, cargo: 50, size: 1, speed: 3 });
+    return s;
+  };
+  var s = won("pirate_win"), r = PC.node.checkPrizeCrews(s);
+  eq(r.volunteers, 9); eq(s.crew.count, 5); eq(s.fleet[0].crew, 8); eq(s.fleet[1].crew, 5); eq(s.fleet.length, 2); eq(s.location.popup.title, "New Hands");
+  s.location.popup = null; s.crew.count = 2; s.crew.tiers = { Green: 2 }; r = PC.node.checkPrizeCrews(s);
+  ok(!r.volunteers); eq(r.abandoned.length, 1);
+  s = won("key_defeat"); ok(!PC.node.checkPrizeCrews(s).volunteers); // he fought for Key
+  s = won("pirate_win"); s.fleet = []; eq(PC.node.checkPrizeCrews(s).volunteers, 2); // his own ship alone
+});
 test("P-1: nothing happens in a scene, in a battle, over a popup, or with every ship crewed", function () {
   var s = shortFleet("ocracoke"); s.current = { screen: "scene" }; eq(PC.node.checkPrizeCrews(s), null);
   s = shortFleet("ocracoke"); s.location.popup = { title: "x" }; eq(PC.node.checkPrizeCrews(s), null);

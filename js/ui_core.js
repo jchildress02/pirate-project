@@ -483,7 +483,7 @@
       try { fn.apply(null, arguments); }
       catch (e) { console.error(e); toast("Something went wrong: " + e.message); }
       // P-1: a prize ship nobody's left to sail is dealt with at the next quiet moment.
-      if (state && state.fleet && state.fleet.length) { var pc = PC.node.checkPrizeCrews(state); if (pc && pc.moved && !pc.lines.length) toast("Moved " + plural(pc.moved, "hand") + " so every ship can sail"); }
+      if (state) { var pc = PC.node.checkPrizeCrews(state); if (pc && pc.moved && !pc.lines.length) toast("Moved " + plural(pc.moved, "hand") + " so every ship can sail"); }
       if (state) PC.state.saveToBrowser(state);
       else if (UI.creating) UI.saveDraft();
       UI.stampFlash = !!state;

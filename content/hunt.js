@@ -371,6 +371,14 @@
     nobody: "Nobody is talking about you. Yet.",
   };
 
+  // The pirates left at Ocracoke who sign on after a win there, up to every
+  // ship's minimum. They join as the greenest tier (DEFAULT).
+  PC.data.volunteers = {
+    title: "New Hands",
+    tier: "Green",
+    text: "PLACEHOLDER: You've lost too many men to sail. A handful of the pirates left on the beach have no ship to go back to, and they ask to come aboard.",
+  };
+
   // A prize ship the hands left can't crew (P-1): sold at the yard, or
   // abandoned and why. [Ship] is her name, [N] the price.
   PC.data.shortPrize = {
