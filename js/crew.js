@@ -384,7 +384,7 @@
   // and +15 from gifts a season.
   function giftMorale(state, gold) {
     var heads = Math.max(1, state.crew.count);
-    var raw = Math.floor(gold / heads / (E().GIFT_GOLD_PER_MORALE || 3));
+    var raw = Math.floor(gold / heads / (PC.data.meterRules && PC.data.meterRules.GIFT_GOLD_PER_MORALE || 3));
     var seasonLeft = 15 - (state.used.giftStamp === PC.state.stamp(state) ? state.used.giftMorale || 0 : 0);
     return Math.max(0, Math.min(raw, 10, seasonLeft));
   }

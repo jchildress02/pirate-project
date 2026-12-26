@@ -114,7 +114,7 @@
   // The letter the captain sails under, with the Saved stamp beside it
   // (§41.12). Bug Log B9: it read "No letter" whatever the captain held.
   // Key's seal is red wax, an anchor under a thistle (§38.3).
-  var NO_WAX = '<svg class="wax" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="rgba(122,36,22,.12)" stroke="#7a2416" stroke-width="1.2" stroke-dasharray="2 2"/><circle cx="17" cy="17" r="9" fill="none" stroke="#7a2416" stroke-width=".8"/><path d="M12 17h10M17 12v10" stroke="#7a2416" stroke-width=".8"/></svg>';
+  var NO_WAX = '<svg class="wax" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="2 2"/><circle cx="17" cy="17" r="9" fill="none" stroke="var(--accent)" stroke-width=".8"/><path d="M12 17h10M17 12v10" stroke="var(--accent)" stroke-width=".8"/></svg>';
   var KEY_WAX = '<svg class="wax" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 2.5c3 1.2 4.6-.6 7.2 1.4s1.3 4 3.4 5.9 3.8 1.6 3.9 4.9-1.8 3.6-1.4 6.5 2.1 3.9.2 6.4-3.6 1.4-6 3-2.6 3.3-5.8 3.3-3.7-1.9-6.3-3.2-4.5-.6-5.8-3.3.6-4.4.2-6.9S2.3 18 3 14.7s3.3-2.6 4.7-5.2S8.3 4.6 11 3.3s3 .1 6-.8z" fill="#8e2a1a" stroke="#5c1a10" stroke-width=".8"/>' +
     '<circle cx="17" cy="17.5" r="10.5" fill="none" stroke="#c4553f" stroke-width=".7" opacity=".7"/>' +
     '<path d="M17 9.2c-1.6 0-2.2 1.4-1.6 2.6-1.3-.6-2.6.4-2 1.7.5 1 1.7 1.1 2.4.6v.9h2.4v-.9c.7.5 1.9.4 2.4-.6.6-1.3-.7-2.3-2-1.7.6-1.2 0-2.6-1.6-2.6z" fill="#f0c2a8" opacity=".9"/>' +
@@ -149,21 +149,48 @@
       "</span>";
   }
 
-  UI.stampFlash = false;
-  function topBar() {
-    var b = function (k, t, m) { return '<button class="menubtn' + (UI.menu === m ? " on" : "") + '" data-act="openmenu" data-menu="' + m + '">' + ic(k) + t + (m === "journal" ? jdot() : "") + "</button>"; };
-    return '<header class="topbar"><div><span class="brand">Pirate Chronicle</span><span class="wt">(working title)</span></div>' +
-      '<span class="when">' + esc(PC.state.seasonName(state)) + " " + state.time.year + "</span>" +
-      '<span class="pips" title="Actions left this season">' + apPips() + "</span>" +
-      (state.location && PC.weather ? UI.wxBadge(PC.weather.outlook(state, PC.weather.zoneHere(state)), "This season's weather here (" + PC.weather.zoneHere(state) + ")") : "") +
-      // The sticky bar's numbers (Playtest Pins 0.9, items 17, 32, 50): what
-      // you have to spend and feed, on every screen, phone and desktop.
-      barStats() +
-      '<span class="grow"></span>' + seal() +
-      '<div class="line2">' + b("menu", "Menu", "menu") + b("journal", "Journal", "journal") + b("rumor", "Rumors", "rumors") + b("captain", "Captain", "captain") + b("ship", "Ship", "ship") + "</div></header>";
+  // ---- The seven objects (the overhaul handoff §2) ----
+  // The menus as things on the captain's table: a row in the top right on a
+  // desktop, along the bottom on a phone. data-tab opens a menu at a tab.
+  var OBJECTS = [["journal", "Journal", "journal", "quests"], ["rumors", "Rumors", "rumors"], ["captain", "Captain", "captain"], ["notes", "Notes", "journal", "notes"],
+    ["ship", "Ship", "ship", "crew"], ["articles", "Articles", "ship", "articles"], ["menu", "Menu", "menu"]];
+
+  // What's new since the last screen, for the glints: a rumor heard, gold
+  // come in. Kept here, never in the save.
+  var seen = null;
+  UI.follow(function () { seen = null; UI.rumorDot = false; });
+  function glints() {
+    var now = { gold: state.money.purse + state.money.crew, rumors: (state.rumors || []).length };
+    var g = { purse: !!seen && now.gold > seen.gold };
+    if (seen && now.rumors > seen.rumors) UI.rumorDot = true;
+    if (UI.menu === "rumors") UI.rumorDot = false;
+    seen = now;
+    return g;
+  }
+  function objectRow() {
+    var open = UI.menu === "journal" && UI.journalTab() === "notes" ? "notes" : UI.menu === "ship" && UI.shipTab() === "articles" ? "articles" : UI.menu;
+    return OBJECTS.map(function (o) {
+      var fresh = o[0] === "journal" ? state.journalDot : o[0] === "rumors" ? UI.rumorDot : false;
+      var pic = PC.data.art.path("object/" + o[0]);
+      return '<button class="tobj tobj-' + o[0] + (open === o[0] ? " on" : "") + (fresh ? " fresh" : "") + '" data-act="openmenu" data-menu="' + o[2] + '"' + (o[3] ? ' data-tab="' + o[3] + '"' : "") +
+        (fresh ? ' title="Something new"' : "") + ">" + (pic ? '<img src="' + assetUrl(pic) + '" alt="">' : ic(o[0] === "rumors" ? "rumor" : o[0] === "articles" ? "journal" : o[0])) +
+        "<span>" + o[1] + "</span>" + (fresh ? '<i class="newdot" aria-hidden="true"></i>' : "") + "</button>";
+    }).join("");
   }
 
-  // ---- The captain strip (§38.5, §41.12) ----
+  UI.stampFlash = false;
+  // The season and actions with the seal beside them, and one slim line of
+  // what you have to spend and feed, on every screen (D1).
+  function topBar() {
+    var g = glints();
+    return '<header class="topbar"><div class="tb-left"><div class="line1"><span class="when">' + esc(PC.state.seasonName(state)) + " " + state.time.year + "</span>" +
+      '<span class="pips" title="Actions left this season">' + apPips() + "</span>" + seal() + "</div>" +
+      '<div class="line2' + (g.purse ? " glint" : "") + '">' + barStats() +
+      (state.location && PC.weather ? UI.wxBadge(PC.weather.outlook(state, PC.weather.zoneHere(state)), "This season's weather here (" + PC.weather.zoneHere(state) + ")") : "") + "</div></div>" +
+      '<nav class="objects" aria-label="Menus">' + objectRow() + "</nav></header>";
+  }
+
+  // ---- Shared by the Captain and Ship menus ----
 
   function lrow(label, value) { return "<tr><th>" + esc(label) + "</th><td>" + value + "</td></tr>"; }
 
@@ -176,55 +203,8 @@
 
   function relWord(n) { return '<span class="rel rel-' + esc(n) + '">' + esc(n) + "</span>"; }
 
-  function strip() {
-    var c = state.captain, sh = state.ship;
-    var pic = PC.creator.captainPortrait(c);
-    var offs = aboard();
-    return (pic ? '<img class="portrait" src="' + assetUrl(pic) + '" alt="Portrait of ' + esc(c.first) + '">' : "") +
-      '<div class="xpline" aria-hidden="true"></div>' +
-      '<p class="capname">' + esc((c.first + " " + c.last).trim()) + '</p><p class="muted" style="margin:3px 0 0;font-size:17.5px;font-style:italic">Age ' + c.age + "</p>" +
-      '<table class="ledger">' + lrow("Your purse", gold(state.money.purse)) + lrow("Crew gold", gold(state.money.crew)) +
-      (state.shipless ? lrow("Ship", "<i>none</i>") : lrow(sh.type, "<i>" + esc(sh.name) + "</i>") +
-      lrow("Hull", Math.round(sh.hull) + " / " + sh.hullMax + '<div class="hbar" style="margin-left:auto;width:84px"><i style="width:' + Math.round(100 * sh.hull / sh.hullMax) + '%;background:#5e4528"></i></div>')) +
-      // Crew with the wounded (A16, §38.5); provisions as lots under morale (P8).
-      lrow("Crew", plural(state.crew.count, "hand") + (state.crew.wounded ? ' <span class="note">+ ' + state.crew.wounded + " wounded</span>" : "")) +
-      lrow("Morale", state.crew.morale + ' · <span class="sc" style="font-size:16px">' + esc(PC.crew.band(state.crew.morale)) + "</span>") +
-      // P8: provisions as lots, with time at sea in the tooltip.
-      lrow("Provisions", '<span title="' + esc(UI.foodWords() + ": " + UI.timeAtSea(PC.crew.food(state))) + '">' + esc(String(PC.crew.food(state))) + "</span>") + "</table>" +
-      '<button class="link fulllink" data-act="openmenu" data-menu="captain">Full captain sheet ›</button>' +
-      meters(false) +
-      '<div class="h4">Officers</div>' + offs.map(function (o) {
-        return '<button class="off" data-act="openmenu" data-menu="officer:' + esc(o.id) + '">' + officerFace(o, 44, 66) +
-          "<div><b>" + esc((o.first + " " + (o.last || "")).trim()) + "</b><span>" + esc(o.type + (officerRole(o) ? " · " + officerRole(o) : "")) + "</span>" +
-          relWord(PC.npcs.rungName(o.rung)) + "</div></button>";
-      }).join("") + actingQMCard();
-  }
-
-  // The Acting Quartermaster (§25.9): a crewman, shown with the silhouette.
-  function actingQMCard() {
-    var q = state.actingQM;
-    if (!q || !q.active) return "";
-    return '<div class="off">' + sil(44, 66) + "<div><b>" + esc(q.full) + "</b><span>Acting Quartermaster</span><span class=\"note\">One of the crew</span></div></div>";
-  }
-
-  function phoneStrip() {
-    var c = state.captain, sh = state.ship, pic = PC.creator.captainPortrait(c);
-    return '<button class="pstrip" data-act="openmenu" data-menu="captain">' + (pic ? '<img src="' + assetUrl(pic) + '" alt="">' : "") +
-      '<span class="ptext"><b>' + esc((c.first + " " + c.last).trim()) + "</b> · <i>" + esc(state.shipless ? "no ship" : sh.name) + "</i><br>Purse · " + gold(state.money.purse) + " gold · Crew gold · " + gold(state.money.crew) +
-      "<br>Hull " + Math.round(sh.hull) + "/" + sh.hullMax + " · " + plural(state.crew.count, "hand") + (state.crew.wounded ? " (+" + state.crew.wounded + " wounded)" : "") + " · Morale " + state.crew.morale + " " + esc(PC.crew.band(state.crew.morale)) + " · Provisions " + PC.crew.food(state) + '</span><span class="go">›</span></button>' +
-      (aboard().length ? '<div class="pfaces">' + aboard().map(function (o) {
-        return '<button class="link" data-act="openmenu" data-menu="officer:' + esc(o.id) + '" aria-label="' + esc(o.first) + '">' + officerFace(o, 30, 45) + "</button>";
-      }).join("") + '<span class="note">Officers · tap for cards</span></div>' : "");
-  }
-
-  function jdot() { return state.journalDot ? '<span class="jdot" title="Something new in your Journal"></span>' : ""; }
-
   // The Ship opens over any screen, mid-hunt and mid-battle included (A1, B27).
-  function tabBar() {
-    var b = function (k, t, a, extra) { return '<button data-act="' + a + '"' + (extra || "") + ">" + ic(k) + t + "</button>"; };
-    return '<nav class="tabbar">' + b("journal", "Journal" + jdot(), "openmenu", ' data-menu="journal"') + b("rumor", "Rumors", "openmenu", ' data-menu="rumors"') +
-      b("captain", "Captain", "openmenu", ' data-menu="captain"') + b("ship", "Ship", "openmenu", ' data-menu="ship"') + b("menu", "Menu", "openmenu", ' data-menu="menu"') + "</nav>";
-  }
+  function tabBar() { return '<nav class="tabbar" aria-label="Menus">' + objectRow() + "</nav>"; }
 
   // ---- What the buttons do ----
 
@@ -235,6 +215,6 @@
 
   // For the files after this one.
   Object.assign(UI, { drawTitle: drawTitle, expiryWarning: expiryWarning, drawEnd: drawEnd,
-    noActionsBanner: noActionsBanner, topBar: topBar, phoneStrip: phoneStrip, strip: strip, tabBar: tabBar,
+    noActionsBanner: noActionsBanner, topBar: topBar, tabBar: tabBar,
     lrow: lrow, aboard: aboard, relWord: relWord, endSeasonLabel: endSeasonLabel, officerRole: officerRole, seal: seal });
 })();

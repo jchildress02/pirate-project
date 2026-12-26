@@ -22,8 +22,8 @@
 
   var CONTROL = { "Admiralty control": ["Admiralty Control", "avalon"], "Open water": ["Open Water", "sea"], "No control": ["No Control", "none"], "Pirate control": ["Pirate Control", "pirates"], "Frisian control": ["Frisian Control", "frisia"], "Avalon control": ["Avalon Control", "avalon"] };
   function flagSvg(ink) {
-    return '<svg class="flag" viewBox="0 0 22 15" aria-hidden="true"><rect width="22" height="15" fill="' + (ink === "none" ? "#efe3c6" : INK[ink]) + '"/>' +
-      (ink === "none" ? '<path d="M0 0L22 15M22 0L0 15" stroke="#5e4528" stroke-width=".8"/>' : "") + "</svg>";
+    return '<svg class="flag" viewBox="0 0 22 15" aria-hidden="true"><rect width="22" height="15" fill="' + ({ frisia: "#d07a2c", avalon: "#d9a92a", pirates: "#15120f" }[ink] || "#efe3c6") + '"/>' +
+      (ink === "none" ? '<path d="M0 0L22 15M22 0L0 15" stroke="var(--faded)" stroke-width=".8"/>' : "") + "</svg>";
   }
 
   function nodePanel() {
@@ -436,12 +436,12 @@
   };
 
   function hullBar(sh, w) {
-    return '<span class="hbar" style="display:inline-block;width:' + (w || 120) + 'px;vertical-align:middle;margin:0 6px"><i style="width:' + Math.round(100 * sh.hull / sh.hullMax) + '%;background:#5e4528"></i></span>';
+    return '<span class="hbar" style="display:inline-block;width:' + (w || 120) + 'px;vertical-align:middle;margin:0 6px"><i style="width:' + Math.round(100 * sh.hull / sh.hullMax) + '%;background:var(--faded)"></i></span>';
   }
 
   function shipLine() {
     var sh = state.ship, art = PC.data.shipArt(sh.type);
-    return '<div class="person" style="align-items:center;margin:8px 0 12px">' + (art ? '<img src="' + assetUrl(art) + '" alt="" style="width:72px;height:80px;object-fit:cover;border:1px solid #6b5030">' : "") +
+    return '<div class="person" style="align-items:center;margin:8px 0 12px">' + (art ? '<img src="' + assetUrl(art) + '" alt="" style="width:72px;height:80px;object-fit:cover;border:1px solid var(--frame)">' : "") +
       '<div class="pmain"><b class="gp" style="font-size:22px;font-weight:normal"><i>' + esc(sh.name) + "</i></b>, your " + esc(sh.type.toLowerCase()) +
       '<br><span class="small">Hull ' + sh.hull + " of " + sh.hullMax + hullBar(sh) + " · " + sh.guns + " of " + sh.gunsMax + " guns · rigging " + (sh.rigging === "frayed" ? "Frayed" : "Sound") + "</span></div></div>";
   }
@@ -449,7 +449,7 @@
   function levelPips(u, cap) {
     var out = "";
     for (var i = 1; i <= 5; i++) {
-      out += '<i style="display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:4px;border:1.5px solid #4a3418;' + (i <= u.level ? "background:#5e4528;" : "") + (i === cap ? "box-shadow:0 0 0 2px #c99f45;" : "") + '"' + (i === cap ? ' title="This yard tops out here"' : "") + "></i>";
+      out += '<i style="display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:4px;border:1.5px solid var(--frame);' + (i <= u.level ? "background:var(--faded);" : "") + (i === cap ? "box-shadow:0 0 0 2px var(--gilt);" : "") + '"' + (i === cap ? ' title="This yard tops out here"' : "") + "></i>";
     }
     return out;
   }
@@ -516,7 +516,7 @@
           })() + "</div>" +
           (p.ok ? '<p class="note" style="margin:2px 0 8px">Hull ' + gold(p.hull) + (p.repair ? " (after " + gold(p.repair) + " of repairs)" : "") + (p.cut ? ", less " + gold(p.cut) + " to your letter's issuer" : "") + " + guns " + gold(p.guns) + ". Her hands come back aboard; any without a berth are paid off." +
             // Her effect on the hold (A9).
-            " The hold goes from " + hh.capBefore + " to " + hh.capAfter + " (" + hh.used + " used)" + (hh.over ? '; <b style="color:#8f2a1c">' + hh.over + " slots won't fit and go over the side</b>" : "") + ".</p>" : "");
+            " The hold goes from " + hh.capBefore + " to " + hh.capAfter + " (" + hh.used + " used)" + (hh.over ? '; <b style="color:var(--bad)">' + hh.over + " slots won't fit and go over the side</b>" : "") + ".</p>" : "");
       }).join("") + "</div>";
     }
     // At anchor here (§22.7): take a laid-up ship back, 0 AP.
@@ -584,7 +584,7 @@
     var each = PC.crew.payOffEach(state);
     var have = PC.data.economy.TIER_ORDER.filter(function (t) { return state.crew.tiers[t]; });
     if (have.length) {
-      html += '<details class="svc" style="margin-top:16px"><summary class="sc" style="cursor:pointer;color:#5e4528">Put hands ashore</summary><p class="small">Each leaves with ' + each + " crew gold. No hard feelings.</p>" +
+      html += '<details class="svc" style="margin-top:16px"><summary class="sc" style="cursor:pointer;color:var(--faded)">Put hands ashore</summary><p class="small">Each leaves with ' + each + " crew gold. No hard feelings.</p>" +
         '<table class="grid">' + have.map(function (t) {
           return "<tr><td>" + t + "</td><td>" + state.crew.tiers[t] + ' aboard</td><td><div class="buyrow">' + qstep("q-off-" + t, 1, state.crew.tiers[t]) +
             '<button class="secondary" data-act="payoff" data-tier="' + t + '" data-for="q-off-' + t + '">Put ashore</button></div></td></tr>';
@@ -727,7 +727,7 @@
   // provisions, goods, treasure (five units a slot), then whatever is being
   // taken on (hatched), then the free space. extra: { slots, label } for
   // the cargo picker; cap overrides the capacity (a hull being kept).
-  var HOLD_INK = { prov: "#8a6414", goods: "#5e4528", treasure: "#c99f45", dirtyT: "#7a2416", add: "#2f5a22", over: "#8f2a1c" };
+  var HOLD_INK = { prov: "var(--sea)", goods: "var(--faded)", treasure: "var(--gilt)", dirtyT: "var(--accent)", add: "var(--good)", over: "var(--bad)" };
   function holdBarHtml(o) {
     var per = PC.data.economy.TREASURE_PER_SLOT;
     var cap = o.cap, tSlots = Math.ceil(o.treasure / per), used = o.prov + o.goods + tSlots + (o.add || 0);
@@ -772,16 +772,16 @@
   }
 
   function coffers(left, cap, his) {
-    return '<p class="small">' + esc(his) + " coffers: " + gold(left) + " of " + gold(cap) + ' left this season <span class="hbar" style="display:inline-block;width:110px;vertical-align:middle"><i style="width:' + Math.round(100 * left / Math.max(1, cap)) + '%;background:#8a6414"></i></span></p>';
+    return '<p class="small">' + esc(his) + " coffers: " + gold(left) + " of " + gold(cap) + ' left this season <span class="hbar" style="display:inline-block;width:110px;vertical-align:middle"><i style="width:' + Math.round(100 * left / Math.max(1, cap)) + '%;background:var(--gilt)"></i></span></p>';
   }
 
   function demandTag(g) {
     var d = N().demandOf(state, N().here(state), g);
-    if (d === "Wants" || d === "Craves") return ' <span class="rel" style="color:#2f5a22">Wanted</span>';
-    if (d === "Glutted") return ' <span class="rel" style="color:#8f2a1c">Glutted</span>';
+    if (d === "Wants" || d === "Craves") return ' <span class="rel" style="color:var(--good)">Wanted</span>';
+    if (d === "Glutted") return ' <span class="rel" style="color:var(--bad)">Glutted</span>';
     return "";
   }
-  var STORES = '<span title="Your crew eats or drinks this" style="color:#5e4528">' + ic("prov").replace("<svg", '<svg style="width:16px;height:16px;vertical-align:-2px"') + "</span>";
+  var STORES = '<span title="Your crew eats or drinks this" style="color:var(--faded)">' + ic("prov").replace("<svg", '<svg style="width:16px;height:16px;vertical-align:-2px"') + "</span>";
 
   function merchantMenu() {
     var id = N().here(state);

@@ -116,7 +116,7 @@
     ["menu-journal-notes", base, [menu("journal"), '[data-act="jtab"][data-tab="notes"]'], null],
     ["menu-rumors", base, [menu("rumors")], "Rumors"],
     ["menu-captain", base, [menu("captain")], "Captain"],
-    ["menu-officer", base, ['[data-act="openmenu"][data-menu^="officer:"]'], null],
+    ["menu-officer", base, [menu("ship"), tab("officers"), '[data-act="openmenu"][data-menu^="officer:"]'], null],
     ["menu-ship-articles", base, [menu("ship"), tab("articles")], "Quarter"],
     ["menu-ship-crew", base, [menu("ship"), tab("crew")], "Morale"],
     ["menu-ship-fleet", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); return s; }, [menu("ship"), tab("fleet")], "flagship"],

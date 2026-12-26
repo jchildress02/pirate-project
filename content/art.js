@@ -37,10 +37,10 @@
     ["geezer", "Geezer Flanagan"],
     ["horace", "Horace Daley"],
   ]);
-  // The overhaul's art, by the build plan's §9. Nothing draws these yet.
+  // The overhaul's art, by the build plan's §9. Only the objects are drawn so far (the top bar).
   add("object", "objects", [1024, 1024], [
-    ["journal", "Logbook (Journal)"], ["rumors", "Spyglass (Rumors)"], ["captain", "Skull in a tricorn (Captain)"], ["notes", "Conch inkwell and quill (Notes)"],
-    ["ship", "Ship in a bottle (Ship)"], ["articles", "Sealed scroll (Articles)"], ["menu", "Compass (Menu)"],
+    ["journal", "Logbook (Journal)", true], ["rumors", "Spyglass (Rumors)", true], ["captain", "Skull in a tricorn (Captain)", true], ["notes", "Inkwell and quill (Notes)", true],
+    ["ship", "Ship in a bottle (Ship)", true], ["articles", "Sealed scroll (Articles)", true], ["menu", "Compass (Menu)", true],
   ]);
   add("node", "nodes", [1600, 1000], [["ocracoke", "Ocracoke by moonlight"], ["norfolk", "Norfolk by day"], ["beaufort", "Beaufort's bayou"]]);
   add("plate", "plates", [1500, 1000], [["ocracoke_barrage", "The barrage at Ocracoke"], ["ocracoke_landing", "The marines land at Ocracoke"], ["ocracoke_rearguard", "The Rearguard"]]);

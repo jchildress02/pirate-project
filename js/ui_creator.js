@@ -76,7 +76,7 @@
       (last ? "" : '<button data-act="next" class="primary">Next</button>') +
       "</div>" +
       (errs.length && !last ? '<ul class="todo">' + errs.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") + "</ul>" : "") +
-      "</main>" + '<aside class="preview">' + previewCard() + "</aside></div></div>") + menuHtml();
+      "</main>" + '<aside class="preview">' + previewCard() + "</aside></div></div>", { mood: "revelry", ornament: "rope" }) + menuHtml();
     UI.wire();
   }
 
@@ -150,7 +150,7 @@
     var choices = C.captainPortraitChoices(draft);
     if (choices.length && !choices.some(function (c) { return c.set === draft.portraitSet; })) draft.portraitSet = choices[0].set; // what you see is what you pick
     var age = Number(draft.age) || 25;
-    var track = "linear-gradient(90deg, rgba(47,90,34,.25) 0 " + (100 * 10.5 / 25) + "%, rgba(122,86,8,.25) 0 " + (100 * 20.5 / 25) + "%, rgba(143,42,28,.25) 0)";
+    var track = "linear-gradient(90deg, var(--good) 0 " + (100 * 10.5 / 25) + "%, var(--mid) 0 " + (100 * 20.5 / 25) + "%, var(--bad) 0)";
     return head("Your captain") +
       '<label class="field"><span>Age</span><span class="sliderwrap"><input class="slider" type="range" min="15" max="40" step="1" value="' + age + '" data-act="age" style="background:' + track + '">' +
       // Labeled ticks on the track (B1 of the M5 playtest).
@@ -197,7 +197,7 @@
       }).join("") + "</div>";
     html += '<h3>What the fire took</h3><p class="note">Each loss weighs on you, and each can be won back—if you can find who took it.</p>' +
       '<div class="cards">' + C.lossChoices(draft).map(function (l) {
-        return card("pick", "loss", l.id, l.name, l.text, { extra: '<span class="small lock" style="color:#7a2416">' + esc(l.tag) + ": " + esc(l.penalty) + "</span>" });
+        return card("pick", "loss", l.id, l.name, l.text, { extra: '<span class="small lock" style="color:var(--accent)">' + esc(l.tag) + ": " + esc(l.penalty) + "</span>" });
       }).join("") + "</div>";
     return head("Origin") + html;
   }
@@ -240,7 +240,7 @@
     var left = C.trainingLeft(draft);
     var fam = familyTypes();
     var html = head("Training") +
-      '<div class="notice" style="position:sticky;top:0;z-index:3;background:#efe3c6">' + (left ? "<b>" + left + "</b> point" + (left === 1 ? "" : "s") + " left to spend." : "All points spent.") + "</div>" +
+      '<div class="notice" style="position:sticky;top:0;z-index:3;background:var(--solid)">' + (left ? "<b>" + left + "</b> point" + (left === 1 ? "" : "s") + " left to spend." : "All points spent.") + "</div>" +
       '<p class="note" style="font-size:19px;max-width:680px">Some things you learned the hard way. Spend <b>6 points</b> on the skills you know best—no more than 2 in any one.' +
       (draft.freePoint ? " Your old trade's free point is already in <b>" + esc(draft.freePoint) + "</b>." : "") + "</p>" +
       '<p class="note" style="max-width:680px">Your bonus is the stat plus your training, and it\'s added to every roll of that skill. With +3 or better, most everyday tasks are easy.</p>' +
@@ -248,7 +248,7 @@
     return html + PC.checks.STATS.map(function (s) {
       return '<div class="h4" style="max-width:620px">' + esc(s) + " " + draft.stats[s] + " · " + esc(STAT_TEXT[s].toLowerCase()) + "</div>" +
         '<table class="alloc small-rows">' + fam[s].map(function (t) {
-          var free = draft.freePoint === t ? ' <span title="Your old trade\'s free point" style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#c99f45;border:1px solid #8a6414;vertical-align:middle"></span>' : "";
+          var free = draft.freePoint === t ? ' <span title="Your old trade\'s free point" style="display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--gilt);border:1px solid var(--gilt);vertical-align:middle"></span>' : "";
           return '<tr><th><span class="skilltip" tabindex="0" title="' + esc(PC.data.checkTypes[t].player) + '" style="border-bottom:1px dotted">' + esc(t) + "</span>" + free +
             '<span class="note tipline" hidden>' + esc(PC.data.checkTypes[t].player) + "</span></th><td>" +
             stepper("train", t, C.trainingTotal(draft, t), C.canLowerType(draft, t), C.canRaiseType(draft, t)) +
@@ -260,7 +260,7 @@
   // The officer-lean line (§12.7): which officers warm to this pick.
   function leanLine(id) {
     var tag = (PC.data.officerLeaning || {})[id];
-    return tag ? '<span class="small" style="color:#235066"><i>Officers who value ' + esc(tag) + " warm to this</i></span>" : "";
+    return tag ? '<span class="small" style="color:var(--sea)"><i>Officers who value ' + esc(tag) + " warm to this</i></span>" : "";
   }
 
   function stepCharacter() {
@@ -298,7 +298,7 @@
       html += "<h3>Old ailments (" + draft.debuffs.length + " of " + d + ')</h3><p class="note">The years leave their mark. Pick <b>' + words[d] + "</b>. Some can be cured, for a price.</p>" +
         '<div class="cards small-cards">' + Dc.DEBUFFS.map(function (x) {
           var full = draft.debuffs.length >= d && draft.debuffs.indexOf(x.id) < 0;
-          return card("toggle", "debuffs", x.id, x.id, x.text, { max: d, blocked: C.blockedBy(draft, x.id), full: full, extra: '<span class="small sc" style="color:' + (x.life === "Curable" ? "#2f5a22" : "#7a2416") + '">' + esc(x.life) + "</span>" });
+          return card("toggle", "debuffs", x.id, x.id, x.text, { max: d, blocked: C.blockedBy(draft, x.id), full: full, extra: '<span class="small sc" style="color:' + (x.life === "Curable" ? "var(--good)" : "var(--accent)") + '">' + esc(x.life) + "</span>" });
         }).join("") + "</div>";
     }
     return html;
@@ -365,8 +365,8 @@
         return '<li><button class="link" data-act="gostep" data-i="' + i + '">' + esc(C.STEPS[i].title) + "</button>: " + esc(e.message) + "</li>";
       }).join("") + "</ul></div>";
     }
-    html += '<div style="display:flex;gap:18px;margin:6px 0 10px">' + (cap ? '<figure style="margin:0;text-align:center"><img src="' + assetUrl(cap) + '" alt="" style="width:120px;height:180px;object-fit:cover;border:1px solid #6b5030"><figcaption class="note">You</figcaption></figure>' : "") +
-      (men ? '<figure style="margin:0;text-align:center"><img src="' + assetUrl(men) + '" alt="" style="width:120px;height:180px;object-fit:cover;border:1px solid #6b5030"><figcaption class="note">Your mentor</figcaption></figure>' : "") + "</div>";
+    html += '<div style="display:flex;gap:18px;margin:6px 0 10px">' + (cap ? '<figure style="margin:0;text-align:center"><img src="' + assetUrl(cap) + '" alt="" style="width:120px;height:180px;object-fit:cover;border:1px solid var(--frame)"><figcaption class="note">You</figcaption></figure>' : "") +
+      (men ? '<figure style="margin:0;text-align:center"><img src="' + assetUrl(men) + '" alt="" style="width:120px;height:180px;object-fit:cover;border:1px solid var(--frame)"><figcaption class="note">Your mentor</figcaption></figure>' : "") + "</div>";
     html += sec("Your captain", "portrait", "<p>Age " + esc(draft.age) + "</p>") +
       sec("Name", "name", "<p>" + esc((String(draft.first) + " " + String(draft.last)).trim() || "?") + "</p>") +
       sec("Origin", "origin", "<p>Ash-Born of " + esc(draft.homeCity || "?") + (city ? ' <span class="note">(' + esc(city.effect) + ")</span>" : "") +

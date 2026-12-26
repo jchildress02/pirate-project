@@ -1,0 +1,99 @@
+/* Pirate Chronicle — fonts and the seven moods (the Art Overhaul Build Plan §4;
+ * the Art Overhaul Build Handoff §1).
+ *
+ * Every color on screen is a token. A screen names its mood (js/mood.js) and
+ * the mood sets the tokens, so a rule in style.css never names a color. The
+ * tests read this file and check every mood's text against its backgrounds.
+ *
+ *   --bg0 --bg1 --bg2   the page: darkest, middle, brightest
+ *   --ink --head --faded --accent   body text, headings, secondary text, labels and links
+ *   --good --mid --bad --sea --gilt   results and effects
+ *   --rule --rule-soft --frame   lines, faint lines, picture frames
+ *   --card --card2 --wash   a panel's tint, a stronger one, hover and selected
+ *   --solid   an opaque panel (menus, sticky bars, labels over a picture)
+ *   --btn1 --btn2 --btnink   the main button
+ *   --glow   hover glow
+ */
+
+@font-face { font-family: "Pirata One"; src: url("../assets/fonts/PirataOne.woff") format("woff"); font-display: swap; }
+@font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Regular.woff") format("woff"); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Italic.woff") format("woff"); font-style: italic; font-weight: 400; font-display: swap; }
+@font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-SemiBold.woff") format("woff"); font-style: normal; font-weight: 600; font-display: swap; }
+/* IM Fell goes with the last of the old look (PR 12); the prologue still uses it. */
+@font-face { font-family: "IM Fell English"; src: url("../assets/fonts/IMFeENrm28P.woff") format("woff"); font-style: normal; font-display: swap; }
+@font-face { font-family: "IM Fell English"; src: url("../assets/fonts/IMFeENit28P.woff") format("woff"); font-style: italic; font-display: swap; }
+@font-face { font-family: "IM Fell English SC"; src: url("../assets/fonts/IMFeENsc28P.woff") format("woff"); font-display: swap; }
+@font-face { font-family: "IM Fell Great Primer"; src: url("../assets/fonts/IMFeGPrm28P.woff") format("woff"); font-display: swap; }
+
+/* What the dark moods share. Moonlit Shore is the base state. */
+:root, .mood-shore {
+  --title: "Pirata One", "IM Fell Great Primer", Georgia, serif;
+  --text: "Spectral", "IM Fell English", Georgia, serif;
+  --bg0: #050a12; --bg1: #0e2233; --bg2: #1f4a5e;
+  --ink: #efe3c4; --head: #f2ecdc; --faded: #a9bcc4; --accent: #dcc79c;
+  --good: #93d488; --mid: #ecc65f; --bad: #ff9a86; --sea: #8fd0e2; --gilt: #d9a441;
+  --frisia: #f0a463; --avalon: #e8c25c; --pirates: #d3d6d2;
+  --rule: rgba(169,188,196,.5); --rule-soft: rgba(169,188,196,.24); --frame: #8a7a58;
+  --card: rgba(150,190,210,.07); --card2: rgba(150,190,210,.13); --wash: rgba(150,190,210,.2);
+  --solid: #0a1826;
+  --btn1: #f2ecdc; --btn2: #c9b48a; --btnink: #0a141e;
+  --glow: rgba(228,230,218,.75);
+  color-scheme: dark;
+}
+.mood-bayou {
+  --bg0: #07050b; --bg1: #2b1240; --bg2: #4a1f6b;
+  --ink: #efe3c4; --head: #f4ecd6; --faded: #b9aeca; --accent: #e8d36a;
+  --rule: rgba(185,174,202,.5); --rule-soft: rgba(185,174,202,.24); --frame: #6f7a4a;
+  --card: rgba(190,160,220,.07); --card2: rgba(190,160,220,.13); --wash: rgba(232,211,106,.16);
+  --solid: #150a20; --btn1: #f0e08a; --btn2: #b79f3a; --btnink: #170b22; --glow: rgba(232,211,106,.7);
+}
+.mood-revelry {
+  --bg0: #140b06; --bg1: #2e1b0e; --bg2: #7a4c2a;
+  --ink: #f3e6c4; --head: #f8e2ae; --faded: #ccb18b; --accent: #f0c46a;
+  --rule: rgba(214,170,110,.5); --rule-soft: rgba(214,170,110,.24); --frame: #a07a3a;
+  --card: rgba(240,196,106,.07); --card2: rgba(240,196,106,.12); --wash: rgba(240,196,106,.2);
+  --solid: #21130a; --btn1: #a8362a; --btn2: #6e1a12; --btnink: #f8ead0; --glow: rgba(240,196,106,.75);
+}
+.mood-grotto {
+  --bg0: #0b0714; --bg1: #2b1240; --bg2: #5b2a86;
+  --ink: #efe3dc; --head: #f8dc92; --faded: #bdaad2; --accent: #f4d27a;
+  --rule: rgba(189,170,210,.5); --rule-soft: rgba(189,170,210,.24); --frame: #b8862b;
+  --card: rgba(190,150,230,.08); --card2: rgba(190,150,230,.14); --wash: rgba(244,210,122,.18);
+  --solid: #170d26; --btn1: #f4d27a; --btn2: #b8862b; --btnink: #1a0c2b; --glow: rgba(244,210,122,.75);
+}
+.mood-battle {
+  --bg0: #050303; --bg1: #3a0808; --bg2: #8b1a1a;
+  --ink: #f5e4cc; --head: #ffe2bd; --faded: #d6a998; --accent: #ffb066;
+  --rule: rgba(224,130,100,.5); --rule-soft: rgba(224,130,100,.26); --frame: #8a4a2a;
+  --card: rgba(255,150,110,.07); --card2: rgba(255,150,110,.13); --wash: rgba(224,84,28,.26);
+  --solid: #1c0706; --btn1: #c4401c; --btn2: #7a1414; --btnink: #fff0dc; --glow: rgba(255,140,70,.75);
+}
+.mood-storm {
+  --bg0: #0a0d10; --bg1: #242b32; --bg2: #56606a;
+  --ink: #e8e8de; --bad: #ffa898; --head: #f2f6f6; --faded: #aebac3; --accent: #9fd8ff;
+  --rule: rgba(174,186,195,.5); --rule-soft: rgba(174,186,195,.24); --frame: #6d7880;
+  --card: rgba(180,205,220,.07); --card2: rgba(180,205,220,.13); --wash: rgba(159,216,255,.18);
+  --solid: #13191e; --btn1: #e4ecef; --btn2: #93a7b2; --btnink: #0a0d10; --glow: rgba(190,228,255,.8);
+}
+/* Light: lawful ports by day. Dark brown text on cream. */
+.mood-daylight {
+  --bg0: #f4ead2; --bg1: #ecdcb6; --bg2: #e0c48e;
+  --ink: #2e1d10; --head: #2e1d10; --faded: #5a4632; --accent: #1d5a70;
+  --good: #2c5a20; --mid: #6e4c04; --bad: #8a2618; --sea: #1a5268; --gilt: #a8741a;
+  --frisia: #8f3f0e; --avalon: #6e4c04; --pirates: #2b2622;
+  --rule: rgba(110,80,46,.6); --rule-soft: rgba(110,80,46,.3); --frame: #7a5a36;
+  --card: rgba(255,252,240,.55); --card2: rgba(255,252,240,.8); --wash: rgba(44,143,176,.18);
+  --solid: #efe1c0; --btn1: #1f6f8b; --btn2: #1d5a70; --btnink: #fbf3df; --glow: rgba(44,143,176,.6);
+  color-scheme: light;
+}
+/* Paper: popups, the chart, and anything else written on a sheet. */
+.mood-paper {
+  --bg0: #efe0bc; --bg1: #e6d2a6; --bg2: #c8ac78;
+  --ink: #2e1d10; --head: #2e1d10; --faded: #59432c; --accent: #7a2416;
+  --good: #2c5a20; --mid: #664602; --bad: #8a2618; --sea: #1a5268; --gilt: #a8741a;
+  --frisia: #8f3f0e; --avalon: #664602; --pirates: #2b2622;
+  --rule: rgba(110,80,46,.65); --rule-soft: rgba(110,80,46,.32); --frame: #6b5030;
+  --card: rgba(255,250,232,.4); --card2: rgba(255,250,232,.65); --wash: rgba(180,130,40,.22);
+  --solid: #efe0bc; --btn1: #a8362a; --btn2: #6e1a12; --btnink: #f8ead0; --glow: rgba(168,54,42,.4);
+  color-scheme: light;
+}

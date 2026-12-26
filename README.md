@@ -76,7 +76,7 @@ Next: the art overhaul (build 0.13).
 | `js/` | The engine: rules, dice, scenes, saving (the `ui*.js` files draw the screens) |
 | `content/` | Game data: check types, modifiers, the creator's lists, the test captain, scenes |
 | `assets/` | The art, by folder (see `assets/README.md`), and the fonts |
-| `css/` | The look (placeholder until the UI chat) |
+| `css/` | The look: `moods.css` (fonts and the seven moods' colors) and `style.css` |
 | `tests/` | Engine tests: `node tests/run_tests.js` |
 | `tools/` | Simulators, `screens.py` (opens every main screen in a real browser and checks it), and `build_single.py`, which packs the game into one file on request |
 | `dist/` | Only a signpost from the old single-file address to the game |

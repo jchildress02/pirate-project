@@ -1,0 +1,66 @@
+/* Pirate Chronicle — which mood a screen takes (the Art Overhaul Build Plan §4).
+ *
+ *   PC.mood.of(state)   { mood, ornament } for the screen now showing
+ *
+ * The moods' colors are css/moods.css. The ornament is the divider: rope for
+ * havens, iron for lawful ports, a skull and cutlasses for setpieces. Engine
+ * side only: no DOM.
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {});
+
+  // The Battle of Ocracoke's scenes by where they happen; the rest is Battle.
+  var SETPIECE = {
+    revelry: /^sp1_pir_(reveal|speech|council)/,
+    daylight: /^sp1_key$|^sp1_key_(\d|close|departure|plan|wharf|report)/,
+    storm: /storm|founder/,
+    shore: /^sp1_pir_(prep|or_end|ra_end)|^sp1_key_(night|island|rum)/,
+  };
+
+  // A place in a town, or the town itself with no place.
+  function place(state, node, p) {
+    var nd = PC.data.nodes[node] || {};
+    if (p === "stash" || p === "graveyard" || p === "sandbar") return "grotto";
+    if (p === "tavern") return "revelry";
+    if (nd.kind === "ocean") return "shore";
+    if (node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.ruined(state)) return "battle";
+    if (node === "norfolk" || (node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state))) return "daylight";
+    return p && p !== "beach" && p !== "outside" && p !== "arrival" && p !== "ship" ? "revelry" : "shore";
+  }
+  function here(state) { return state.location ? PC.node.here(state) : null; }
+
+  function hunt(g) {
+    var cond = (g.battle && g.phase === "battle" && g.battle.condition) || (g.batch && g.batch.condition);
+    return cond === "Storm" || cond === "Fog" ? "storm" : "battle";
+  }
+  function scene(state) {
+    var id = state.current.sceneId || "", meta = (PC.scenes.sceneMeta && PC.scenes.sceneMeta(id)) || {};
+    if (/^sp1_/.test(id)) {
+      for (var m in SETPIECE) if (SETPIECE[m].test(id)) return m;
+      return "battle";
+    }
+    return place(state, here(state) || "ocracoke", meta.place || (state.location && state.location.place));
+  }
+
+  function of(state) {
+    var c = (state && state.current) || {}, g = state && state.minigame, m = "shore", orn = null;
+    switch (c.screen) {
+      case "node": m = place(state, here(state), state.location && state.location.place); break;
+      case "map": case "split": m = "revelry"; break;
+      case "jail": m = "storm"; orn = "iron"; break;
+      case "shipless": m = place(state, here(state), null); break;
+      case "landbattle": m = "battle"; orn = "skull"; break;
+      case "mutiny": m = "battle"; break;
+      case "event": m = /ve_w0[1-3]/.test(((state.voyage || {}).cur || {}).id || "") ? "storm" : "shore"; break;
+      case "minigame":
+        m = !g ? "shore" : g.kind === "hunt" ? hunt(g) : g.kind === "dive" ? "grotto" : "revelry";
+        if (g && g.script) orn = "skull";
+        break;
+      case "scene": m = scene(state); if (/^sp1_/.test(c.sceneId || "")) orn = "skull"; break;
+    }
+    return { mood: m, ornament: orn || (m === "daylight" ? "iron" : "rope") };
+  }
+
+  PC.mood = { of: of, place: place, ALL: ["shore", "bayou", "revelry", "grotto", "battle", "storm", "daylight"] };
+})();

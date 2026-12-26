@@ -48,7 +48,7 @@
   function save() { if (hooks.save) hooks.save(); }
 
   // ---- Mounting and leaving ----------------------------------------------
-  function panel() { return '<div class="lb" id="lb-root"></div>'; }
+  function panel() { return '<div class="lb mood-paper" id="lb-root"></div>'; }
   // hooks: { save(), done(), abandon() } from js/ui.js.
   function mount(el, st, h) {
     root = el; game = st; hooks = h || {};
