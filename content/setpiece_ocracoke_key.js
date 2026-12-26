@@ -234,7 +234,7 @@
   S.sp1_key_island = KEY_SCENE("sp1_key_island", "Turning the Tide", "Ocracoke, the woods", {
     setup: "You send off a small portion of your crew to sail the [Ship Name] to the safety of deeper water. You quickly lose sight of her as the marines and remainder of your crew scramble under the dense forest canopy for a respite from the storm.",
     choices: [
-      { id: "hunt", label: "Take a party into the woods to hunt down the fleeing pirates", info: true, hiddenUnless: nf("ocr_pirates_pursued"),
+      { id: "hunt", label: "Take a party into the woods to hunt down the fleeing pirates.", info: true, hiddenUnless: nf("ocr_pirates_pursued"),
         result: { text: P("Regardless of the weather, the pirates can’t have gotten far. You cobble together a small party consisting of your officers and the small handful of uninjured marines to go looking for them.",
           "You cross the island from end to end as a fierce wind rips through the forest and the trees bend and groan. When you reach the opposite shore, you catch the faintest glimpse of a sloop’s stern, rolling across the rough waves on its way to open water. The pirates have fled."), effects: [{ flag: "ocr_pirates_pursued" }], exit: "sp1_key_island" } },
       { id: "rum", label: "Crack open the rum. Your victory must be celebrated.",

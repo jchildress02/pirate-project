@@ -153,7 +153,7 @@
     cast: ["twopenny"], setpiece: true,
     setup: [
       P("A muggy drizzle falls upon the deserted beach. The pirates’ sloops bob up and down in the harbor with nobody aboard. As you walk the beach, you hear a commotion coming from the tavern.",
-        "As you approach, you hear a man’s muffled shouting carrying through the thin walls. You push open the doors to a gust of hot air, and find that every pirate in town seems to be here. A colorful crowd of thieves, corsairs, and swashbucklers is packed wall-to-wall, the sweaty mass of pirates radiating all its corresponding smells.",
+        "You hear a man’s muffled shouting carrying through the thin walls. You push open the doors to a gust of hot air, and find that every pirate in town seems to be here. A colorful crowd of thieves, corsairs, and swashbucklers is packed wall-to-wall, the sweaty mass of pirates radiating all its corresponding smells.",
         "Most sit casually, facing away from the door, listening to an aggressive speech from the red-faced Beach Captain, Arthur Twopenny. He’s standing on a table on the far side of the room, a second gull feather in his hat now, still wearing his long black coat despite the oppressive heat. You walk into what appears to be a rant in progress."),
       "\n\n“...shameful! Disgraceful!” Twopenny points an accusatory finger out at the room. ",
       W({ not: WARNED }, "“Cowards, all of you! You aren’t fit to fly the black!"),
@@ -426,8 +426,8 @@
     ],
     choices: [
       { id: "close", label: "Prepare your men for hand-to-hand combat.", result: { text: "Your men sharpen their weapons and practice sparring with one another in preparation for a bloody close-quarters battle.", effects: [{ flag: "sp1_prep_close" }], exit: "sp1_pir_position" } },
-      { id: "muskets", label: "Make sure your men are equipped with muskets, and know how to use them", result: { text: "Your men ensure that their muskets are working and sighted, and practice reloading all afternoon.", effects: [{ flag: "sp1_prep_muskets" }], exit: "sp1_pir_position" } },
-      { id: "guns", label: "Bring as many of your guns as possible onto the beach", result: { text: "With great effort, your men haul two guns onto the beach to join Twopenny’s in the tree line.", effects: [{ flag: "sp1_prep_guns" }], exit: "sp1_pir_position" } },
+      { id: "muskets", label: "Make sure your men are equipped with muskets, and know how to use them.", result: { text: "Your men ensure that their muskets are working and sighted, and practice reloading all afternoon.", effects: [{ flag: "sp1_prep_muskets" }], exit: "sp1_pir_position" } },
+      { id: "guns", label: "Bring as many of your guns as possible onto the beach.", result: { text: "With great effort, your men haul two guns onto the beach to join Twopenny’s in the tree line.", effects: [{ flag: "sp1_prep_guns" }], exit: "sp1_pir_position" } },
     ],
   };
   S.sp1_pir_position = {
@@ -440,9 +440,9 @@
       W(FREDDY, " Freddy Fearless’ crew lies in wait on the far right flank of the beach, their faces painted with dark mud."),
     ],
     choices: [
-      { id: "musket", label: "Grab a musket and get into position behind the sandbags", result: { text: "", effects: [{ flag: "sp1_pos_musket" }], exit: "sp1_pir_barrage" } },
-      { id: "guns", label: "Join the gunners behind the cannons", hiddenUnless: HOLDING, result: { text: "", effects: [{ flag: "sp1_pos_guns" }], exit: "sp1_pir_barrage" } },
-      { id: "freddy", label: "Hide with Freddy’s crew", hiddenUnless: FREDDY, result: { text: "", effects: [{ flag: "sp1_pos_freddy" }], exit: "sp1_pir_barrage" } },
+      { id: "musket", label: "Grab a musket and get into position behind the sandbags.", result: { text: "", effects: [{ flag: "sp1_pos_musket" }], exit: "sp1_pir_barrage0" } },
+      { id: "guns", label: "Join the gunners behind the cannons.", hiddenUnless: HOLDING, result: { text: "", effects: [{ flag: "sp1_pos_guns" }], exit: "sp1_pir_barrage0" } },
+      { id: "freddy", label: "Hide with Freddy’s crew.", hiddenUnless: FREDDY, result: { text: "", effects: [{ flag: "sp1_pos_freddy" }], exit: "sp1_pir_barrage0" } },
     ],
   };
   var POS_M = fl("sp1_pos_musket"), POS_G = fl("sp1_pos_guns"), POS_F = fl("sp1_pos_freddy");
@@ -454,30 +454,38 @@
     W(POS_F, "Again, you watch as the fire pours onto the beach, particularly toward the now-exposed cannons. However, the navy doesn’t manage to hit much more than it did the first time, with most shots sailing high into the woods or burying themselves in the sand. The naval guns finally fall silent to avoid friendly fire as the small boats filled with marines clear the shoals and row into the harbor."),
     "\n\n“Fire!”\n\nTwopenny gives the order, and your firing line opens up with a crackling volley.",
   ];
-  S.sp1_pir_barrage = {
-    id: "sp1_pir_barrage", kind: "choice", title: "Ocracoke Beach", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+  // Page break after "...a sickening crunch of wood and metal." (Playtest Pins 0.12, 2-38).
+  S.sp1_pir_barrage0 = {
+    id: "sp1_pir_barrage0", kind: "choice", title: "Ocracoke Beach", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
     setup: [
       P("The warships line up in a long column as they begin their approach to the beach. The first in the column, a frigate, turns and opens fire. The first shots are low, dropping harmlessly into the shallow water. The next volley sails high and crashes into the woods.",
         "But as the following ships form up and pour more fire upon the beach, the smattering of inaccurate shots turns into a torrential downpour of iron. The final ship in the column is a huge, three-masted ship of the line, and when it adds its thirty-gun broadside to the chorus, the beach itself appears to explode in high plumes of sand and splintered wood.",
         "For several minutes, the beach churns and erupts as the shacks along the shore are obliterated by the oppressive fire. Several of your defenders are blown to bits, one after another, as the hail of cannonfire marches ceaselessly up and down the line. The warehouse along the docks falls into the harbor with a sickening crunch of wood and metal.") + "\n\n",
+    ],
+    choices: [{ id: "on", label: "Continue.", result: { text: "", exit: "sp1_pir_barrage" } }],
+  };
+  S.sp1_pir_barrage = {
+    id: "sp1_pir_barrage", kind: "choice", title: "Ocracoke Beach", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
+    setup: [
       W(POS_M, "You and the other pirates lie helplessly behind the sandbags, praying that one of the cannonballs annihilating the beach doesn’t find you. Several balls smash through the bags above you, spraying sand everywhere but not otherwise causing any harm."),
       W(POS_G, "You and Twopenny wait with the hidden cannons on the left side of the beach as cannonfire rakes the treeline. You dive onto your bellies when cannonballs begin smashing into the nearby trees, sending them thundering down all around you. Fortunately, none of the trees fall on you."),
       W(POS_F, "You and Freddy’s crew hide in the woods to the far side of the beach as the navy focuses its fire on the firing lines in the center. You watch as the town is torn to shreds. Next to you, a buccaneer with a serrated axe and a crazed look begins twitching uncomfortably. You do your best to avoid eye contact."),
-      "\n\nFinally, the cannons grow silent, and the devastated town sits still. The treeline has been pushed back several feet, as the trees along its edge have been torn down. Nothing remains of the shacks that once littered the beach, save sad piles of rubble. The wailing of dying men carries along the beach as their comrades attempt to pull them back into the woods and tend their wounds.\n\n",
+      "\n\nFinally, the cannons grow silent, and the devastated town sits still. The treeline has been pushed back several feet, as the trees along its edge have been torn down. Nothing remains of the shacks that once littered the beach, save sad piles of rubble. The wailing of dying men carries through the air as their comrades attempt to pull them back into the woods and tend their wounds.\n\n",
       "However, most of the defenders appear to be unharmed, if ", W(FEIGNED, "shaken."), W(HOLDING, "shaken, and your two cannons remain intact, though now exposed due to the felling of the trees."),
       " Scattered, heavy raindrops begin to fall, as if to wash the beach of its carnage.",
       W(FEIGNED, "\n\n“Fall back!” Twopenny yells, and, without being asked twice, the pirates take off running back into the woods. As you look over your shoulder, you see the larger frigates and that tremendous ship of the line begin lowering boats into the water, and filling those boats with gold-coated marines."),
     ],
     choices: [
-      // Between the barrages (B4): Caution / Honor / Glory.
-      { id: "dry", label: [W(POS_G, "Ensure your cannon is dry"), W({ not: POS_G }, "Ensure your musket is dry")], hiddenUnless: HOLDING, approval: ["Caution"],
-        result: { text: SECOND_BARRAGE, effects: [{ minigame: { land: true, b4: 0 } }], exit: "hub" } },
-      { id: "repair", label: "Repair your defenses", hiddenUnless: HOLDING, approval: ["Honor"],
-        result: { text: SECOND_BARRAGE, effects: [{ minigame: { land: true, b4: 1 } }], exit: "hub" } },
-      { id: "rally", label: "Rally the men", hiddenUnless: HOLDING, approval: ["Glory"],
-        result: { text: SECOND_BARRAGE, effects: [{ minigame: { land: true, b4: 2 } }], exit: "hub" } },
+      // Between the barrages (B4): Caution / Honor / Glory. Each opens on its own line:
+      // PLACEHOLDER (Playtest Pins 0.12, 2-41; Fill-In Sheet Part 5, slots 3A-3C).
+      { id: "dry", label: [W(POS_G, "Ensure your cannon is dry."), W({ not: POS_G }, "Ensure your musket is dry.")], hiddenUnless: HOLDING, approval: ["Caution"],
+        result: { text: [[W(POS_G, "You wipe down the touchhole and pull a tarp over the powder. Whatever the rain does, your gun will fire."), W({ not: POS_G }, "You check your flint and pan, and tuck your powder horn under your coat. Whatever the rain does, your musket will fire.")], "\n\n", SECOND_BARRAGE], effects: [{ minigame: { land: true, b4: 0 } }], exit: "hub" } },
+      { id: "repair", label: "Repair your defenses.", hiddenUnless: HOLDING, approval: ["Honor"],
+        result: { text: ["You and the men drag the burst sandbags back into line and pack fresh sand into the gaps.", "\n\n", SECOND_BARRAGE], effects: [{ minigame: { land: true, b4: 1 } }], exit: "hub" } },
+      { id: "rally", label: "Rally the men.", hiddenUnless: HOLDING, approval: ["Glory"],
+        result: { text: ["You walk the line, clapping shoulders and calling out names. The men grip their weapons a little tighter.", "\n\n", SECOND_BARRAGE], effects: [{ minigame: { land: true, b4: 2 } }], exit: "hub" } },
       // The feigned retreat picks up in Variant 2B.
-      { id: "fallback", label: "Continue", hiddenUnless: FEIGNED, result: { text: "", exit: "sp1_pir_woods_wait" } },
+      { id: "fallback", label: "Continue.", hiddenUnless: FEIGNED, result: { text: "", exit: "sp1_pir_woods_wait" } },
     ],
   };
 
@@ -546,8 +554,12 @@
       W({ all: [LOST, DISASTER] }, "You don’t remember the panicked retreat. You wake up on the beach on the opposite side of the island, with [Quartermaster] pressing a wet rag against a gash on your forehead.\n\n"),
       W({ all: [LOST, { not: DISASTER }, { not: WOODS }] }, "Beaten, you and the remaining pirates fall back into the woods. The exhausted marines, however, don’t appear keen to pursue after such a hard-fought battle, allowing you to escape into the dense thickets beyond the beach.\n\n"),
       W({ all: [LOST, { not: DISASTER }, WOODS] }, "Beaten, you and the remaining pirates fall back through the woods. The exhausted marines, however, don’t appear keen to pursue after such a hard-fought battle, allowing you to escape into the dense thickets beyond the beach.\n\n"),
-      W(LOST, ["You emerge on the opposite end of the island to find your ships sitting there, right where you placed them for this eventuality. ",
-        W({ not: WOODS }, "As the men begin to row out to their ships"), W(WOODS, "As the men begin to row out to them"), ", you notice Twopenny, bloodied and bruised, sitting on the beach with his head in his hands."]),
+      // A Disaster wakes on the beach: its own lines (Playtest Pins 0.12, 2-43).
+      W({ all: [LOST, DISASTER] }, ["You look up and find your ships sitting just offshore, right where you placed them for this eventuality. ",
+        "As the remaining defenders begin to row out to their ships"]),
+      W({ all: [LOST, { not: DISASTER }] }, ["You emerge on the opposite end of the island to find your ships sitting there, right where you placed them for this eventuality. ",
+        W({ not: WOODS }, "As the men begin to row out to their ships"), W(WOODS, "As the men begin to row out to them")]),
+      W(LOST, [ ", you notice Twopenny, bloodied and bruised, sitting on the beach with his head in his hands."]),
       // The victory (shared; lead-ins as variants).
       W({ all: [WON, { not: WOODS }] }, "A cheer goes up as the marines clamber onto their boats and row back out to the fleet through the rough waters. The pouring rain engulfs you, but none of the victorious defenders seem to care. Many exhausted pirates collapse on the beach among the dead and dying."),
       W({ all: [WON, { not: WOODS }, HARD] }, " The cheer is small and thin. Too many of the island’s defenders lie dead on the beach."),
@@ -562,17 +574,17 @@
           "He pulls out a magnificent jeweled necklace, glittering with diamonds, with a large ruby inlaid in its center, and hands it to you.", RUBY_GIVE), "\n\n"].concat(RUBY_STAMMER)),
     ],
     choices: thanks(WIN_FX, CELEBRATE, "hub").map(function (c) { c.hiddenUnless = WON; return c; }).concat([
-      { id: "comfort", label: "Comfort Twopenny", hiddenUnless: LOST,
+      { id: "comfort", label: "Comfort Twopenny.", hiddenUnless: LOST,
         result: { text: P("You sit next to Twopenny on the beach for a long while and try to raise his spirits. He did the best he could, despite the difficult circumstances. He finally looks up at you and wipes his tear-filled eyes.",
           "“You’re right, after all. We’ve lost the battle, not the war. Jack will be back soon.” He looks out wistfully over the open sea. “Thank you for your help. I won’t forget it.”",
           "You give him a pat on the shoulder, and head out to your ship to rejoin your crew."), effects: LOSS_FX.concat([T(1)]), exit: "hub" } },
-      { id: "inspire", label: "Inspire the men—it’s a temporary setback, not a total defeat", hiddenUnless: LOST, check: { type: "Rally Crew", dr: 2 },
+      { id: "inspire", label: "Inspire the men—it’s a temporary setback, not a total defeat.", hiddenUnless: LOST, check: { type: "Rally Crew", dr: 2 },
         outcomes: {
           clean: { text: "Your words seem to hearten the defeated pirates, and they hold their heads higher as they return to their ships.", effects: LOSS_FX.concat([{ flag: "ocr_defeat_rallied" }]), exit: "hub" },
           partial: { text: "A few of the exhausted pirates nod, but most ignore you as they row out to their ships.", effects: LOSS_FX.concat([{ flag: "ocr_defeat_rallied" }]), exit: "hub" },
           setback: { text: "If any of the pirates heard you, they don’t show it, instead rowing out solemnly to their ships.", effects: LOSS_FX, exit: "hub" },
         } },
-      { id: "row", label: "Row out and board your ship", hiddenUnless: LOST,
+      { id: "row", label: "Row out and board your ship.", hiddenUnless: LOST,
         result: { text: "You leave Ocracoke Island behind as you sail away, wondering what you could have done differently.", effects: LOSS_FX, exit: "hub" } },
     ]),
   };

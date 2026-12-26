@@ -349,8 +349,8 @@
     title: "Nicholas Godfrey", where: "Norfolk, Horace's tavern", repeat: "always",
     setup: "This does elicit a response. He turns his meaty head and sizes you up and down with narrow eyes. \"You payin'?\"",
     choices: [
-      C("Sure am. (Hire Nicholas Godfrey as a gunner)", [], HIRED, { hiddenUnless: { not: { fn: "gunnerAboard" } }, lockedUnless: CAN_PAY, lockedReason: "Needs 1,000 crew gold" }),
-      C("Sure am. (Hire Nicholas Godfrey as a gunner)", [], R("", [], "nor_godfrey_replace"), { hiddenUnless: { fn: "gunnerAboard" }, lockedUnless: CAN_PAY, lockedReason: "Needs 1,000 crew gold" }),
+      C("Sure am. (Hire Nicholas Godfrey as a gunner: 1,000 crew gold)", [], HIRED, { hiddenUnless: { not: { fn: "gunnerAboard" } }, lockedUnless: CAN_PAY, lockedReason: "Needs 1,000 crew gold" }),
+      C("Sure am. (Hire Nicholas Godfrey as a gunner: 1,000 crew gold)", [], R("", [], "nor_godfrey_replace"), { hiddenUnless: { fn: "gunnerAboard" }, lockedUnless: CAN_PAY, lockedReason: "Needs 1,000 crew gold" }),
       C("Don't have the coin today, I'm afraid.", [], R("\"Hrmph.\" He turns away and takes a big swig from his bottle.")),
     ],
   });
@@ -360,8 +360,8 @@
     title: "Nicholas Godfrey", where: "Norfolk, Horace's tavern", repeat: "always",
     setup: "Hiring Nicholas Godfrey replaces {gunner_name}, your Gunner, who is dismissed with {dismiss_pay} crew gold.",
     choices: [
-      C("Hire him anyway", [], HIRED, { lockedUnless: CAN_PAY, lockedReason: "Needs 1,000 crew gold" }),
-      C("Go back", [], R("")),
+      C("Hire him anyway (1,000 crew gold).", [], HIRED, { lockedUnless: CAN_PAY, lockedReason: "Needs 1,000 crew gold" }),
+      C("Go back.", [], R("")),
     ],
   });
 
@@ -370,7 +370,8 @@
   var APP_SET = { setback: R("You only make things worse. Christoph shoos you away from his ship. \"Out, before you sink her at the dock!\"", [{ ap: -1 }, { seasonFlag: "nor_appr_failed" }]) };
   // Talking them round costs no action, even on a setback (Playtest Pins 0.8, #18; was PH24's 1 AP).
   var NEED_AP = { lockedUnless: { fn: "hasAp" }, lockedReason: "No actions left this season" };
-  APP_SET.talkSetback = R(APP_SET.setback.text, [{ seasonFlag: "nor_appr_failed" }]);
+  // The talking setback has its own line (Playtest Pins 0.12, 2-34).
+  APP_SET.talkSetback = R("He shakes his head. \"Clearly you're as airheaded as they are.\"", [{ seasonFlag: "nor_appr_failed" }]);
   var DONE = { flag: "nor_appr_done" };
   S("nor_appr", {
     kind: "check", title: "The Apprentices", where: "Norfolk, the Dockyard", repeat: "always", manyChoices: true,

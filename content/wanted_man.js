@@ -151,7 +151,7 @@
   // SETBACK: the lie is caught.
   S("nor_wm_setback", {
     setup: "\"Thank you for your service, Captain,\" he says through gritted teeth as the Lieutenant steps forward with your gold. \"Keep an eye on the notice board for other tasks that are...less challenging. I bid you good day.\" The Admiral motions toward the front door. You depart without another word.",
-    choices: [C("Leave the Admiralty House", [], R("", [
+    choices: [C("Leave the Admiralty House.", [], R("", [
       { gold: 750, pot: "purse" }, { hook: "key_regard", delta: -2 }, { flag: "key_side_locked_ocracoke" }, { flag: "key_suspects" },
       { flag: "wm_paid" }, { flag: "a_wanted_man_done" }]))],
   });
@@ -201,7 +201,7 @@
       "\"I'd like you to join that attack.\"\n\n" +
       "The Commodore, who has been silent since you arrived, finally speaks up. His voice is softer than you would have expected for a man of his height.\n\n" +
       "\"Admiral, the squadron is surely sufficient already,\" he protests. \"We have no need for an unproven privateer.\" He shoots you a suspicious glance.\n\n" +
-      "\"It's an order,\" the Admiral responds coldly, without even looking at him. A tense, silent moment passes before the Commodore, chastened, casts his eyes downward.\n\n" +
+      "\"It's an order,\" the Admiral responds coldly, without looking at him. A tense, silent moment passes before the Commodore, chastened, casts his eyes downward.\n\n" +
       "\"In any case,\" the Admiral finally says, the soft smile returning to his face, \"Captain {captain.last} has indeed proven {captain.himself} to be dependable.\"\n\n" +
       "\"So, Captain, can I count on you once again? Will you join the attack on Ocracoke?\"",
     ],

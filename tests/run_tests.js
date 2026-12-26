@@ -3587,10 +3587,11 @@ test("the lounge leads to Key's introduction; accepting the letter makes it bind
   pick(s, /^As a matter of fact/);
   pick(s, /^Stare back/);
   eq(s.regard.key.v, 1);
+  pick(s, /^Continue/); pick(s, /^Continue/);
   pick(s, /^Read the letter/); eq(s.current.sceneId, "sp1_key_4");
   pick(s, /^Accept the letter/);
   ok(PC.letters.letter(s) && PC.letters.letter(s).issuer === "key");
-  pick(s, /^Read the notice/);
+  pick(s, /^Continue/); pick(s, /^Read the notice/);
   eq(s.current.sceneId, "nor_board_freddy");
   ok(s.flags.key_met && s.flags.a_wanted_man_assigned && s.flags.admiralty_board_open);
   ok(PC.quests.journal(s).some(function (q) { return q.name === "A Wanted Man" && q.status === "open"; }));
@@ -3602,7 +3603,7 @@ test("caught reading Howe's ledger: Key's regard -1 at the introduction; the col
   pick(s, /^Address him cautiously/); pick(s, /^It's not to my taste/);
   var v = PC.scenes.viewScene(s).choices.filter(function (c) { return /^Drink the coffee/.test(c.label); });
   ok(v.every(function (c) { return c.status === "locked"; }), "no coffee, no drinking it");
-  pick(s, /^Tell him to get/); pick(s, /^Refuse the letter/); pick(s, /^Read the notice/);
+  pick(s, /^Tell him to get/); pick(s, /^Continue/); pick(s, /^Continue/); pick(s, /^Refuse the letter/); pick(s, /^Continue/); pick(s, /^Read the notice/);
   eq(s.regard.key.v, -1); ok(!PC.letters.letter(s));
 });
 

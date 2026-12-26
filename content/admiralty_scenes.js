@@ -40,7 +40,7 @@
       "On the far side of the lounge, an elegant wooden desk sits in front of an equally elegant mahogany door. A square-jawed young man in a gold naval uniform sits at the desk, deep in concentration as he writes with a red-plumed quill. His face brightens when he notices you walking through the doors.\n\n" +
       "\"Ah, hello! My apologies, I almost didn't notice you,\" he says with a refined London accent, setting down the quill and rising to his feet. \"Welcome to the Admiralty House. I don't believe I've had the pleasure.\"",
     choices: [
-      C("Are you Admiral Key?", [], R("The man laughs. \"Oh, goodness no. I'm Lieutenant Howe. The Admiral is my commanding officer.\"", [{ meet: "howe" }], "nor_lounge_2", ON())),
+      C("Are you Admiral Key?", [], R("The man laughs. \"Oh, goodness no. I'm Lieutenant Howe. The Admiral is my commanding officer.\"", [{ meet: "howe" }, { flag: "howe_named" }], "nor_lounge_2", ON())),
       C("I saw the notice in the tavern. It said you're looking for captains.", [], R("\"Ah, excellent! I didn't think anyone would respond to that advertisement.\" He clears his throat. \"The Admiral will be delighted!\"", [{ meet: "howe" }], "nor_lounge_2", ON()),
         { hiddenUnless: { flag: "saw_howe_advert" } }),
       C("I'm looking to earn some coin.", [], R("\"Then you're in the right place, friend. Our holds are full of the King's gold, and we can make a loyal friend quite rich indeed.\"", [{ meet: "howe" }], "nor_lounge_2", ON())),
@@ -84,6 +84,9 @@
       { when: { notFlag: "lounge_ledger" }, text: "The mahogany door swings open and the uniformed officer walks back out.\n\n" },
       { when: { flag: "lounge_sat" }, text: "\"Wasted no time in getting yourself comfortable, I see,\" he observes with a wry smile. \"Not that I blame you, I've snuck a nap in that chair plenty of times.\"\n\n" },
       { when: { flag: "lounge_tapestry" }, text: "\"Ah, I see you're admiring the Highland Tapestry of King Tristan. The Admiral insisted on bringing it all the way from Edinburgh. It's quite famous, apparently.\" He lowers his voice. \"They say the Admiral's the finest leader Scotland's had since, but don't tell him I said that.\"\n\n" },
+      // He gives his name if he hasn't yet (Playtest Pins 0.12, 2-20). PLACEHOLDER (Fill-In Sheet Part 5, slot 1C).
+      { when: { all: [{ notFlag: "howe_named" }, { notFlag: "howe_caught_ledger" }] }, text: "\"Forgive me, I never introduced myself. Lieutenant Howe, the Admiral's flag lieutenant.\" " },
+      { when: { all: [{ notFlag: "howe_named" }, { flag: "howe_caught_ledger" }] }, text: "\"Lieutenant Howe,\" he says stiffly. \"The Admiral's flag lieutenant.\" " },
       { when: { notFlag: "howe_caught_ledger" }, text: "\"The Admiral will see you now,\" he says." },
       { when: { flag: "howe_caught_ledger" }, text: "\"The Admiral will see you now,\" he says coldly." },
     ],
@@ -134,35 +137,42 @@
       "The Admiral takes a careful sip from his cup. \"Mm, perfect.\" He stares at you silently for a long moment, the easy smile still on his lips.",
     ],
     choices: [
-      C("Drink the coffee eagerly", [], R("It's bitter, but underneath are complex notes of cardamom and clove. The Admiral nods.", [], "sp1_key_4", ON()), noCoffee),
-      C("Drink the coffee politely", [], R("The Admiral nods approvingly.", [], "sp1_key_4", ON()), noCoffee),
-      C("Tell him to get to the point", [], R("This elicits a chuckle from the Admiral.", [], "sp1_key_4", ON())),
+      C("Drink the coffee eagerly.", [], R("It's bitter, but underneath are complex notes of cardamom and clove. The Admiral nods.", [], "sp1_key_4a", ON()), noCoffee),
+      C("Drink the coffee politely.", [], R("The Admiral nods approvingly.", [], "sp1_key_4a", ON()), noCoffee),
+      C("Tell him to get to the point.", [], R("This elicits a chuckle from the Admiral.", [], "sp1_key_4a", ON())),
       // Regard +1 (placeholder): he respects the fire (§39.8).
-      C("Stare back", [], R("The two of you stare each other down for a long moment. Is that a hint of fire behind those placid blue eyes?", [{ hook: "key_regard", delta: 1 }], "sp1_key_4", ON())),
+      C("Stare back.", [], R("The two of you stare each other down for a long moment. Is that a hint of fire behind those placid blue eyes?", [{ hook: "key_regard", delta: 1 }], "sp1_key_4a", ON())),
     ],
   });
 
-  KS("sp1_key_4", {
-    manyChoices: true,
+  // Page breaks after "In Avalon." and "It's an offer, and a threat." (Playtest Pins 0.12, 2-23, 2-25).
+  KS("sp1_key_4a", {
     setup: "\"You know,\" he finally says, breaking your gaze, \"we've had that notice up in the tavern since we got here. In all that time, you're the first captain to pay us a visit.\"\n\n" +
       "\"In truth, I can hardly blame them. Who would want us here, after Deadman sent the last fleet to the bottom of the sea? After Scotland abandoned Avalon, and let the French rampage up and down the coast for the better part of two years? What does Scotland have left to give them?\"\n\n" +
       "He casts his eyes out the window to the harbor beyond.\n\n" +
       "\"Scotland's an old goat,\" he continues, \"but she's still got some fight left in her. That big one out there is the *Griffon*, my flagship. The largest and finest warship ever to sail the seas, with a hundred guns and over two hundred experienced and battle-hardened men aboard. She's accompanied by two ships of the line, half a dozen frigates, and dozens of sloops, brigs, barques, and supply ships. It is, without a doubt, the greatest fleet this side of the ocean.\"\n\n" +
       "\"But.\" He lowers his voice.\n\n\"The fleet is all we have,\" he says. \"It's no secret that Scotland's seen better days, that her aging king sits on the throne of a crumbling empire.\"\n\n" +
-      "\"There are those here in Avalon who would take advantage of that fact. The French already have. Our own subjects appear to be discussing certain ideas about self-government.\"\n\n" +
-      "\"We could use that grand fleet to defend Scotland's shores against invasion. Or to join the war raging in Europe. Or conquer new lands far afield. But instead, she's here. In Avalon.\"\n\n" +
-      "\"What I'm trying to impress upon you is that Scotland is not dead yet.\" His voice rises in intensity as he leans in. \"While I live, Scotland lives. This is our opportunity to restore peace, to restore the people's faith in their nation. I do not intend to squander it.\"\n\n" +
-      "His youthful face is now fixed in a grim, serious expression. \"So here is my offer: The Crown's gold, spoils of two hundred years of empire, are yours for the taking if you fight alongside us. Nobody else can offer what I offer. You'll not find a better friend than me on this side of the world.\"\n\n" +
-      "He glances out at the gargantuan ships in the harbor. It's an offer, and a threat.\n\n" +
-      "He grabs a small envelope sitting atop a nearby pile of books and places it on the table.\n\n" +
+      "\"There are those here in Avalon who would take advantage of that fact. The French already have. Even our own subjects appear to be discussing certain ideas about self-government.\"\n\n" +
+      "\"We could use that grand fleet to defend Scotland's shores against invasion. Or to join the war raging in Europe. Or conquer new lands far afield. But instead, she's here. In Avalon.\"",
+    choices: [C("Continue.", [], R("", [], "sp1_key_4b", ON()))],
+  });
+  KS("sp1_key_4b", {
+    setup: "\"What I'm trying to impress upon you is that Scotland is not dead yet.\" His voice rises in intensity as he leans in. \"While I live, Scotland lives. This is our opportunity to restore peace, to restore the people's faith in their nation. I do not intend to squander it.\"\n\n" +
+      "His youthful face is now fixed in a grim, serious expression. \"So here is my offer: The Crown's gold, spoils of two hundred years of empire, is yours for the taking if you fight alongside us. Nobody else can offer what I offer. You'll not find a better friend than me on this side of the world.\"\n\n" +
+      "He glances out at the gargantuan ships in the harbor. It's an offer, and a threat.",
+    choices: [C("Continue.", [], R("", [], "sp1_key_4", ON()))],
+  });
+  KS("sp1_key_4", {
+    manyChoices: true,
+    setup: "He grabs a small envelope sitting atop a nearby pile of books and places it on the table.\n\n" +
       "\"That is a letter of marque with my seal. It makes you a privateer of Avalon, licensed to seize any ship that is an enemy of the Crown, and everything aboard her. Whatever you take under it is a lawful prize. You may sell it openly, in any honest market, at an honest price, instead of hawking it to some back-alley fence for half its worth. Avalon's harbors will treat you as a friend. And most importantly, you'll have the faith and protection of that fleet sitting in the harbor. All you promise in return is to let Avalon's ships pass unhindered.\"\n\n" +
       "\"Can I count on you?\"",
     choices: [
       C("Read the letter.", [], R("It's just as he says—a license to hunt for Avalon. There is, however, mention of a small tax paid to the Crown on all plundered goods, a fact that the Admiral has conveniently left out.", [{ flag: "key_letter_read" }], "sp1_key_4"),
         { info: true, hiddenUnless: { notFlag: "key_letter_read" } }),
-      C("Accept the letter", [], R("He smiles wide as you take the letter. \"You've made the right decision. Now it's my responsibility to prove it to you.\"", [{ hook: "key_letter" }, { flag: "key_letter_accepted" }], "sp1_key_close", ON())),
+      C("Accept the letter.", [], R("He smiles wide as you take the letter. \"You've made the right decision. Now it's my responsibility to prove it to you.\"", [{ hook: "key_letter" }, { flag: "key_letter_accepted" }], "sp1_key_close", ON())),
       C("Tell him that you need to think about it.", [], R("Disappointment flashes across his eyes, but he nods. \"I understand. The offer stands whenever you're ready for it.\"", [{ flag: "key_letter_pending" }], "sp1_key_close", ON())),
-      C("Refuse the letter", [], R("\"I see.\" He casts his eyes downward, clearly disappointed.", [{ flag: "key_letter_refused" }], "sp1_key_close", ON())),
+      C("Refuse the letter.", [], R("\"I see.\" He casts his eyes downward, clearly disappointed.", [{ flag: "key_letter_refused" }], "sp1_key_close", ON())),
     ],
   });
 
@@ -170,11 +180,16 @@
     kind: "beat",
     setup: "The Admiral finishes his coffee and stands up, prompting you to do the same.\n\n" +
       "\"There is one matter you could help us with. You'll find it on the notice board on your way out.\"\n\n" +
-      "The Admiral bows his head and gestures to the door.\n\n" +
-      "The Lieutenant is there to meet you and escort you back down the stairs. He does so in silence.\n\n" +
+      "The Admiral bows his head and gestures to the door.",
+    choices: [C("Continue.", [], R("", [], "sp1_key_close2", ON()))],
+  });
+  // Page break after "...gestures to the door." (2-27).
+  KS("sp1_key_close2", {
+    kind: "beat",
+    setup: "Lieutenant Howe is there to meet you and escort you back down the stairs. He does so in silence.\n\n" +
       "The spacious lounge is like a deep exhale after the cramped interior of the office and hallways above. The Lieutenant sits back down and continues writing in his ledger with the red-plumed quill.\n\n" +
       "Beside the front doors hangs a board you didn't notice on the way in. A single notice is pinned to it, the ink barely dry.",
-    choices: [C("Read the notice", [], R("", [
+    choices: [C("Read the notice.", [], R("", [
       // Caught reading Howe's ledger: Key's regard -1, applied here (§17.4.7).
       { hook: "key_regard", delta: -1, when: { flag: "howe_caught_ledger" } },
       { flag: "key_met" }, { flag: "a_wanted_man_assigned" }, { flag: "admiralty_board_open" },
