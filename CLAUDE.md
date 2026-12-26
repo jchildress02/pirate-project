@@ -7,7 +7,8 @@ The author is not a programmer. Claude writes all the code; explain changes in p
 - **The design docs are the source of truth** (the claude.ai project "Pirate Chronicle"; § numbers are global). Code comments cite the § they implement. If code and docs disagree, flag it to the author; don't invent around it.
 - **The look is §38 and each screen's contents §41.** `css/style.css` holds the §38.2 token sheet (inks, IM Fell, the page and rope); the IM Fell fonts live in `assets/fonts/` and are replaced by the overhaul (the Art Overhaul Build Plan doc).
 - **Pictures go through the art list,** `content/art.js` (`PC.data.art`): every slot's file, size and `ready` flag, who uses which portrait (`people`), and scenes with their own frames (`sceneCast`). Never write an `assets/` path anywhere else. Load pictures by relative path, never by fetch, so a double-click still works. The tests check that the list and the folders agree.
-- **Rules in `js/`, data in `content/`, drawing in `js/ui*.js` (`js/ui.js`, and from Milestone 10 the land battle board in its own `js/ui_land.js`; the prologue screens in `js/prologue.js`) only.** Engine files never touch the DOM, so `tests/run_tests.js` can load them in Node.
+- **Rules in `js/`, data in `content/`, drawing in `js/ui*.js` and `js/prologue.js` only.** Engine files never touch the DOM, so `tests/run_tests.js` can load them in Node.
+- **The drawing files** (`js/ui.js` was split in build 0.13), in load order: `ui_land` (the land battle board), `ui_core` (words, icons, chips, odds, art frames, scrolling, shared helpers), `ui_frame` (title, top bar, strip, tab bar, end screen), `ui_scenes` (scenes, events, jail, mutiny), `ui_town` (nodes and their places, the Winter split), `ui_map`, `ui_minigames`, `ui_hunt` (hunt and sea battles), `ui_menus` (Ship, Captain, Journal, popups), `ui_dev` (the Developer panel), `ui_creator`, and `ui` (which screen to draw, saves, wiring, start). The header of `js/ui_core.js` says how they share: `state` is plain in every file but only `UI.setState()` replaces it; a value several files change is `UI.name`; a button's action goes in `UI.handle({...})` in the file that draws the button; a function a later file needs goes in the `Object.assign(UI, {...})` at the end.
 - Developer tools that change game state live in `js/devtools.js` (Skip the mandatory quests, §41.12).
 - **The run log** (`js/runlog.js`, the build 0.9 playtest pins, PR A) records every choice, roll (with its seeded key), screen change, state summary and error while the game runs; Developer → Run log exports it as a text file with the save attached. When the author attaches one, read it to see exactly what happened; the seeds let a run be replayed.
 - **Plain JavaScript, no build step, no packages.** Each file is an IIFE that attaches to `globalThis.PC`. Files load with `<script>` tags in `index.html` (order matters: engine, content, then UI). This keeps `index.html` working from a double-click (`file://`) and on GitHub Pages.
@@ -24,7 +25,8 @@ The author is not a programmer. Claude writes all the code; explain changes in p
 ## Before pushing
 
 1. `node tests/run_tests.js` — all pass.
-2. The content check passes with no errors (run by the tests; also in the Developer panel).
+2. `python3 tools/screens.py` — no problems (every main screen at desktop and phone width; pictures in `build/screens/`). A new screen gets a line in `tools/screen_states.js`. For a change that should look the same, keep the old walk's folder and add `--compare`; `--wander 400` presses buttons at random.
+3. The content check passes with no errors (run by the tests; also in the Developer panel).
 
 The game ships as `index.html` with its folders; GitHub's Download ZIP is the offline copy. `python3 tools/build_single.py` still makes a one-file copy in `build/` (ignored by git) when the author asks for one. `dist/` holds only a redirect from the old address.
 

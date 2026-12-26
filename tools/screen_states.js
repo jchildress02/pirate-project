@@ -1,0 +1,134 @@
+/* The screen walk's list (tools/screens.py): how to reach each screen.
+ *
+ * Loaded into the game's own page by the walk, never by the game. Each entry
+ * is [name, set-up, clicks, expect]. The set-up starts from a new game with
+ * the test captain (fixed seed) and changes the state; "title" screens have
+ * none. The clicks are buttons pressed in order once the save is loaded.
+ * expect is text that must be on the screen, so a set-up that quietly lands
+ * somewhere else fails the walk instead of taking the wrong picture.
+ */
+(function () {
+  "use strict";
+  var PC = globalThis.PC;
+
+  function base() {
+    var s = PC.state.newGame(PC.data.testCaptain, { seed: "screens" });
+    PC.devtools.skipQuests(s);
+    s.flags.ocr_first_tavern_done = true;
+    s.articles = { terms: PC.articles.defaults(), greed: 0, signed: { year: 1754, season: 0 } };
+    s.money.crew = 5000; s.money.purse = 900;
+    at(s, "ocracoke");
+    return s;
+  }
+  // Stand in a node (and a place) with everything there already seen.
+  function at(s, node, place) {
+    PC.node.initNode(s, node);
+    s.location = { node: node, place: place || null, queue: [] };
+    s.current = { screen: "node" };
+    Object.keys(PC.data.scenes).forEach(function (id) { if (/^(ocr_|nor_|sp1_key)/.test(id)) s.seen[id] = true; });
+    return s;
+  }
+  function met(s) { [].slice.call(arguments, 1).forEach(function (id) { (s.npcs[id] = s.npcs[id] || {}).met = true; }); return s; }
+  function scene(s, id, node) { at(s, node || "ocracoke"); PC.scenes.enterScene(s, id); return s; }
+  function norfolk(s, place) {
+    ["key_met", "a_wanted_man_assigned", "admiralty_board_open", "godfrey_met", "horace_met"].forEach(function (f) { s.flags[f] = true; });
+    met(s, "howe", "key", "horace");
+    return at(s, "norfolk", place);
+  }
+  // A quiet passage out: nothing happens on the way to the hunting ground.
+  function quietly(f) { var V = PC.data.voyageEvents, c = V.SLOT_CHANCE; V.SLOT_CHANCE = 0; try { return f(); } finally { V.SLOT_CHANCE = c; } }
+  function hunt(s, force) { quietly(function () { PC.hunt.start(s, { force: force || { kind: "ship", flag: "Pirate", cls: "Sloop" } }); }); return s; }
+  var town = '[data-place="%"]';
+  function go(p) { return town.replace("%", p); }
+  function menu(m) { return '[data-act="openmenu"][data-menu="' + m + '"]'; }
+  function tab(t) { return '[data-act="shiptab"][data-tab="' + t + '"]'; }
+
+  var L = [
+    ["title", null, [], "New game"],
+    ["title-continue", base, null, "Continue"],
+    ["settings", null, ['[data-act="titlesettings"], [data-act="openmenu"][data-menu="settings"], button:has-text("Settings")'], "educed motion"],
+    ["prologue", null, ['button:has-text("New game")'], null],
+
+    ["ocracoke", base, [], "To sea"],
+    ["ocracoke-arrival-popup", function () { var s = base(); s.crew.wounded = 2; PC.node.arrive(s, "ocracoke", { fromHunt: true }); return s; }, [], null],
+    ["ocracoke-tavern", base, [go("tavern")], "Officers for hire"],
+    ["ocracoke-docks", base, [go("docks")], "Hands on the Docks"],
+    ["ocracoke-merchant", base, [go("merchant")], "Provisioner"],
+    ["ocracoke-graveyard", base, [go("graveyard")], "Dive host"],
+    ["ocracoke-clerk", base, [go("clerk")], null],
+    ["ocracoke-stash", function () { var s = base(); PC.devtools.setStash(s, "ocracoke", 400); return s; }, [go("stash")], "Your Stash"],
+    ["ocracoke-battle-waiting", function () { var s = base(); s.time.season = 2; s.flags.ocracoke_invited = true; return s; }, [], "Battle of Ocracoke"],
+    ["ocracoke-ruined", function () { var s = base(); s.time.season = 2; s.flags.sp1_started = true; PC.ocrAfter.settle(s, "pirate", "ocr_pirate_victory"); return at(s, "ocracoke"); }, [], "ruins"],
+    ["ocracoke-admiralty", function () { var s = base(); s.time.season = 2; s.flags.sp1_started = true; PC.ocrAfter.settle(s, "admiralty", "ocr_key_victory"); return at(s, "ocracoke"); }, [], "Admiralty"],
+
+    ["norfolk", function () { return norfolk(base()); }, [], "To sea"],
+    ["norfolk-admiralty", function () { return norfolk(base()); }, [go("admiralty")], "Notice Board"],
+    ["norfolk-tavern", function () { return norfolk(base()); }, [go("tavern")], "Officers for hire"],
+    ["norfolk-dockyard", function () { return norfolk(base()); }, [go("docks")], "Hands on the Docks"],
+    ["norfolk-merchant", function () { return norfolk(base()); }, [go("merchant")], null],
+    ["norfolk-bounties", function () { var s = norfolk(base()); PC.bounties.devOpen(s); return s; }, [go("admiralty")], "Wanted"],
+
+    ["sea-hatteras", function () { return at(base(), "hatteras"); }, [], "Open Water"],
+    ["sea-bahama", function () { return at(base(), "bahama"); }, [], "Open Water"],
+    ["map", base, ['[data-act="openmap"]'], "The Chart"],
+    ["map-norfolk", function () { var s = base(); PC.devtools.setStash(s, "ocracoke", 400); return s; }, ['[data-act="openmap"]', '[data-act="mapsel"][data-node="norfolk"]'], "from here"],
+
+    ["scene-first-visit", function () { var s = base(); return scene(s, "ocr_twopenny_fee"); }, [], "The Beach"],
+    ["scene-roll-result", function () { return scene(base(), "ocr_twopenny_fee"); }, ['[data-act="choose"]:has-text("strong leader")'], null],
+    ["scene-key", function () { return scene(norfolk(base()), "sp1_key_2", "norfolk"); }, [], "Admiral"],
+    ["scene-speech", function () { var s = met(base(), "twopenny"); s.time.season = 2; return scene(s, "sp1_pir_speech"); }, [], "Twopenny"],
+    ["scene-dying-wish", function () { return scene(met(base(), "geezer"), "ocr_dpw_9"); }, [], "Geezer"],
+    ["voyage-event", function () { var s = base(); s.flags.devForceEvent = "ve_w01_noreaster"; PC.world.sail(s, "norfolk"); return s; }, [], "Nor’easter"],
+
+    ["hunt-scout", function () { return hunt(base()); }, [], "The lookout"],
+    ["hunt-convoy", function () { return hunt(base(), { kind: "convoy" }); }, [], "The lookout"],
+    ["hunt-hunter", function () { return hunt(base(), { kind: "hunter", flag: "Avalon" }); }, [], null],
+    ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Battle"],
+    ["battle-later", function () { return hunt(base()); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], null],
+    ["rearguard", function () { var s = base(); s.time.season = 2; PC.seaScript.start(s, { mode: "1A", dev: true }); return s; }, [], "Rearguard"],
+    ["land-muster", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); return s; }, [], null],
+    ["land-battle", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
+
+    ["dive", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[1].id, false); return s; }, [], "Breath"],
+    ["drinking", function () { var s = base(); s.location.place = "tavern"; PC.drinking.start(s); return s; }, [], "Wits"],
+    ["liars-dice", function () { var s = base(); s.location.place = "tavern"; PC.liarsdice.start(s); return s; }, [], null],
+
+    ["winter-split", function () { var s = base(); s.time.season = 2; s.ap.left = 0; s.flags.sp1_done = true; PC.world.endSeason(s); return s; }, [], null],
+    ["jail", function () { var s = norfolk(base()); PC.devtools.jail(s, "Imprisoned"); return s; }, [], null],
+    ["mutiny", function () { var s = base(); PC.mutiny.devFire(s); return s; }, [], "Mutiny"],
+    ["end", function () { var s = base(); PC.summary.end(s, "stopped"); return s; }, [], null],
+
+    ["menu-main", base, [menu("menu")], "Save file"],
+    ["menu-journal", base, [menu("journal")], "Journal"],
+    ["menu-journal-log", base, [menu("journal"), '[data-act="jtab"][data-tab="log"]'], null],
+    ["menu-journal-notes", base, [menu("journal"), '[data-act="jtab"][data-tab="notes"]'], null],
+    ["menu-rumors", base, [menu("rumors")], "Rumors"],
+    ["menu-captain", base, [menu("captain")], "Captain"],
+    ["menu-officer", base, ['[data-act="openmenu"][data-menu^="officer:"]'], null],
+    ["menu-ship-articles", base, [menu("ship"), tab("articles")], "Quarter"],
+    ["menu-ship-crew", base, [menu("ship"), tab("crew")], "Morale"],
+    ["menu-ship-fleet", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); return s; }, [menu("ship"), tab("fleet")], "flagship"],
+    ["menu-ship-officers", base, [menu("ship"), tab("officers")], "Davey"],
+    ["menu-ship-cargo", base, [menu("ship"), tab("cargo")], "Hold"],
+    ["menu-ship-cabin", base, [menu("ship"), tab("cabin")], "Cabin"],
+  ];
+  // The Developer panel at every node (Playtest 2's pin 2-45: it broke at sea).
+  Object.keys(PC.data.nodes).forEach(function (id) {
+    L.push(["dev-" + id, function () { return id === "norfolk" ? norfolk(base()) : at(base(), id); }, [menu("menu"), menu("dev")], "Developer"]);
+  });
+  // The creator's steps, from a filled-in draft.
+  PC.creator.STEPS.forEach(function (st, i) { L.push(["creator-" + (i + 1) + "-" + st.id, { creator: i }, [], null]); });
+
+  // A finished captain for the creator, the same every time.
+  globalThis.screenDraft = function (step) {
+    var d = PC.creator.randomDraft("screens");
+    d.shown = { captain: [], mentor: [], ship: [] };
+    d.first = "Anna"; d.last = "Reyes"; d.shipName = "Sea Glass";
+    return JSON.stringify({ draft: d, step: step });
+  };
+  globalThis.SCREENS = L;
+  globalThis.screenSave = function (name) {
+    var e = L.filter(function (x) { return x[0] === name; })[0];
+    return typeof e[1] === "function" ? PC.state.serialize(e[1]()) : null;
+  };
+})();
