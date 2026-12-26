@@ -38,7 +38,12 @@
     return out.sort(function (a, b) { return b.value / b.weight - a.value / a.weight; });
   }
 
+  // Not while a scene is on screen: no papers forged in the middle of an
+  // inspection (Playtest Pins 0.12, 2-12).
+  var IN_SCENE = "Not in the middle of a scene";
+  function inScene(state) { return !!(state.current && state.current.screen === "scene"); }
   function canForge(state) {
+    if (inScene(state)) return { ok: false, why: IN_SCENE };
     if (rec(state)) return { ok: false, why: "You've already forged papers this season" };
     if (state.ap.left < 1) return { ok: false, why: "No actions left this season" };
     if (!stacks(state).length) return { ok: false, why: "Nothing dirty aboard to clear" };
@@ -104,6 +109,7 @@
   function apply(state, picks) {
     var f = rec(state);
     if (!f || f.done || !f.budget) throw new Error("No forged papers to use.");
+    if (inScene(state)) throw new Error(IN_SCENE + ".");
     var byWhat = {};
     stacks(state).forEach(function (s) { byWhat[s.what] = s; });
     var w = 0, done = [];

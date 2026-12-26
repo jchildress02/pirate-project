@@ -127,6 +127,8 @@
   // A-tier lines (a picked type, R8); the season's A cap does the same.
   function candidatesOf(state, type, opts) {
     var all = candidatesAll(state, type);
+    // A teller never passes on a rumor about himself (Playtest Pins 0.12, 2-16).
+    if (opts && opts.teller) all = all.filter(function (c) { return !(c.extra && c.extra.npc === opts.teller); });
     var noA = (opts && opts.noA) || aCapped(state);
     return noA ? all.filter(function (c) { return tierOf(c.line) !== "A"; }) : all;
   }
@@ -297,12 +299,12 @@
     if (lost) vias.pop();
     var out = [];
     for (var i = 0; i < vias.length; i++) {
-      var r = drawOne(state, weights, key + "|" + i, "tavern keeper", null, { mix: keeperMix(state) });
+      var r = drawOne(state, weights, key + "|" + i, "tavern keeper", null, { mix: keeperMix(state), teller: PC.node.slotNpc(PC.node.here(state), "keeper") });
       if (r) { r.via = vias[i]; r.source = "tavern keeper, " + vias[i]; out.push(r); }
     }
     var extra = null;
     if (res.outcome === "clean") {
-      extra = drawOne(state, weights, key + "|talk-extra", "tavern keeper", null, { mix: keeperMix(state) });
+      extra = drawOne(state, weights, key + "|talk-extra", "tavern keeper", null, { mix: keeperMix(state), teller: PC.node.slotNpc(PC.node.here(state), "keeper") });
       if (extra) { extra.via = "a clean Tavern Talk"; extra.source = "tavern keeper, a clean Tavern Talk"; }
     }
     PC.node.tavernActionDone(state);

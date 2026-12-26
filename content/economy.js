@@ -132,9 +132,16 @@
   // §17.4.7). Numbers are placeholders; the Tuning Table lists them.
   PC.data.letterRules = {
     issuers: {
-      key: { name: "Admiral Key", faction: "avalon", factionName: "Avalon", legendary: "key", minStanding: 0, cut: 0.10,
+      key: { name: "Admiral Key", faction: "avalon", factionName: "Avalon", legendary: "key", minStanding: -69, cut: 0.10,
         covers: ["France", "Sicily", "Spain", "Frisia", "Ireland"] },   // Blue and Orange (§22.4)
     },
+    // Key's letter as a pardon (Playtest Pins 0.12, 2-26, ruled December 26):
+    // taking it sets Avalon Standing (if below 0) and Avalon Heat to 0. It's
+    // free when he offers it (his office, Howe's question after A Wanted Man)
+    // or at Neutral Standing or better; otherwise Howe's standing offer costs
+    // LETTER_PER_STANDING gold from the purse a point below 0, and none is
+    // issued at Enemy (the Admiralty House is shut then). Placeholders.
+    LETTER_FREE_FROM: -9, LETTER_PER_STANDING: 40,
     ACCEPT_OTHER: 10,          // accepting a letter: -10 with the other side (§28.3)
     OTHER_CAP: -10,            // ...held at -10 or below while the letter is held
     DESTROY_NEW: 5, DESTROY_OLD: 5,

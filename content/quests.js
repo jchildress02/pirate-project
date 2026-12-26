@@ -115,7 +115,7 @@
     restless: {
       name: "Restless & Ruined",
       steps: {
-        waiting: "Davey Dell is waiting in the Tavern, if you want him after all.",
+        waiting: "Davey Dell is waiting in the Ocracoke Tavern.", // Playtest Pins 0.12, 2-33
         tab: "Davey Dell is waiting in the Tavern, if you'll settle his tab.",
       },
       doneLine: "Davey Dell has signed on as your Raider.",

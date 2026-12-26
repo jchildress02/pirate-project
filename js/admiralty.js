@@ -55,14 +55,24 @@
     var c = PC.letters.canTake(state, "key");
     var b = keyBand(state);
     if (b === "Distrusted") return { ok: false, why: "The Admiral won't issue you a letter at present", line: L().letterRefused };
-    return { ok: c.ok, why: c.ok ? null : c.why, line: L().letterOffer };
+    var price = letterPrice(state);
+    if (c.ok && price && state.money.purse < price) return { ok: false, why: "Needs " + price + " gold in your purse", price: price, line: L().letterOffer };
+    return { ok: c.ok, why: c.ok ? null : c.why, price: price, line: L().letterOffer };
+  }
+  // Howe's standing offer (2-26): free at Neutral or better, else a price a
+  // point of Standing below 0 (Key's own offers in his office and after A
+  // Wanted Man are always free).
+  function letterPrice(state) {
+    var LR = PC.data.letterRules, v = state.meters.standing.avalon || 0;
+    return v >= LR.LETTER_FREE_FROM ? 0 : Math.round(-v * LR.LETTER_PER_STANDING);
   }
   function takeLetter(state) {
     var o = letterOffer(state);
     if (!o || !o.ok) throw new Error(o ? o.why : "No letter on offer.");
+    if (o.price) state.money.purse -= o.price;
     var r = PC.letters.take(state, "key");
     state.flags.key_letter_accepted = true; state.flags.key_letter_pending = false;
-    return { line: L().letterAccepted, lines: r.lines };
+    return { line: L().letterAccepted, lines: r.lines, price: o.price || 0 };
   }
 
   // ---- Key's pardon (§28.7) --------------------------------------------------------
@@ -133,13 +143,14 @@
   // Regard moves are never shown as numbers (§39.6): no chip.
   F.addHook("key_regard", { apply: function (state, e) { PC.letters.addRegard(state, "key", e.delta); return null; } });
   F.addHook("key_letter", {
-    apply: function (state) { PC.letters.take(state, "key"); return "You now sail under Admiral Key's letter of marque."; },
+    // Key's own offer: always possible, and free (2-26).
+    apply: function (state) { var r = PC.letters.take(state, "key", { force: true }); return r.lines.join(" "); },
     chip: function () { return { icon: "tag", text: "Admiral Key's letter of marque", ink: "avalon" }; },
   });
   F.addCond("canTakeKeyLetter", function (state) { return PC.letters.canTake(state, "key").ok; });
 
   PC.admiralty = {
     refused: refused, greeting: greeting, audience: audience, letterOffer: letterOffer, takeLetter: takeLetter,
-    pardonPrice: pardonPrice, canPardon: canPardon, pardon: pardon, breakPardon: breakPardon, questions: questions, ask: ask,
+    letterPrice: letterPrice, pardonPrice: pardonPrice, canPardon: canPardon, pardon: pardon, breakPardon: breakPardon, questions: questions, ask: ask,
   };
 })();

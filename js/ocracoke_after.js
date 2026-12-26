@@ -110,7 +110,10 @@
     }
     if (!seen.ocr_adm_first) {
       seen.ocr_adm_first = true;
-      out.push(state.flags.ocr_key_victory ? L().admFirstHelped : L().admFirst, L().finch);
+      out.push(state.flags.ocr_key_victory ? L().admFirstHelped : L().admFirst);
+      // Finch's glance only for a captain who agreed to join Key's attack and
+      // never came (Playtest Pins 0.12, 2-46).
+      if (state.flags.ocracoke_invited && !state.flags.sp1_key_joined) out.push(L().finch);
     } else out.push(L().admLater);
     return out;
   }

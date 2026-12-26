@@ -46,11 +46,20 @@
     return { ok: true };
   }
 
+  // A Held stay with one action left: the fine falls due at the next action,
+  // so a plan or a cellmate can't come to anything (Playtest Pins 0.12, 2-15).
+  var NO_TIME = "You'll be free before you could use it";
+  function noTime(state) {
+    var j = state.jail;
+    return !!(j && j.stage === "held" && !j.breakout && j.served >= PC.data.prison.HELD_AP - 1);
+  }
+
   // A plan fills the clock: +2 clean, +1 partial, -1 setback; a full clock
   // (3) is an escape point, capped at 3 (§43.8).
   function plan(state, id) {
     var c = canAct(state);
     if (!c.ok) throw new Error(c.why);
+    if (noTime(state)) throw new Error(NO_TIME + ".");
     var p = planList(state).filter(function (x) { return x.id === id; })[0];
     if (!p) throw new Error("Not a plan here.");
     var j = state.jail;
@@ -81,6 +90,7 @@
   function recruit(state, what) {
     var c = canAct(state);
     if (!c.ok) throw new Error(c.why);
+    if (noTime(state)) throw new Error(NO_TIME + ".");
     var j = state.jail;
     j.used = j.used || {};
     if (j.used[what] === stamp(state)) throw new Error("Once a season.");
@@ -475,14 +485,14 @@
     return {
       inCell: inCell(state), clock: j.clock || 0, clockMax: E().CLOCK, points: j.points || 0, pointsCap: E().POINTS_CAP, plans: j.plans || {},
       planList: planList(state).map(function (p) { return Object.assign({}, p, { assess: PC.checks.assess(state, p.check, { conditions: p.id === "grease" ? ["Official"] : [] }) }); }),
-      canAct: canAct(state), escapees: escapees(state), recruits: j.recruits || { tiers: {}, officers: [] }, usedCrew: (j.used || {}).crew === stamp(state),
+      canAct: canAct(state), noTime: noTime(state) ? NO_TIME : null, escapees: escapees(state), recruits: j.recruits || { tiers: {}, officers: [] }, usedCrew: (j.used || {}).crew === stamp(state),
       breakout: b ? { beat: b.beat, mode: b.mode, spent: b.spent, modes: modes(state).map(function (m) { return { id: m, check: beatCheck(state, m) }; }), check: b.beat === 1 ? beatCheck(state, null) : null } : null,
       freedom: freedomOfficer(state), captivity: j.captivity ? off(state, j.captivity) : null,
     };
   }
 
   PC.escape = {
-    planList: planList, canAct: canAct, plan: plan, tick: tick, recruit: recruit, escapees: escapees, beatCheck: beatCheck,
+    planList: planList, canAct: canAct, noTime: noTime, plan: plan, tick: tick, recruit: recruit, escapees: escapees, beatCheck: beatCheck,
     breakOut: breakOut, spendPoint: spendPoint, modes: modes, beat: beat, freedom: freedom, captivity: captivity,
     seasonInCell: seasonInCell, twopennyCan: twopennyCan, twopenny: twopenny, atGallows: atGallows,
     devFillClock: devFillClock, devToTrial: devToTrial, view: view,

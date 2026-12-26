@@ -58,7 +58,7 @@
     morale: { Mutinous: 5, Low: 6, Steady: 7, High: 8, Devoted: 9, marines: 8, command: 9, twopenny: 8, band: 7, freddy: 9, perTenPct: 1, adjBreak: 1, captainLoss: 2, rallyClean: 3, rallyPartial: 1, rum: 2, grapeBoatExtra: 1, barrage1: 1 },
     leaders: { twopenny: 2, freddy: 1, bandCaptain: 0, officer: 0 },
     muster: { minCompany: 15, maxCompany: 40, menPerGun: 2 },
-    forces: { twopennyMen: 30, twopennyTier: 'Seasoned', bandMen: 20, bandTier: 'Ordinary', freddyMen: 25, freddyTier: 'Veteran', twopennyGuns: 2, marineCompanies: 6, marineMen: 33, marineTier: 'Seasoned', woodsCompanies: 4 },
+    forces: { twopennyMen: 30, twopennyTier: 'Seasoned', bandMen: 20, bandTier: 'Ordinary', freddyMen: 25, freddyTier: 'Veteran', twopennyGuns: 2, marineCompanies: 6, marineMen: 30 /* 33 before Playtest Pins 0.12, 2-42 */, marineTier: 'Seasoned', woodsCompanies: 4 },
     beach: { turnLimit: 10, stormTurnLimit: 8, breakScots: 0.5, breakPirates: 0.5, lineFallTiles: 3, wave2Turn: 3, rainTurn: 4, barrage1Pct: 0.10, barrage2Pct: 0.05, sandbagsKnockedOut: 2, boatMove: 2, stormBoatMove: 1 },
     woods: { turnLimit: 8, breakScots: 0.4, breakPirates: 0.5, northEdgeCompanies: 2, traps: 3, carpenterTraps: 2, thiefTraps: 1, trapPct: 0.15, trapMorale: 1, marchMove: 2, feignedMarchMove: 3, feignedBarragePct: 0.05, feignedMoraleExtra: 1 },
     navy: { turnLimit: 8, breakKey: 0.5, breakPirates: 0.5, lineTakeTiles: 3, marineCompanies: 4, marineHpMin: 0.4, marineHpMax: 0.65, marineMoraleMax: 4, routingAtStart: 2, arrivalRange: 4, arrivalMorale: 2, freddyTurn: 3 },

@@ -198,6 +198,9 @@
     // purse covers (B21 of the M5 playtest).
     STAKE_STEP: 5,            // the stake stepper moves in fives (B24)
     STAKES: { "Very poor": [25, 50], "Poor": [25, 100], "Modest": [50, 150], "Wealthy": [50, 200] },
+    // Playtest Pins 0.12, 2-19: he never calls an opening bid of this many dice or fewer,
+    // and pushes one die past his raise this often against a cup of PRESS_SHORT_CUP dice or fewer.
+    NO_CALL_OPENING_MAX: 2, PRESS_SHORT_CUP: 2, PRESS_SHORT_CUP_CHANCE: 0.2,
     SIZE_CHECK: { type: "Cards & Dice", dr: 3 },
     CHEAT_CHECK: { type: "Cards & Dice", dr: 3 },
     CAUGHT_STANDING: -5,      // with the node's faction; black Standing at Ocracoke (§18.3, §28.3)

@@ -1752,6 +1752,18 @@ test("Liar's Dice: a raise bids more dice, or the same number of a higher face",
   eq(Math.round(PC.liarsdice.atLeast(1, 3) * 1000), 421);
 });
 
+test("2-19: Liar's Dice: he never calls an opening bid of one or two dice; later bids he still calls", function () {
+  var s = at(inTown(), "tavern"); s.money.purse = 200;
+  PC.liarsdice.start(s); PC.liarsdice.newGame(s, 50);
+  var g = s.minigame.round;
+  g.mine = [6, 6]; g.his = [1, 2, 3]; g.myN = 2; g.hisN = 3; g.bids = 0; g.bid = null; g.turn = "me"; g.revealed = null;
+  PC.liarsdice.bid(s, 2, 5); // impossible from his side (he holds no fives) but an opener
+  ok(!g.revealed && g.bid && g.bid.by === "him", "he raises instead of calling");
+  g.turn = "me"; g.bid = { q: 1, f: 4, by: "him" }; g.bids = 2;
+  PC.liarsdice.bid(s, 4, 6); // a later bid he can't believe
+  ok(g.revealed, "a later bid is called");
+});
+
 test("Liar's Dice: a call the count meets costs the caller a die; the last with dice takes the pot", function () {
   var s = at(inTown(), "tavern"); s.money.purse = 200;
   PC.liarsdice.start(s); PC.liarsdice.newGame(s, 50);
@@ -3466,7 +3478,26 @@ test("Key's regard: hidden -5..+5, unmet until met; a band line in the log; Dist
   s.regard.key.v = -2; ok(!PC.letters.canTake(s, "key").ok);
   s.regard.key.v = -4; s.meters.heat.avalon = 10; eq(PC.letters.huntHeat(s, "avalon"), 30);
   s.regard.key.v = 0; eq(PC.letters.huntHeat(s, "avalon"), 10);
-  s.meters.standing.avalon = -5; ok(!PC.letters.canTake(s, "key").ok, "needs Avalon 0+");
+  // 2-26: Key's letter is open down to Hostile; Enemy is shut out.
+  s.meters.standing.avalon = -5; ok(PC.letters.canTake(s, "key").ok, "open at Wary");
+  s.meters.standing.avalon = -75; ok(!PC.letters.canTake(s, "key").ok, "not at Enemy");
+});
+
+test("2-26: Key's letter is a pardon: Standing up to 0 and Heat to 0; free in his office or at Neutral, priced by Standing from Howe; the House shut at Enemy", function () {
+  var s = fresh("lt26"); PC.letters.meet(s, "key"); s.flags.key_met = true;
+  s.meters.standing.avalon = -30; s.meters.heat.avalon = 40;
+  eq(PC.admiralty.letterPrice(s), 1200);
+  s.money.purse = 100; ok(!PC.admiralty.letterOffer(s).ok, "can't afford it");
+  s.money.purse = 2000; var r = PC.admiralty.takeLetter(s);
+  eq(r.price, 1200); eq(s.money.purse, 800);
+  eq(s.meters.standing.avalon, 0); eq(s.meters.heat.avalon, 0);
+  var t = fresh("lt26b"); t.meters.standing.avalon = -5; t.meters.heat.avalon = 25; t.flags.key_met = true; PC.letters.meet(t, "key");
+  eq(PC.admiralty.letterPrice(t), 0, "free at Neutral");
+  t.meters.standing.avalon = 15; PC.letters.take(t, "key", { force: true });
+  eq(t.meters.standing.avalon, 15, "good Standing is kept"); eq(t.meters.heat.avalon, 0);
+  var u = atNorfolk("lt26c"); u.meters.standing.avalon = -80;
+  var adm = PC.node.places(u).filter(function (p) { return p.id === "admiralty"; })[0];
+  ok(adm && adm.locked, "the Admiralty House is shut at Enemy");
 });
 
 test("Norfolk's level 4: refused to a captain Key distrusts, 15% off for one he trusts", function () {
@@ -3568,10 +3599,11 @@ test("the lounge leads to Key's introduction; accepting the letter makes it bind
   pick(s, /^As a matter of fact/);
   pick(s, /^Stare back/);
   eq(s.regard.key.v, 1);
+  pick(s, /^Continue/); pick(s, /^Continue/);
   pick(s, /^Read the letter/); eq(s.current.sceneId, "sp1_key_4");
   pick(s, /^Accept the letter/);
   ok(PC.letters.letter(s) && PC.letters.letter(s).issuer === "key");
-  pick(s, /^Read the notice/);
+  pick(s, /^Continue/); pick(s, /^Read the notice/);
   eq(s.current.sceneId, "nor_board_freddy");
   ok(s.flags.key_met && s.flags.a_wanted_man_assigned && s.flags.admiralty_board_open);
   ok(PC.quests.journal(s).some(function (q) { return q.name === "A Wanted Man" && q.status === "open"; }));
@@ -3583,7 +3615,7 @@ test("caught reading Howe's ledger: Key's regard -1 at the introduction; the col
   pick(s, /^Address him cautiously/); pick(s, /^It's not to my taste/);
   var v = PC.scenes.viewScene(s).choices.filter(function (c) { return /^Drink the coffee/.test(c.label); });
   ok(v.every(function (c) { return c.status === "locked"; }), "no coffee, no drinking it");
-  pick(s, /^Tell him to get/); pick(s, /^Refuse the letter/); pick(s, /^Read the notice/);
+  pick(s, /^Tell him to get/); pick(s, /^Continue/); pick(s, /^Continue/); pick(s, /^Refuse the letter/); pick(s, /^Continue/); pick(s, /^Read the notice/);
   eq(s.regard.key.v, -1); ok(!PC.letters.letter(s));
 });
 
@@ -4017,6 +4049,22 @@ test("B5: a setback that Wounds the captain says so on the roll", function () {
   ok(g.lastRoll.chips.some(function (c) { return /Wounded/.test(c.text); }));
 });
 
+test("2-10: a Wounded captain may lead and duel, with a warning; a second wound is the mortal-wound check", function () {
+  var s = m7("w210"), g = PC.hunt.start(s);
+  g.lastRoll = { chips: [] }; g.battle = { step: "board" };
+  s.captain.tags.push("Wounded");
+  forced("clean", function () { PC.combat._woundCaptain(s, g); });
+  ok(!g.gameOver); ok(g.captainWounds.length === 1, "noted for the summary");
+  forced("partial", function () { PC.combat._woundCaptain(s, g); });
+  ok(["One Eye", "Peg Leg", "Mangled Hand"].some(function (t) { return s.captain.tags.indexOf(t) >= 0; }), "marked for life");
+  var o = s.officers[0]; o.rung = PC.npcs.RUNG_VALUE.Friend; o.aboard = "flagship"; o.unique = null;
+  forced("setback", function () { ok(!PC.combat._woundCaptain(s, g), "saved"); });
+  ok(o.gone && o.sacrificed, "the officer's sacrifice");
+  s.officers.forEach(function (x) { x.gone = true; });
+  forced("setback", function () { ok(PC.combat._woundCaptain(s, g), "dead"); });
+  eq(g.gameOver.how, "died");
+});
+
 test("#38: Read Weather is gone from the batch's end menu (it rolls itself)", function () {
   var src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "ui.js"), "utf8");
   ok(src.indexOf('act: "hreadwx"') < 0);
@@ -4088,9 +4136,10 @@ test("#46: Replace a prize ship: the old prize's crew move across, she's let go,
   eq(s.crew.count + prizes[0].crew, crewAll, "nobody lost in the swap");
 });
 
-test("#45: repairs at sea restore 40% (partial 20%), 50% / 25% with a Carpenter", function () {
-  eq(PC.data.hunt.REPAIR_AT_SEA.clean, 0.4); eq(PC.data.hunt.REPAIR_AT_SEA.partial, 0.2);
-  eq(PC.data.hunt.REPAIR_AT_SEA_CARPENTER.clean, 0.5); eq(PC.data.hunt.REPAIR_AT_SEA_CARPENTER.partial, 0.25);
+test("#45, 2-5: repairs at sea restore 60% (partial 35%), 75% / 50% with a Carpenter, at least 2 hull", function () {
+  eq(PC.data.hunt.REPAIR_AT_SEA.clean, 0.6); eq(PC.data.hunt.REPAIR_AT_SEA.partial, 0.35);
+  eq(PC.data.hunt.REPAIR_AT_SEA_CARPENTER.clean, 0.75); eq(PC.data.hunt.REPAIR_AT_SEA_CARPENTER.partial, 0.5);
+  eq(PC.data.hunt.REPAIR_AT_SEA_MIN, 2);
 });
 
 test("#5: the Cook is the Surgeon; an old save's Cook becomes a Surgeon", function () {
@@ -4151,6 +4200,40 @@ test("3-29: Held costs 3 actions in all; the cell's actions count toward them, a
   eq(PC.prison.view(s).left, 2, "a plan counts");
   PC.prison.wait(s); PC.prison.wait(s);
   ok(!s.jail, "out after three"); eq(s.ap.left, 3);
+});
+
+test("2-15: on a Held stay with one action left, the plans and the cellmates grey out; Break out stays", function () {
+  var s = atNorfolk("h215"); s.meters.heat.avalon = 10; s.money.crew = 1000; s.ap.left = 6;
+  PC.prison.enter(s, { node: "norfolk", faction: "avalon", how: "port" });
+  ok(!PC.escape.noTime(s), "time enough at first");
+  PC.prison.wait(s);
+  ok(!PC.escape.noTime(s));
+  PC.prison.wait(s);
+  ok(PC.escape.noTime(s), "the fine falls due at the next action");
+  eq(PC.escape.view(s).noTime, "You'll be free before you could use it");
+  var threw = false; try { PC.escape.plan(s, "study"); } catch (e) { threw = /free before/.test(e.message); } ok(threw, "no plan");
+  threw = false; try { PC.escape.recruit(s, "crew"); } catch (e) { threw = /free before/.test(e.message); } ok(threw, "no cellmates");
+  var t = jailedAt("h215b", 50); ok(!PC.escape.noTime(t), "a longer stay isn't touched");
+});
+
+test("2-16: the tavern keeper never tells a rumor about himself", function () {
+  var s = atNorfolk("r216"), about = 0, mine = 0;
+  for (var i = 0; i < 60; i++) {
+    var r = PC.rumors.draw(s, { "Node": 1 }, "r216|" + i, "tavern keeper", "Node", { teller: "horace" });
+    if (r) { about++; if (/horace/.test(r.id || "") || (r.extra && r.extra.npc === "horace")) mine++; }
+    s.rumors = []; s.flags = s.flags || {};
+  }
+  eq(mine, 0, "none about Horace");
+  var control = 0;
+  for (var k = 0; k < 60; k++) { var c = PC.rumors.draw(s, { "Node": 1 }, "r216|" + k, "tavern keeper", "Node"); if (c && /horace/.test(c.id || "")) control++; s.rumors = []; }
+  ok(control > 0, "without the rule he would: " + control);
+});
+
+test("2-12: no forging while a scene is on screen", function () {
+  var s = atNorfolk("f212"); s.ap.left = 5; s.cargo.goods.Sugar = { clean: 0, dirty: 4 };
+  ok(PC.forgery.canForge(s).ok, PC.forgery.canForge(s).why);
+  s.current = { screen: "scene", sceneId: "x", phase: "choosing" };
+  eq(PC.forgery.canForge(s).why, "Not in the middle of a scene");
 });
 
 test("3-28: a cell plan's result carries its outcome for the result chip", function () {
@@ -4518,6 +4601,25 @@ test("Freddy: 50% a batch in the Hatteras Banks while he's at large, certain aft
   eq(sh.name, "Deadly Delight"); eq(sh.guns, sh.gunsMax); eq(sh.resolve, 4); ok(sh.noStrikePre && sh.neverRuns && sh.forceDuel);
 });
 
+test("2-28: Freddy is never the first ship of a hunt; another ship always comes before him", function () {
+  var tried = 0;
+  for (var k = 0; k < 20; k++) {
+    var s = wantedReady("w228-" + k); PC.wanted.heardRumor(s);
+    s.location = { node: "hatteras", place: null, queue: [] }; PC.node.initNode(s, "hatteras"); s.current = { screen: "node" };
+    var g = PC.hunt.start(s);
+    if (!g.batch || !g.batch.wanted) continue;
+    tried++;
+    var seen = [];
+    for (var j = 0; j < 6 && g.phase !== "batchEnd" && !g.over; j++) {
+      if (g.sighting) seen.push(!!g.sighting.wanted || /Deadly Delight/.test((g.sighting.ships || [{}])[0].name || ""));
+      PC.hunt.next(s, g);
+    }
+    ok(seen.length >= 2 && seen[0] === false, "seed " + k + ": " + JSON.stringify(seen));
+    ok(seen.indexOf(true) > 0, "he does turn up: " + JSON.stringify(seen));
+  }
+  ok(tried > 5, "Freddy's batches tried: " + tried);
+});
+
 test("the fight: no strike-colors roll at the outset, he never runs, and the first clash is a forced duel; won, he yields alive", function () {
   var s = wantedReady("wm2");
   var g = PC.hunt.start(s); g.sighting = PC.wanted.ship(s, PC.rng.fromKey("t2")); g.phase = "scout";
@@ -4564,7 +4666,8 @@ function playTurnin(s, picks) {
 test("the turn-in, alive: Freddy handed over, the plan and Finch, the invitation; 1,500 and Key's regard +1; the letter handed over", function () {
   var s = wantedReady("wm6"); PC.wanted.settleCaptain(s, { wanted: "freddy" }, "bring");
   var p0 = s.money.purse, r0 = PC.letters.regard(s, "key");
-  playTurnin(s, [/^Continue/, /^Yes, please/, /^Of course/, /^Continue/]);
+  playTurnin(s, [/^Continue/, /^Yes, please/, /^Of course/, /^Yes, thank you/]);
+  ok(PC.letters.letter(s) && PC.letters.letter(s).issuer === "key", "2-32: the letter taken at Howe's question");
   eq(s.money.purse, p0 + 1500); eq(PC.letters.regard(s, "key"), r0 + 1);
   ok(s.flags.a_wanted_man_done && s.flags.ocracoke_invited && s.flags.key_letter_accepted);
   eq(PC.bounties.prisoners(s).length, 0, "Freddy handed over");
@@ -4573,7 +4676,8 @@ test("the turn-in, alive: Freddy handed over, the plan and Finch, the invitation
 
 test("2-26: 'I'll need to think about it' opens the Battle of Ocracoke's entry, undecided", function () {
   var s = wantedReady("wm226"); PC.wanted.settleCaptain(s, { wanted: "freddy" }, "bring");
-  playTurnin(s, [/^Continue/, /^Yes, please/, /^I'll need to think/, /^Continue/]);
+  playTurnin(s, [/^Continue/, /^Yes, please/, /^I'll need to think/, /^I'm still thinking/]);
+  ok(!PC.letters.letter(s) && s.flags.key_letter_pending, "2-32: still thinking leaves Howe's offer open");
   var j = PC.quests.journal(s);
   var bo = j.filter(function (x) { return x.id === "battle_of_ocracoke"; })[0];
   ok(bo && bo.status === "open" && bo.undecided, "the entry, undecided");
@@ -4581,11 +4685,11 @@ test("2-26: 'I'll need to think about it' opens the Battle of Ocracoke's entry, 
   var wm = j.filter(function (x) { return x.id === "a_wanted_man"; })[0];
   ok(wm.status === "done", "A Wanted Man is done");
   var y = wantedReady("wm226b"); PC.wanted.settleCaptain(y, { wanted: "freddy" }, "bring");
-  playTurnin(y, [/^Continue/, /^Yes, please/, /^Of course/, /^Continue/]);
+  playTurnin(y, [/^Continue/, /^Yes, please/, /^Of course/, /^I'm still thinking/]);
   var by = PC.quests.journal(y).filter(function (x) { return x.id === "battle_of_ocracoke"; })[0];
   ok(by && !by.undecided && /join the attack/.test(by.objective), "a yes opens it too");
   var n = wantedReady("wm226c"); PC.wanted.settleCaptain(n, { wanted: "freddy" }, "bring");
-  playTurnin(n, [/^Continue/, /^Yes, please/, /^Find somebody/, /^Continue/]);
+  playTurnin(n, [/^Continue/, /^Yes, please/, /^Find somebody/, /^I'm still thinking/]);
   ok(!PC.quests.journal(n).some(function (x) { return x.id === "battle_of_ocracoke"; }), "a no doesn't");
 });
 
@@ -5946,7 +6050,9 @@ test("Admiralty-held Ocracoke: Finch's island, Avalon control, no fence, double 
   var keeper = nd.slots.filter(function (x) { return x.key === "keeper"; })[0]; eq(keeper.id, "ocr_adm_keeper");
   eq(PC.node.talkToKeeper ? PC.node.talkToKeeper(s).line : nd.lines.keeper.first, nd.lines.keeper.first);
   ok(PC.node.keeperQuestions(s).some(function (q) { return q.id === "what_happened"; }));
-  var l1 = PC.ocrAfter.arrivalLines(s, "ocracoke"); ok(/gold coats/.test(l1[0]) && /Finch/.test(l1[1]));
+  var l1 = PC.ocrAfter.arrivalLines(s, "ocracoke"); ok(/gold coats/.test(l1[0]) && !/Finch/.test(l1.join(" ")), "2-46: no glance for a pirate-side captain");
+  var nf = after7("a7-2f"); nf.flags.ocracoke_invited = true; PC.ocrAfter.settle(nf, "admiralty", "default");
+  ok(/Finch/.test(PC.ocrAfter.arrivalLines(nf, "ocracoke").join(" ")), "2-46: the glance for a no-show who agreed to join");
   var l2 = PC.ocrAfter.arrivalLines(s, "ocracoke"); ok(/check your papers/.test(l2[0]));
   ok(PC.ocrAfter.nodeRumors(s).length === 1);
   // a fresh game is back to the pirates' Ocracoke

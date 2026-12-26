@@ -286,6 +286,8 @@
       // The setpiece's icon on the Tavern (§39.2, M10 PR 5).
       if (p === "tavern" && ocr && PC.setpiece && PC.setpiece.pending(state)) out.setpiece = PC.setpiece.pending(state);
       // Key's side waits at the Admiralty House, greyed out otherwise that season (M10 PR 6).
+      // Shut to a captain at Enemy Standing with Avalon (2-26).
+      if (p === "admiralty" && !out.locked && standingBand(state, "avalon").name === "Enemy") { out.locked = true; out.why = "The marines at the door won't let you in (Avalon Standing: Enemy)"; }
       if (p === "admiralty" && PC.setpiece && !out.locked) {
         var spl = PC.setpiece.placeLock(state, state.location.node, p);
         if (spl) { out.locked = true; out.why = spl; } else if (PC.setpiece.pending(state)) out.setpiece = PC.setpiece.pending(state);

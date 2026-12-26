@@ -29,12 +29,12 @@
     { bg: "page", portrait: { src: "assets/art/amberjack_1745.webp", cap: "Amber Jack", sub: "Privateer of Avalon, 1745" }, paras: [
       { html: "Ten years ago, the governors of Scotland’s colonies in the New World, collectively known as Avalon, began hiring privateers to choke off trade between France and its colonies. The leader of these privateers, a cunning archpirate named Amber Jack, laid waste to the coasts of French Mexico and Louisiana.", cue: "jackRaids" }] },
     { bg: "page", portrait: { src: "assets/art/deadman_1751.webp", cap: "Captain Deadman", sub: "French Privateer, 1751" }, paras: [
-      { html: "Two years ago, France answered with the largest privateer fleet ever assembled in the region, led by a fearsome and experienced officer the colonists call Captain Deadman. At Cape Fear, Deadman broke Amber Jack’s fleet and crushed Avalon’s disorganized colonial navy soon after. Disgraced, Amber Jack slipped away across the sea.", cue: "capeFear" }] },
+      { html: "Two years ago, France answered with the largest privateer fleet ever assembled in the region, led by a fearsome and experienced officer the colonists call Captain Deadman. At Cape Fear, Deadman broke Amber Jack’s fleet. Disgraced, Amber Jack slipped away across the sea.", cue: "capeFear" }] },
     { bg: "page", paras: [
       { html: "For nearly two years, Deadman’s fleet ravaged Avalon’s coast. Baltimore fell first. Savannah burned the following summer. Then Charleston, the jewel of southern Avalon, was put to the torch.", cue: "route" }] },
     { bg: "page", paras: [
       { html: "As 1754 dawns, the French fleet has gone home, leaving only a few stragglers turned pirate. A large Scottish fleet under the ambitious Admiral James Key has arrived to restore order. Still, an uneasy quiet hangs over the colonies, and in Europe, Frisia’s war against Sweden threatens to spread.", cue: "dawn" },
-      { html: "But in the ashes of Avalon, new legends rise. The Golden Age of Piracy is not over yet.", cue: "ocracoke", end: "Make your captain" }] },
+      { html: "But in the ashes of Avalon, new legends rise. The Golden Age of Piracy is not over yet.", cue: "ocracoke", end: "Create your captain" }] },
   ];
 
   // ---- The closing prologue (§40.4) ----
