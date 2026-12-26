@@ -86,6 +86,14 @@
     ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Battle"],
     ["battle-later", function () { return hunt(base()); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], null],
     ["rearguard", function () { var s = base(); s.time.season = 2; PC.seaScript.start(s, { mode: "1A", dev: true }); return s; }, [], "Rearguard"],
+    ["rearguard-killed", function () {
+      var s = base(); s.time.season = 2; var g = PC.seaScript.start(s, { mode: "1A" });
+      g.script.cards = []; g.gameOver = { how: "died", line: "battle" }; g.battle.step = "over"; PC.seaScript.tick(s, g); g.phase = "scripted"; g.over = true; return s;
+    }, [], "Killed in Battle"],
+    ["prize-short-of-hands", function () {
+      var s = base(); PC.hunt.devFleetShip(s, "Brig"); s.fleet[0].kind = "prize"; s.fleet[0].officer = null;
+      s.fleet[0].crew = 1; s.fleet[0].crewTiers = { Green: 1 }; s.crew.count = 6; s.crew.tiers = { Green: 6 }; return s;
+    }, [], "Not Enough Hands"],
     ["land-muster", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); return s; }, [], null],
     ["land-battle", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
 

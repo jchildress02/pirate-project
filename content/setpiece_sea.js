@@ -84,6 +84,7 @@
     fledEarly: { title: "You Left Him", text: "PLACEHOLDER: You crowd on sail and leave Twopenny to the sloops. Nobody aboard says a word about it." },
     won: { title: "Clear of the Fleet", text: "PLACEHOLDER: The last royal sloop falls away astern, and the storm closes behind you." },
     struck: { title: "Colors Down", text: "PLACEHOLDER: There's nothing left to fight with. Your colors come down, and the sloops close in." },
+    died: { title: "Killed in Battle" }, // the text is huntLines.gameOver.died
     sunk: { title: "Under", text: "PLACEHOLDER: Your ship goes down beneath you. The navy fishes you out of the water and claps you in irons." },
   };
 })();

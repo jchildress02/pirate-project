@@ -565,7 +565,8 @@
           tiers.forEach(function (t) { ask[t] = val("q-hire-" + t); asked += ask[t]; });
           var p = N().trimPlan(state, ask);
           tiers.forEach(function (t) { n += p[t]; cost += p[t] * N().signingCost(state, t); });
-          var cut = asked - n;
+          var cut = asked - n, btn = document.querySelector('[data-act="signhands"]');
+          if (btn) btn.disabled = n < 1; // nobody chosen: nothing to sign
           return "Sign " + plural(n, "hand") + " · " + gold(cost) + " crew gold · " + (state.crew.count + n) + " of " + sh.crewMax + " berths" +
             (cut ? " (" + cut + " fewer: " + Object.keys(p.left).map(function (t) { return p.left[t] + " " + t; }).join(", ") + " stay on the docks)" : "");
         }, "") + "</button></div>" +

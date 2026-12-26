@@ -1261,7 +1261,7 @@
   function flagshipLost(state, game, how) {
     var b = game.battle;
     b.over = "lost"; b.lostHow = how;
-    // No death roll in the setpiece (S11): the navy fishes everyone out to hang them.
+    // No Endure roll when she sinks in the setpiece (S11): the navy fishes everyone out to hang them.
     if (how === "sunk" && b.script && b.script.noDeath) { say(state, game, L().sinking); b.step = "over"; game.gameOver = { how: "captured", sunk: true }; return; }
     if (how === "sunk" || (how === "out" && sinksAnyway(state, game, b))) {
       say(state, game, L().sinking);

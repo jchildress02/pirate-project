@@ -226,9 +226,11 @@
   function outcome(state, game) {
     var gs = gsOf(game), b = game.battle, o = { round: b.round, extra: [] };
     if (game.gameOver) {
-      o.kind = game.gameOver.sunk || b.lostHow === "sunk" ? "sunk" : "struck";
-      if (gs.freddy && gs.rear) o.extra.push(fill(state, D().LINES.freddyCaught));
-      if (gs.brother) o.extra.push(fill(state, D().LINES.brotherCaught));
+      // A second wound can kill the captain here too (ruled December 26). A
+      // ship lost under him is still a capture: the navy wants him to hang.
+      o.kind = game.gameOver.how === "died" ? "died" : game.gameOver.sunk || b.lostHow === "sunk" ? "sunk" : "struck";
+      if (o.kind !== "died" && gs.freddy && gs.rear) o.extra.push(fill(state, D().LINES.freddyCaught));
+      if (o.kind !== "died" && gs.brother) o.extra.push(fill(state, D().LINES.brotherCaught));
     } else if (b.over === "fled") o.kind = gs.rear && b.round < D().NUM.windowRound ? "fledEarly" : "escaped";
     else o.kind = gs.rear ? "escaped" : "won";
     o.mode = gs.mode;
@@ -280,6 +282,11 @@
     if (o.kind === "escaped" || o.kind === "won") F[gs.rear ? "ocr_rearguard_escaped" : "ocr_outran"] = true;
     state.world.lastSeaBattle = { id: gs.setup.id || null, mode: gs.mode, kind: o.kind, round: o.round, hull: state.ship ? Math.round(100 * state.ship.hull / state.ship.hullMax) : 0, crew: state.crew.count };
     PC.state.addLog(state, "The " + (gs.rear ? "Rearguard" : "run from the fleet") + ": " + o.kind + " (round " + o.round + ").");
+    if (o.kind === "died") {
+      state.gameOver = game.gameOver; state.minigame = null;
+      PC.summary.end(state);
+      return { kind: o.kind, chips: chips, died: true };
+    }
     if (o.kind === "struck" || o.kind === "sunk") {
       PC.prison.captureAtSea(state, game); // charge Condemned (game.charge)
       return { kind: o.kind, chips: chips, captured: true };
@@ -318,6 +325,8 @@
       case "grenade": return bat("grenade", false);
       case "clash":
         var acts = PC.combat.actions(state, b).filter(function (a) { return !a.lock; });
+        // A Wounded captain heeds the warning: a second wound can kill him.
+        var safe = acts.filter(function (a) { return !a.warn; }); if (safe.length) acts = safe;
         return bat("doAction", (acts.filter(function (a) { return a.id === "lead"; })[0] || acts[0]).id);
       case "retarget": return bat("retarget", b.enemies.filter(function (e) { return !e.out; })[0].id);
       case "endure": return bat("doEndure");

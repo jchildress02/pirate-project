@@ -46,7 +46,7 @@ for (var i = 0; i < N; i++) {
   var o = g.script.outcome;
   tally[o.kind] = (tally[o.kind] || 0) + 1; rounds += o.round;
 }
-var lost = (tally.struck || 0) + (tally.sunk || 0);
+var lost = (tally.struck || 0) + (tally.sunk || 0) + (tally.died || 0);
 console.log(mode + (mode === "1B" ? " (" + policy + ")" : "") + ", " + N + " battles");
 Object.keys(tally).sort().forEach(function (k) { console.log("  " + k + ": " + tally[k] + " (" + (100 * tally[k] / N).toFixed(1) + "%)"); });
 console.log("  lost: " + (100 * lost / N).toFixed(1) + "%" + (mode === "1A" ? " (target 15-25% for a starter sloop, S18)" : "") + "; average rounds " + (rounds / N).toFixed(1));
