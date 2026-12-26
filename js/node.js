@@ -913,9 +913,35 @@
     });
     return { moved: moved, short: need > 0 };
   }
+  // After the pirates win at Ocracoke with the captain on their side, some of
+  // the survivors bring every ship of his back up to her minimum (ruled
+  // December 26). Once, the first time he stands in the ruined town: the
+  // docks are closed until next season, so there's nobody else to hire.
+  function ocracokeVolunteers(state) {
+    var A = PC.ocrAfter, rec = state.world && state.world.ocracoke;
+    if (!A || here(state) !== "ocracoke" || !rec || rec.why !== "pirate_win" || rec.volunteers || !A.ruined(state)) return null;
+    rec.volunteers = true;
+    var L = PC.data.volunteers, ids = ["flagship"].concat((state.fleet || []).filter(function (f) { return !f.out && !f.ally; }).map(function (f) { return f.id; }));
+    var chips = [], total = 0;
+    ids.forEach(function (id) {
+      var c = PC.crew.shipCrew(state, id), n = c.min - c.crew;
+      if (n <= 0) return;
+      if (id === "flagship") PC.crew.addHands(state, L.tier, n);
+      else { c.tiers[L.tier] = (c.tiers[L.tier] || 0) + n; c.rec.crew += n; }
+      total += n;
+      chips.push({ icon: "officer", text: "+" + n + " hand" + (n === 1 ? "" : "s") + ": the " + (c.rec ? c.rec.name || c.rec.cls : state.ship.name), ink: "good" });
+    });
+    if (!total) return null;
+    PC.state.addLog(state, total + " of the pirates left at Ocracoke signed on after the battle.");
+    var text = L.text.replace(/^PLACEHOLDER: /, "");
+    state.location.popup = { title: L.title, text: text, lines: [text], chips: chips };
+    return { volunteers: total, moved: 0, sold: [], abandoned: [], lines: [text], chips: chips };
+  }
   function checkPrizeCrews(state) {
     var where = prizeCrewMoment(state);
     if (!where) return null;
+    var vol = ocracokeVolunteers(state);
+    if (vol) return vol;
     var prizes = function () { return (state.fleet || []).filter(function (f) { return f.kind === "prize" && !f.out && !f.ally; }); };
     var out = { sold: [], abandoned: [], moved: 0, lines: [], chips: [] };
     var value = function (f) { return PC.data.hunt.HULL_VALUE[f.cls] || 0; };

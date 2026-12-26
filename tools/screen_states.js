@@ -94,6 +94,10 @@
       var s = base(); PC.hunt.devFleetShip(s, "Brig"); s.fleet[0].kind = "prize"; s.fleet[0].officer = null;
       s.fleet[0].crew = 1; s.fleet[0].crewTiers = { Green: 1 }; s.crew.count = 6; s.crew.tiers = { Green: 6 }; return s;
     }, [], "Not Enough Hands"],
+    ["ocracoke-volunteers", function () {
+      var s = base(); s.time.season = 2; s.flags.sp1_started = true; PC.ocrAfter.settle(s, "pirate", "pirate_win"); at(s, "ocracoke");
+      s.crew.count = 2; s.crew.tiers = { Green: 2 }; return s;
+    }, [], "New Hands"],
     ["land-muster", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); return s; }, [], null],
     ["land-battle", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
 
