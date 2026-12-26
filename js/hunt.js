@@ -198,17 +198,20 @@
     var i = b.next; b.next += 1;
     var grp = null;
     var firstFree = b.hunter ? 1 : 0;
-    if (b.wanted && !b.wantedShown && i === firstFree && PC.wanted.atLarge(state)) {
+    // Freddy is never the first ship of a hunt (Playtest Pins 0.12, 2-28): the
+    // batch's last roll, with a ship always found on the first free roll.
+    var wantedSlot = Math.max(firstFree + 1, b.n - 1);
+    if (b.wanted && !b.wantedShown && i === wantedSlot && PC.wanted.atLarge(state)) {
       b.wantedShown = true;
       grp = PC.wanted.ship(state, PC.rng.fromKey(M().key(state, game, "wanted-ship")));
     }
-    else if (b.bounty && !b.bountyShown && i === firstFree + (b.wanted ? 1 : 0) && PC.bounties.notice(state, b.bounty) && PC.bounties.notice(state, b.bounty).status === "taken") {
+    else if (b.bounty && !b.bountyShown && i === firstFree && PC.bounties.notice(state, b.bounty) && PC.bounties.notice(state, b.bounty).status === "taken") {
       b.bountyShown = true;
       grp = PC.bounties.targetShip(state, PC.bounties.notice(state, b.bounty), PC.rng.fromKey(M().key(state, game, "bounty-ship")));
     }
     else if (i === 0 && b.hunter) grp = G().sighting(state, game.waters, r, { kind: "hunter", flag: b.hunter });
     else if (b.force && i === 0) grp = G().sighting(state, game.waters, r, b.force);
-    else if (r() < G().density(state, b.condition) || (i === b.n - 1 && !b.found)) grp = G().sighting(state, game.waters, r);
+    else if (r() < G().density(state, b.condition) || (i === b.n - 1 && !b.found) || (b.wanted && i === firstFree && !b.found)) grp = G().sighting(state, game.waters, r);
     if (grp) {
       b.found += 1; game.sighting = grp; game.phase = grp.hunter ? "hunter" : "scout";
       // A navy ship at Heat 50+, or a pirate at black -70, may attack first (§28.1, §28.4).
@@ -627,7 +630,7 @@
       var cc = ch.captives || "free";
       if (cc === "free") { state.captives = (state.captives || 0) + loot.captives; chips.push(mchip("dgood", "captives", loot.captives, "{n} captives aboard, to be freed at a free port", null, "1 captive aboard, to be freed at a free port")); }
       else if (cc === "recruit") {
-        var pc = placeRecruits(state, game, "Green", Math.ceil(loot.captives / 2));
+        var pc = placeRecruits(state, game, "Green", loot.captives /* all of them (Playtest Pins 0.12, 2-30) */);
         var k = pc.total;
         state.captives = (state.captives || 0) + (loot.captives - k);
         pc.ships.forEach(function (x) { chips.push({ icon: "officer", text: plural(x.n, "hand") + " to the " + x.name }); });

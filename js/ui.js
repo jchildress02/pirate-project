@@ -2913,7 +2913,7 @@
       p.captainFate.options.map(function (o, i) { return radio("h-capt", o.id, o.label, o.note, null, i === 0); }).join("");
     if (p.captives) html += '<div class="h4">' + plural(p.captives, "captive") + " aboard her</div>" +
       radio("h-cap", "free", "Take them aboard to free them", "Freed at a free port for a reward", null, true) +
-      radio("h-cap", "recruit", "Recruit the willing", "Half join as Green hands", null, false) +
+      radio("h-cap", "recruit", "Recruit them", "They all join as Green hands, as berths allow", null, false) +
       radio("h-cap", "leave", "Leave them with her", null, null, false);
     return html + '<div class="actions"><button class="primary" data-act="hprize">Settle her</button></div></div>';
   }

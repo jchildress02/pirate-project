@@ -4555,6 +4555,25 @@ test("Freddy: 50% a batch in the Hatteras Banks while he's at large, certain aft
   eq(sh.name, "Deadly Delight"); eq(sh.guns, sh.gunsMax); eq(sh.resolve, 4); ok(sh.noStrikePre && sh.neverRuns && sh.forceDuel);
 });
 
+test("2-28: Freddy is never the first ship of a hunt; another ship always comes before him", function () {
+  var tried = 0;
+  for (var k = 0; k < 20; k++) {
+    var s = wantedReady("w228-" + k); PC.wanted.heardRumor(s);
+    s.location = { node: "hatteras", place: null, queue: [] }; PC.node.initNode(s, "hatteras"); s.current = { screen: "node" };
+    var g = PC.hunt.start(s);
+    if (!g.batch || !g.batch.wanted) continue;
+    tried++;
+    var seen = [];
+    for (var j = 0; j < 6 && g.phase !== "batchEnd" && !g.over; j++) {
+      if (g.sighting) seen.push(!!g.sighting.wanted || /Deadly Delight/.test((g.sighting.ships || [{}])[0].name || ""));
+      PC.hunt.next(s, g);
+    }
+    ok(seen.length >= 2 && seen[0] === false, "seed " + k + ": " + JSON.stringify(seen));
+    ok(seen.indexOf(true) > 0, "he does turn up: " + JSON.stringify(seen));
+  }
+  ok(tried > 5, "Freddy's batches tried: " + tried);
+});
+
 test("the fight: no strike-colors roll at the outset, he never runs, and the first clash is a forced duel; won, he yields alive", function () {
   var s = wantedReady("wm2");
   var g = PC.hunt.start(s); g.sighting = PC.wanted.ship(s, PC.rng.fromKey("t2")); g.phase = "scout";
