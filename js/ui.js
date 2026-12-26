@@ -81,6 +81,8 @@
     officer: '<circle cx="8" cy="6" r="3"/><path d="M2 17q0-6 6-6t6 6"/><path d="M16 4v8M13.5 6.5L16 4l2.5 2.5"/>',
     person: '<circle cx="10" cy="6" r="3.2"/><path d="M3.5 17.5q0-6.5 6.5-6.5t6.5 6.5"/>',
     cond: '<path d="M3 13L13 3l4 4L7 17z"/><path d="M8 8l4 4M9 7l1 1M12 10l1 1"/>',
+    // A wound (Playtest Pins 0.12, 2-8): a drop of blood.
+    wound: '<path d="M10 2q6 7 6 11a6 6 0 0 1-12 0q0-4 6-11z" fill="currentColor" fill-opacity=".85"/>',
     tag: '<path d="M3 3h7l7 7l-7 7l-7-7z"/><circle cx="7" cy="7" r="1.5"/>',
     item: '<path d="M10 2l6 6l-6 10L4 8z"/><path d="M4 8h12M7 8l3 10l3-10"/>',
     rumor: '<path d="M4 3h10v14H6a2 2 0 0 1-2-2z"/><path d="M14 3a2 2 0 0 1 2 2v2h-2M7 7h5M7 10h5M7 13h3"/>',
@@ -2823,7 +2825,7 @@
       case "clash":
         var bd = b.board || {};
         html += '<p class="sc" style="margin:4px 0">' + (bd.meBoarding ? "On her deck" : "On your deck") + " · clash " + (bd.clash + 1) + " of 3" + (bd.sf && bd.clash === 0 ? " · " + esc(PC.data.huntLines.strikeFirst[bd.sf]) : "") + "</p>" +
-          bopts(b.actions.map(function (a) { return O("doAction", a.id, a.label, chk(a.check), a.note, a.lock); }));
+          bopts(b.actions.map(function (a) { return O("doAction", a.id, a.label, chk(a.check), a.note + (a.warn ? ' <span class="lock">' + esc(a.warn) + "</span>" : ""), a.lock, a.warn ? ' data-warn="' + esc(a.warn) + '"' : ""); }));
         break;
       case "grenade":
         html += '<p class="sc" style="margin:4px 0">' + (b.board && b.board.meBoarding ? "Boarding her" : "She's boarding you") + "</p>" + bopts([
@@ -3768,6 +3770,8 @@
     "hengage": function () { markLog(); PC.hunt.engage(state, state.minigame); },
     "hhunter": function () { markLog(); PC.hunt.meetHunter(state, state.minigame); },
     "hb": function (el) {
+      // Wounded, leading or dueling asks first (Playtest Pins 0.12, 2-10).
+      if (el.dataset.warn && confirmFirst(el, el.textContent.trim(), el.dataset.warn, "Do it anyway")) return;
       markLog();
       var a = el.dataset.arg, fn = el.dataset.fn;
       if (fn === "showOfForce" || fn === "press" || fn === "grenade") a = a === "yes";

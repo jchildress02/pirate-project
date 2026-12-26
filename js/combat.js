@@ -1015,6 +1015,8 @@
     return { type: "Marksmanship", dr: clamp(lead(b).rating, 0, 8), extra: (g.bonus ? [{ label: g.name, value: g.bonus }] : []).concat(wp) };
   }
 
+  // Wounded, the captain may still lead and duel, at the risk of the mortal-wound check (2-10). PLACEHOLDER line.
+  var WOUND_WARN = "You're already wounded. Another wound could kill you.";
   // The captain's five personal actions (§21.12), with what each needs.
   function actions(state, b) {
     var en = lead(b), bd = b.board, list = [];
@@ -1023,12 +1025,12 @@
     // A Named opponent forces a duel in the first clash (§21.12, §3).
     var forced = en.forceDuel && !b.dueled && !w && bd && bd.clash === 0;
     var fl = forced ? "He calls you out: the duel comes first" : null;
-    list.push({ id: "lead", label: "Lead the Charge", check: { type: meleeType(state), dr: dr, cond: ["Lead the Charge"] }, lock: w ? "Not while you're Wounded" : fl,
+    list.push({ id: "lead", label: "Lead the Charge", check: { type: meleeType(state), dr: dr, cond: ["Lead the Charge"] }, lock: fl, warn: w ? WOUND_WARN : null,
       note: "Clean: +2 on this clash, partial +1. A setback means you're Wounded." });
     list.push({ id: "rally", label: "Rally", check: { type: "Rally Crew", dr: dr, cond: ["Boarding Rally"] }, lock: fl, note: "+1 on the next clash on a partial or better." });
     list.push({ id: "hold", label: "Hold the Deck", check: { type: "Hold Your Ground", dr: dr }, lock: fl, note: "Halves your losses this clash on a partial or better." });
     list.push({ id: "duel", label: "Seek their captain", check: { type: meleeType(state), dr: dr, cond: ["Duel"] },
-      lock: w ? "Not while you're Wounded" : b.dueled ? "There's no second duel in a battle" : en.hunter ? null : null,
+      lock: b.dueled ? "There's no second duel in a battle" : null, warn: w ? WOUND_WARN : null,
       note: "A duel. Clean: she rolls to strike at once and her crew is leaderless for the battle. Setback: you're Wounded and they get +1 on the next clash." });
     // Dread joins Intimidate through the meter modifiers now (§11.8.5).
     list.push({ id: "demand", label: "Demand Surrender", check: { type: "Intimidate", dr: clamp(effResolve(en), 0, 8), cond: ["Demand Surrender"] },
@@ -1090,10 +1092,49 @@
   // A setback that Wounds the captain says so on the roll's result (Bug Log
   // B5: the wound went unseen, so Treat Wounds after the battle looked like
   // it came from nowhere).
+  // A second wound while Wounded is the mortal-wound check (§11.9; Playtest
+  // Pins 0.12, 2-10): Endure DR 4 (−1 Bold). Clean: no lasting mark. Partial:
+  // a permanent physical tag (§14.5). Setback: death, unless a Friend or
+  // Confidant officer aboard makes the sacrifice (§25.12). Returns true if
+  // the captain is dead and the battle over.
   function woundCaptain(state, game) {
     var already = hasTag(state, "Wounded");
+    var chips = game.lastRoll ? game.lastRoll.chips : [];
+    var note = function (t) { (game.captainWounds = game.captainWounds || []).push(t); };
     PC.scenes.applyEffect(state, { tag: "Wounded", untilSeasonEnd: true });
-    if (game.lastRoll && !already) game.lastRoll.chips.push({ icon: "cond", text: "You're Wounded (until the season ends)", ink: "bad" });
+    if (!already) { chips.push({ icon: "wound", text: "You're Wounded (until the season ends)", ink: "bad" }); note("You were wounded (until the season ends)"); return false; }
+    var W = H().MORTAL_WOUND;
+    var dr = Math.max(1, W.dr - ((state.captain.traits || []).indexOf("Bold") >= 0 ? 1 : 0));
+    var r = PC.checks.resolve(state, { type: "Endure", dr: dr }, M().key(state, game, "mortal"), { conditions: [] });
+    M().noteRoll(game, { label: "Mortal wound (Endure)", outcome: r.outcome, dice: r.dice, edge: r.assessment.edge, effect: r.outcome === "clean" ? "you live" : r.outcome === "partial" ? "you live, marked for life" : "a fatal wound" });
+    if (r.outcome === "clean") { say(state, game, L().mortal.clean); chips.push({ icon: "wound", text: "A second wound: you live", ink: "bad" }); note("A second wound: you live"); return false; }
+    if (r.outcome === "partial") {
+      var tags = state.captain.tags = state.captain.tags || [];
+      var pool = W.marks.filter(function (t) { return tags.indexOf(t) < 0; });
+      var mark = pool.length ? pool[Math.floor(M().rand(state, game, "mark")() * pool.length)] : null;
+      if (mark) tags.push(mark);
+      say(state, game, L().mortal.partial);
+      chips.push({ icon: "wound", text: mark ? "A second wound: you live, but it leaves its mark (" + mark + ")" : "A second wound: you live", ink: "bad" });
+      note(mark ? "A second wound: you live, marked (" + mark + ")" : "A second wound: you live");
+      PC.state.addLog(state, "A second wound in battle" + (mark ? ": " + mark + "." : "."));
+      return false;
+    }
+    // The sacrifice (§25.12): the warmest Friend or Confidant aboard who hasn't made it.
+    var saver = (state.officers || []).filter(function (o) { return !o.gone && (o.aboard || "flagship") === "flagship" && o.rung >= PC.npcs.RUNG_VALUE.Friend && !o.sacrificed; })
+      .sort(function (a, c) { return c.rung - a.rung; })[0];
+    if (saver) {
+      saver.sacrificed = true;
+      var name = [saver.first, saver.last].filter(Boolean).join(" ");
+      if (saver.unique !== "Ironclad" && PC.mutiny && PC.mutiny.killOfficer) PC.mutiny.killOfficer(state, saver, "died saving you in battle");
+      say(state, game, L().mortal.sacrifice.replace(/\[Name\]/g, name));
+      chips.push({ icon: "wound", text: name + " took the blow meant for you", ink: "bad" }); note(name + " died taking a blow meant for you");
+      return false;
+    }
+    say(state, game, L().mortal.setback);
+    if (game.battle) game.battle.step = "over";
+    game.gameOver = { how: "died", line: "battle" };
+    PC.state.addLog(state, "Killed in battle.");
+    return true;
   }
 
   function settleAction(state, game, p) {
@@ -1104,7 +1145,7 @@
       // The boarding shot's hits (a musket kills two, §32.10).
       if (bd.shotKills) { loseCrew(state, game, b, e.id, bd.shotKills); bd.shotKills = 0; bd.shotHits = 0; }
       if (p.outcome === "clean") mod = 2; else if (p.outcome === "partial") mod = 1;
-      else woundCaptain(state, game);
+      else if (woundCaptain(state, game)) return;
       // The heavy weapons and Freddy's Cutlass: a clean Lead the Charge kills
       // one extra enemy (§32.8, §32.9; the Barnacle Buster with Brute, §32.13).
       var xk = PC.items.extraKill(state);
@@ -1125,7 +1166,7 @@
         knockOut(state, game, b, e, "captured", true);
         return afterBoardingOut(state, game);
       }
-      if (p.outcome === "setback" && e.named) { say(state, game, L().duel.setback); namedBark(state, game, b, "duelLost"); woundCaptain(state, game); bd.enemyNext += 1; return clash(state, game, mod, hold); }
+      if (p.outcome === "setback" && e.named) { say(state, game, L().duel.setback); namedBark(state, game, b, "duelLost"); if (woundCaptain(state, game)) return; bd.enemyNext += 1; return clash(state, game, mod, hold); }
       if (p.outcome === "clean") {
         say(state, game, L().duel.clean);
         game.duelsWon = (game.duelsWon || 0) + 1;
@@ -1133,7 +1174,7 @@
         e.leaderless = true;
         if (strikeRoll(state, game, b, e, crewAdvantage(state, b, "flagship", e.id), "duel")) return afterBoardingOut(state, game);
       } else if (p.outcome === "partial") say(state, game, L().duel.partial);
-      else { say(state, game, L().duel.setback); woundCaptain(state, game); bd.enemyNext += 1; }
+      else { say(state, game, L().duel.setback); if (woundCaptain(state, game)) return; bd.enemyNext += 1; }
     } else if (id === "demand") {
       // A clean demand shows only the surrender line (B40 of the M5 playtest).
       // Said even when it repeats the last line, so the Intimidate tag

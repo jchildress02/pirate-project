@@ -225,8 +225,12 @@
     SHAKEN_CAP: 3, SHAKEN_STRIKE_PCT: 0.10,
     LEADERLESS: 2,
     // #45 of the build 0.9 pins: repairs at sea were too weak. With a Carpenter aboard, the higher shares.
-    REPAIR_AT_SEA: { clean: 0.40, partial: 0.20 },
-    REPAIR_AT_SEA_CARPENTER: { clean: 0.50, partial: 0.25 },
+    // Playtest Pins 0.12, 2-5: still weak on a 20-hull sloop. Raised, with a floor of 2 hull on any repair.
+    REPAIR_AT_SEA: { clean: 0.60, partial: 0.35 },
+    REPAIR_AT_SEA_CARPENTER: { clean: 0.75, partial: 0.50 },
+    REPAIR_AT_SEA_MIN: 2,
+    // The mortal-wound check (§11.9; Playtest Pins 0.12, 2-10): a second wound while Wounded.
+    MORTAL_WOUND: { dr: 4, marks: ["One Eye", "Peg Leg", "Mangled Hand"] },
     VOLUNTEERS: { Trade: [3, "Green"], Hybrid: [4, "Able"], Pirate: [6, "Seasoned"] },
     PRIZE_MORALE: { small: 5, big: 10, cap: 10 }, // cap: a season, not a hunt (S31 R11, B9)
     FLEE_MORALE: -15,
@@ -297,6 +301,13 @@
     lead: { clean: "You lead the charge and your men pile in behind you.", partial: "You lead the charge and carve out a foothold.", setback: "A blade finds you as you lead the charge." },
     rally: { clean: "Your crew roars back at you.", partial: "The men steady at your shout.", setback: "Your shout is lost in the din." },
     hold: { clean: "Your crew locks shoulders and holds.", partial: "Your crew gives ground slowly.", setback: "The line buckles." },
+    // PLACEHOLDER lines (2-10): the mortal-wound check.
+    mortal: {
+      clean: "A second blade finds you. You stagger, but stay on your feet.",
+      partial: "A second wound drops you to the deck. You'll live, but you'll carry it the rest of your days.",
+      setback: "A second wound drops you to the deck, and this time you don't get up.",
+      sacrifice: "[Name] throws himself between you and the blow, and falls in your place.",
+    },
     duel: { clean: "You beat their captain to his knees. His crew sees it.", partial: "You trade cuts with their captain until the melee pulls you apart.", setback: "Their captain's blade opens your arm, and his crew cheers." },
     // The Quartermaster's vote (§25.9, §25.15): the result is the S25 appendix's text.
     votePre: "The crew want a Quartermaster of their own choosing. They'll vote before the day is out.",

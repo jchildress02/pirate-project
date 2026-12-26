@@ -540,10 +540,13 @@
   // Ocracoke's prosperity after the battle is PR 7's (Post-Setpiece §1.1 sets it to 10,
   // which supersedes the records' -15 / -25).
   var LOSS_FX = [{ hook: "sp1_settle", holder: "admiralty", why: "pirate_loss" }, { flag: "defended_ocracoke" }, { flag: "ocr_fell" }, { standing: { faction: "pirates", delta: 5 } }, { heat: { faction: "avalon", delta: 15 } },
+    // Fighting for the pirates costs Avalon Standing, mirroring the pirate gain (Playtest Pins 0.12, 2-44).
+    { standing: { faction: "avalon", delta: -5 } },
     { hook: "sp1_strike" }, TO_BANKS];
   var WIN_FX = [{ hook: "sp1_settle", holder: "pirate", why: "pirate_win" }, { tag: "Held the Bar", when: { not: HARD } }, { flag: "held_the_bar", when: { not: HARD } }, { flag: "defended_ocracoke" }, { flag: "ocr_pirate_victory" },
     { standing: { faction: "pirates", delta: 20 }, when: { not: HARD } }, { standing: { faction: "pirates", delta: 10 }, when: HARD },
     T(1, "Friendly"), { item: "The New Orleans Ruby" }, { flag: "twopenny_owes" }, { heat: { faction: "avalon", delta: 15 } },
+    { standing: { faction: "avalon", delta: -20 }, when: { not: HARD } }, { standing: { faction: "avalon", delta: -10 }, when: HARD }, // 2-44
     { hook: "sp1_strike" }];
   var CELEBRATE = [W(WOODS, "With the battle concluded and the structures on the beach lying in ruins, you"), W({ not: WOODS }, "With the battle concluded, you"),
     " and the other pirates pitch tents back in the woods to wait out the storm. For all the damage the navy brought to Ocracoke, the rum mercifully survived, and despite a night of pouring rain and fierce winds whipping at your tents, you all manage to celebrate properly."];

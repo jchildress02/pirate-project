@@ -262,6 +262,8 @@
       PC.meters.addStanding(state, "pirates", 10); chips.push({ icon: "tag", text: "Rearguard", ink: "good" }, { icon: "tag", text: "Pirate Standing +10", ink: "good" });
       twopennyRung(state, 1, PC.npcs.RUNG_VALUE.Friendly);
       heat(15);
+      // Avalon Standing -10, mirroring the pirate gain (Playtest Pins 0.12, 2-44).
+      PC.meters.addStanding(state, "avalon", -10); chips.push({ icon: "tag", text: "Avalon Standing −10", ink: "bad" });
       F.rearguard = true; F.twopenny_owes = true;
     } else if (o.kind === "fledEarly") {
       twopennyRung(state, -1);

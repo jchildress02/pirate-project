@@ -487,6 +487,6 @@
   PC.mutiny = {
     mutinous: mutinous, loyal: loyal, bystanders: bystanders, ringleader: ringleader, noteWarning: noteWarning, seasonPressure: seasonPressure,
     desertion: desertion, depart: depart, seasonCheck: seasonCheck, start: start, dr: dr, approaches: approaches, choose: choose,
-    ringleaderFate: ringleaderFate, carryOn: carryOn, plea: plea, lastStand: lastStand, afterLoss: afterLoss, view: view, devFire: devFire, duelDR: duelDR,
+    killOfficer: killOfficer, ringleaderFate: ringleaderFate, carryOn: carryOn, plea: plea, lastStand: lastStand, afterLoss: afterLoss, view: view, devFire: devFire, duelDR: duelDR,
   };
 })();

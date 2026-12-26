@@ -346,6 +346,9 @@
     if (killed) battleChips.push({ icon: "cond", text: plural(killed, "hand") + " killed", ink: "bad" });
     var w = Object.keys(b.woundedTiers).reduce(function (a, k) { return a + b.woundedTiers[k]; }, 0);
     if (w) battleChips.push({ icon: "cond", text: plural(w, "hand") + " wounded (aboard until the next port)" });
+    // The captain's own wound in this battle shows in the summary too (Playtest Pins 0.12, 2-9).
+    (game.captainWounds || []).forEach(function (t) { battleChips.push({ icon: "wound", text: t, ink: "bad" }); chips.push({ icon: "wound", text: t, ink: "bad" }); });
+    game.captainWounds = [];
     // Track the wounded by tier for the arrival (§24.9).
     var wt = (state.crew.woundedTiers = state.crew.woundedTiers || {});
     Object.keys(b.woundedTiers).forEach(function (k) { wt[k] = (wt[k] || 0) + b.woundedTiers[k]; });
@@ -403,7 +406,7 @@
     var a = game.after;
     var r = PC.checks.resolve(state, repairCheck(state), M().key(state, game, "repair"), { conditions: [] });
     var share = repairShares(state)[r.outcome] || 0;
-    var hp = share ? Math.max(1, Math.round(a.hpLost * share)) : 0;
+    var hp = share ? Math.min(a.hpLost, Math.max(H().REPAIR_AT_SEA_MIN || 1, Math.round(a.hpLost * share))) : 0;
     if (hp) state.ship.hull = Math.min(state.ship.hullMax, state.ship.hull + hp);
     a.repairDone = true;
     M().noteRoll(game, { label: "Repair & Refit", outcome: r.outcome, dice: r.dice, edge: r.assessment.edge,
@@ -415,8 +418,8 @@
   function settleRepair(state, game, p) {
     var a = game.after;
     a.repairDone = true;
-    var share = (hasCarpenter(state) ? H().REPAIR_AT_SEA_CARPENTER : H().REPAIR_AT_SEA)[p.outcome] || 0;
-    var hp = share ? Math.max(1, Math.round(a.hpLost * share)) : 0;
+    var share = repairShares(state)[p.outcome] || 0;
+    var hp = share ? Math.min(a.hpLost, Math.max(H().REPAIR_AT_SEA_MIN || 1, Math.round(a.hpLost * share))) : 0;
     if (hp) state.ship.hull = Math.min(state.ship.hullMax, state.ship.hull + hp);
     M().say(state, game, L().repair[p.outcome] + (hp ? " (+" + hp + " hull)" : ""));
     var chip = { icon: "hull", text: hp ? "Repaired at sea: hull +" + hp : "No repairs at sea", ink: hp ? "good" : null };
@@ -439,8 +442,8 @@
     M().say(state, game, L().treat[out]);
     // Bug Log B5: name the wound being treated, so the line never reads as
     // coming from nowhere.
-    if (out === "clean") { PC.scenes.applyEffect(state, { tag: "Wounded", remove: true }); a.chips.push({ icon: "cond", text: "Your wound is treated: no longer Wounded" }); }
-    else a.chips.push({ icon: "cond", text: "Still Wounded until the season ends", ink: "bad" });
+    if (out === "clean") { PC.scenes.applyEffect(state, { tag: "Wounded", remove: true }); a.chips.push({ icon: "wound", text: "Your wound is treated: no longer Wounded" }); }
+    else a.chips.push({ icon: "wound", text: "Still Wounded until the season ends", ink: "bad" });
   }
 
   // The next captured ship to settle, with her loot rolled.

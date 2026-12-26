@@ -4037,6 +4037,22 @@ test("B5: a setback that Wounds the captain says so on the roll", function () {
   ok(g.lastRoll.chips.some(function (c) { return /Wounded/.test(c.text); }));
 });
 
+test("2-10: a Wounded captain may lead and duel, with a warning; a second wound is the mortal-wound check", function () {
+  var s = m7("w210"), g = PC.hunt.start(s);
+  g.lastRoll = { chips: [] }; g.battle = { step: "board" };
+  s.captain.tags.push("Wounded");
+  forced("clean", function () { PC.combat._woundCaptain(s, g); });
+  ok(!g.gameOver); ok(g.captainWounds.length === 1, "noted for the summary");
+  forced("partial", function () { PC.combat._woundCaptain(s, g); });
+  ok(["One Eye", "Peg Leg", "Mangled Hand"].some(function (t) { return s.captain.tags.indexOf(t) >= 0; }), "marked for life");
+  var o = s.officers[0]; o.rung = PC.npcs.RUNG_VALUE.Friend; o.aboard = "flagship"; o.unique = null;
+  forced("setback", function () { ok(!PC.combat._woundCaptain(s, g), "saved"); });
+  ok(o.gone && o.sacrificed, "the officer's sacrifice");
+  s.officers.forEach(function (x) { x.gone = true; });
+  forced("setback", function () { ok(PC.combat._woundCaptain(s, g), "dead"); });
+  eq(g.gameOver.how, "died");
+});
+
 test("#38: Read Weather is gone from the batch's end menu (it rolls itself)", function () {
   var src = require("fs").readFileSync(require("path").join(__dirname, "..", "js", "ui.js"), "utf8");
   ok(src.indexOf('act: "hreadwx"') < 0);
@@ -4108,9 +4124,10 @@ test("#46: Replace a prize ship: the old prize's crew move across, she's let go,
   eq(s.crew.count + prizes[0].crew, crewAll, "nobody lost in the swap");
 });
 
-test("#45: repairs at sea restore 40% (partial 20%), 50% / 25% with a Carpenter", function () {
-  eq(PC.data.hunt.REPAIR_AT_SEA.clean, 0.4); eq(PC.data.hunt.REPAIR_AT_SEA.partial, 0.2);
-  eq(PC.data.hunt.REPAIR_AT_SEA_CARPENTER.clean, 0.5); eq(PC.data.hunt.REPAIR_AT_SEA_CARPENTER.partial, 0.25);
+test("#45, 2-5: repairs at sea restore 60% (partial 35%), 75% / 50% with a Carpenter, at least 2 hull", function () {
+  eq(PC.data.hunt.REPAIR_AT_SEA.clean, 0.6); eq(PC.data.hunt.REPAIR_AT_SEA.partial, 0.35);
+  eq(PC.data.hunt.REPAIR_AT_SEA_CARPENTER.clean, 0.75); eq(PC.data.hunt.REPAIR_AT_SEA_CARPENTER.partial, 0.5);
+  eq(PC.data.hunt.REPAIR_AT_SEA_MIN, 2);
 });
 
 test("#5: the Cook is the Surgeon; an old save's Cook becomes a Surgeon", function () {
@@ -5968,7 +5985,9 @@ test("Admiralty-held Ocracoke: Finch's island, Avalon control, no fence, double 
   var keeper = nd.slots.filter(function (x) { return x.key === "keeper"; })[0]; eq(keeper.id, "ocr_adm_keeper");
   eq(PC.node.talkToKeeper ? PC.node.talkToKeeper(s).line : nd.lines.keeper.first, nd.lines.keeper.first);
   ok(PC.node.keeperQuestions(s).some(function (q) { return q.id === "what_happened"; }));
-  var l1 = PC.ocrAfter.arrivalLines(s, "ocracoke"); ok(/gold coats/.test(l1[0]) && /Finch/.test(l1[1]));
+  var l1 = PC.ocrAfter.arrivalLines(s, "ocracoke"); ok(/gold coats/.test(l1[0]) && !/Finch/.test(l1.join(" ")), "2-46: no glance for a pirate-side captain");
+  var nf = after7("a7-2f"); nf.flags.ocracoke_invited = true; PC.ocrAfter.settle(nf, "admiralty", "default");
+  ok(/Finch/.test(PC.ocrAfter.arrivalLines(nf, "ocracoke").join(" ")), "2-46: the glance for a no-show who agreed to join");
   var l2 = PC.ocrAfter.arrivalLines(s, "ocracoke"); ok(/check your papers/.test(l2[0]));
   ok(PC.ocrAfter.nodeRumors(s).length === 1);
   // a fresh game is back to the pirates' Ocracoke
