@@ -369,6 +369,7 @@
       // Pin 1-6: a new Ship tab opens at the top, with the tab buttons in view.
       if (snap.act === "shiptab") { modal.scrollTop = 0; return; }
       modal.scrollTop = snap.panelTop;
+      if (UI.menu === "dev") return; // the Developer panel is all buttons: it never moves
       if (snap.stay) return; // rule 4: picking an Article leaves the page where it is (3-8)
       var mNew = firstNewLine(modal, snap.modalLines);
       if (mNew) scrollToAnchor(mNew);
@@ -758,7 +759,7 @@
     var data = {};
     Object.keys(el.dataset).forEach(function (k) { data[k] = el.dataset[k]; });
     if (data.for) { var box = document.getElementById(data.for); if (box) data.qtyValue = box.value; }
-    pendingConfirm = { act: data.act, data: data };
+    pendingConfirm = { act: data.act, data: data, words: el.textContent || "" };
     state.location.popup = { title: title, text: text, chips: [], back: "confirmback", ok: "confirmok", okLabel: okLabel || "Go ahead" };
     return true;
   }
@@ -803,7 +804,9 @@
       state.location.popup = null;
       if (!p || !UI.handlers[p.act]) return;
       p.data.confirmed = "1";
-      UI.handlers[p.act]({ dataset: p.data });
+      // Pressed again without its button on the page, so it carries what a
+      // handler may read: its words, and no box around it.
+      UI.handlers[p.act]({ dataset: p.data, textContent: p.words || "", value: "", closest: function () { return null; } });
     },
     "confirmback": function () { pendingConfirm = null; state.location.popup = null; },
     "nop": function () {},

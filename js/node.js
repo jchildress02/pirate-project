@@ -874,7 +874,8 @@
   // prize ship is dealt with at once: sold at the local yard if it's open to
   // the captain and will take her hull, otherwise abandoned (always, at sea).
   // Hands to spare are moved first (DEFAULT), and with several prize ships
-  // the cheapest goes first (DEFAULT).
+  // the cheapest goes first (DEFAULT). Fleet ships follow the same rule once
+  // no prize ship is left to give up; her officer comes back to the flagship.
 
   // The game checks whenever the captain stands in a node, or between ships
   // on a hunt; never in a scene, in a battle or over another popup.
@@ -942,19 +943,21 @@
     if (!where) return null;
     var vol = ocracokeVolunteers(state);
     if (vol) return vol;
-    var prizes = function () { return (state.fleet || []).filter(function (f) { return f.kind === "prize" && !f.out && !f.ally; }); };
+    // Fleet ships follow the prize ships' rule (ruled December 26), after them.
+    var ours = function (kind) { return (state.fleet || []).filter(function (f) { return f.kind === kind && !f.out && !f.ally; }); };
+    var others = function () { return ours("fleet").concat(ours("prize")); };
     var out = { sold: [], abandoned: [], moved: 0, lines: [], chips: [] };
     var value = function (f) { return PC.data.hunt.HULL_VALUE[f.cls] || 0; };
-    while (prizes().length) {
+    while (others().length) {
       // What can be filled from spare hands is; if every ship then sails, done.
       var flag = fillFromSpare(state, "flagship"), short = flag.short;
       out.moved += flag.moved;
-      prizes().forEach(function (f) {
+      others().forEach(function (f) {
         if ((f.crew || 0) >= (f.crewMin || 0)) return;
         var r = fillFromSpare(state, f.id); out.moved += r.moved; if (r.short) short = true;
       });
       if (!short) break;
-      var f = prizes().sort(function (a, b) { return value(a) - value(b); })[0];
+      var f = (ours("prize").length ? ours("prize") : ours("fleet")).sort(function (a, b) { return value(a) - value(b); })[0];
       // Her wounded come aboard the flagship with the rest.
       if (f.wounded) {
         state.crew.wounded = (state.crew.wounded || 0) + f.wounded;
