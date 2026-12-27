@@ -76,7 +76,7 @@ class Walk:
                 raise RuntimeError("no button for " + c)
             shown[0].click()
         # Fonts and pictures in, then still.
-        self.page.evaluate("() => document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode().catch(() => 0)))).then(() => 1)")
+        self.page.evaluate("() => document.fonts.ready.then(() => Promise.all([...document.images].filter(i => i.offsetParent || i.loading !== 'lazy').map(i => { i.loading = 'eager'; return i.decode().catch(() => 0); }))).then(() => 1)")
         self.page.wait_for_timeout(900 if name == "prologue" else 60)
         return entry
 

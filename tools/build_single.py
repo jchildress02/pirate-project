@@ -5,7 +5,7 @@
 Optional: the game ships as index.html with its folders (GitHub's Download ZIP
 is the offline copy). Run this only when one file is wanted. Writes
 build/pirate-chronicle.html, which git ignores: every stylesheet and script from
-index.html inlined, and every image under assets/ embedded (and the IM Fell fonts), so the game
+index.html inlined, and every image under assets/ embedded (and the fonts), so the game
 runs from a single file with no folder around it (to keep offline, email,
 or open on another machine). No packages needed.
 """
@@ -21,7 +21,7 @@ MIME = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg
 
 
 def embed_font(m):
-    # url("../assets/fonts/X.woff") in the stylesheet becomes a data URL (§38.2: IM Fell rides in the file).
+    # url("../assets/fonts/X.woff") in the stylesheet becomes a data URL.
     path = (ROOT / "css" / m.group(1)).resolve()
     return 'url("data:font/woff;base64,' + base64.b64encode(path.read_bytes()).decode("ascii") + '")'
 

@@ -367,7 +367,7 @@
     title: "The end of the prototype",
     overTitle: "Your story ends here.",
     note: "That's as far as the prototype goes. Thanks for playing!",
-    overNote: "This is the end of the run for the prototype. Imprisonment and heirs come in later builds.",
+    overNote: "This is the end of the run for the prototype. Heirs come in a later build.",
     nobody: "Nobody is talking about you. Yet.",
   };
 

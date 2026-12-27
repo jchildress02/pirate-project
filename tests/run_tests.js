@@ -552,6 +552,13 @@ test("a built captain can play the test scenes", function () {
   PC.scenes.commit(s, "crew");
 });
 
+test("the stylesheets' fonts are all in the folder, every font file is used, and each menu object has its small copy", function () {
+  var fs = require("fs"), css = fs.readFileSync(path.join(root, "css/moods.css"), "utf8"), used = {};
+  css.replace(/\.\.\/assets\/fonts\/([^"]+)/g, function (m, f) { used[f] = true; ok(fs.existsSync(path.join(root, "assets/fonts", f)), "missing font " + f); });
+  fs.readdirSync(path.join(root, "assets/fonts")).forEach(function (f) { if (/\.woff2?$/.test(f)) ok(used[f], f + " is never used"); });
+  Object.keys(PC.data.art.slots).forEach(function (id) { if (id.indexOf("object/") === 0) ok(PC.data.art.path(id.replace("object/", "object-small/")), id + " has no small copy"); });
+});
+
 test("the art list: every ready picture is in its folder, every picture in the folders is known, everyone named has a slot", function () {
   var fs = require("fs"), A = PC.data.art, known = {};
   Object.keys(A.slots).forEach(function (id) {
