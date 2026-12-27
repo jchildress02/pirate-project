@@ -125,7 +125,7 @@
     var sp = state.split, S = PC.data.world.split;
     if (!sp) return "";
     var nd = N().nodeData(N().here(state));
-    var html = '<div class="where">' + esc((nd.title || nd.name) + " · Winter " + state.time.year) + '</div>' + banner("the split: the crew's chest opened on the deck") + '<h2 class="title">' + esc(S.title) + "</h2>";
+    var html = UI.storyHead((nd.title || nd.name) + " · Winter " + state.time.year, S.title);
     if (sp.step === "ask") {
       html += '<div class="prose dropcap">' + prose(S.ask) + "</div>";
       var rd = PC.world.qmReading(state), share = PC.world.impliedShare(state);

@@ -788,7 +788,7 @@
       if (r) chipsList.push({ icon: "rumor", text: "Ear to the Ground: " + r.text.replace(/[“”"]/g, "") });
     }
     var text = out.lines.filter(Boolean).join("\n\n");
-    if (state.location) state.location.popup = { title: out.to ? out.to + " begins" : "The season turns", text: text || null, chips: chipsList.length ? chipsList : [{ icon: "clock", text: "The season turns." }] };
+    if (state.location) state.location.popup = { storm: (out.hurricane || []).some(function (h) { return !h.elsewhere; }), title: out.to ? out.to + " begins" : "The season turns", text: text || null, chips: chipsList.length ? chipsList : [{ icon: "clock", text: "The season turns." }] };
   }
 
   // A purchase lands with a toast, so a tap is never in doubt (the author's

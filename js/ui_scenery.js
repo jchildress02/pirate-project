@@ -207,4 +207,9 @@
       (foul ? '<div class="rain"></div><div class="flash"></div>' : "") + "</div>";
   };
   UI.sceneryKeys = Object.keys(DRAW);
+  UI.outdoors = outdoors;
+  UI.sceneryKey = keyOf;
+  // The pieces, for the scenes' pictures and backdrops (js/ui_backdrops.js).
+  UI.kit = { sky: sky, rect: rect, path: path, g: g, at: at, scatter: scatter, stars: stars, moon: moon, glitter: glitter, swell: swell, sloop: sloop, frigate: frigate, furled: furled,
+    palm: palm, shack: shack, fire: fire, oats: oats, barrel: barrel, crate: crate, lantern: lantern, tent: tent, gull: gull, embers: embers, LIGHTS: LIGHTS, NIGHT: NIGHT, DRAW: DRAW };
 })();
