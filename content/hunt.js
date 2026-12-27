@@ -379,15 +379,17 @@
     text: "PLACEHOLDER: You've lost too many men to sail. A handful of the pirates left on the beach have no ship to go back to, and they ask to come aboard.",
   };
 
-  // A prize ship the hands left can't crew (P-1): sold at the yard, or
-  // abandoned and why. [Ship] is her name, [N] the price.
+  // A prize or fleet ship without the hands to sail (P-1): the warning, and
+  // the town's notice. [Ship] is her name, [N] the price or the hands short.
   PC.data.shortPrize = {
     title: "Not Enough Hands",
-    sold: "PLACEHOLDER: You don't have the hands left to sail the [Ship]. The shipwright takes her off you for [N] gold.",
-    sea: "PLACEHOLDER: You don't have the hands left to sail the [Ship]. You bring her crew back aboard and leave her to the sea.",
-    closed: "PLACEHOLDER: You don't have the hands left to sail the [Ship], and the yard is closed. You leave her where she lies.",
-    refuses: "PLACEHOLDER: You don't have the hands left to sail the [Ship], and the shipwright won't deal with you. You leave her where she lies.",
-    dirty: "PLACEHOLDER: You don't have the hands left to sail the [Ship], and this yard won't touch a dirty hull. You leave her where she lies.",
-    noYard: "PLACEHOLDER: You don't have the hands left to sail the [Ship], and there's no yard here to buy her. You leave her where she lies.",
+    notice: "PLACEHOLDER: The [Ship] needs [N] to put to sea. Hire them before you leave, or you'll have to give her up.",
+    sold: "PLACEHOLDER: You don't have the hands to sail the [Ship]. Go back and hire more, or sell her to the yard for [N] gold.",
+    sea: "PLACEHOLDER: You don't have the hands left to sail the [Ship]. You'll have to bring her crew back aboard and let her go.",
+    closed: "PLACEHOLDER: You don't have the hands to sail the [Ship], and the yard is closed. Go back, or leave her where she lies.",
+    refuses: "PLACEHOLDER: You don't have the hands to sail the [Ship], and the shipwright won't deal with you. Go back and hire more, or leave her where she lies.",
+    dirty: "PLACEHOLDER: You don't have the hands to sail the [Ship], and this yard won't touch a dirty hull. Go back and hire more, or leave her where she lies.",
+    noYard: "PLACEHOLDER: You don't have the hands to sail the [Ship], and there's no yard here to buy her. Go back, or leave her where she lies.",
+    okSell: "Sell her and sail", okLeave: "Leave her and sail", okMany: "Give them up and sail", okSea: "Let her go",
   };
 })();

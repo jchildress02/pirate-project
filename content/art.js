@@ -42,7 +42,11 @@
     ["journal", "Logbook (Journal)", true], ["rumors", "Spyglass (Rumors)", true], ["captain", "Skull in a tricorn (Captain)", true], ["notes", "Inkwell and quill (Notes)", true],
     ["ship", "Ship in a bottle (Ship)", true], ["articles", "Sealed scroll (Articles)", true], ["menu", "Compass (Menu)", true],
   ]);
-  add("node", "nodes", [1600, 1000], [["ocracoke", "Ocracoke by moonlight"], ["norfolk", "Norfolk by day"], ["beaufort", "Beaufort's bayou"]]);
+  add("node", "nodes", [1600, 1000], [["ocracoke", "Ocracoke by moonlight"], ["norfolk", "Norfolk by day"], ["beaufort", "Beaufort's bayou"],
+    // Optional: until one is ready, js/ui_scenery.js draws the place.
+    ["ocracoke_ruined", "Ocracoke after the battle"], ["ocracoke_admiralty", "Ocracoke under the Admiralty"], ["hatteras", "The Hatteras Banks"], ["bahama", "The Bahama Channel"],
+    ["tavern", "A tavern"], ["tent", "Inside an Admiralty tent"], ["docks_night", "The docks at night"], ["docks_day", "The dockyard by day"], ["merchant_night", "The provisioner's shack"], ["merchant_day", "The market"],
+    ["clerk", "The harbor clerk's tent"], ["graveyard", "Lilyhook's Graveyard"], ["admiralty", "The Admiralty House"], ["stash", "The stash"]]);
   add("plate", "plates", [1500, 1000], [["ocracoke_barrage", "The barrage at Ocracoke"], ["ocracoke_landing", "The marines land at Ocracoke"], ["ocracoke_rearguard", "The Rearguard"]]);
   add("ui", "ui", [1600, 1000], [["title", "The title screen"]]);
   add("map", "map", [3000, 2000], [["world_chart", "The sea chart", true]]);

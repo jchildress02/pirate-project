@@ -76,6 +76,14 @@
       (split ? "" : "You can still do anything that costs no action, like selling. ") +
       '<button class="primary" data-act="endseason" style="margin-left:6px">' + esc(endSeasonLabel()) + "</button></div>";
   }
+  // Ships in port without the hands to sail (P-1): said, never acted on.
+  function shortNotice() {
+    if (!state || state.current.screen !== "node") return "";
+    var L = PC.data.shortPrize.notice.replace(/^PLACEHOLDER: /, "");
+    return PC.node.shortShips(state).map(function (s) {
+      return '<div class="notice warn" style="margin:0 0 10px">' + prose(L.replace("[Ship]", "*" + s.name + "*").replace("[N]", s.need + " more hand" + (s.need === 1 ? "" : "s"))) + "</div>";
+    }).join("");
+  }
   function endSeasonLabel() {
     var last = PC.state.seasonName(state) === "Winter" && !state.keepPlaying;
     return last ? "End the Winter and the year" : "End the season";
@@ -218,6 +226,6 @@
 
   // For the files after this one.
   Object.assign(UI, { drawTitle: drawTitle, expiryWarning: expiryWarning, drawEnd: drawEnd,
-    noActionsBanner: noActionsBanner, topBar: topBar, tabBar: tabBar,
+    noActionsBanner: noActionsBanner, shortNotice: shortNotice, topBar: topBar, tabBar: tabBar,
     lrow: lrow, aboard: aboard, relWord: relWord, endSeasonLabel: endSeasonLabel, officerRole: officerRole, seal: seal });
 })();

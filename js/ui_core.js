@@ -490,7 +490,7 @@
       if (RL && el && el.dataset) RL.choice(el.dataset.act || "?", el.dataset, before, (el.textContent || el.value || "").replace(/\s+/g, " ").trim().slice(0, 90));
       try { fn.apply(null, arguments); }
       catch (e) { console.error(e); toast("Something went wrong: " + e.message); }
-      // P-1: a prize ship nobody's left to sail is dealt with at the next quiet moment.
+      // P-1: spare hands go where they're needed; at sea, a ship nobody can sail brings the warning.
       if (state) { var pc = PC.node.checkPrizeCrews(state); if (pc && pc.moved && !pc.lines.length) toast("Moved " + plural(pc.moved, "hand") + " so every ship can sail"); }
       if (state) PC.state.saveToBrowser(state);
       else if (UI.creating) UI.saveDraft();
@@ -710,7 +710,7 @@
 
   function nodeHead(key) {
     var pl = placeInfo(key);
-    return '<div class="where">' + esc(pl.node + (key === "town" ? "" : " · " + pl.heading)) + "</div>" + banner(pl.banner) +
+    return '<div class="where">' + esc(pl.node) + "</div>" +
       '<h2 class="title">' + esc(pl.heading) + "</h2>";
   }
 
@@ -756,6 +756,16 @@
   // forfeits a stake. The button's data (and its stepper's number) wait
   // here until the player confirms; the handler then runs again, confirmed.
   var pendingConfirm = null;
+  // Leaving port with a ship that can't be crewed asks first, and gives her
+  // up only on the captain's word (P-1). True while he's being asked.
+  function leaveAsks(el) {
+    if (PC.node.isOcean(PC.node.here(state))) return false;
+    var w = PC.node.shortWarning(state);
+    if (!w) return false;
+    if (confirmFirst(el, w.title, w.text, w.okLabel)) { state.location.popup.chips = w.chips; return true; }
+    PC.node.giveUpShips(state);
+    return false;
+  }
   function confirmFirst(el, title, text, okLabel) {
     if (el.dataset.confirmed || !state.location) return false;
     var data = {};
@@ -810,6 +820,7 @@
       // handler may read: its words, and no box around it.
       UI.handlers[p.act]({ dataset: p.data, textContent: p.words || "", value: "", closest: function () { return null; } });
     },
+    "shortgo": function () { state.location.popup = null; var r = PC.node.giveUpShips(state); if (r.abandoned.length) toast("You let the " + r.abandoned.map(function (x) { return x.name; }).join(" and the ") + " go"); },
     "confirmback": function () { pendingConfirm = null; state.location.popup = null; },
     "nop": function () {},
     "closepopup": function () { state.location.popup = null; },
@@ -829,7 +840,7 @@
     nodeHead: nodeHead, sayFor: sayFor, qstep: qstep, totalSlot: totalSlot, val: val, joinQuotes: joinQuotes,
     dirtyName: dirtyName, nameCard: nameCard, who: who, castFrame: castFrame, afford: afford, rollBadge: rollBadge,
     CARET: CARET, tierWord: tierWord, titleCase: titleCase, shape: shape, med: med, aOrAn: aOrAn,
-    alliesBlock: alliesBlock, scrollTop: scrollTop, markLog: markLog, qty: qty, confirmFirst: confirmFirst, say: say,
+    alliesBlock: alliesBlock, scrollTop: scrollTop, markLog: markLog, qty: qty, confirmFirst: confirmFirst, leaveAsks: leaveAsks, say: say,
     firstName: firstName, goldChip: goldChip, textChip: textChip, enterPlace: enterPlace, bought: bought,
     moraleChip: moraleChip, seasonTurn: seasonTurn, holdAct: holdAct, saveSettings: saveSettings, act: act,
     refreshTotals: refreshTotals, syncBidFaces: syncBidFaces, watchPictures: watchPictures });

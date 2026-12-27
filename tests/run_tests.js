@@ -4804,10 +4804,23 @@ test("every mood's text is readable on its page, its panels and its hover", func
     eq(low.join("; "), "", m);
   });
 });
+test("scenery: every port and place has a picture of its own, and a finished painting takes its spot", function () {
+  var fs = require("fs"), path = require("path"), ui = globalThis.PC.ui, s = fresh();
+  var follow = null;
+  globalThis.PC.ui = { follow: function (f) { follow = f; }, esc: String, assetUrl: String };
+  try {
+    (0, eval)(fs.readFileSync(path.join(__dirname, "..", "js", "ui_scenery.js"), "utf8")); follow(s);
+    var U = globalThis.PC.ui, key = function (n, p) { var h = U.scenery(n, p); ok(h.length > 1500 && h.indexOf("undefined") < 0 && h.indexOf("NaN") < 0, n + "/" + p); return /sc-(\w+)/.exec(h)[1]; };
+    Object.keys(PC.data.nodes).forEach(function (n) { key(n, null); Object.keys(PC.data.nodes[n].locations || {}).forEach(function (p) { key(n, p); }); });
+    eq([key("ocracoke", null), key("norfolk", null), key("hatteras", null), key("ocracoke", "docks"), key("norfolk", "docks"), key("ocracoke", "merchant"), key("norfolk", "merchant"), key("ocracoke", "stash")].join(), "ocracoke,norfolk,hatteras,docks_night,docks_day,merchant_night,merchant_day,stash");
+    U.sceneryKeys.forEach(function (k) { ok(PC.data.art.slot("node/" + k), "an art slot for " + k); });
+    PC.data.art.slot("node/norfolk").ready = true; ok(U.scenery("norfolk", null).indexOf('<img src="assets/nodes/norfolk.webp"') > 0);
+  } finally { PC.data.art.slot("node/norfolk").ready = false; globalThis.PC.ui = ui; }
+});
 test("the stylesheet names no colors of its own: every var() it uses is a token", function () {
   var css = require("fs").readFileSync(require("path").join(__dirname, "..", "css", "style.css"), "utf8"), T = moodTokens().shore, own = {};
   css.replace(/--([a-z0-9-]+):/g, function (m, k) { own[k] = true; return m; });
-  (css + uiSource()).replace(/var\(--([a-z0-9-]+)/g, function (m, k) { ok(T[k] || own[k] || k === "c" || k === "fw", "no token --" + k); return m; });
+  (css + uiSource()).replace(/var\(--([a-z0-9-]+)/g, function (m, k) { ok(T[k] || own[k] || k === "c" || k === "fw" || k === "t", "no token --" + k); return m; });
 });
 test("the sea chart: every place has a spot on it, nothing secret does, and each stretch of coast has a holder", function () {
   var W = PC.data.world, ids = W.places.map(function (p) { return p.id; });
@@ -4822,7 +4835,7 @@ test("the sea chart: every place has a spot on it, nothing secret does, and each
 test("each screen takes its mood and its divider", function () {
   var s = PC.state.newGame(PC.data.testCaptain, { seed: "mood" }); PC.devtools.skipQuests(s);
   var at = function (node, place) { PC.node.initNode(s, node); s.location = { node: node, place: place || null, queue: [] }; s.current = { screen: "node" }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };
-  eq(at("ocracoke"), "shore rope"); eq(at("ocracoke", "tavern"), "revelry rope"); eq(at("ocracoke", "graveyard"), "grotto rope"); eq(at("ocracoke", "stash"), "grotto rope");
+  eq(at("ocracoke"), "shore rope"); eq(at("ocracoke", "tavern"), "revelry rope"); eq(at("ocracoke", "docks"), "shore rope"); eq(at("ocracoke", "merchant"), "revelry rope"); eq(at("ocracoke", "graveyard"), "grotto rope"); eq(at("ocracoke", "stash"), "grotto rope");
   eq(at("norfolk"), "daylight iron"); eq(at("norfolk", "admiralty"), "daylight iron"); eq(at("norfolk", "tavern"), "revelry rope"); eq(at("hatteras"), "shore rope");
   at("ocracoke");
   var scene = function (id) { s.current = { screen: "scene", sceneId: id }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };
@@ -5187,31 +5200,40 @@ function shortFleet(node) {
   s.fleet = [{ id: "p1", kind: "prize", cls: "Brig", name: "Hopeful", hull: 40, hullMax: 40, guns: 0, gunsMax: 10, crew: 2, crewMin: 8, crewMax: 60, crewTiers: { Green: 2 }, cargo: 100, size: 2, speed: 3, dirty: false, wounded: 0 }];
   return s;
 }
-test("P-1: a prize ship nobody can sail is sold at an open yard, with a popup giving the price", function () {
+test("P-1: in port nothing is taken: the town says who's short, and only leaving, confirmed, gives her up", function () {
   var s = shortFleet("ocracoke"), price = PC.node.hullSalePrice(s, s.fleet[0]).total;
   var r = PC.node.checkPrizeCrews(s);
-  eq(r.sold.length, 1); eq(r.moved, 0); ok(r.chips.some(function (c) { return c.text === "2 hands back aboard"; })); eq(s.fleet.length, 0); eq(s.money.crew, price); eq(s.crew.count, 10);
-  ok(s.location.popup.text.indexOf(price.toLocaleString("en-US")) > 0 && s.location.popup.text.indexOf("PLACEHOLDER") < 0);
-  eq(PC.node.checkPrizeCrews(s), null);
+  eq(s.fleet.length, 1); ok(!s.location.popup); eq(r.short[0].name + " " + r.short[0].need, "Hopeful 3"); eq(PC.node.shortShips(s)[0].need, 3);
+  var w = PC.node.shortWarning(s); // looking changes nothing
+  eq(s.fleet.length, 1); eq(s.money.crew, 0); eq(w.okLabel, "Sell her and sail"); ok(w.text.indexOf(price.toLocaleString("en-US")) > 0 && w.text.indexOf("PLACEHOLDER") < 0);
+  ok(w.chips.some(function (c) { return c.text === "2 hands back aboard"; }));
+  s.crew.count += 3; s.crew.tiers.Green += 3; // hire three: with the three to spare, they go where they're needed
+  eq(PC.node.checkPrizeCrews(s).moved, 6); eq(s.fleet[0].crew, 8); eq(PC.node.shortWarning(s), null); eq(PC.node.shortShips(s).length, 0);
+  s = shortFleet("ocracoke"); r = PC.node.giveUpShips(s);
+  eq(r.sold.length, 1); eq(s.fleet.length, 0); eq(s.money.crew, price); eq(s.crew.count, 10);
 });
-test("P-1: she's abandoned where the yard won't take her: a dirty hull at Norfolk, a closed yard, at sea", function () {
+test("P-1: where the yard won't take her she's left behind; at sea the warning comes at once and she goes on the captain's word", function () {
   var s = shortFleet("norfolk"); s.fleet[0].dirty = true;
-  eq(PC.node.checkPrizeCrews(s).abandoned[0].why, "dirty"); eq(s.fleet.length, 0); eq(s.money.crew, 0); eq(s.crew.count, 10);
+  eq(PC.node.shortWarning(s).abandoned[0].why, "dirty"); PC.node.giveUpShips(s); eq(s.fleet.length, 0); eq(s.money.crew, 0); eq(s.crew.count, 10);
   s = shortFleet("ocracoke"); s.time.season = 2; s.flags.sp1_started = true; s.world.ocracoke = { holder: "pirate", since: PC.state.stamp(s) };
-  eq(PC.node.checkPrizeCrews(s).abandoned[0].why, "closed");
+  eq(PC.node.shortWarning(s).abandoned[0].why, "closed");
   s = shortFleet("ocracoke"); s.current = { screen: "minigame" }; s.minigame = { kind: "hunt", phase: "batchEnd" };
-  eq(PC.node.checkPrizeCrews(s).abandoned[0].why, "sea");
+  ok(PC.node.checkPrizeCrews(s).warned); eq(s.fleet.length, 1); eq(s.location.popup.ok, "shortgo"); eq(s.location.popup.okLabel, "Let her go");
+  s.location.popup = null; eq(PC.node.giveUpShips(s).abandoned[0].why, "sea"); eq(s.fleet.length, 0);
 });
-test("P-1: spare hands fill her first; the cheapest of several goes first; a short flagship takes a prize crew", function () {
-  var s = shortFleet("ocracoke"); s.crew.count = 11; s.crew.tiers.Green = 11;
-  var r = PC.node.checkPrizeCrews(s);
-  eq(r.moved, 6); eq(r.lines.length, 0); eq(s.fleet[0].crew, 8); eq(s.crew.count, 5); ok(!s.location.popup);
-  s = shortFleet("ocracoke");
+test("P-1: the cheapest of several goes first; a short flagship takes a prize crew; fleet ships go after prizes, officer home", function () {
+  var s = shortFleet("ocracoke");
   s.fleet.push({ id: "p2", kind: "prize", cls: "Cutter", name: "Wren", hull: 10, hullMax: 10, guns: 0, gunsMax: 4, crew: 3, crewMin: 3, crewMax: 15, crewTiers: { Green: 3 }, cargo: 10, size: 1, speed: 4, dirty: false, wounded: 2 });
-  r = PC.node.checkPrizeCrews(s); // 8 + 2 + 3 = 13 hands: the brig (8) and the sloop (5) sail once the cutter goes
+  var r = PC.node.giveUpShips(s); // 8 + 2 + 3 = 13 hands: the brig (8) and the sloop (5) sail once the cutter goes
   eq(r.sold.map(function (x) { return x.name; }).join(), "Wren"); eq(s.fleet[0].crew, 8); eq(s.crew.count, 5); eq(s.crew.wounded, 2);
   s = shortFleet("ocracoke"); s.crew.count = 3; s.crew.tiers.Green = 3; s.fleet[0].crew = 8; s.fleet[0].crewTiers.Green = 8;
-  PC.node.checkPrizeCrews(s); eq(s.fleet.length, 0); eq(s.crew.count, 11);
+  PC.node.giveUpShips(s); eq(s.fleet.length, 0); eq(s.crew.count, 11);
+  var fleetShip = function (crew) { return { id: "f1", kind: "fleet", cls: "Sloop", name: "Wren", hull: 20, hullMax: 20, guns: 0, gunsMax: 10, crew: crew, crewMin: 5, crewMax: 30, crewTiers: { Able: crew }, cargo: 50, size: 1, speed: 3 }; };
+  s = shortFleet("ocracoke"); s.crew.count = 6; s.crew.tiers = { Green: 6 }; s.fleet = [fleetShip(2)];
+  s.officers = [{ id: "o1", first: "Ann", type: "Gunner", rung: 1, aboard: "f1" }];
+  r = PC.node.giveUpShips(s); eq(r.sold[0].name, "Wren"); eq(s.crew.count, 8); eq(s.officers[0].aboard, "flagship");
+  s = shortFleet("ocracoke"); s.crew.count = 5; s.crew.tiers = { Green: 5 }; s.fleet.push(fleetShip(3));
+  r = PC.node.giveUpShips(s); eq(r.sold.map(function (x) { return x.name; }).join(), "Hopeful"); eq(s.fleet[0].name, "Wren"); eq(s.fleet[0].crew, 5);
 });
 test("a pirate win at Ocracoke: the survivors fill every ship to her minimum, once, with a popup", function () {
   var won = function (why) {
@@ -5224,19 +5246,9 @@ test("a pirate win at Ocracoke: the survivors fill every ship to her minimum, on
   var s = won("pirate_win"), r = PC.node.checkPrizeCrews(s);
   eq(r.volunteers, 9); eq(s.crew.count, 5); eq(s.fleet[0].crew, 8); eq(s.fleet[1].crew, 5); eq(s.fleet.length, 2); eq(s.location.popup.title, "New Hands");
   s.location.popup = null; s.crew.count = 2; s.crew.tiers = { Green: 2 }; r = PC.node.checkPrizeCrews(s);
-  ok(!r.volunteers); eq(r.abandoned.length, 1);
-  s = won("key_defeat"); ok(!PC.node.checkPrizeCrews(s).volunteers); // he fought for Key
+  ok(!r.volunteers && r.short.length > 0); eq(s.fleet.length, 2);
+  s = won("key_defeat"); ok(!(PC.node.checkPrizeCrews(s) || {}).volunteers); // he fought for Key
   s = won("pirate_win"); s.fleet = []; eq(PC.node.checkPrizeCrews(s).volunteers, 2); // his own ship alone
-});
-test("P-1: a short-handed fleet ship follows the same rule, after the prize ships; her officer comes home", function () {
-  var fleetShip = function (crew) { return { id: "f1", kind: "fleet", cls: "Sloop", name: "Wren", hull: 20, hullMax: 20, guns: 0, gunsMax: 10, crew: crew, crewMin: 5, crewMax: 30, crewTiers: { Able: crew }, cargo: 50, size: 1, speed: 3 }; };
-  var s = shortFleet("ocracoke"); s.crew.count = 6; s.crew.tiers = { Green: 6 }; s.fleet = [fleetShip(2)];
-  s.officers = [{ id: "o1", first: "Ann", type: "Gunner", rung: 1, aboard: "f1" }];
-  var r = PC.node.checkPrizeCrews(s);
-  eq(r.sold[0].name, "Wren"); eq(s.fleet.length, 0); eq(s.crew.count, 8); eq(s.officers[0].aboard, "flagship");
-  s = shortFleet("ocracoke"); s.crew.count = 5; s.crew.tiers = { Green: 5 }; s.fleet.push(fleetShip(3)); // the brig goes, her two hands fill the sloop
-  r = PC.node.checkPrizeCrews(s);
-  eq(r.sold.map(function (x) { return x.name; }).join(), "Hopeful"); eq(s.fleet[0].name, "Wren"); eq(s.fleet[0].crew, 5);
 });
 test("P-1: nothing happens in a scene, in a battle, over a popup, or with every ship crewed", function () {
   var s = shortFleet("ocracoke"); s.current = { screen: "scene" }; eq(PC.node.checkPrizeCrews(s), null);
