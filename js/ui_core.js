@@ -378,8 +378,13 @@
     if (!UI.menu && snap.menu) return;                               // a menu closed
     if (modal && UI.menu) {
       // Pin 1-6: a new Ship tab opens at the top, with the tab buttons in view.
-      if (snap.act === "shiptab" || snap.act === "captab") modal.scrollTop = 0;
-      if (snap.act === "shiptab" || snap.act === "captab") return;
+      if (["shiptab", "captab", "openmenu"].indexOf(snap.act) >= 0) { modal.scrollTop = 0; return; }
+      // The logbook: both pages are in view on a wide screen; a narrow one turns to the entry you picked.
+      if (snap.act === "questsel" || snap.act === "logsel") {
+        var pg = modal.querySelector(".pg.right"), one = pg && pg.offsetTop > 60;
+        modal.scrollTop = one ? pg.offsetTop + pg.offsetParent.offsetTop - 60 : 0;
+        return;
+      }
       modal.scrollTop = snap.panelTop;
       if (UI.menu === "dev") return; // the Developer panel is all buttons: it never moves
       if (snap.stay) return; // rule 4: picking an Article leaves the page where it is (3-8)
@@ -387,6 +392,9 @@
       if (mNew) scrollToAnchor(mNew);
       return;
     }
+    // The counters and the stash's switch leave the page where it is; the notice board opens at its top.
+    if (snap.act === "counter" || snap.act === "stashmode") return scrollToY(snap.y);
+    if (snap.act === "boardopen" || snap.act === "boardclose") return scrollTop();
     // The captain's table: picking a port leaves the page where it is.
     if (state && state.current && state.current.screen === "map") return snap.scr === "map" ? scrollToY(snap.y) : scrollTop();
     var same = landKey() === snap.land;
@@ -848,7 +856,7 @@
     toast: toast, badge: badge, inline: inline, chips: chips, rbox: rbox, esc: esc, banner: banner, prose: prose,
     opts: opts, opt: opt, plural: plural, OUTCOME: OUTCOME, N: N, gold: gold, assetUrl: assetUrl, sil: sil,
     settings: settings, DIVIDER: DIVIDER, BUILD: BUILD, ic: ic, meters: meters, officerFace: officerFace,
-    placeInfo: placeInfo, castFrames: castFrames, plate: plate, signed: signed, INK: INK, apText: apText,
+    placeInfo: placeInfo, npcName: npcName, castFrames: castFrames, plate: plate, signed: signed, INK: INK, apText: apText,
     nodeHead: nodeHead, sayFor: sayFor, qstep: qstep, totalSlot: totalSlot, val: val, joinQuotes: joinQuotes,
     dirtyName: dirtyName, nameCard: nameCard, who: who, castFrame: castFrame, afford: afford, rollBadge: rollBadge,
     CARET: CARET, tierWord: tierWord, titleCase: titleCase, shape: shape, med: med, aOrAn: aOrAn,

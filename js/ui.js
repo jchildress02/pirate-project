@@ -22,14 +22,14 @@
   // Every screen sits on its mood's night (or day): css/moods.css.
   function frame(inner, look) {
     // The Captain and Ship menus bring their own candlelight, the bar included.
-    if (state && (UI.menu === "captain" || UI.menu === "ship")) look = { mood: "revelry", ornament: "rope" };
+    if (state && UI.fullMenu()) look = { mood: "revelry", ornament: "rope" };
     look = look || (state && PC.mood.of(state)) || { mood: "shore", ornament: "rope" };
     document.documentElement.className = "mood-" + look.mood + (reducedMotion() ? " reduce-motion" : "");
     return '<div class="desk mood-' + look.mood + " orn-" + look.ornament + (state && state.current ? " scr-" + state.current.screen : "") + (reducedMotion() ? " reduce-motion" : "") + '"><div class="page">' + inner + "</div></div>";
   }
 
   function stageKind(screen, art) {
-    return screen === "node" ? (state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && art ? " picture hunt" : art ? " story " + art.kind : "";
+    return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && art ? " picture hunt" : art ? " story " + art.kind : "";
   }
   function draw() {
     if (UI.prologue) return drawPrologue();
