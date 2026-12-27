@@ -337,6 +337,8 @@
   var journalTab = "quests";
   var showAllSkills = false;
 
+  // The menus that fill the page: Captain, Ship, and the logbook (Journal, Log, Rumors, Notes; PR 9).
+  UI.fullMenu = function () { return ["captain", "ship", "journal", "rumors", "notes"].indexOf(UI.menu) >= 0; };
   function menuHtml() {
     if (!UI.menu) return UI.dialogHtml();
     var body;
@@ -347,7 +349,7 @@
       return UI.dialogHtml();
     }
     // Captain and Ship fill the page under the bar, the menu objects still in reach (build plan PR 8).
-    if (state && (UI.menu === "captain" || UI.menu === "ship")) {
+    if (state && UI.fullMenu()) {
       return '<div class="modal full mood-revelry orn-rope">' + UI.drawBackdrop(UI.menu === "ship" ? "hold" : "table") + '<div class="fullmenu menu-' + UI.menu + '"><button class="secondary close" data-act="closemenu" aria-label="Close">' + ic("x") + "</button>" + body + "</div></div>" + UI.dialogHtml();
     }
     return '<div class="modal mood-revelry orn-rope" data-act="closemenu"><div class="panel woodpanel' + (UI.menu === "captain" || UI.menu === "dev" || UI.menu === "ship" ? " wide" : "") + '" data-stop="1">' +
@@ -379,12 +381,21 @@
       '<div class="actions"><button class="primary" data-act="' + (state ? "openmenu" : "closemenu") + '" data-menu="menu">Done</button></div>';
   }
 
-  // The Journal (§41.12): Quests and the Log.
+  // The logbook (§41.12; build plan PR 9): one open book for the Journal, the
+  // Log, Rumors and Notes, turned by its ribbons. Left page: what there is;
+  // right page: the one you're reading.
+  var questSel = null, logSel = null;
+  function logbook(on, left, right) {
+    var ribs = [["quests", "Journal", "journal"], ["log", "Log", "journal"], ["rumors", "Rumors", "rumors"], ["notes", "Notes", "journal"]];
+    return '<h2 class="srh">' + ribs.filter(function (b) { return b[0] === on; })[0][1] + '</h2><div class="logbook"><nav class="ribs">' + ribs.map(function (b) {
+      return '<button class="rib rib-' + b[0] + (b[0] === on ? " on" : "") + '" data-act="openmenu" data-menu="' + b[2] + '" data-tab="' + b[0] + '"' + (b[0] === on ? ' aria-current="true"' : "") + "><span>" + b[1] + "</span></button>";
+    }).join("") + '</nav><div class="book mood-paper"><div class="pg left">' + left + '</div><div class="pg right">' + right + "</div></div></div>";
+  }
+  function entry(act, id, on, name, sub) {
+    return '<button class="entry' + (on ? " on" : "") + '" data-act="' + act + '" data-id="' + esc(id) + '"' + (on ? ' aria-current="true"' : "") + "><b>" + name + "</b>" + (sub ? '<span class="small">' + sub + "</span>" : "") + "</button>";
+  }
   function menuJournal() {
-    var html = "<h2>Journal</h2>" + '<div class="tabs">' + [["quests", "Quests"], ["log", "Log"], ["notes", "Notes"]].map(function (t) {
-      return '<button class="menubtn' + (journalTab === t[0] ? " on" : "") + '" data-act="jtab" data-tab="' + t[0] + '">' + t[1] + "</button>";
-    }).join("") + "</div>";
-    if (journalTab === "notes") return html + notesBody(); // Notes moved into the Journal (B27)
+    if (journalTab === "notes") return logbookNotes(); // Notes moved into the Journal (B27)
     if (journalTab === "log") {
       var groups = [], cur = null;
       state.log.forEach(function (l) {
@@ -392,41 +403,39 @@
         if (m || !cur) { cur = { title: m ? m[1] : "Before", lines: [] }; groups.push(cur); if (m) return; }
         cur.lines.push(l);
       });
-      return html + (groups.length ? groups.reverse().map(function (g) {
-        return '<div class="qcard"><h4>' + esc(g.title) + '</h4><ul class="small" style="padding-left:1.1em">' + g.lines.slice().reverse().map(function (l) { return "<li>" + esc(l.trim()) + "</li>"; }).join("") + "</ul></div>";
-      }).join("") : '<p class="note">Nothing yet.</p>');
+      groups.reverse();
+      var g = groups.filter(function (x) { return x.title === logSel; })[0] || groups[0];
+      return logbook("log", '<h3 class="pgh">The Log</h3>' + (groups.length ? groups.map(function (x) { return entry("logsel", x.title, x === g, esc(x.title), plural(x.lines.length, "entry", "entries")); }).join("") : '<p class="note">Nothing yet.</p>'),
+        g ? '<h3 class="pgh">' + esc(g.title) + "</h3>" + (g.lines.length ? '<ul class="lines">' + g.lines.slice().reverse().map(function (l) { return "<li>" + esc(l.trim()) + "</li>"; }).join("") + "</ul>" : '<p class="note">Nothing yet.</p>') : "");
     }
-    var q = PC.quests.journal(state);
+    var q = PC.quests.journal(state), id = function (j) { return j.id || j.name; };
     var open = q.filter(function (j) { return j.status !== "done"; }), done = q.filter(function (j) { return j.status === "done"; });
-    var card = function (j) {
-      return '<div class="qcard"><h4>' + esc(j.name) + "</h4>" + (j.objective ? '<p class="obj">' + inline(j.objective) + "</p>" : "") + (j.summary ? '<p class="small">' + inline(j.summary) + "</p>" : "") +
+    var j = q.filter(function (x) { return id(x) === questSel; })[0] || open[0] || done[0];
+    var row = function (x) { return entry("questsel", id(x), x === j, esc(x.name), x.deadline && x.status !== "done" ? '<span class="dl' + (x.lastSeason ? " last" : "") + '">' + esc(x.deadline) + "</span>" : ""); };
+    return logbook("quests", '<h3 class="pgh">Under way</h3>' + (open.length ? open.map(row).join("") : '<p class="note">No quests open.</p>') + (done.length ? '<h3 class="pgh lesser">Done</h3><div class="donelist">' + done.map(row).join("") + "</div>" : ""),
+      !j ? "" : '<h3 class="pgh big">' + esc(j.name) + "</h3>" + (j.status === "done" ? '<p class="sc kick">Done</p>' : j.deadline ? '<p class="sc kick">' + esc(j.deadline) + "</p>" : "") +
+        (j.objective ? '<p class="obj"><i class="box"></i><span>' + inline(j.objective) + "</span></p>" : "") + (j.summary ? "<p>" + inline(j.summary) + "</p>" : "") +
         (j.needed ? '<p class="small">Leads: ' + j.leads + " of " + j.needed + "</p>" : "") +
-        (j.entries.length ? '<ul class="small" style="padding-left:1.1em">' + j.entries.map(function (e) { return "<li>" + inline(e) + "</li>"; }).join("") + "</ul>" : "") +
-        (j.beyond ? '<p class="small"><i>' + esc(j.beyond) + "</i></p>" : "") +
-        (j.deadline ? '<p class="dl' + (j.lastSeason ? " last" : "") + '">' + esc(j.deadline) + "</p>" : "") + "</div>";
-    };
-    return html + (open.length ? open.map(card).join("") : '<p class="note">No quests open.</p>') +
-      (done.length ? '<details style="margin-top:12px"><summary class="sc" style="cursor:pointer">Done</summary>' + done.map(card).join("") + "</details>" : "");
+        (j.entries.length ? '<ul class="lines">' + j.entries.map(function (e) { return "<li>" + inline(e) + "</li>"; }).join("") + "</ul>" : "") +
+        (j.beyond ? '<p class="small"><i>' + esc(j.beyond) + "</i></p>" : ""));
   }
 
-  // Rumors (§41.12): the leads tracker on top, then by type.
+  // Rumors (§41.12): the leads tracker and secrets on the left, what's been heard on the right, by type.
   function menuRumors() {
-    var html = "<h2>Rumors</h2>";
     var q = PC.quests.journal(state).filter(function (j) { return j.needed && j.status !== "done"; });
-    if (q.length) html += '<div class="svc"><h4>Leads</h4>' + q.map(function (j) { return '<p class="small" style="margin:2px 0">' + esc(j.name) + ": " + j.leads + " of " + j.needed + "</p>"; }).join("") + "</div>";
-    // The Secrets tab (§30.12): what interrogators could take from you.
+    // The Secrets (§30.12): what interrogators could take from you.
     var sec = PC.prison ? PC.prison.secrets(state) : [];
-    html += '<div class="qcard"><h4>Secrets</h4>' + (sec.length ? '<ul style="padding-left:1.1em;font-size:18px">' + sec.map(function (x) {
-      return "<li>" + esc(x.name) + ' <span class="note">(' + esc(x.size) + ", " + plural(x.points, "point") + (x.exposed ? "; exposed" : "; if exposed: " + x.penalty) + ")</span></li>";
-    }).join("") + "</ul>" : '<p class="note">None yet. Some things you do become secrets: your fences, for one.</p>') + "</div>";
-    var live = PC.rumors.liveRumors(state);
-    var types = {};
+    var left = (q.length ? '<h3 class="pgh">Leads</h3>' + q.map(function (j) { return "<p>" + esc(j.name) + ": " + j.leads + " of " + j.needed + "</p>"; }).join("") : "") +
+      '<h3 class="pgh' + (q.length ? " lesser" : "") + '">Secrets</h3>' + (sec.length ? '<ul class="lines">' + sec.map(function (x) {
+        return "<li>" + esc(x.name) + ' <span class="note">(' + esc(x.size) + ", " + plural(x.points, "point") + (x.exposed ? "; exposed" : "; if exposed: " + x.penalty) + ")</span></li>";
+      }).join("") + "</ul>" : '<p class="note">None yet. Some things you do become secrets: your fences, for one.</p>');
+    var live = PC.rumors.liveRumors(state), types = {};
     live.forEach(function (r) { (types[r.type] = types[r.type] || []).push(r); });
-    return html + (live.length ? Object.keys(types).map(function (t) {
-      return '<div class="qcard"><h4>' + esc(t) + '</h4><ul style="padding-left:1.1em;font-size:18px">' + types[t].map(function (r) {
+    return logbook("rumors", left, '<h3 class="pgh">What you\'ve heard</h3>' + (live.length ? Object.keys(types).map(function (t) {
+      return '<p class="sc kick">' + esc(t) + '</p><ul class="lines">' + types[t].map(function (r) {
         return "<li>" + inline(r.text) + ' <span class="note">(' + esc(r.source) + (r.expires != null ? "; good until the end of " + esc(PC.state.SEASONS[r.expires % 4]) + " " + Math.floor(r.expires / 4) : "") + ")</span></li>";
-      }).join("") + "</ul></div>";
-    }).join("") : '<p class="note">Nothing heard yet.</p>');
+      }).join("") + "</ul>";
+    }).join("") : '<p class="note">Nothing heard yet.</p>'));
   }
 
   // A modifier's effect in one line, from its record (content/modifiers.js).
@@ -567,14 +576,14 @@
       '<p class="note">Earnings wait at each port and come to your purse when you arrive there.</p>';
   }
 
-  function menuNotes() { return "<h2>Notes</h2>" + notesBody(); }
-  function notesBody() {
+  function menuNotes() { return logbookNotes(); }
+  function logbookNotes() {
     var notes = state.notes || {};
-    var people = [{ id: "voyage", name: "The voyage", ph: "What's happened, what's next" }, { id: "captain", name: (state.captain.first + " " + state.captain.last).trim() + " (your captain)", ph: "Who are they to you?" }].concat(
-      aboard().map(function (o) { return { id: "officer:" + o.id, name: (o.first + " " + (o.last || "")).trim() + " (" + o.type + ")", ph: "Who are they to you?" }; }));
-    return "<p class=\"note\">Your own notes. Nothing in the game reads them; they travel with your save.</p>" + people.map(function (p) {
-      return '<div class="svc"><h4>' + esc(p.name) + '</h4><textarea class="note-box" rows="3" data-note="' + esc(p.id) + '" placeholder="' + esc(p.ph) + '">' + esc(notes[p.id] || "") + "</textarea></div>";
-    }).join("");
+    var box = function (p) { return '<div class="notebox"><h4>' + esc(p.name) + '</h4><textarea class="note-box" rows="4" data-note="' + esc(p.id) + '" placeholder="' + esc(p.ph) + '">' + esc(notes[p.id] || "") + "</textarea></div>"; };
+    var crew = aboard().map(function (o) { return { id: "officer:" + o.id, name: (o.first + " " + (o.last || "")).trim() + " (" + o.type + ")", ph: "Who are they to you?" }; });
+    return logbook("notes", '<h3 class="pgh">Notes</h3><p class="note">Your own notes. Nothing in the game reads them; they travel with your save.</p>' +
+      [{ id: "voyage", name: "The voyage", ph: "What's happened, what's next" }, { id: "captain", name: (state.captain.first + " " + state.captain.last).trim() + " (your captain)", ph: "Who are they to you?" }].map(box).join(""),
+      '<h3 class="pgh">Your officers</h3>' + (crew.length ? crew.map(box).join("") : '<p class="note">Nobody aboard yet.</p>'));
   }
 
   function menuOfficer(id) {
@@ -685,12 +694,13 @@
       // Pin 1-29: an officer's Notes opened from the Ship menu close back to it.
       UI.menuReturn = UI.menu === "ship" && /^officer:/.test(el.dataset.menu || "") ? "ship" : null;
       UI.menu = el.dataset.menu;
-      if (UI.menu === "journal") { journalTab = el.dataset.tab || journalTab || "quests"; if (journalTab !== "notes") state.journalDot = false; }
+      if (UI.menu === "journal") { journalTab = el.dataset.tab || "quests"; questSel = logSel = null; if (journalTab !== "notes") state.journalDot = false; }
       if (UI.menu === "ship" && el.dataset.tab && state.location) state.location.tab = el.dataset.tab;
       if (UI.menu === "ship" && state.location) { if (state.location.say && /^ship/.test(state.location.say.to || "")) state.location.say = null; state.location.bark = null; }
     },
     "closemenu": function () { UI.menu = UI.menuReturn && /^officer:/.test(UI.menu || "") ? UI.menuReturn : null; UI.menuReturn = null; },
-    "jtab": function (el) { journalTab = el.dataset.tab; },
+    "questsel": function (el) { questSel = el.dataset.id; },
+    "logsel": function (el) { logSel = el.dataset.id; },
     "allskills": function () { showAllSkills = !showAllSkills; },
     "setreduce": function () { settings.reduceMotion = !settings.reduceMotion; saveSettings(); },
     "setdev": function () { settings.dev = !settings.dev; saveSettings(); },

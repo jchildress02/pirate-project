@@ -40,6 +40,8 @@
   function hunt(s, force) { quietly(function () { PC.hunt.start(s, { force: force || { kind: "ship", flag: "Pirate", cls: "Sloop" } }); }); return s; }
   var town = '[data-place="%"]';
   function go(p) { return town.replace("%", p); }
+  function counter(k) { return '[data-act="counter"][data-key="' + k + '"]'; }
+  function loaded() { var s = base(), g = Object.keys(PC.data.goods).slice(0, 3); g.forEach(function (x, i) { s.cargo.goods[x] = { clean: 2 + i, dirty: 3 }; }); s.cargo.treasure.dirty = 6; return s; }
   function menu(m) { return '[data-act="openmenu"][data-menu="' + m + '"]'; }
   function ctab(t) { return '[data-act="captab"][data-tab="' + t + '"]'; }
   function tab(t) { return '[data-act="shiptab"][data-tab="' + t + '"]'; }
@@ -89,7 +91,14 @@
     ["ocracoke", base, [], "Hunt for Prizes"],
     ["ocracoke-arrival-popup", function () { var s = base(); s.crew.wounded = 2; PC.node.arrive(s, "ocracoke", { fromHunt: true }); return s; }, [], null],
     ["ocracoke-tavern", base, [go("tavern")], "Officers for hire"],
-    ["ocracoke-docks", base, [go("docks")], "Hands on the Docks"],
+    ["ocracoke-docks", base, [go("docks")], "Repairs"],
+    ["ocracoke-docks-hands", base, [go("docks"), counter("hands")], "Hands on the Docks"],
+    ["ocracoke-docks-ships", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); return s; }, [go("docks"), counter("ships")], "At anchor here"],
+    ["ocracoke-trade", base, [go("merchant"), counter("m:trade")], "Trade Master"],
+    ["ocracoke-fence", loaded, [go("merchant"), counter("m:fence")], "Sell dirty goods"],
+    ["ocracoke-selling", loaded, [go("merchant")], "coffers"],
+    ["ocracoke-stash-new", base, [go("stash")], "Nothing buried yet"],
+    ["ocracoke-stash-dig", function () { var s = base(); PC.devtools.setStash(s, "ocracoke", 400); return s; }, [go("stash"), '[data-act="stashmode"][data-mode="dig"]'], "Dig up 400"],
     ["ocracoke-merchant", base, [go("merchant")], "Provisioner"],
     ["ocracoke-graveyard", base, [go("graveyard")], "Dive host"],
     ["ocracoke-clerk", base, [go("clerk")], null],
@@ -101,9 +110,12 @@
     ["norfolk", function () { return norfolk(base()); }, [], "Hunt for Prizes"],
     ["norfolk-admiralty", function () { return norfolk(base()); }, [go("admiralty")], "Notice Board"],
     ["norfolk-tavern", function () { return norfolk(base()); }, [go("tavern")], "Officers for hire"],
-    ["norfolk-dockyard", function () { return norfolk(base()); }, [go("docks")], "Hands on the Docks"],
+    ["norfolk-dockyard", function () { return norfolk(base()); }, [go("docks")], "Repairs"],
+    ["norfolk-harbormaster", function () { return norfolk(base()); }, [go("docks"), counter("harbor")], "Property for sale"],
+    ["norfolk-shop", function () { return norfolk(base()); }, [go("merchant"), counter("m:items")], "crew gold"],
+    ["norfolk-board", function () { return norfolk(base()); }, [go("admiralty"), '[data-act="boardopen"]'], "By Order of the Admiralty"],
     ["norfolk-merchant", function () { return norfolk(base()); }, [go("merchant")], null],
-    ["norfolk-bounties", function () { var s = norfolk(base()); PC.bounties.devOpen(s); return s; }, [go("admiralty")], "Wanted"],
+    ["norfolk-bounties", function () { var s = norfolk(base()); PC.bounties.devOpen(s); return s; }, [go("admiralty"), '[data-act="boardopen"]'], "Wanted"],
 
     ["sea-hatteras", function () { return at(base(), "hatteras"); }, [], "Open Water"],
     ["sea-bahama", function () { return at(base(), "bahama"); }, [], "Open Water"],
@@ -191,8 +203,8 @@
 
     ["menu-main", base, [menu("menu")], "Save file"],
     ["menu-journal", base, [menu("journal")], "Journal"],
-    ["menu-journal-log", base, [menu("journal"), '[data-act="jtab"][data-tab="log"]'], null],
-    ["menu-journal-notes", base, [menu("journal"), '[data-act="jtab"][data-tab="notes"]'], null],
+    ["menu-journal-log", function () { var s = base(); for (var i = 0; i < 9; i++) PC.state.addLog(s, "Sold 4 provisions lots at Ocracoke for 24 gold."); return s; }, [menu("journal"), '.rib[data-tab="log"]'], "The Log"],
+    ["menu-journal-notes", base, [menu("journal"), '.rib[data-tab="notes"]'], "Your officers"],
     ["menu-rumors", base, [menu("rumors")], "Rumors"],
     ["menu-captain", base, [menu("captain")], "Captain"],
     ["menu-captain-skills", base, [menu("captain"), ctab("skills")], "Marksmanship"],
