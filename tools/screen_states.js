@@ -193,6 +193,13 @@
     ["land-battle", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
 
     ["dive", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[1].id, false); return s; }, [], "Breath"],
+    ["dive-working", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[0].id, false); return s; }, ['[data-act="divezone"][data-zone="hold"]', '[data-act="mgdive"][data-op="scout"]'], "You make out"],
+    ["dive-brig", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[1].id, false); s.minigame.wreck.type = "brig"; s.minigame.breath = 2; return s; }, ['[data-act="divezone"]'], "Grab"],
+    ["dive-frigate", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[1].id, false); s.minigame.wreck.type = "frigate"; return s; }, [], "Breath"],
+    ["drinking-late", function () { var s = base(); s.location.place = "tavern"; PC.drinking.start(s); var g = s.minigame; g.wits = 2; g.round = 5; g.poured = 4; g.opp.tolerance = 1; return s; }, ['[data-act="drinkspot"][data-spot="hands"]'], "Mock him"],
+    ["drinking-wobbling", function () { var s = base(); s.location.place = "tavern"; PC.drinking.start(s); var g = s.minigame; g.wits = 4; g.round = 3; g.poured = 2; g.opp.tolMax = 6; g.opp.tolerance = 3; return s; }, ['[data-act="drinkspot"][data-spot="strong"]'], "strong stuff"],
+    ["liars-dice-bid", function () { var s = base(); s.location.place = "tavern"; PC.liarsdice.start(s); PC.liarsdice.newGame(s, 25); return s; }, ['[data-act="mgbid"]'], null],
+    ["liars-dice-shown", function () { var s = base(); s.location.place = "tavern"; PC.liarsdice.start(s); PC.liarsdice.newGame(s, 25); PC.liarsdice.bid(s, 1, 2); if (!s.minigame.round.revealed) PC.liarsdice.callLiar(s); return s; }, [], null],
     ["drinking", function () { var s = base(); s.location.place = "tavern"; PC.drinking.start(s); return s; }, [], "Wits"],
     ["liars-dice", function () { var s = base(); s.location.place = "tavern"; PC.liarsdice.start(s); return s; }, [], null],
 
