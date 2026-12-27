@@ -81,7 +81,7 @@
     if (!state || state.current.screen !== "node") return "";
     var L = PC.data.shortPrize.notice.replace(/^PLACEHOLDER: /, "");
     return PC.node.shortShips(state).map(function (s) {
-      return '<div class="notice warn" style="margin:0 0 10px">' + prose(L.replace("[Ship]", "*" + s.name + "*").replace("[N]", plural(s.need, "hand"))) + "</div>";
+      return '<div class="notice warn" style="margin:0 0 10px">' + prose(L.replace("[Ship]", "*" + s.name + "*").replace("[N]", s.need + " more hand" + (s.need === 1 ? "" : "s"))) + "</div>";
     }).join("");
   }
   function endSeasonLabel() {

@@ -113,7 +113,7 @@
       var s = base(); s.time.season = 2; var g = PC.seaScript.start(s, { mode: "1A" });
       g.script.cards = []; g.gameOver = { how: "died", line: "battle" }; g.battle.step = "over"; PC.seaScript.tick(s, g); g.phase = "scripted"; g.over = true; return s;
     }, [], "Killed in Battle"],
-    ["short-ship-in-port", function () { return shortBrig(); }, [], "needs 10 hands more"],
+    ["short-ship-in-port", function () { return shortBrig(); }, [], "needs 10 more hands"],
     ["short-ship-leaving", function () { return shortBrig(); }, ['[data-act="hunt"]'], "Sell her and sail"],
     ["short-ship-leaves", function () { return shortBrig(); }, ['[data-act="hunt"]', '[data-act="confirmok"]'], "At sea"],
     ["short-ship-at-sea", function () { var s = shortBrig(); at(s, "hatteras"); return s; }, [], "Let her go"],

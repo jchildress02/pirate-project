@@ -383,7 +383,7 @@
   // the town's notice. [Ship] is her name, [N] the price or the hands short.
   PC.data.shortPrize = {
     title: "Not Enough Hands",
-    notice: "PLACEHOLDER: The [Ship] needs [N] more to put to sea. Hire them before you leave, or you'll have to give her up.",
+    notice: "PLACEHOLDER: The [Ship] needs [N] to put to sea. Hire them before you leave, or you'll have to give her up.",
     sold: "PLACEHOLDER: You don't have the hands to sail the [Ship]. Go back and hire more, or sell her to the yard for [N] gold.",
     sea: "PLACEHOLDER: You don't have the hands left to sail the [Ship]. You'll have to bring her crew back aboard and let her go.",
     closed: "PLACEHOLDER: You don't have the hands to sail the [Ship], and the yard is closed. Go back, or leave her where she lies.",
