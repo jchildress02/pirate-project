@@ -48,6 +48,26 @@
     s.fleet[0].crew = 1; s.fleet[0].crewTiers = { Green: 1 }; s.crew.count = 6; s.crew.tiers = { Green: 6 }; return s;
   }
 
+  // A fight won: straight to the screens after it.
+  function afterBattle() {
+    for (var k = 0; k < 80; k++) {
+      var s = base(); s.world.seed = "prize" + k; s.crew.tiers = { Veteran: 30 }; s.crew.count = 30; hunt(s);
+      var g = s.minigame, B = function (f, a) { PC.hunt.battle(s, g, f, a); };
+      if (g.phase !== "scout") continue;
+      PC.hunt.engage(s, g);
+      for (var i = 0; i < 90 && g.phase === "battle"; i++) {
+        if (g.pending) { PC.minigames.settle(s); continue; }
+        var st = g.battle.step;
+        if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition"); else if (st === "posChoice") B("choosePosition", "close");
+        else if (st === "exchange") B("doExchange", "grape"); else if (st === "decision") B("decide", "board"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
+        else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "showOfForce") B("showOfForce", false); else if (st === "clash") B("doAction", "hold"); else break;
+      }
+      if (g.phase === "after" && (g.after.queue || []).length) return s;
+    }
+    throw new Error("no fight won");
+  }
+  function weather(w) { var s = hunt(base()); s.minigame.batch.condition = w; if (s.minigame.battle) s.minigame.battle.condition = w; return s; }
+
   var L = [
     ["title", null, [], "New game"],
     ["title-continue", base, null, "Continue"],
@@ -103,10 +123,19 @@
     ["hunt-scout", function () { return hunt(base()); }, [], "The lookout"],
     ["hunt-convoy", function () { return hunt(base(), { kind: "convoy" }); }, [], "The lookout"],
     ["hunt-hunter", function () { return hunt(base(), { kind: "hunter", flag: "Avalon" }); }, [], null],
+    ["hunt-fair", function () { return weather("Fair"); }, [], "Clear skies"],
+    ["hunt-calm", function () { return weather("Calm"); }, [], "slack sails"],
+    ["hunt-rough", function () { return weather("Rough"); }, [], "Heavy swells"],
+    ["hunt-storm", function () { return weather("Storm"); }, [], "driving rain"],
+    ["battle-storm", function () { return weather("Storm"); }, ['[data-act="hengage"]'], "Battle"],
+    ["battle-fair", function () { return weather("Fair"); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], "Battle"],
+    ["land-woods", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "feigned", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
     ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Battle"],
     ["battle-later", function () { return hunt(base()); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], null],
     ["rearguard", function () { var s = base(); s.time.season = 2; PC.seaScript.start(s, { mode: "1A", dev: true }); return s; }, [], "Rearguard"],
     // A wounded captain leads the charge: the warning, then "Do it anyway".
+    ["battle-prize", function () { return afterBattle(0); }, [], null],
+    ["battle-prize-settle", function () { return afterBattle(0); }, ['[data-act="hprize"]'], null],
     ["battle-wounded-charge", function () {
       for (var k = 0; k < 40; k++) {
         var s = base(); s.world.seed = "charge" + k; s.crew.tiers = { Seasoned: 30 }; s.crew.count = 30; hunt(s);

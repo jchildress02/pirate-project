@@ -80,6 +80,11 @@
     storm: function () {
       return wideSky("bdSto", STORM) + g('<ellipse cx="200" cy="120" rx="360" ry="90"/><ellipse cx="700" cy="70" rx="420" ry="80"/><ellipse cx="1240" cy="130" rx="380" ry="96"/>', 'fill="#0a0d10" opacity=".8" class="cloud"') + '<path class="bolt" d="M1210 60L1170 190L1206 184L1150 330L1222 172L1190 178L1240 60Z" fill="#cfe9ff"/>' + rect(0, 560, 1440, 350, "#123040") + g(at(1230, 650, 1.3, '<g transform="rotate(-11)">' + furled("#0a0f13", "#2a3138") + "</g>"), 'class="ride rough"') + '<g transform="scale(1.8 1)">' + swell(640, "#1c4152", 0.95, "surf", 26).replace("V830", "V930") + swell(645, "#c9dbe0", 0.22, "surf", 26) + swell(730, "#12303f", 0.96, "surf slow", 34).replace("V830", "V930") + swell(820, "#0a2029", 0.98, "surf", 40).replace("V830", "V930") + "</g>";
     },
+    // The woods behind Ocracoke, for the land battle there.
+    thicket: function () {
+      var trees = function (x0, f) { return [[20, 640, 560], [120, 620, 440], [230, 612, 500], [330, 604, 380]].map(function (t) { return at(f ? 1440 - t[0] : t[0], t[1], 1, pine(t[2], "#1c0c0a")); }).join("") + at(f ? 1370 : 70, 790, 1.7, oak(1, "#090405"), f); };
+      return wideSky("bdThk", [[0, "#050304"], [0.5, "#1f0c0a"], [0.8, "#4a1a12"]]) + trees(0) + trees(0, 1) + path("M0 640Q360 600 720 624T1440 616V900H0Z", "#1a0c08") + g('<ellipse cx="300" cy="640" rx="520" ry="44"/><ellipse cx="1140" cy="620" rx="500" ry="40"/>', 'fill="#c98a6a" opacity=".12" class="fog"') + path("M0 780Q360 744 720 770T1440 756V900H0Z", "#0c0605");
+    },
     cell: function () {
       var wall = scatter(70, 9, function (a, b, i) { var r = Math.floor(i / 10), c = i % 10; return rect(c * 150 - (r % 2 ? 75 : 0) + 4, r * 118 + 4, 142, 110, ["#1c2329", "#20282f", "#192026"][(i * 7) % 3], ' rx="8"'); });
       return rect(0, 0, 1440, 900, "#0d1216") + wall + path("M150 130L-80 900H560L330 130Z", "#cfe0ea", ' opacity=".07" class="lamp"') + rect(140, 90, 200, 190, "#0a0d10") + rect(152, 102, 176, 166, "#5b7486") + K.moon(280, 150, 22) + [180, 220, 260, 300].map(function (x) { return rect(x - 5, 96, 10, 180, "#07090b"); }).join("") + rect(146, 176, 188, 10, "#07090b") +
@@ -174,6 +179,8 @@
     else if (c.screen === "mutiny") k = "deck";
     else if (c.screen === "split") k = "chest";
     else if (c.screen === "shipless") k = spotKey(node, null);
+    else if (c.screen === "landbattle") return { kind: "backdrop", html: backdrop(PC.uiLand.inWoods(state) ? "thicket" : "ruin", true) };
+    else if (c.screen === "minigame") return UI.seaArt();
     else if (c.screen === "event") {
       ev = ((state.voyage || {}).cur || {}).id || "";
       k = /^ve_w0[1-3]/.test(ev) ? "storm" : /^ve_(c\d|h01|t03)/.test(ev) ? "deck" : "sea";
@@ -188,4 +195,6 @@
   };
   UI.backdropKeys = Object.keys(WIDE); UI.plateKeys = Object.keys(PLATE);
   UI.drawBackdrop = backdrop; UI.drawPlate = picture;
+  UI.plateSvg = function (key) { return PLATE[key](); };
+  UI.people = { man: man, marine: marine, cannon: cannon, burst: burst, splash: splash, rowboat: rowboat };
 })();

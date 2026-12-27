@@ -4839,6 +4839,37 @@ test("scenes: every one has something behind it, setpieces their picture, and lo
   eq(PC.scenes.pageOf("sp1_pir_barrage0"), { n: 1, of: 2 }); eq(PC.scenes.pageOf("sp1_pir_barrage"), { n: 2, of: 2 });
   eq(PC.scenes.pageOf("sp1_key_4b"), { n: 2, of: 3 }); eq(PC.scenes.pageOf("sp1_pir_speech"), null);
 });
+test("hunts and battles: the weather sets the mood and the picture, and every moment draws", function () {
+  var fs = require("fs"), path = require("path"), ui = globalThis.PC.ui, follow = [];
+  globalThis.PC.ui = { follow: function (f) { follow.push(f); }, esc: String, assetUrl: String };
+  try {
+    ["ui_scenery.js", "ui_backdrops.js", "ui_seascape.js"].forEach(function (f) { (0, eval)(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8")); });
+    var U = globalThis.PC.ui, seen = {};
+    eq(U.seaLooks.slice().sort(), PC.data.weather.CONDITIONS.slice().sort());
+    PC.data.weather.CONDITIONS.forEach(function (w) {
+      ok(U.wxIcon(w) && PC.data.weather.AT_SEA[w], w);
+      for (var k = 0; k < 6; k++) {
+        var s = m7(w + k); s.location.popup = null;
+        var g = PC.hunt.start(s) || s.minigame; g = s.minigame; if (!g || !g.batch) continue;
+        g.batch.condition = w; follow.forEach(function (f) { f(s); });
+        var draw = function () { var a = U.seaArt(); ok(!/undefined|NaN/.test(a.html), w); seen[/sea-(\w+)/.exec(a.html)[1]] = 1; };
+        eq(PC.mood.of(s).mood, w === "Storm" ? "storm" : w === "Fog" ? "fog" : "battle"); draw();
+        if (g.phase !== "scout") continue;
+        PC.hunt.engage(s, g); if (g.battle) g.battle.condition = w; draw();
+        for (var i = 0; i < 60 && g.phase === "battle"; i++) {
+          if (g.pending) { PC.minigames.settle(s); continue; }
+          var st = g.battle.step, B = function (f, a) { PC.hunt.battle(s, g, f, a); };
+          if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition"); else if (st === "posChoice") B("choosePosition", "close");
+          else if (st === "exchange") B("doExchange", "grape"); else if (st === "decision") B("decide", "board"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
+          else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "showOfForce") B("showOfForce", false); else if (st === "clash") B("doAction", "hold"); else break;
+          draw();
+        }
+        draw();
+      }
+    });
+    ok(seen.scout && seen.guns && seen.boarding && (seen.after || seen.gone), Object.keys(seen).join());
+  } finally { globalThis.PC.ui = ui; }
+});
 test("Fill-In Sheet Part 4: the author's lines are in, with every token filled", function () {
   [PC.data.stash, PC.data.seaScript.OUTCOMES, PC.data.startupQuests.battle_of_ocracoke, PC.data.scenes.sp1_pir_founder, PC.data.scenes.sp1_pir_founder_fleet].forEach(function (d) { ok(!/PLACEHOLDER/.test(JSON.stringify(d))); });
   var s = fresh(), out = PC.data.seaScript.OUTCOMES.escaped.text;

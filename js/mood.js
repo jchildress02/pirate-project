@@ -32,8 +32,8 @@
   function here(state) { return state.location ? PC.node.here(state) : null; }
 
   function hunt(g) {
-    var cond = (g.battle && g.phase === "battle" && g.battle.condition) || (g.batch && g.batch.condition);
-    return cond === "Storm" || cond === "Fog" ? "storm" : "battle";
+    var cond = (g.battle && g.phase === "battle" && g.battle.condition) || (g.batch && g.batch.condition) || g.condition;
+    return cond === "Storm" ? "storm" : cond === "Fog" ? "fog" : "battle";
   }
   function scene(state) {
     var id = state.current.sceneId || "", meta = (PC.scenes.sceneMeta && PC.scenes.sceneMeta(id)) || {};
@@ -63,5 +63,5 @@
     return { mood: m, ornament: orn || (m === "daylight" ? "iron" : "rope") };
   }
 
-  PC.mood = { of: of, place: place, ALL: ["shore", "bayou", "revelry", "grotto", "battle", "storm", "daylight"] };
+  PC.mood = { of: of, place: place, ALL: ["shore", "bayou", "revelry", "grotto", "battle", "storm", "fog", "daylight"] };
 })();

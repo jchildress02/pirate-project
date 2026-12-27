@@ -30,6 +30,9 @@
     SHELTERED: ["ocracoke", "edenton", "haven", "talanee"],
     WINTER_SALVAGE: { quantity: 1.25, goodFind: 5 }, // §42.8
 
+    // The line under the weather's name on a hunt (build 0.13 PR 7).
+    // PLACEHOLDER, for the author, but for Storm's (his mockup).
+    AT_SEA: { Fair: "Clear skies, a steady wind", Calm: "Flat water, slack sails", Rough: "Heavy swells, spray over the bow", Fog: "Thick fog, nothing past the bowsprit", Storm: "Heavy seas, driving rain" },
     // Text badges until the art chat's icons (§42.10).
     // #43 of the build 0.9 pins: what each weather word does, shown on hover (tap on a phone).
     EFFECTS: {
