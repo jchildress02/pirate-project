@@ -499,7 +499,7 @@
 
   UI.handle({
     // ---- The prize hunt (Milestone 5) ----
-    "hunt": function () { UI.mgMark = 0; var f = UI.devForce; UI.devForce = null; PC.hunt.start(state, { force: f }); },
+    "hunt": function (el) { if (UI.leaveAsks(el)) return; UI.mgMark = 0; var f = UI.devForce; UI.devForce = null; PC.hunt.start(state, { force: f }); },
     "hnext": function () { markLog(); PC.hunt.next(state, state.minigame); },
     "hengage": function () { markLog(); PC.hunt.engage(state, state.minigame); },
     "hhunter": function () { markLog(); PC.hunt.meetHunter(state, state.minigame); },

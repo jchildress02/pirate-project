@@ -117,6 +117,7 @@
     "mapsel": function (el) { mapSel = mapSel === el.dataset.node ? null : el.dataset.node; },
     "sail": function (el) {
       var to = el.dataset.node;
+      if (UI.leaveAsks(el)) return;
       mapSel = null;
       PC.world.sail(state, to, { free: UI.devFreeSail });
       if (state.current.screen === "map") state.current = { screen: "node" };

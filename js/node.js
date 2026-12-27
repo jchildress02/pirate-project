@@ -869,13 +869,15 @@
     return { gold: p.total, cut: p.cut, home: home, paid: paid, payEach: each, paidFromPurse: paidOff.purse, jettisoned: thrown, line: nodeData(here(state)).lines.shipwright.hullSold || "PLACEHOLDER: \"I'll have my boys break her down for parts. Pleasure doing business.\"" };
   }
 
-  // ---- A prize ship short of hands (P-1, ruled December 15) --------------------
-  // When the hands left can't crew both the flagship and a prize ship, the
-  // prize ship is dealt with at once: sold at the local yard if it's open to
-  // the captain and will take her hull, otherwise abandoned (always, at sea).
-  // Hands to spare are moved first (DEFAULT), and with several prize ships
-  // the cheapest goes first (DEFAULT). Fleet ships follow the same rule once
-  // no prize ship is left to give up; her officer comes back to the flagship.
+  // ---- Ships short of hands (P-1; the warnings ruled December 26) --------------
+  // A prize or fleet ship below her minimum crew can't put to sea. Spare hands
+  // are moved to her first (DEFAULT). If that isn't enough:
+  //   In port nothing is taken: the town says who's short, the captain can hire,
+  //   and only leaving asks him to give her up (sold at the yard if it's open to
+  //   him and will take her hull, otherwise left behind). He confirms or goes back.
+  //   At sea she has to be let go: a warning says so, and it happens when he
+  //   confirms it.
+  // Prize ships go before fleet ships, the cheapest first (DEFAULT).
 
   // The game checks whenever the captain stands in a node, or between ships
   // on a hunt; never in a scene, in a battle or over another popup.
@@ -938,26 +940,31 @@
     state.location.popup = { title: L.title, text: text, lines: [text], chips: chips };
     return { volunteers: total, moved: 0, sold: [], abandoned: [], lines: [text], chips: chips };
   }
-  function checkPrizeCrews(state) {
-    var where = prizeCrewMoment(state);
-    if (!where) return null;
-    var vol = ocracokeVolunteers(state);
-    if (vol) return vol;
-    // Fleet ships follow the prize ships' rule (ruled December 26), after them.
-    var ours = function (kind) { return (state.fleet || []).filter(function (f) { return f.kind === kind && !f.out && !f.ally; }); };
-    var others = function () { return ours("fleet").concat(ours("prize")); };
+  function ourShips(state, kind) { return (state.fleet || []).filter(function (f) { return f.kind === kind && !f.out && !f.ally; }); }
+  // Move spare hands to whoever's short. Returns { moved, short: [{ id, name, need }] }.
+  function fillShips(state) {
+    var out = { moved: 0, short: [] };
+    ["flagship"].concat(ourShips(state, "fleet").concat(ourShips(state, "prize")).map(function (f) { return f.id; })).forEach(function (id) {
+      var c = PC.crew.shipCrew(state, id);
+      if (c.crew >= c.min) return;
+      var r = fillFromSpare(state, id); out.moved += r.moved;
+      if (r.short) { c = PC.crew.shipCrew(state, id); out.short.push({ id: id, name: c.rec ? c.rec.name || c.rec.cls : state.ship.name, need: c.min - c.crew }); }
+    });
+    // need is how many to hire: the hands already to spare count toward it.
+    var spare = ["flagship"].concat(ourShips(state, "fleet").map(function (f) { return f.id; })).reduce(function (n, id) { var c = PC.crew.shipCrew(state, id); return n + Math.max(0, c.crew - c.min); }, 0);
+    out.short.forEach(function (x) { var k = Math.min(spare, x.need - 1); x.need -= k; spare -= k; });
+    return out;
+  }
+  // Give ships up until the rest can sail. Only ever on the captain's word.
+  function giveUpShips(state) {
+    var where = isOcean(here(state)) || (state.minigame && state.minigame.kind === "hunt") ? "sea" : "port";
     var out = { sold: [], abandoned: [], moved: 0, lines: [], chips: [] };
     var value = function (f) { return PC.data.hunt.HULL_VALUE[f.cls] || 0; };
-    while (others().length) {
-      // What can be filled from spare hands is; if every ship then sails, done.
-      var flag = fillFromSpare(state, "flagship"), short = flag.short;
-      out.moved += flag.moved;
-      others().forEach(function (f) {
-        if ((f.crew || 0) >= (f.crewMin || 0)) return;
-        var r = fillFromSpare(state, f.id); out.moved += r.moved; if (r.short) short = true;
-      });
-      if (!short) break;
-      var f = (ours("prize").length ? ours("prize") : ours("fleet")).sort(function (a, b) { return value(a) - value(b); })[0];
+    for (;;) {
+      var r = fillShips(state), can = ourShips(state, "prize").length ? ourShips(state, "prize") : ourShips(state, "fleet");
+      out.moved += r.moved;
+      if (!r.short.length || !can.length) return out;
+      var f = can.sort(function (a, b) { return value(a) - value(b); })[0];
       // Her wounded come aboard the flagship with the rest.
       if (f.wounded) {
         state.crew.wounded = (state.crew.wounded || 0) + f.wounded;
@@ -965,12 +972,35 @@
       }
       dropPrize(state, f, where, out);
     }
-    if (!out.lines.length) {
-      if (out.moved) PC.state.addLog(state, "Moved " + out.moved + " hand" + (out.moved === 1 ? "" : "s") + " so every ship can sail.");
-      return out.moved ? out : null;
+  }
+  // What giving up would do, worked out on a copy of the save: the warning's
+  // text and chips. Null when every ship can sail, or there's none to give up.
+  function shortWarning(state) {
+    var copy = JSON.parse(JSON.stringify(state)), r = giveUpShips(copy);
+    if (!r.lines.length) return null;
+    var L = PC.data.shortPrize, sold = r.sold.length && !r.abandoned.length;
+    return { title: L.title, text: r.lines.join("\n\n"), lines: r.lines, chips: r.chips, sold: r.sold, abandoned: r.abandoned,
+      okLabel: r.sold.length + r.abandoned.length > 1 ? L.okMany : sold ? L.okSell : r.abandoned[0].why === "sea" ? L.okSea : L.okLeave };
+  }
+  // The ships that can't sail, for the town's notice. Port only: at sea the warning comes at once.
+  function shortShips(state) {
+    if (prizeCrewMoment(state) !== "port" || !(state.fleet || []).length) return [];
+    return fillShips(JSON.parse(JSON.stringify(state))).short;
+  }
+  // After every press: volunteers at Ocracoke, spare hands moved, and at sea the warning.
+  function checkPrizeCrews(state) {
+    var where = prizeCrewMoment(state);
+    if (!where) return null;
+    var vol = ocracokeVolunteers(state);
+    if (vol) return vol;
+    if (!ourShips(state, "prize").length && !ourShips(state, "fleet").length) return null;
+    var r = fillShips(state), out = { moved: r.moved, short: r.short, lines: [], warned: false };
+    if (r.moved) PC.state.addLog(state, "Moved " + r.moved + " hand" + (r.moved === 1 ? "" : "s") + " so every ship can sail.");
+    if (where === "sea" && r.short.length) {
+      var w = shortWarning(state);
+      if (w) { state.location.popup = { title: w.title, text: w.text, lines: w.lines, chips: w.chips, ok: "shortgo", okLabel: w.okLabel }; out.warned = true; out.lines = w.lines; }
     }
-    state.location.popup = { title: PC.data.shortPrize.title, text: out.lines.join("\n\n"), lines: out.lines, chips: out.chips };
-    return out;
+    return r.moved || r.short.length ? out : null;
   }
   function dropPrize(state, f, where, out) {
     var L = PC.data.shortPrize, name = f.name || f.cls;
@@ -1579,7 +1609,7 @@
     payOff: payOff,
     ticksToNext: ticksToNext,
     hullSalePreview: hullSalePreview,
-    checkPrizeCrews: checkPrizeCrews,
+    checkPrizeCrews: checkPrizeCrews, shortShips: shortShips, shortWarning: shortWarning, giveUpShips: giveUpShips,
     portFee: portFee,
     payPortFee: payPortFee,
     arrive: arrive,
