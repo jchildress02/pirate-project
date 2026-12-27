@@ -13,6 +13,16 @@
   var PC = (globalThis.PC = globalThis.PC || {});
   var NS = "http://www.w3.org/2000/svg";
 
+  // The sea chart's compass rose: sixteen points in a double ring, a lily at north.
+  var ROSE = (function () {
+    var o = '<circle r="31" fill="#eee0bb" stroke="#3a2a18" stroke-width="1"/><circle r="28" fill="none" stroke="#3a2a18" stroke-width=".6"/>', i, a, pt = function (ang, r) { return (Math.sin(ang) * r).toFixed(1) + "," + (-Math.cos(ang) * r).toFixed(1); };
+    var ray = function (ang, len, w) { return '<path d="M0,0L' + pt(ang - w, len * 0.27) + "L" + pt(ang, len) + 'Z" fill="#3a2a18"/><path d="M0,0L' + pt(ang + w, len * 0.27) + "L" + pt(ang, len) + 'Z" fill="#f0e4c4" stroke="#3a2a18" stroke-width=".7"/>'; };
+    for (i = 0; i < 8; i++) { a = (i + 0.5) * Math.PI / 4; o += '<path d="M0,0L' + pt(a, 28) + '" stroke="#3a2a18" stroke-width=".7"/>'; }
+    for (i = 0; i < 4; i++) o += ray((i + 0.5) * Math.PI / 2, 30, 0.6);
+    for (i = 0; i < 4; i++) o += ray(i * Math.PI / 2, 42, 0.62);
+    return o + '<circle r="3" fill="#8a2a1f" stroke="#3a2a18" stroke-width=".7"/><path d="M0-55c3 4 3 7 0 11c-3-4-3-7 0-11ZM-1.500-45c-6 0-7-4-6-6c3 0 5 2 6 6ZM1.500-45c6 0 7-4 6-6c-3 0-5 2-6 6Z" fill="#3a2a18"/>';
+  })();
+
   // opts: { kind: "opening" | "closing", reduce, tokens, home, assetUrl(path), onDone() }
   function play(root, opts) {
     var D = PC.data.prologue, CH = D.CHART;
@@ -25,8 +35,8 @@
       '<div class="pro" id="pstage" aria-live="polite">' +
       '<div class="pro-page" id="ppage"><div class="pro-layout"><div class="pro-mapbox">' +
       '<svg id="pmap" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Chart of the coast of North America in 1754"></svg>' +
-      '<div class="pro-cartouche"><div class="a">A Chart of the Coasts</div><div class="b">of North America, 1754</div></div>' +
-      '<svg class="pro-compass" viewBox="-36 -44 72 82"><circle r="24" fill="none" stroke="#8a6414" stroke-width=".9"/><path d="M0,-32L5,0L0,32L-5,0Z" fill="#c99f45" stroke="#8a6414" stroke-width=".7"/><path d="M-32,0L0,5L32,0L0,-5Z" fill="#efe3c6" stroke="#8a6414" stroke-width=".7"/><text y="-36" text-anchor="middle" font-family="IM Fell English SC,Georgia,serif" font-size="12" fill="#5e4528">N</text></svg>' +
+      '<div class="pro-cartouche"><div class="a">A New and Exact Chart</div><div class="b">of the Coasts of North America<br>Anno 1754</div></div>' +
+      '<svg class="pro-compass" viewBox="-46 -56 92 104">' + ROSE + '</svg>' +
       '</div><div class="pro-text" id="ptext"></div></div></div>' +
       '<div class="pro-night" id="pnight"><div class="pro-ntext"><div class="col" id="ntext"></div></div></div>' +
       '<button class="pro-chrome pro-back" id="pback" aria-label="Back">‹ Back</button>' +
@@ -61,15 +71,18 @@
     var hf = el("pattern", { id: "hatchFr", width: 7, height: 7, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
     el("rect", { width: 7, height: 7, fill: "#eceef2" }, hf); el("line", { x1: 0, y1: 0, x2: 0, y2: 7, stroke: "#2f3f6b", "stroke-width": 1.7, "stroke-opacity": 0.62 }, hf);
     var sp = el("pattern", { id: "sea", width: 26, height: 9, patternUnits: "userSpaceOnUse" }, defs);
-    el("path", { d: "M0,5 q3.25,-3 6.5,0 t6.5,0 t6.5,0 t6.5,0", fill: "none", stroke: "#8c6c3c", "stroke-width": 0.6, "stroke-opacity": 0.28 }, sp);
-    el("rect", { x: -800, y: -400, width: 2400, height: 1600, fill: "#e6d8b6" });
+    el("path", { d: "M0,5 q3.25,-3 6.5,0 t6.5,0 t6.5,0 t6.5,0", fill: "none", stroke: "#8c6c3c", "stroke-width": 0.5, "stroke-opacity": 0.12 }, sp);
+    el("rect", { x: -800, y: -400, width: 2400, height: 1600, fill: "#ede2c2" });
     el("rect", { x: -800, y: -400, width: 2400, height: 1600, fill: "url(#sea)" });
-    var grid = el("g", { stroke: "#8c6c3c", "stroke-width": 0.6, "stroke-opacity": 0.35, "stroke-dasharray": "2 4", fill: "none" });
-    for (var lo = -120; lo <= -40; lo += 5) el("path", { d: lin([[lo, 64], [lo, 8]], false), "vector-effect": "non-scaling-stroke" }, grid);
-    for (var la = 10; la <= 60; la += 5) el("path", { d: lin([[-128, la], [-36, la]], false), "vector-effect": "non-scaling-stroke" }, grid);
-    el("path", { d: landD + bahD, fill: "none", stroke: "#8c6c3c", "stroke-width": 14, "stroke-opacity": 0.07, "stroke-linejoin": "round" });
-    el("path", { d: landD + bahD, fill: "none", stroke: "#8c6c3c", "stroke-width": 6, "stroke-opacity": 0.12, "stroke-linejoin": "round" });
-    el("path", { d: landD + bahD, fill: "#f3e9d0" });
+    // Rhumb lines fanning out from two roses, as on the author's sea chart.
+    var rh = el("g", { stroke: "#5a4632", "stroke-width": 0.7, "stroke-opacity": 0.3, fill: "none" });
+    [[-65, 32.5], [-93.5, 23.4]].forEach(function (o, k) {
+      var c = P(o[0], o[1]);
+      for (var i = 0; i < (k ? 16 : 32); i++) { var an = i * Math.PI / (k ? 8 : 16); el("path", { d: "M" + f1(c[0]) + "," + f1(c[1]) + "L" + f1(c[0] + Math.sin(an) * 1800) + "," + f1(c[1] - Math.cos(an) * 1800), "vector-effect": "non-scaling-stroke" }, rh); }
+    });
+    el("path", { d: landD + bahD, fill: "none", stroke: "#85745c", "stroke-width": 15, "stroke-opacity": 0.12, "stroke-linejoin": "round" });
+    el("path", { d: landD + bahD, fill: "none", stroke: "#85745c", "stroke-width": 7, "stroke-opacity": 0.2, "stroke-linejoin": "round" });
+    el("path", { d: landD + bahD, fill: "#e6d5a6" });
     var COL = { frisia: "#a14c17", avalon: "#8a6414", sweden: "#3e5f8a" };
     var tg = el("g", { "clip-path": "url(#landclip)" }), TERR_EL = {};
     ["sweden", "avalon", "france", "frisia"].forEach(function (k) {
@@ -79,8 +92,37 @@
     });
     ["cuba", "jamaica", "puertoRico"].forEach(function (k) { el("path", { d: smooth(CH.ISLANDS[k], true), fill: COL.frisia, "fill-opacity": 0.5 }, TERR_EL.frisia); });
     el("path", { d: bahD, fill: COL.frisia, "fill-opacity": 0.6 }, TERR_EL.frisia);
-    el("path", { d: lakeD, fill: "#e6d8b6", stroke: "#5e4528", "stroke-width": 0.9, "vector-effect": "non-scaling-stroke" });
-    el("path", { d: landD + bahD, fill: "none", stroke: "#4a3520", "stroke-width": 1.2, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" });
+    el("path", { d: lakeD, fill: "#ede2c2", stroke: "#3a2a18", "stroke-width": 1, "vector-effect": "non-scaling-stroke" });
+    el("path", { d: landD + bahD, fill: "none", stroke: "#33241a", "stroke-width": 1.8, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" });
+
+    dressChart();
+    // The chart's furniture: woods by latitude, soundings off the coast, the
+    // ocean's name, ships and a rose. Seeded by position, so it never changes.
+    function dressChart() {
+      var seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      var inside = function (lon, lat, poly) { var c = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > lat) !== (poly[j][1] > lat) && lon < (poly[j][0] - poly[i][0]) * (lat - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c; return c; };
+      var near = function (lon, lat, d) { return CH.MAINLAND.some(function (p) { return Math.abs(p[0] - lon) < d && Math.abs(p[1] - lat) < d; }); };
+      var KEEP = [[-76, 49.6, 7, 2.4], [-81.8, 36.8, 6.5, 2.2], [-99.2, 24, 5, 2]], woods = el("g", { fill: "none", stroke: "#4a3826", "stroke-width": 0.55, "stroke-opacity": 0.6, "stroke-linejoin": "round" }), deep = el("g", { fill: "#5a4632", "fill-opacity": 0.62, "font-size": 4.4, "font-style": "italic", "text-anchor": "middle" });
+      var TREE = { pine: "M0,-7L3,-3H1.500L4,1H-4L-1.500,-3H-3ZM0,1V3", round: "M-3,-1C-5,-4 -2,-7 0,-6C3,-7 5,-3 3,-1C2,1 -2,1 -3,-1ZM0,0V3", palm: "M0,3C1,0 0,-3 0,-4M0,-4C-2,-6 -4,-5 -5,-3M0,-4C2,-6 4,-5 5,-3M0,-4C-1,-7 -3,-7 -4,-6M0,-4C1,-7 3,-7 4,-6" };
+      for (var i = 0, n = 0; i < 1600 && n < 330; i++) {
+        var lon = -104 + rnd() * 44, lat = 17 + rnd() * 36;
+        if (!inside(lon, lat, CH.MAINLAND) || near(lon, lat, 0.42) || CH.LAKES.some(function (l) { return inside(lon, lat, l); }) || KEEP.some(function (k) { return Math.abs(k[0] - lon) < k[2] && Math.abs(k[1] - lat) < k[3]; })) continue;
+        var p = P(lon, lat), kind = lat < 31.5 ? "palm" : lat < 38 ? (rnd() < 0.6 ? "round" : "pine") : rnd() < 0.8 ? "pine" : "round";
+        el("path", { d: TREE[kind], transform: "translate(" + f1(p[0]) + "," + f1(p[1]) + ") scale(" + (0.75 + rnd() * 0.4).toFixed(2) + ")" }, woods); n++;
+      }
+      for (i = 0, n = 0; i < 1500 && n < 130; i++) {
+        lon = -98 + rnd() * 44; lat = 18 + rnd() * 30;
+        if (inside(lon, lat, CH.MAINLAND) || !near(lon, lat, 2) || near(lon, lat, 0.3) || Object.keys(CH.ISLANDS).some(function (k) { return inside(lon, lat, CH.ISLANDS[k]); })) continue;
+        p = P(lon, lat); el("text", { x: f1(p[0]), y: f1(p[1]) }, deep, String(3 + Math.floor(rnd() * 20))); n++;
+      }
+      var name = function (lon, lat, s, size) { var q = P(lon, lat); el("text", { x: q[0], y: q[1], "font-size": size, "font-style": "italic", "letter-spacing": size * 0.24, fill: "#4a3826", "fill-opacity": 0.82, "text-anchor": "middle" }, null, s); };
+      name(-62.4, 37.6, "THE WESTERN", 17); name(-62.4, 36.1, "OCEAN", 17); name(-90.6, 24.4, "Gulf of Mexico", 11);
+      [[-70.2, 33.6, 0.7], [-57.6, 42, 0.9], [-86.4, 24.3, 0.55], [-72.4, 37.7, 0.5]].forEach(function (s) {
+        var q = P(s[0], s[1]);
+        el("path", { d: "M-15,2C-14,7 -11,10 -9,11H10C13,8 15,5 16,1L9,3H-9ZM16,1L24,-4M-7,2V-16M1,2V-21M9,2V-15M-12,-14Q-7,-12 -2,-14L-1,-7Q-7,-5 -13,-7ZM-13,-5Q-7,-3 -1,-5V1H-13ZM-5,-19Q1,-17 7,-19L8,-10Q1,-8 -6,-10ZM-6,-8Q1,-6 8,-8V0H-6ZM5,-13Q9,-11 14,-13L15,-6Q9,-4 4,-6ZM-18,14q3,-2 6,0t6,0t6,0t6,0t6,0t6,0", transform: "translate(" + f1(q[0]) + "," + f1(q[1]) + ") scale(" + s[2] + ")", fill: "#e6d5a6", stroke: "#33241a", "stroke-width": 1.1, "stroke-linejoin": "round" });
+      });
+      [[-65, 32.5, 0.72], [-93.5, 23.4, 0.3]].forEach(function (s) { var q = P(s[0], s[1]), r = el("g", { transform: "translate(" + f1(q[0]) + "," + f1(q[1]) + ") scale(" + s[2] + ")" }); r.innerHTML = ROSE; });
+    }
 
     // Marks and labels are anchored at their point and counter-scaled as the
     // camera zooms, so they stay readable.
@@ -91,11 +133,11 @@
     function label(k, lon, lat, big, small) {
       var gr = pin(lon, lat, null, "terr"); LBL[k] = gr;
       var col = { sweden: "#2c4566", avalon: "#5c430b", france: "#2f3f6b", frisia: "#6e310d" }[k];
-      txt(gr, big, 0, 0, 27, col, "lbl"); if (small) txt(gr, small, 0, 22, 17, col, "lbl");
+      txt(gr, big, 0, 0, 29, col, "lbl"); if (small) txt(gr, small, 0, 21, 16.5, col, "lbl sub");
     }
     label("sweden", -76, 50.2, "SWEDEN", "Vinland");
     label("avalon", -81.8, 37.4, "AVALON", "Scottish North America");
-    label("france", -99.2, 24.6, "FRANCE", "Louisiana · Mexico");
+    label("france", -97.4, 24.9, "FRANCE", "Louisiana · Mexico");
     label("frisia", -75.4, 28.4, "FRISIA", "Florida · the Bahamas · Cuba");
     function flame(gr, col) { return el("path", { d: "M0,-13c4,6 9,9 4.5,14c-1.5,3 -7.5,3 -9,0c-3,-4.5 1.5,-8 4.5,-14Z", fill: col || "#c99f45", stroke: "#7a2416", "stroke-width": 1.1 }, gr); }
     var CITY = CH.CITY, mk = el("g", {});

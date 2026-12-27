@@ -63,7 +63,7 @@ class Walk:
         if entry["kind"]:
             draft = self.page.evaluate("i => screenDraft(i)", entry["kind"]["creator"])
             self.put(draft=draft)
-            self.page.click('button:has-text("New game")')
+            self.page.click('[data-act="new"]')
             self.page.click("#pskip, .pro-skip, button:has-text('Skip')")
         else:
             self.put(save=save)
@@ -77,7 +77,7 @@ class Walk:
             shown[0].click()
         # Fonts and pictures in, then still.
         self.page.evaluate("() => document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode().catch(() => 0)))).then(() => 1)")
-        self.page.wait_for_timeout(250 if name == "prologue" else 60)
+        self.page.wait_for_timeout(900 if name == "prologue" else 60)
         return entry
 
 

@@ -338,6 +338,7 @@
   var showAllSkills = false;
 
   // The menus that fill the page: Captain, Ship, and the logbook (Journal, Log, Rumors, Notes; PR 9).
+  UI.statPips = statPips;
   UI.fullMenu = function () { return ["captain", "ship", "journal", "rumors", "notes"].indexOf(UI.menu) >= 0; };
   function menuHtml() {
     if (!UI.menu) return UI.dialogHtml();
@@ -378,7 +379,7 @@
       '<label class="tog"><input type="checkbox" data-act="setreduce"' + (settings.reduceMotion ? " checked" : "") + "> Reduced motion</label>" +
       '<label class="tog"><input type="checkbox" data-act="setdev"' + (settings.dev ? " checked" : "") + "> Developer mode</label>" +
       '<p class="note">Developer mode shows the testing tools in the Menu. Reduced motion also follows your device setting.</p>' +
-      '<div class="actions"><button class="primary" data-act="' + (state ? "openmenu" : "closemenu") + '" data-menu="menu">Done</button></div>';
+      '<div class="actions"><button class="primary" data-act="' + (state ? "openmenu" : "closemenu") + '" data-menu="menu">Done</button></div><p class="note version">' + esc(UI.BUILD) + "</p>";
   }
 
   // The logbook (§41.12; build plan PR 9): one open book for the Journal, the
