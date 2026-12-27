@@ -7,9 +7,9 @@
   var PC = (globalThis.PC = globalThis.PC || {});
   var UI = PC.ui;
   var state; UI.follow(function (s) { state = s; });
-  var badge = UI.badge, inline = UI.inline, chips = UI.chips, rbox = UI.rbox, esc = UI.esc, banner = UI.banner,
+  var badge = UI.badge, inline = UI.inline, chips = UI.chips, rbox = UI.rbox, esc = UI.esc,
     prose = UI.prose, opts = UI.opts, opt = UI.opt, lrow = UI.lrow, plural = UI.plural, OUTCOME = UI.OUTCOME,
-    N = UI.N, gold = UI.gold, placeInfo = UI.placeInfo, castFrames = UI.castFrames, plate = UI.plate,
+    N = UI.N, gold = UI.gold, placeInfo = UI.placeInfo, castFrames = UI.castFrames,
     DIVIDER = UI.DIVIDER, signed = UI.signed, aboard = UI.aboard, officerFace = UI.officerFace, INK = UI.INK,
     ic = UI.ic, apText = UI.apText, settings = UI.settings, confirmFirst = UI.confirmFirst;
 
@@ -30,8 +30,7 @@
   function mutinyPanel() {
     var v = PC.mutiny.view(state);
     if (!v) return "";
-    var html = '<div class="where">' + esc(PC.state.seasonName(state) + " " + state.time.year + " · " + state.ship.name) + '</div>' + banner("the crew massed at the mainmast, the officers apart") +
-      '<h2 class="title">Mutiny</h2><div class="prose">' + prose(v.log.join("\n\n")) + "</div>";
+    var html = storyHead(PC.state.seasonName(state) + " " + state.time.year + " · " + state.ship.name, "Mutiny") + '<div class="prose">' + prose(v.log.join("\n\n")) + "</div>";
     var side = '<p class="small">' + (v.loyal.length ? "With you: " + esc(v.loyal.join(", ")) + " (+" + Math.min(2, v.loyal.length) + " on your roll). " : "No officer stands with you. ") +
       (v.ringleader ? (v.ringleader.known ? "Leading them: <b>" + esc(v.ringleader.name) + "</b>." : "One of your officers is behind this, but you don't know which.") : "") + "</p>";
     if (v.stage === "approach") {
@@ -68,15 +67,14 @@
     if (!v) return "";
     var J = PC.data.prison, html;
     if (v.kind === "marooned") {
-      html = '<div class="where">' + esc(PC.state.seasonName(state) + " " + state.time.year) + '</div><h2 class="title">Marooned</h2>' +
+      html = storyHead(PC.state.seasonName(state) + " " + state.time.year, "Marooned") +
         '<div class="prose dropcap">' + prose(v.log.join("\n\n")) + "</div>" + jailResult();
       if (v.stage === "drift") html += opts([opt({ act: "jdrift", label: "Wait for a sail", meta: J.MAROON_AP + " actions pass." })]);
       else html += opts([opt({ act: "jrescue", label: "Hail her and ask to be taken aboard", check: PC.checks.assess(state, v.rescueCheck, { conditions: [] }),
         meta: "Clean: taken aboard and landed at Norfolk. Partial: they want paying first. Setback: they sail on, and you wait again." })]);
       return html;
     }
-    html = '<div class="where">' + esc(v.name + " · " + PC.state.seasonName(state) + " " + state.time.year) + "</div>" + banner("a cell: straw, a barred window, a heavy door") +
-      '<h2 class="title">' + esc(v.name) + "</h2>" +
+    html = storyHead(PC.state.seasonName(state) + " " + state.time.year, v.name) +
       (v.standIn ? '<p class="note">St. Augustine isn\'t built yet: this cell stands in for its castle dungeon, and you\'ll be let go at Ocracoke.</p>' : "") +
       '<table class="ledger" style="max-width:520px">' + lrow("The charge", esc(v.charge || "")) + lrow("Cell actions left this season", String(v.ap)) +
       lrow("Your ship", { port: "waiting in port with your Quartermaster", lost: "lost", impounded: "impounded", sailed: "gone: your crew sailed without you" }[v.ship] || "") + "</table>" +
@@ -186,7 +184,7 @@
       steal: "Four little cutthroat urchins know a cutter nobody's watching. Clean: she's yours. Partial: yours, and Heat +" + PC.data.prison.STEAL_HEAT + ". Setback: caught.",
       work: "A season of hard work for a shabby cutter with a bare crew.", stash: "A friend here fetches your stash: a season. He buys a used cutter out of it and brings you the rest, if he's honest.", retire: "Your story ends here." };
     if (PC.stash && PC.stash.isHere(state) && PC.stash.gold(state)) meta.buy += " Your stash here makes up the rest.";
-    return '<div class="where">' + esc(nd.name + " · " + PC.state.seasonName(state) + " " + state.time.year) + '</div><h2 class="title">Without a Ship</h2>' +
+    return storyHead(nd.name + " · " + PC.state.seasonName(state) + " " + state.time.year, "Without a Ship") +
       '<div class="prose dropcap">' + prose(L.shipless) + "</div>" + jailResult() +
       '<p class="small">' + gold(state.money.crew + state.money.purse) + " gold on hand · " + plural(state.crew.count, "hand") + " with you.</p>" +
       opts(O.map(function (o) {
@@ -196,6 +194,12 @@
       }));
   }
 
+  // The top of a story screen: the place, the quest, the title and its rule.
+  function storyHead(line, title, o) {
+    o = o || {};
+    return '<div class="scenehead" data-anchor="scene"><div class="where">' + esc(line) + "</div>" + (o.ribbon || "") + '<h2 class="title">' + esc(title) + "</h2>" + DIVIDER + "</div>";
+  }
+
   // The heading names the place until the person is met (§38.5, §41.1).
   function sceneHead(v) {
     var meta = PC.scenes.sceneMeta(v.id) || {};
@@ -203,21 +207,18 @@
     var who = meta.person && PC.npcs.known(state, meta.person) ? PC.npcs.get(state, meta.person) : null;
     var heading = meta.heading || (who ? (who.full || who.first + " " + who.last) : meta.place ? pl.heading : v.title);
     var s = PC.scenes.sceneById(v.id);
-    var line = pl.node ? pl.node + " · " + pl.heading : v.where;
-    return { line: line, heading: heading, banner: meta.plate && v.phase === "choosing" ? null : (meta.place ? pl.banner : v.where), plate: meta.plate || null,
-      quest: meta.quest || null, ap: s.ap || 0, person: meta.person || null };
+    var line = meta.place ? pl.node + (pl.heading && pl.heading !== heading ? " · " + pl.heading : "") : v.where;
+    return { line: line, heading: heading, quest: meta.quest || null, ap: s.ap || 0, person: meta.person || null };
   }
 
   function scenePanel() {
     var v = PC.scenes.viewScene(state);
     var h = sceneHead(v);
-    // P7: a scene step lands with its woodcut (or plate) at the top.
-    // Beside the text on desktop, above it on a phone (§41.1).
-    var frames = castFrames(v.id, h.person);
-    var html = '<div class="where">' + esc(h.line) + "</div>" + '<div data-anchor="scene">' + (h.plate ? plate(h.plate) : banner(h.banner)) + "</div>" +
-      (h.quest ? '<div class="ribbon">' + esc(h.quest) + (h.ap ? '<span class="apnote">(' + plural(h.ap, "action") + ")</span>" : "") + "</div>" : "") +
-      // Above the title, so the landing keeps title and new text together.
-      (frames ? '<div class="castcol onphone">' + frames + "</div>" : "") + '<h2 class="title">' + esc(h.heading) + "</h2>";
+    // P7: a scene step lands with its heading at the top. The portraits
+    // hang beside the text on a wide screen, above it on a phone (§41.1).
+    var frames = castFrames(v.id, h.person), page = v.phase === "choosing" ? PC.scenes.pageOf(v.id) : null;
+    var html = storyHead(h.line, h.heading, { ribbon: h.quest ? '<div class="ribbon">' + esc(h.quest) + (h.ap ? '<span class="apnote">(' + plural(h.ap, "action") + ")</span>" : "") + "</div>" : "" }) +
+      (frames ? '<div class="castcol onphone">' + frames + "</div>" : "");
     var body = "";
     if (v.phase === "choosing") {
       var lead = state.current.lead;
@@ -226,11 +227,11 @@
       body += '<div class="prose' + (fresh ? " dropcap" : "") + '">' + prose(v.setup) + "</div>";
       // An automatic check as the scene opened (M10 PR 5): Read People, Read Weather.
       if (v.auto && state.current.again == null) body += '<p class="note autochk">' + esc(v.auto.type) + " (automatic): " + badge(v.auto.outcome) + "</p>";
-      body += DIVIDER;
       body += opts(v.choices.map(function (c) {
         return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: c.label, check: c.check, lock: c.status === "locked" ? c.reason : null, done: !!c.asked,
           meta: c.cost && c.cost.gold ? "Costs " + gold(c.cost.gold) + " gold from " + (c.cost.pot === "purse" ? "your purse" : "crew gold") : null, opener: c.opener });
       }));
+      if (page) body += '<p class="pageno">' + page.n + " of " + page.of + "</p>";
     } else {
       body += resultPanel(v.result);
     }
@@ -321,7 +322,7 @@
   function eventPanel() {
     var v = PC.voyageEvents.view(state);
     if (!v) return '<div class="actions"><button class="primary" data-act="evnext">Continue</button></div>';
-    var html = '<div class="where">' + esc(v.where) + "</div>" + banner(v.title.toLowerCase()) + '<h2 class="title">' + esc(v.title) + "</h2>";
+    var html = storyHead(v.where, v.title);
     if (settings.dev) html += '<p class="note">' + esc((v.reg || "") + (v.slots ? " · slot " + v.slot + " of " + v.slots : "")) + "</p>";
     var cont = '<div class="actions"><button class="primary" data-top="1" data-act="evnext">Continue</button></div>';
     if (v.encounter) {
@@ -338,11 +339,11 @@
           .concat([opt({ act: "evvote", attrs: 'data-for-officer=""', label: "Stay out of it", meta: "The crew decide alone" })]));
       }
       if (v.voteStep === "result") return html + opts(v.reactions.map(function (r) { return opt({ act: "evreact", attrs: 'data-react="' + r.id + '"', label: r.label }); }));
-      return html + DIVIDER + resultBits(v.result, false) + cont;
+      return html + resultBits(v.result, false) + cont;
     }
     html += '<div class="prose' + (v.phase === "choose" ? " dropcap" : "") + '">' + prose(v.text) + "</div>";
-    if (v.phase === "result") return html + DIVIDER + resultBits(v.result, false) + cont;
-    return html + DIVIDER + opts(v.choices.map(function (c) {
+    if (v.phase === "result") return html + resultBits(v.result, false) + cont;
+    return html + opts(v.choices.map(function (c) {
       var check = c.check ? PC.checks.assess(state, c.check, { conditions: [] }) : null;
       return opt({ act: "evchoose", attrs: 'data-i="' + c.index + '"', label: c.label, check: check, lock: c.lock, meta: c.meta ? esc(c.meta) : null });
     }));
@@ -366,6 +367,8 @@
       return "<li>Slot " + (s.i + 1) + ": " + esc(bits.join(" · ")) + "</li>";
     }).join("") + "</ul>";
   }
+
+  UI.storyHead = storyHead;
 
   // ---- What the buttons do ----
 

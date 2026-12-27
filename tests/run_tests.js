@@ -4817,6 +4817,28 @@ test("scenery: every port and place has a picture of its own, and a finished pai
     PC.data.art.slot("node/norfolk").ready = true; ok(U.scenery("norfolk", null).indexOf('<img src="assets/nodes/norfolk.webp"') > 0);
   } finally { PC.data.art.slot("node/norfolk").ready = false; globalThis.PC.ui = ui; }
 });
+test("scenes: every one has something behind it, setpieces their picture, and long ones a page count", function () {
+  var fs = require("fs"), path = require("path"), ui = globalThis.PC.ui, s = fresh(), follow = [];
+  s.location = s.location || {}; PC.state.newGame(PC.data.testCaptain, { seed: "x" });
+  globalThis.PC.ui = { follow: function (f) { follow.push(f); }, esc: String, assetUrl: String };
+  try {
+    ["ui_scenery.js", "ui_backdrops.js"].forEach(function (f) { (0, eval)(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8")); });
+    var U = globalThis.PC.ui, plates = {};
+    ["ocracoke", "norfolk", "hatteras"].forEach(function (node) {
+      s = PC.state.newGame(PC.data.testCaptain, { seed: "s", startScene: "ocr_sandbar" }); s.location = { node: node, place: null }; follow.forEach(function (f) { f(s); });
+      Object.keys(PC.data.scenes).forEach(function (id) {
+        s.current = { screen: "scene", sceneId: id }; var a = U.sceneArt(), p = PC.data.art.scenePlate(id);
+        ok(a.html.length > 1500 && !/undefined|NaN/.test(a.html), id); eq(a.kind, p ? "picture" : "backdrop", id);
+        if (p) { plates[p.key] = 1; ok(PC.data.art.slot("plate/" + p.key), "an art slot for " + p.key); }
+      });
+    });
+    eq(Object.keys(plates).sort(), U.plateKeys.slice().sort(), "every picture is used");
+    s.current = { screen: "scene", sceneId: "nor_ht_room" }; s.location.node = "norfolk"; ok(/bd-tavern/.test(U.sceneArt().html));
+    s.current = { screen: "scene", sceneId: "sp1_key_2" }; ok(/bd-office/.test(U.sceneArt().html));
+  } finally { globalThis.PC.ui = ui; }
+  eq(PC.scenes.pageOf("sp1_pir_barrage0"), { n: 1, of: 2 }); eq(PC.scenes.pageOf("sp1_pir_barrage"), { n: 2, of: 2 });
+  eq(PC.scenes.pageOf("sp1_key_4b"), { n: 2, of: 3 }); eq(PC.scenes.pageOf("sp1_pir_speech"), null);
+});
 test("the stylesheet names no colors of its own: every var() it uses is a token", function () {
   var css = require("fs").readFileSync(require("path").join(__dirname, "..", "css", "style.css"), "utf8"), T = moodTokens().shore, own = {};
   css.replace(/--([a-z0-9-]+):/g, function (m, k) { own[k] = true; return m; });

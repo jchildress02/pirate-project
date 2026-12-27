@@ -131,8 +131,6 @@ h1, h2, h3, h4, .capname { color: var(--head); }
 .vbar .sc { font-size: 13.5px; color: var(--faded); }
 /* A centered reading column where the screen is mostly words. */
 .st-jail, .st-shipless, .st-mutiny, .st-split, .st-event { max-width: 748px; }
-.st-scene { max-width: 780px; }
-.st-scene:has(.castcol.besides) { max-width: 930px; }
 .tabbar { display: none; }
 
 /* ---- Scenes ---- */
@@ -1018,26 +1016,68 @@ h2.title.town { font-size: 74px; line-height: 1; margin: 2px 0 0; text-shadow: 0
 .setsail .primary { font-size: 29px; padding: 8px 40px; }
 .seasonend { margin-top: 14px; }
 
+/* ---- Story screens (PR 6; js/ui_backdrops.js): scenes, events, the cells, the mutiny, the split ---- */
+.stage.story { isolation: isolate; min-height: calc(100vh - 90px); }
+.stage.backdrop { max-width: 788px; }
+.stage.story .prose, .stage.story .choices, .stage.story .rbox { max-width: none; }
+.stage.story .ledger { margin: 0 auto 18px; }
+.scenehead .where { margin: 6px 0 0; }
+.scenehead h2.title { font-size: 54px; line-height: 1.05; margin: 4px 0 0; text-shadow: 0 0 28px var(--glow); }
+.scenehead .divider { margin: 10px 0 14px; }
+.stage.backdrop .scenehead { text-align: center; }
+.stage.backdrop .scenehead .divider { max-width: 420px; margin-left: auto; margin-right: auto; }
+.scene-cols { position: relative; }
+.pageno { text-align: right; font-size: 15px; letter-spacing: .1em; color: var(--faded); margin: 10px 4px 0; }
+div.backdrop { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - 640px), rgba(0,0,0,.13) calc(50% - 370px), rgba(0,0,0,.13) calc(50% + 370px), #000 calc(50% + 640px)); mask-image: linear-gradient(90deg, #000 calc(50% - 640px), rgba(0,0,0,.13) calc(50% - 370px), rgba(0,0,0,.13) calc(50% + 370px), #000 calc(50% + 640px)); }
+div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* On a wide screen the portraits hang outside the centered column, over the backdrop. */
+.stage.backdrop .castcol.besides { position: absolute; left: calc(100% + 34px); top: 12px; width: 150px; }
+.stage.story .castcol.besides .cap { display: inline-block; padding: 1px 10px 2px; background: var(--solid); border: 1px solid var(--rule-soft); color: var(--ink); }
+/* A setpiece: the words on the left, its picture bleeding in from the right, as in a town. */
+.stage.picture { --col: 660px; --edge: max(44px, calc((100vw - 1560px) / 2)); max-width: none; width: var(--col); margin: 0 0 0 var(--edge); padding: 14px 0 48px; }
+.stage.picture .scenehead .divider { max-width: 420px; }
+.stage.picture .castcol.besides { position: absolute; left: calc(100% + 24px); top: 12px; width: 130px; }
+.stage.picture .castcol.besides .frame { width: 130px; }
+
+/* A hurricane's news comes with the hurricane behind it. */
+.modal.popup.stormy { background: rgba(6,9,12,.94); }
+.modal.popup.stormy div.backdrop { z-index: 0; -webkit-mask-image: none; mask-image: none; opacity: .8; }
+.modal.popup.stormy .popcard { position: relative; z-index: 1; }
+
+/* Choices in the new look: a rule down the left and a wash that fades out, no boxes. */
+.choice { background: linear-gradient(90deg, var(--card), transparent 92%); border: 0; border-left: 2px solid var(--rule); border-radius: 0; }
+.choice:not(.locked):not(.done):hover { background: linear-gradient(90deg, var(--wash), transparent); border-color: var(--accent); box-shadow: none; }
+.stage.story .choices { gap: 8px; margin-top: 16px; }
+.effects { margin: 10px 0 4px; }
+
 /* What moves. --t keeps the clock across redraws, --d staggers the pieces. */
-.scenery * { animation-delay: calc(var(--t, 0s) + var(--d, 0s)); }
-.scenery .tw0, .scenery .tw1, .scenery .tw2 { animation: twinkle 5s ease-in-out infinite; } .scenery .tw1 { --d: -1.7s; } .scenery .tw2 { --d: -3.1s; }
-.scenery .sh0, .scenery .sh1, .scenery .sh2 { animation: shimmer 3.4s ease-in-out infinite; } .scenery .sh1 { --d: -1.2s; } .scenery .sh2 { --d: -2.3s; }
-.scenery .surf { animation: surf 7s ease-in-out infinite; } .scenery .surf.slow { animation-duration: 11s; --d: -3s; }
-.scenery .ride { animation: ride 8s ease-in-out infinite; } .scenery .ride.late { --d: -3.4s; animation-duration: 6s; }
-.scenery .cloud { animation: drift 90s ease-in-out infinite alternate; }
-.scenery .fog { animation: drift 40s ease-in-out infinite alternate; }
-.scenery .lamp { animation: lamp 4.6s ease-in-out infinite; }
-.scenery .glow { animation: lamp 3.1s ease-in-out infinite; }
-.scenery .flames { transform-box: fill-box; transform-origin: 50% 100%; animation: flames 1.1s ease-in-out infinite; }
-.scenery .sway, .scenery .flagfly { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 6s ease-in-out infinite; }
-.scenery .flagfly { transform-origin: 0 50%; animation: flagfly 2.8s ease-in-out infinite; }
-.scenery .swing { animation: swing 6.4s ease-in-out infinite; } .scenery .swing.slow { animation-duration: 8.2s; }
-.scenery .smokes { animation: smokes 14s ease-in-out infinite alternate; }
-.scenery .smokecol { animation: smokes 18s ease-in-out infinite alternate; }
-.scenery .fly { animation: firefly 5.6s ease-in-out infinite; }
-.scenery .ember { opacity: 0; animation: ember 6s linear infinite; }
-.scenery path.glint { opacity: 0; transform-box: fill-box; animation: glintstar 4.8s ease-in-out infinite; }
-.scenery .gull { transform-box: fill-box; transform-origin: 50% 50%; animation: gull 3.2s ease-in-out infinite; }
+.scenery *, div.backdrop * { animation-delay: calc(var(--t, 0s) + var(--d, 0s)); }
+:is(.scenery, .backdrop) .tw0, :is(.scenery, .backdrop) .tw1, :is(.scenery, .backdrop) .tw2 { animation: twinkle 5s ease-in-out infinite; } :is(.scenery, .backdrop) .tw1 { --d: -1.7s; } :is(.scenery, .backdrop) .tw2 { --d: -3.1s; }
+:is(.scenery, .backdrop) .sh0, :is(.scenery, .backdrop) .sh1, :is(.scenery, .backdrop) .sh2 { animation: shimmer 3.4s ease-in-out infinite; } :is(.scenery, .backdrop) .sh1 { --d: -1.2s; } :is(.scenery, .backdrop) .sh2 { --d: -2.3s; }
+:is(.scenery, .backdrop) .surf { animation: surf 7s ease-in-out infinite; } :is(.scenery, .backdrop) .surf.slow { animation-duration: 11s; --d: -3s; }
+:is(.scenery, .backdrop) .ride { animation: ride 8s ease-in-out infinite; } :is(.scenery, .backdrop) .ride.late { --d: -3.4s; animation-duration: 6s; }
+:is(.scenery, .backdrop) .cloud { animation: drift 90s ease-in-out infinite alternate; }
+:is(.scenery, .backdrop) .fog { animation: drift 40s ease-in-out infinite alternate; }
+:is(.scenery, .backdrop) .lamp { animation: lamp 4.6s ease-in-out infinite; }
+:is(.scenery, .backdrop) .glow { animation: lamp 3.1s ease-in-out infinite; }
+:is(.scenery, .backdrop) .flames { transform-box: fill-box; transform-origin: 50% 100%; animation: flames 1.1s ease-in-out infinite; }
+:is(.scenery, .backdrop) .sway, :is(.scenery, .backdrop) .flagfly { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 6s ease-in-out infinite; }
+:is(.scenery, .backdrop) .flagfly { transform-origin: 0 50%; animation: flagfly 2.8s ease-in-out infinite; }
+:is(.scenery, .backdrop) .swing { animation: swing 6.4s ease-in-out infinite; } :is(.scenery, .backdrop) .swing.slow { animation-duration: 8.2s; }
+:is(.scenery, .backdrop) .smokes { animation: smokes 14s ease-in-out infinite alternate; }
+:is(.scenery, .backdrop) .smokecol { animation: smokes 18s ease-in-out infinite alternate; }
+:is(.scenery, .backdrop) .fly { animation: firefly 5.6s ease-in-out infinite; }
+:is(.scenery, .backdrop) .ember { opacity: 0; animation: ember 6s linear infinite; }
+:is(.scenery, .backdrop) path.glint { opacity: 0; transform-box: fill-box; animation: glintstar 4.8s ease-in-out infinite; }
+:is(.scenery, .backdrop) .gull { transform-box: fill-box; transform-origin: 50% 50%; animation: gull 3.2s ease-in-out infinite; }
+:is(.scenery, .backdrop) .rough { transform-box: fill-box; transform-origin: 50% 80%; animation: rough 5.2s ease-in-out infinite; }
+:is(.scenery, .backdrop) .bolt { opacity: 0; animation: bolt 13s linear infinite; }
+:is(.scenery, .backdrop) .shot > * { animation: shot 4.6s ease-out infinite; }
+.reduce-motion .bolt, .reduce-motion .shot { opacity: .8; }
+@keyframes rough { 0%, 100% { transform: rotate(-5deg) translateY(6px); } 50% { transform: rotate(5deg) translateY(-12px); } }
+@keyframes bolt { 0%, 90.6%, 94%, 100% { opacity: 0; } 91%, 92.4% { opacity: 1; } 93% { opacity: .25; } 93.6% { opacity: .9; } }
+@keyframes shot { 0%, 84%, 100% { opacity: 0; } 86% { opacity: 1; } 91% { opacity: .5; } }
 @keyframes twinkle { 0%, 100% { opacity: .85; } 50% { opacity: .35; } }
 @keyframes shimmer { 0%, 100% { opacity: .5; transform: translateX(0); } 50% { opacity: .16; transform: translateX(5px); } }
 @keyframes surf { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-22px, 5px); } }
@@ -1054,25 +1094,37 @@ h2.title.town { font-size: 74px; line-height: 1; margin: 2px 0 0; text-shadow: 0
 @keyframes glintstar { 0%, 70%, 100% { opacity: 0; } 82% { opacity: 1; } }
 @keyframes gull { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.55); } }
 /* Foul weather: short streaks of rain, and lightning a long way off. */
-.scenery .rain { position: absolute; inset: -140px 0 0; opacity: .5; animation: rain .75s linear infinite;
+:is(.scenery, .backdrop) .rain { position: absolute; inset: -140px 0 0; opacity: .5; animation: rain .75s linear infinite;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cg stroke='%23cfe0ea' stroke-width='1.3' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M18 12l-4 17M62 50l-3 14M104 20l-4 18M36 92l-4 16M88 104l-3 13M126 78l-4 17'/%3E%3C/g%3E%3C/svg%3E"); }
-.scenery .flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at 70% 0%, rgba(214,226,255,.75), transparent 65%); animation: flash 13s linear infinite; }
-.scenery:has(.rain) > svg, .scenery:has(.rain) > img { filter: saturate(.7) brightness(.8); }
+:is(.scenery, .backdrop) .flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at 70% 0%, rgba(214,226,255,.75), transparent 65%); animation: flash 13s linear infinite; }
+.scenery[class*="sc-"]:has(.rain) > svg, .scenery[class*="sc-"]:has(.rain) > img, .bd-beach:has(.rain) > svg, .bd-harbor:has(.rain) > svg { filter: saturate(.7) brightness(.8); }
 @keyframes rain { to { transform: translate(-30px, 140px); } }
 @keyframes flash { 0%, 91%, 94%, 100% { opacity: 0; } 92% { opacity: .8; } 95% { opacity: .5; } 97% { opacity: 0; } }
-.reduce-motion .scenery .flash { display: none; }
-@media (prefers-reduced-motion: reduce) { .scenery .flash { display: none; } }
+.reduce-motion :is(.scenery, .backdrop) .flash { display: none; }
+@media (prefers-reduced-motion: reduce) { :is(.scenery, .backdrop) .flash { display: none; } }
 
 /* A narrow window or a phone: the picture is a band across the top, fading into the page. */
 @media (max-width: 1080px) {
   .st-node, .st-node.inside { --col: auto; width: auto; max-width: 720px; margin: 0 auto; padding: 210px 24px 32px; position: relative; }
-  .st-node .scenery > svg, .st-node .scenery > img { height: 108vw; min-height: 100%; top: -33vw; bottom: auto; }
-  .st-node .scenery { position: absolute; top: -10px; left: 50%; right: auto; bottom: auto; width: 100vw; height: 330px; transform: translateX(-50%);
+  .stage.picture { --col: auto; width: auto; max-width: 720px; margin: 0 auto; padding: 210px 24px 32px; position: relative; }
+  .stage.picture .castcol.besides, .stage.backdrop .castcol.besides { display: none; }
+  .stage.story .castcol.onphone { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px 18px; margin: 4px 0 14px; }
+  .stage.story .castcol.onphone .frame { width: 92px; }
+
+  div.backdrop { -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.34), rgba(0,0,0,.16) 40%, rgba(0,0,0,.16)); mask-image: linear-gradient(180deg, rgba(0,0,0,.34), rgba(0,0,0,.16) 40%, rgba(0,0,0,.16)); }
+  .stage .scenery > svg, .stage .scenery > img { height: 108vw; min-height: 100%; top: -33vw; bottom: auto; }
+  .stage .scenery { position: absolute; top: -10px; left: 50%; right: auto; bottom: auto; width: 100vw; height: 330px; transform: translateX(-50%);
     -webkit-mask-image: linear-gradient(180deg, #000 0, #000 46%, rgba(0,0,0,.22) 68%, transparent 96%); mask-image: linear-gradient(180deg, #000 0, #000 46%, rgba(0,0,0,.22) 68%, transparent 96%); }
 }
 @media (max-width: 760px) {
   .st-node, .st-node.inside { padding: 172px 16px 24px; }
-  .st-node .scenery { height: 290px; }
+  .stage .scenery { height: 290px; }
+  .stage.picture { padding: 176px 16px 24px; }
+  .stage.story .castcol.onphone { margin: 0 0 10px; gap: 6px 16px; }
+  .stage.story .castcol.onphone .castframe .frame { width: 68px; }
+  .stage.story .castcol.onphone .cap { margin-top: 6px; }
+  .stage.picture .scenehead > * { text-shadow: 0 0 5px var(--bg0), 0 0 10px var(--bg0), 0 0 16px var(--bg0); }
+  .scenehead h2.title { font-size: 38px; }
   .st-node .ctrl { font-size: 15px; letter-spacing: .05em; }
   .st-node .ctrl, .st-node .where, .st-node h2.title { text-shadow: 0 0 5px var(--bg0), 0 0 10px var(--bg0), 0 0 16px var(--bg0); }
   h2.title.town { font-size: 50px; }

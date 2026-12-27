@@ -87,6 +87,21 @@
     return null;
   }
 
+  // A long scene cut into pages: scenes joined by nothing but Continue
+  // (the author's page breaks). { n, of } for the page count, or null.
+  function onlyContinue(id) {
+    var s = (PC.data.scenes || {})[id], c = s && s.choices && s.choices.length === 1 ? s.choices[0] : null;
+    if (!c || c.check || c.cost || !/^Continue\.?$/.test(c.label || "")) return null;
+    var to = c.result && c.result.exit;
+    return typeof to === "string" && PC.data.scenes[to] ? to : null;
+  }
+  function pageOf(id) {
+    var first = id, seen = {}, n = 1, of, prev, k, at;
+    do { prev = null; seen[first] = true; for (k in PC.data.scenes) if (!seen[k] && onlyContinue(k) === first) { prev = k; break; } if (prev) { first = prev; n++; } } while (prev);
+    for (at = id, of = n, seen = {}; (at = onlyContinue(at)) && !seen[at]; of++) seen[at] = true;
+    return of > 1 ? { n: n, of: of } : null;
+  }
+
   function enterScene(state, id) {
     var s = sceneById(id);
     var meta = sceneMeta(id);
@@ -592,7 +607,7 @@
     endSeason: endSeason,
     applyEffect: applyEffect,
     effectChip: effectChip,
-    sceneMeta: sceneMeta,
+    sceneMeta: sceneMeta, pageOf: pageOf,
     peekExit: peekExit,
   };
 })();

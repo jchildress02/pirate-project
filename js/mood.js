@@ -15,7 +15,7 @@
     revelry: /^sp1_pir_(reveal|speech|council)/,
     daylight: /^sp1_key$|^sp1_key_(\d|close|departure|plan|wharf|report)/,
     storm: /storm|founder/,
-    shore: /^sp1_pir_(prep|or_end|ra_end)|^sp1_key_(night|island|rum)/,
+    shore: /^sp1_pir_(prep|or_end|ra_end)/,
   };
 
   // A place in a town, or the town itself with no place.

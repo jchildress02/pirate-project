@@ -577,7 +577,7 @@
     // 3-24: an earned rung is an achievement, shown big.
     if (p.achievement) return '<div class="modal popup orn-rope"><div class="panel popcard mood-paper achievement">' + WAX + '<div class="ach-kicker">Achievement</div><h2 class="ach-title">' + esc(p.title) + "</h2>" + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") +
       '<div class="actions"><button class="primary" data-act="closepopup">Continue</button></div></div></div>';
-    return '<div class="modal popup orn-rope"><div class="panel popcard mood-paper">' + WAX + "<h2>" + esc(p.title) + "</h2>" + DIVIDER + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") + chips(list) +
+    return '<div class="modal popup orn-rope' + (p.storm ? " stormy" : "") + '">' + (p.storm ? UI.drawBackdrop("storm", true) : "") + '<div class="panel popcard mood-paper">' + WAX + "<h2>" + esc(p.title) + "</h2>" + DIVIDER + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") + chips(list) +
       '<div class="actions">' + (p.back ? '<button class="secondary" data-act="' + p.back + '">Go back</button>' : "") +
       '<button class="primary" data-act="' + (p.ok || "closepopup") + '">' + esc(p.okLabel || "Continue") + "</button></div></div></div>";
   }

@@ -26,6 +26,9 @@
     return '<div class="desk mood-' + look.mood + " orn-" + look.ornament + (state && state.current ? " scr-" + state.current.screen : "") + (reducedMotion() ? " reduce-motion" : "") + '"><div class="page">' + inner + "</div></div>";
   }
 
+  function stageKind(screen, art) {
+    return screen === "node" ? (state.location.place ? " inside" : " town") : art ? " story " + art.kind : "";
+  }
   function draw() {
     if (UI.prologue) return drawPrologue();
     if (!state && UI.creating) return drawCreator();
@@ -38,7 +41,9 @@
     if (screen === "end") return drawEnd();
     var content = screen === "hub" ? hubPanel() : screen === "node" ? noActionsBanner() + UI.shortNotice() + nodePanel() : screen === "minigame" ? minigamePanel() :
       screen === "map" ? mapPanel() : screen === "landbattle" && PC.uiLand ? PC.uiLand.panel() : screen === "split" ? splitPanel() : screen === "jail" ? jailPanel() : screen === "shipless" ? shiplessPanel() : screen === "mutiny" && PC.mutiny ? mutinyPanel() : screen === "event" && PC.voyageEvents ? eventPanel() : scenePanel();
-    UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + (screen === "node" ? (state.location.place ? " inside" : " town") : "") + '">' + (screen === "node" ? UI.scenery(PC.node.here(state), state.location.place) : "") + content + "</main>" + tabBar()) +
+    // A story screen has something behind it: a picture beside a setpiece, a backdrop behind the rest.
+    var art = /^(scene|event|jail|shipless|mutiny|split)$/.test(screen) ? UI.sceneArt() : null;
+    UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + stageKind(screen, art) + '">' + (screen === "node" ? UI.scenery(PC.node.here(state), state.location.place) : art ? art.html : "") + content + "</main>" + tabBar()) +
       popupHtml() + menuHtml();
     wire();
     if (screen === "map") UI.mapMounted();
