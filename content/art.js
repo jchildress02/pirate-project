@@ -46,7 +46,7 @@
     // Optional: until one is ready, js/ui_scenery.js draws the place.
     ["ocracoke_ruined", "Ocracoke after the battle"], ["ocracoke_admiralty", "Ocracoke under the Admiralty"], ["hatteras", "The Hatteras Banks"], ["bahama", "The Bahama Channel"],
     ["tavern", "A tavern"], ["tent", "Inside an Admiralty tent"], ["docks_night", "The docks at night"], ["docks_day", "The dockyard by day"], ["merchant_night", "The provisioner's shack"], ["merchant_day", "The market"],
-    ["clerk", "The harbor clerk's tent"], ["graveyard", "Lilyhook's Graveyard"], ["admiralty", "The Admiralty House"], ["stash", "The stash"]]);
+    ["clerk", "The harbor clerk's tent"], ["graveyard", "Lilyhook's Graveyard"], ["admiralty", "The Admiralty House"], ["stash", "The stash: a gnarled tree in a dark wood"], ["stash_cave", "Nassau's stash: a coral cave"]]);
   add("plate", "plates", [1500, 1000], [["ocracoke_barrage", "The barrage at Ocracoke"], ["ocracoke_landing", "The marines land at Ocracoke"], ["ocracoke_rearguard", "The Rearguard"],
     // Optional, like the places: js/ui_backdrops.js draws each one until it's ready.
     ["ocracoke_bombard", "The guns of the squadron"], ["ocracoke_woods", "The ambush in the woods"], ["ocracoke_camp", "The marines' camp"], ["storm", "The storm"], ["founder", "She founders"], ["calm", "After the storm"], ["norfolk_wharf", "The military wharf"], ["geezer", "Geezer's last moment"]]);

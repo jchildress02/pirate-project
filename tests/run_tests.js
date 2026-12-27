@@ -4812,7 +4812,7 @@ test("scenery: every port and place has a picture of its own, and a finished pai
     (0, eval)(fs.readFileSync(path.join(__dirname, "..", "js", "ui_scenery.js"), "utf8")); follow(s);
     var U = globalThis.PC.ui, key = function (n, p) { var h = U.scenery(n, p); ok(h.length > 1500 && h.indexOf("undefined") < 0 && h.indexOf("NaN") < 0, n + "/" + p); return /sc-(\w+)/.exec(h)[1]; };
     Object.keys(PC.data.nodes).forEach(function (n) { key(n, null); Object.keys(PC.data.nodes[n].locations || {}).forEach(function (p) { key(n, p); }); });
-    eq([key("ocracoke", null), key("norfolk", null), key("hatteras", null), key("ocracoke", "docks"), key("norfolk", "docks"), key("ocracoke", "merchant"), key("norfolk", "merchant"), key("ocracoke", "stash")].join(), "ocracoke,norfolk,hatteras,docks_night,docks_day,merchant_night,merchant_day,stash");
+    eq([key("ocracoke", null), key("norfolk", null), key("hatteras", null), key("ocracoke", "docks"), key("norfolk", "docks"), key("ocracoke", "merchant"), key("norfolk", "merchant"), key("ocracoke", "stash"), key("nassau", "stash")].join(), "ocracoke,norfolk,hatteras,docks_night,docks_day,merchant_night,merchant_day,stash,stash_cave");
     U.sceneryKeys.forEach(function (k) { ok(PC.data.art.slot("node/" + k), "an art slot for " + k); });
     PC.data.art.slot("node/norfolk").ready = true; ok(U.scenery("norfolk", null).indexOf('<img src="assets/nodes/norfolk.webp"') > 0);
   } finally { PC.data.art.slot("node/norfolk").ready = false; globalThis.PC.ui = ui; }
