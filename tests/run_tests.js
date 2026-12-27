@@ -4839,6 +4839,15 @@ test("scenes: every one has something behind it, setpieces their picture, and lo
   eq(PC.scenes.pageOf("sp1_pir_barrage0"), { n: 1, of: 2 }); eq(PC.scenes.pageOf("sp1_pir_barrage"), { n: 2, of: 2 });
   eq(PC.scenes.pageOf("sp1_key_4b"), { n: 2, of: 3 }); eq(PC.scenes.pageOf("sp1_pir_speech"), null);
 });
+test("Fill-In Sheet Part 4: the author's lines are in, with every token filled", function () {
+  [PC.data.stash, PC.data.seaScript.OUTCOMES, PC.data.startupQuests.battle_of_ocracoke, PC.data.scenes.sp1_pir_founder, PC.data.scenes.sp1_pir_founder_fleet].forEach(function (d) { ok(!/PLACEHOLDER/.test(JSON.stringify(d))); });
+  var s = fresh(), out = PC.data.seaScript.OUTCOMES.escaped.text;
+  ok(/your ship is alone at sea/.test(PC.text.render(out, s)));
+  s.fleet = [{ id: "f1", kind: "fleet", cls: "Sloop", name: "Wren" }];
+  ok(/your fleet is alone at sea/.test(PC.text.render(out, s)));
+  ok(/scramble across to the Wren as/.test(PC.text.render(PC.data.scenes.sp1_pir_founder_fleet.setup, s)));
+  eq(PC.text.unresolved(PC.text.render(PC.data.stash.lines.buried, s)), []);
+});
 test("the stylesheet names no colors of its own: every var() it uses is a token", function () {
   var css = require("fs").readFileSync(require("path").join(__dirname, "..", "css", "style.css"), "utf8"), T = moodTokens().shore, own = {};
   css.replace(/--([a-z0-9-]+):/g, function (m, k) { own[k] = true; return m; });

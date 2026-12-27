@@ -50,17 +50,17 @@
       ledger: "Your holdings here have earned {gold} gold since your last visit. It goes into your purse.",
       warn: "Word reaches you from {node}: with your Standing so low, your holdings there will be seized if nothing changes by next season.",
       seized: "Your holdings at {node} have been seized. Everything you put into them is gone.",
-      // M10 PR 1 (PLACEHOLDER lines, the Fill-In Sheet Part 4).
-      raided: "PLACEHOLDER: Your holdings at {node} lie in ruins. Whatever they'd earned is gone with them.",
-      rebuilt: "PLACEHOLDER: \"We'll have it standing again by next season.\"",
-      abandoned: "PLACEHOLDER: You leave the ruin to the gulls.",
-      confiscated: "PLACEHOLDER: The new masters of {node} have taken your holdings there. Everything you put into them is gone.",
-      confiscationOwed: "PLACEHOLDER: The new masters of {node} have questions about who owns what. Your holdings there pay nothing until you settle it in person.",
+      // M10 PR 1 (the author's lines, Fill-In Sheet Part 4).
+      raided: "Your holdings at {node} lie in ruins. Whatever they'd earned is gone with them.",
+      rebuilt: "\"We'll have it standing again by next season.\"",
+      abandoned: "You leave the ruin to the gulls.",
+      confiscated: "The new masters of {node} have seized your holdings there. Everything you put into them is gone.",
+      confiscationOwed: "The new masters of {node} have questions about who owns what. Your holdings there pay nothing until you settle it in person.",
       confiscation: {
-        clean: "PLACEHOLDER: \"Your papers seem to be in order. Keep it.\"",
-        partial: "PLACEHOLDER: \"There's a fee for keeping it, of course.\" You pay {gold} gold, and the matter is closed.",
-        cantPay: "PLACEHOLDER: \"The fee is {gold} gold.\" You don't have it. The property is seized.",
-        setback: "PLACEHOLDER: \"This property is forfeit.\" Everything you put into it is gone.",
+        clean: "\"Your papers seem to be in order. Good day.\"",
+        partial: "\"There's a small administrative fee, of course.\" You pay {gold} gold, and the matter is closed.",
+        cantPay: "\"The reclamation fee is {gold} gold.\" You don't have it. The property is seized.",
+        setback: "\"This property is forfeit.\" Everything you put into it is gone.",
       },
     },
   };

@@ -662,7 +662,7 @@
         ss.gold = 0; ss.node = null;
         state.money.purse += rest;
         newCutter(state);
-        out.lines.push(PC.data.stash.lines.fetch.brought.replace("[Name]", nm));
+        out.lines.push(PC.data.stash.lines.fetch.brought.replace("[Name]", nm).replace(/\bhe\b/g, who && who.gender === "f" ? "she" : "he"));
         out.chips.push({ icon: "gold", text: "+" + rest + " gold to your purse, after the cutter", ink: "good" });
         PC.state.addLog(state, nm + " brought your stash; a cutter bought from it.");
       }

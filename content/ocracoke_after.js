@@ -36,8 +36,8 @@
     finchRumor: "\"Commodore Finch is the new commander on Ocracoke. Real sour fellow.\"",
     founderedAdm: "The locals who fished you out of the water set you ashore. The marines occupying the island don't pay you much mind. You'll need to find a boat.",
     founderedTooltip: "Best not to linger here. Find a boat and get off this island.",
-    // Freddy leaves at the next port (Scene Records Part 1 §5, 1B). PLACEHOLDER.
-    freddyLeaves: "PLACEHOLDER: Freddy Fearless stomps down the gangplank without a word or a backward glance.",
+    // Freddy leaves at the next port (Scene Records Part 1 §5, 1B).
+    freddyLeaves: "Freddy Fearless stomps down the gangplank without a word or a backward glance.",
   };
 
   // ---- The Admiralty-held node (1.4, 2.3-2.6) ------------------------------------------

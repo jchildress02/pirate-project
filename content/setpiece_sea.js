@@ -76,15 +76,15 @@
   };
   // Switching targets (S13): the bench's placeholder line, now the game's.
   D.LINES.switchTarget = "You swing around to go after the sloop that's been hounding Twopenny.";
-  // The end-of-battle screen (S12; M10 PR 4). PLACEHOLDER lines until the
-  // author writes them (Fill-In Sheet Part 4): the scene after the battle
+  // The end-of-battle screen (S12; M10 PR 4). The author's
+  // lines (Fill-In Sheet Part 4): the scene after the battle
   // (PR 5's storm, the cells at Norfolk) tells the rest.
   D.OUTCOMES = {
-    escaped: { title: "Clear of the Fleet", text: "PLACEHOLDER: The squall swallows you whole. When it spits you out, there are no sails behind you." },
-    fledEarly: { title: "You Left Him", text: "PLACEHOLDER: You crowd on sail and leave Twopenny to the sloops. Nobody aboard says a word about it." },
-    won: { title: "Clear of the Fleet", text: "PLACEHOLDER: The last royal sloop falls away astern, and the storm closes behind you." },
-    struck: { title: "Colors Down", text: "PLACEHOLDER: There's nothing left to fight with. Your colors come down, and the sloops close in." },
+    escaped: { title: "Clear of the Fleet", text: "The storm swallows you whole. When it spits you out, your [Ship or Fleet] is alone at sea." },
+    fledEarly: { title: "You Left Him", text: "You turn and flee at full sail, leaving Twopenny to his fate. Nobody aboard says a word about it, but the men seem to speak more quietly when you're around." },
+    won: { title: "Clear of the Fleet", text: "The last warship falls away behind you as the storm engulfs you." },
+    struck: { title: "Colors Down", text: "There's nothing left to fight with. Defeated, your colors come down and the warships close in." },
     died: { title: "Killed in Battle" }, // the text is huntLines.gameOver.died
-    sunk: { title: "Under", text: "PLACEHOLDER: Your ship goes down beneath you. The navy fishes you out of the water and claps you in irons." },
+    sunk: { title: "Under", text: "Your ship is swallowed by the sea and brings your crew down with her. You manage to grab a piece of driftwood and stay afloat before the navy fishes you out and claps you in irons." },
   };
 })();
