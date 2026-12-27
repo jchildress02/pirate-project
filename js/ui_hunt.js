@@ -97,7 +97,14 @@
     if (v.batch) bits.push("sighting " + Math.min(v.batch.next, v.batch.n) + " of " + v.batch.n + " this action");
     bits.push("hold " + (v.holdMax - v.holdFree) + " of " + v.holdMax);
     if (v.prizesTaken) bits.push(plural(v.prizesTaken, "prize") + " taken");
-    return '<p class="small" style="margin:0 0 8px">' + (v.condition ? wxBadge(v.condition) + " " : "") + esc(bits.join(" · ")) + "</p>";
+    return '<p class="small" style="margin:0 0 8px">' + esc(bits.join(" · ")) + "</p>";
+  }
+
+  // A hunt's heading: where, what, and the weather, big enough to set the
+  // scene (handoff §4). Hover, or tap on a phone, for what it does (#43).
+  function huntHead(line, title) {
+    var w = UI.seaCondition(state.minigame), fx = (PC.data.weather.EFFECTS || {})[w] || "";
+    return '<div class="hunthead"><div>' + mgHead(line, title) + '</div><div class="bigwx" tabindex="0" title="' + esc(fx) + '" data-wxtip="' + esc(fx) + '">' + UI.wxIcon(w, 44) + "<div><b>" + esc(w) + "</b><span>" + esc(PC.data.weather.AT_SEA[w] || "") + "</span></div></div></div>";
   }
 
   // A weather word as a text badge (§42.10) until the art chat's icons.
@@ -105,7 +112,7 @@
   function wxBadge(word, title) {
     if (!word || !PC.weather) return "";
     var fx = (PC.data.weather.EFFECTS || {})[word];
-    return '<span class="wx wx-' + esc(String(word).toLowerCase()) + '" tabindex="0" title="' + esc((title ? title + ". " : "") + (fx || "The weather")) + '"' + (fx ? ' data-wxtip="' + esc(fx) + '"' : "") + ">" + esc(PC.weather.badge(word)) + "</span>";
+    return '<span class="wx wx-' + esc(String(word).toLowerCase()) + '" tabindex="0" title="' + esc((title ? title + ". " : "") + (fx || "The weather")) + '"' + (fx ? ' data-wxtip="' + esc(fx) + '"' : "") + ">" + UI.wxIcon(word, 15) + esc(word) + "</span>";
   }
 
   // The scouting card (§22.3): only what a lookout could see. In Fog, only
@@ -134,7 +141,7 @@
     var homeLabel = homeNd.kind === "ocean" ? "Stop hunting" : "Sail home to " + homeNd.name;
     var H = v.hunt, sg = state.minigame.script;
     // A scripted setpiece battle has its own heading (M10 PR 4).
-    var html = sg ? mgHead("Off Ocracoke · " + (sg.rear ? "The Rearguard" : "Outrunning the fleet"), H.phase === "after" ? "After the Battle" : "The Battle of Ocracoke") : mgHead(H.encounter ? "At sea · " + H.waters : (homeNd.kind === "ocean" ? homeNd.title : homeNd.name) + " · Hunting " + H.waters, H.phase === "battle" ? "Battle" : H.phase === "after" ? "After the Battle" : H.phase === "gameover" ? "Your Story Ends" : "Hunt for Prizes");
+    var html = sg ? huntHead("Off Ocracoke · " + (sg.rear ? "The Rearguard" : "Outrunning the fleet"), H.phase === "after" ? "After the Battle" : "The Battle of Ocracoke") : huntHead(H.encounter ? "At sea · " + H.waters : (homeNd.kind === "ocean" ? homeNd.title : homeNd.name) + " · Hunting " + H.waters, H.phase === "battle" ? "Battle" : H.phase === "after" ? "After the Battle" : H.phase === "gameover" ? "Your Story Ends" : "Hunt for Prizes");
     if (H.phase === "gameover") return html + gameOverPanel(v);
     html += huntStatus(H);
     // In a battle the result sits under the two ships' stats, right above
@@ -257,7 +264,7 @@
     var mine = b.mine.slice().sort(function (x, y) { return (order[x.id === "flagship" ? "flagship" : x.kind] || 1) - (order[y.id === "flagship" ? "flagship" : y.kind] || 1); });
     var html = '<div class="battle" data-land="battle"><div class="bside"><div class="h4">Your side</div>' + mine.map(function (s) { return shipRow(s, false, false); }).join("") + "</div>" +
       '<div class="bside"><div class="h4">Theirs' + (b.enemies[0] ? " · " + flagTag(b.enemies[0].flag, b.enemies[0].role) : "") + '</div>' + b.enemies.filter(function (s) { return s.out !== "offstage"; }).map(function (s) { return shipRow(s, true, s.id === b.target); }).join("") + "</div></div>";
-    if (b.ca != null) html += '<p class="sc" style="margin:6px 0">' + (b.condition ? wxBadge(b.condition) + " " : "") + "Round " + Math.max(1, b.round) + " · the odds: " + caWord(b.ca) + (b.enemies.length > 1 ? " · whole fleet " + caWord(b.fleetCA) : "") + "</p>";
+    if (b.ca != null) html += '<p class="sc" style="margin:6px 0">' + "Round " + Math.max(1, b.round) + " · the odds: " + caWord(b.ca) + (b.enemies.length > 1 ? " · whole fleet " + caWord(b.fleetCA) : "") + "</p>";
     return html;
   }
 

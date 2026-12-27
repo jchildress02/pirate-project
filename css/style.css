@@ -894,7 +894,8 @@ button.toggle.on { background: var(--wash); border-color: var(--faded); font-wei
 .choice.locked .placeicon { opacity: .5; }
 
 /* ---- Land Battles: the board (§45.8; M10 PR 2, ported from the bench) ---- */
-.lb { color: var(--ink); background: radial-gradient(ellipse at 50% 20%, #f0e2be, #dcc699) #e6d2a6; padding: 12px; border: 6px solid #3b2414; outline: 1.5px solid #b8862b; outline-offset: -5px; --lbcard: #f7eed8; --lbline: #c9b48a; --lbsoft: #6b5a43; --lbgood: #2f6b2a; --lbwarn: #a8580e; --lbbad: #b0281a; }
+.lb { color: var(--ink); background: linear-gradient(180deg, rgba(10,5,4,.72), rgba(10,5,4,.6)); padding: 14px; border: 1px solid var(--rule-soft); --lbcard: var(--card2); --lbline: var(--rule-soft); --lbsoft: var(--faded); --lbgood: var(--good); --lbwarn: var(--mid); --lbbad: var(--bad); }
+.lb-card { --lbcard: #f4e6c4; --lbline: #c9b48a; --lbsoft: #59432c; --lbgood: #2f6b2a; --lbwarn: #8a4a0c; --lbbad: #a0241a; }
 .lb .m-Steady { color: var(--lbgood); } .lb .m-Shaken { color: var(--lbwarn); } .lb .m-Wavering, .lb .m-Broken, .lb .m-Routing { color: var(--lbbad); }
 .lb .lb-clean { color: var(--lbgood); } .lb .lb-setback, .lb .setback, .lb .bad { color: var(--lbbad); } .lb .clean { color: var(--lbgood); } .lb .big { font-weight: 700; }
 .lb-wrap { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
@@ -903,11 +904,11 @@ button.toggle.on { background: var(--wash); border-color: var(--faded); font-wei
 .lb-top .row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .lb .kv { font-size: 15px; color: var(--lbsoft); }
 .lb-hp { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 7.6em; align-items: center; gap: 6px; font-size: 13px; }
-.lb-bar { position: relative; height: 12px; background: #dccba3; border-radius: 6px; }
+.lb-bar { position: relative; height: 12px; background: var(--card2); border-radius: 6px; }
 .lb-bar i { position: absolute; inset: 0 auto 0 0; background: #9b2d20; border-radius: 6px; }
-.lb-bar b { position: absolute; top: -4px; bottom: -4px; width: 3px; background: #2a1f14; border-radius: 2px; }
+.lb-bar b { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--gilt); border-radius: 2px; }
 .lb-boardwrap { position: relative; width: min(100%, 440px); margin: 6px auto; }
-.lb-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border: 3px solid #5b4630; border-radius: 4px; background: #5b4630; gap: 1px; touch-action: manipulation; }
+.lb-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border: 7px solid #3b2414; outline: 1.5px solid #b8862b; outline-offset: -4px; border-radius: 2px; box-shadow: 0 8px 26px rgba(0,0,0,.6); background: #5b4630; gap: 1px; touch-action: manipulation; }
 .lb .t { position: relative; aspect-ratio: 1; cursor: pointer; }
 .lb .t-dot { background: #e6d3a3; } .lb .t-eq { background: #c9ab73; background-image: repeating-linear-gradient(90deg, transparent 0 6px, rgba(80,55,20,.18) 6px 8px); }
 .lb .t-R { background: #b59c76; background-image: radial-gradient(circle at 30% 40%, #8a7253 2px, transparent 3px), radial-gradient(circle at 70% 70%, #8a7253 2px, transparent 3px); }
@@ -924,7 +925,7 @@ button.toggle.on { background: var(--wash); border-color: var(--faded); font-wei
 .lb .t.tgt { box-shadow: inset 0 0 0 3px #e0321f; } .lb .t.pick { box-shadow: inset 0 0 0 3px #fff3c4; }
 .lb .trap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #2d1a0c; font-weight: 700; pointer-events: none; }
 .lb .trap.spent { color: #c0331f; }
-.lb-layer { position: absolute; inset: 3px; pointer-events: none; }
+.lb-layer { position: absolute; inset: 7px; pointer-events: none; }
 .lb .u { position: absolute; width: 12.5%; height: 8.3333%; padding: 3px; transition: left .38s ease, top .38s ease, opacity .3s; }
 .lb .u .b { position: relative; width: 100%; height: 100%; border-radius: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; border: 3px solid; box-shadow: 0 1px 3px rgba(0,0,0,.45); font-family: Georgia, serif; color: #fbefd6; }
 .lb .u svg { width: 42%; height: 30%; }
@@ -979,7 +980,7 @@ button.toggle.on { background: var(--wash); border-color: var(--faded); font-wei
 .lb-seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .lb-row2 { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; } .lb-row2 label { display: grid; gap: 2px; flex: 1 1 140px; font-size: 14px; }
 .lb-row2 select { min-height: 40px; font: inherit; }
-.lb-probs { color: #b0281a; }
+.lb-probs { color: var(--bad); }
 
 /* The Battle of Ocracoke (M10 PR 5): the setpiece's mark on the Tavern, and
    an automatic check's line under a scene's text. */
@@ -1051,6 +1052,32 @@ div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; di
 .stage.story .choices { gap: 8px; margin-top: 16px; }
 .effects { margin: 10px 0 4px; }
 
+/* ---- Hunts and battles (PR 7; js/ui_seascape.js): the words on the left, the sea on the right ---- */
+.stage.hunt, .stage.land { isolation: isolate; min-height: calc(100vh - 90px); }
+.stage.hunt { --col: 780px; }
+.hunthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 28px; }
+.hunthead > div:first-child { flex: 1 1 auto; } .bigwx { flex: 0 0 auto; }
+.hunthead .where { margin-top: 6px; }
+.hunthead h2.title { font-size: 48px; text-shadow: 0 0 28px var(--glow); }
+.bigwx { display: flex; align-items: center; gap: 12px; color: var(--accent); cursor: help; margin-bottom: 8px; }
+.bigwx b { display: block; font-family: var(--title); font-weight: 400; font-size: 32px; line-height: 1; }
+.bigwx span { font-size: 15px; color: var(--faded); }
+.wxi { vertical-align: -3px; margin-right: 5px; } .bigwx .wxi { margin: 0; }
+.scout { border: 0; border-left: 2px solid var(--accent); background: linear-gradient(90deg, var(--card2), transparent); }
+.bship { border: 0; border-left: 2px solid var(--rule); background: linear-gradient(90deg, var(--card), transparent); }
+.bship.target { box-shadow: none; border-left: 3px solid var(--accent); background: linear-gradient(90deg, var(--wash), transparent); }
+.qm { background: linear-gradient(90deg, var(--wash), transparent); }
+/* The battle's choices stay strong buttons, side by side (#26). */
+.bchoices .choice { border: 1px solid var(--accent); border-radius: 3px; background: linear-gradient(180deg, var(--wash), var(--card)); transition: transform .2s, box-shadow .2s; }
+.bchoices .choice:not(.locked):hover { background: linear-gradient(180deg, var(--wash), var(--wash)); box-shadow: 0 0 20px -4px var(--glow); transform: translateY(-2px); }
+.bstrike .choice { background: none; }
+.bship b + .note { margin-left: 5px; }
+.stage.hunt .dropcap + .actions, .stage.hunt .prose + .actions { clear: both; }
+.stage.hunt .bchoices:not(.n1) .choice .row { flex-direction: column; } .stage.hunt .bchoices:not(.n1) .oddsbtn { padding-top: 0; }
+.stage.hunt .bship .small { font-size: 15px; }
+.stage.land { max-width: 1060px; }
+.stage.land div.backdrop { -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - 760px), rgba(0,0,0,.3) calc(50% - 520px), rgba(0,0,0,.3) calc(50% + 520px), #000 calc(50% + 760px)); mask-image: linear-gradient(90deg, #000 calc(50% - 760px), rgba(0,0,0,.3) calc(50% - 520px), rgba(0,0,0,.3) calc(50% + 520px), #000 calc(50% + 760px)); }
+
 /* What moves. --t keeps the clock across redraws, --d staggers the pieces. */
 .scenery *, div.backdrop * { animation-delay: calc(var(--t, 0s) + var(--d, 0s)); }
 :is(.scenery, .backdrop) .tw0, :is(.scenery, .backdrop) .tw1, :is(.scenery, .backdrop) .tw2 { animation: twinkle 5s ease-in-out infinite; } :is(.scenery, .backdrop) .tw1 { --d: -1.7s; } :is(.scenery, .backdrop) .tw2 { --d: -3.1s; }
@@ -1108,6 +1135,7 @@ div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; di
   .st-node, .st-node.inside { --col: auto; width: auto; max-width: 720px; margin: 0 auto; padding: 210px 24px 32px; position: relative; }
   .stage.picture { --col: auto; width: auto; max-width: 720px; margin: 0 auto; padding: 210px 24px 32px; position: relative; }
   .stage.picture .castcol.besides, .stage.backdrop .castcol.besides { display: none; }
+  .stage.picture.hunt { padding-top: 170px; max-width: 780px; }
   .stage.story .castcol.onphone { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px 18px; margin: 4px 0 14px; }
   .stage.story .castcol.onphone .frame { width: 92px; }
 
@@ -1120,6 +1148,9 @@ div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; di
   .st-node, .st-node.inside { padding: 172px 16px 24px; }
   .stage .scenery { height: 290px; }
   .stage.picture { padding: 176px 16px 24px; }
+  .stage.picture.hunt { padding-top: 128px; } .stage.hunt .scenery { height: 240px; }
+  .hunthead { flex-wrap: wrap; gap: 0 20px; } .hunthead h2.title { font-size: 34px; } .bigwx b { font-size: 26px; } .bigwx .wxi { width: 34px; height: 34px; }
+  .hunthead > div { text-shadow: 0 0 5px var(--bg0), 0 0 10px var(--bg0); }
   .stage.story .castcol.onphone { margin: 0 0 10px; gap: 6px 16px; }
   .stage.story .castcol.onphone .castframe .frame { width: 68px; }
   .stage.story .castcol.onphone .cap { margin-top: 6px; }

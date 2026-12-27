@@ -48,7 +48,7 @@
   function save() { if (hooks.save) hooks.save(); }
 
   // ---- Mounting and leaving ----------------------------------------------
-  function panel() { return '<div class="lb mood-paper" id="lb-root"></div>'; }
+  function panel() { return '<div class="lb" id="lb-root"></div>'; }
   // hooks: { save(), done(), abandon() } from js/ui.js.
   function mount(el, st, h) {
     root = el; game = st; hooks = h || {};
@@ -69,7 +69,7 @@
       '<div class="lb-legend" id="lb-legend"></div></div>' +
       '<div class="lb-right"><div class="lb-last" id="lb-last"></div><div class="lb-panel" id="lb-panel"></div>' +
       '<details class="lb-log"><summary>The full battle log</summary><div class="lb-loglist" id="lb-loglist"></div></details></div></div>' +
-      '<div class="lb-modal" id="lb-modal" role="dialog" aria-modal="true"><div class="lb-card" id="lb-card"></div></div>';
+      '<div class="lb-modal" id="lb-modal" role="dialog" aria-modal="true"><div class="lb-card mood-paper" id="lb-card"></div></div>';
     $("board").addEventListener("click", boardClick);
     $("panel").addEventListener("click", panelClick);
     $("panel").addEventListener("change", function (e) { if (e.target.id === "lb-pistols") { usePistols = e.target.checked; render(); } });
@@ -509,5 +509,7 @@
     };
   }
 
-  PC.uiLand = { panel: panel, mount: mount, battle: function () { return S; } };
+  PC.uiLand = { panel: panel, mount: mount, battle: function () { return S; },
+    // Which backdrop: the woods' plans fight behind the beach.
+    inWoods: function (state) { var p = JSON.stringify((state && state.landBattle && (state.landBattle.setup || state.landBattle.scn)) || {}); return /"plan":"(woods|ambush|feigned)"/.test(p); } };
 })();

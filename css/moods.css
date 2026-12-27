@@ -75,6 +75,14 @@
   --card: rgba(180,205,220,.07); --card2: rgba(180,205,220,.13); --wash: rgba(159,216,255,.18);
   --solid: #13191e; --btn1: #e4ecef; --btn2: #93a7b2; --btnink: #0a0d10; --glow: rgba(190,228,255,.8);
 }
+/* Fog: a paler Storm, drifting mist and no lightning (build plan §4). */
+.mood-fog {
+  --bg0: #161c20; --bg1: #2a343a; --bg2: #6f7d85;
+  --ink: #eef0ea; --head: #f7f9f6; --faded: #bccad0; --accent: #d3e6ec; --bad: #ffb3a4;
+  --rule: rgba(190,205,212,.5); --rule-soft: rgba(190,205,212,.26); --frame: #7d8a92;
+  --card: rgba(200,220,230,.06); --card2: rgba(200,220,230,.1); --wash: rgba(200,226,236,.16);
+  --solid: #222b31; --btn1: #eef3f4; --btn2: #a9bac2; --btnink: #12181c; --glow: rgba(214,232,240,.6);
+}
 /* Light: lawful ports by day. Dark brown text on cream. */
 .mood-daylight {
   --bg0: #f4ead2; --bg1: #ecdcb6; --bg2: #e0c48e;

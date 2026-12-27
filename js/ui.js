@@ -27,7 +27,7 @@
   }
 
   function stageKind(screen, art) {
-    return screen === "node" ? (state.location.place ? " inside" : " town") : art ? " story " + art.kind : "";
+    return screen === "node" ? (state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && art ? " picture hunt" : art ? " story " + art.kind : "";
   }
   function draw() {
     if (UI.prologue) return drawPrologue();
@@ -42,7 +42,7 @@
     var content = screen === "hub" ? hubPanel() : screen === "node" ? noActionsBanner() + UI.shortNotice() + nodePanel() : screen === "minigame" ? minigamePanel() :
       screen === "map" ? mapPanel() : screen === "landbattle" && PC.uiLand ? PC.uiLand.panel() : screen === "split" ? splitPanel() : screen === "jail" ? jailPanel() : screen === "shipless" ? shiplessPanel() : screen === "mutiny" && PC.mutiny ? mutinyPanel() : screen === "event" && PC.voyageEvents ? eventPanel() : scenePanel();
     // A story screen has something behind it: a picture beside a setpiece, a backdrop behind the rest.
-    var art = /^(scene|event|jail|shipless|mutiny|split)$/.test(screen) ? UI.sceneArt() : null;
+    var art = /^(scene|event|jail|shipless|mutiny|split|landbattle)$/.test(screen) || (screen === "minigame" && state.minigame && state.minigame.kind === "hunt") ? UI.sceneArt() : null;
     UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + stageKind(screen, art) + '">' + (screen === "node" ? UI.scenery(PC.node.here(state), state.location.place) : art ? art.html : "") + content + "</main>" + tabBar()) +
       popupHtml() + menuHtml();
     wire();
