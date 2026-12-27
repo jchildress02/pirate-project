@@ -42,6 +42,8 @@
     ["journal", "Logbook (Journal)", true], ["rumors", "Spyglass (Rumors)", true], ["captain", "Skull in a tricorn (Captain)", true], ["notes", "Inkwell and quill (Notes)", true],
     ["ship", "Ship in a bottle (Ship)", true], ["articles", "Sealed scroll (Articles)", true], ["menu", "Compass (Menu)", true],
   ]);
+  // The same seven, small, for the top bar and the phone's bottom bar, so a phone doesn't load the big ones for a 38-pixel icon.
+  add("object-small", "objects/small", [162, 162], ["journal", "rumors", "captain", "notes", "ship", "articles", "menu"].map(function (k) { return [k, slots["object/" + k].label + ", small", true]; }));
   add("node", "nodes", [1600, 1000], [["ocracoke", "Ocracoke by moonlight"], ["norfolk", "Norfolk by day"], ["beaufort", "Beaufort's bayou"],
     // Optional: until one is ready, js/ui_scenery.js draws the place.
     ["ocracoke_ruined", "Ocracoke after the battle"], ["ocracoke_admiralty", "Ocracoke under the Admiralty"], ["hatteras", "The Hatteras Banks"], ["bahama", "The Bahama Channel"],

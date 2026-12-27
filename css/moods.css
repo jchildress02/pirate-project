@@ -19,16 +19,11 @@
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Regular.woff") format("woff"); font-style: normal; font-weight: 400; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Italic.woff") format("woff"); font-style: italic; font-weight: 400; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-SemiBold.woff") format("woff"); font-style: normal; font-weight: 600; font-display: swap; }
-/* IM Fell goes with the last of the old look (PR 12). */
-@font-face { font-family: "IM Fell English"; src: url("../assets/fonts/IMFeENrm28P.woff") format("woff"); font-style: normal; font-display: swap; }
-@font-face { font-family: "IM Fell English"; src: url("../assets/fonts/IMFeENit28P.woff") format("woff"); font-style: italic; font-display: swap; }
-@font-face { font-family: "IM Fell English SC"; src: url("../assets/fonts/IMFeENsc28P.woff") format("woff"); font-display: swap; }
-@font-face { font-family: "IM Fell Great Primer"; src: url("../assets/fonts/IMFeGPrm28P.woff") format("woff"); font-display: swap; }
 
 /* What the dark moods share. Moonlit Shore is the base state. */
 :root, .mood-shore {
-  --title: "Pirata One", "IM Fell Great Primer", Georgia, serif;
-  --text: "Spectral", "IM Fell English", Georgia, serif;
+  --title: "Pirata One", Georgia, serif;
+  --text: "Spectral", Georgia, serif;
   --bg0: #050a12; --bg1: #0e2233; --bg2: #1f4a5e;
   --ink: #efe3c4; --head: #f2ecdc; --faded: #a9bcc4; --accent: #dcc79c;
   --good: #93d488; --mid: #ecc65f; --bad: #ff9a86; --sea: #8fd0e2; --gilt: #d9a441;

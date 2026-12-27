@@ -26,25 +26,21 @@ select { min-height: 38px; padding: 4px 8px; font-size: 16px; }
 /* ---- Buttons ---- */
 button { font: inherit; color: var(--ink); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* Every press shows at once, on a phone too (the author's phone notes). */
-button.pressing:not(:disabled), .hot.pressing { filter: brightness(.88); box-shadow: inset 0 0 0 2px var(--accent); }
+button.pressing:not(:disabled) { filter: brightness(.88); box-shadow: inset 0 0 0 2px var(--accent); }
 
 button:disabled { cursor: not-allowed; }
-.primary, .secondary, .menubtn, .btn {
+.primary, .secondary {
   font-family: var(--text); font-size: 18px; border-radius: 2px; min-height: 44px; padding: 8px 20px; line-height: 1.2;
   transition: filter .2s, box-shadow .2s, background .2s, transform .2s;
 }
 .primary { font-family: var(--title); font-size: 24px; letter-spacing: .02em; color: var(--btnink); background: linear-gradient(180deg, var(--btn1), var(--btn2)) var(--btn2); border: 0; box-shadow: 0 3px 14px rgba(0,0,0,.35); }
 .primary:hover:not(:disabled) { filter: brightness(1.12); box-shadow: 0 0 22px var(--glow); }
-.secondary, .btn { color: var(--ink); background: var(--card); border: 1px solid var(--rule); }
-.secondary:hover:not(:disabled), .btn:hover:not(:disabled) { background: var(--wash); box-shadow: 0 0 14px -2px var(--glow); }
-.primary:disabled, .secondary:disabled, .btn:disabled { opacity: .5; }
+.secondary { color: var(--ink); background: var(--card); border: 1px solid var(--rule); }
+.secondary:hover:not(:disabled) { background: var(--wash); box-shadow: 0 0 14px -2px var(--glow); }
+.primary:disabled, .secondary:disabled { opacity: .5; }
 .secondary.outline { background: transparent; border: 2px solid var(--accent); color: var(--accent); } /* Sell (Playtest Pins 0.8, #8) */
 .svc h5 { margin: 12px 0 0; } .svc h5 + p.small { margin-top: 2px; } /* Buy and Sell sub-headings (Playtest Pins 0.8, #8) */
-.menubtn { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; background: var(--card); border: 1px solid var(--rule); padding: 5px 11px; min-height: 40px; }
-.menubtn:hover { background: var(--wash); }
-.menubtn svg { width: 18px; height: 18px; }
-.menubtn.on { background: var(--wash); color: var(--head); border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
-.menubtn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; margin-left: 2px; }
+
 button.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font-size: inherit; font-family: inherit; min-height: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; align-items: center; }
 
@@ -71,8 +67,7 @@ h1, h2, h3, h4, .capname { color: var(--head); }
 /* Provisions for 1 action at sea or less (2-29). */
 .bstat.b-prov.low, .bstat.b-prov.low .bfeeds, .bstat.b-prov.low .bl { color: var(--bad); }
 .bstat.b-prov.low { font-weight: 600; }
-.brand { font-family: var(--title); font-size: 27px; line-height: 1; }
-.wt { font-size: 15px; font-style: italic; color: var(--faded); margin-left: 8px; }
+
 .when { font-family: var(--title); font-size: 27px; line-height: 1.1; color: var(--head); }
 .pips { display: inline-flex; gap: 5px; align-items: center; }
 .pip { width: 11px; height: 11px; transform: rotate(45deg); border: 1.5px solid var(--accent); display: inline-block; margin: 0 1px; }
@@ -103,7 +98,7 @@ h1, h2, h3, h4, .capname { color: var(--head); }
 
 /* ---- The stage, and pieces the menus share ---- */
 .stage { max-width: 1020px; margin: 0 auto; padding: 20px 34px 48px; position: relative; }
-.portrait { display: block; width: 100%; aspect-ratio: 2/3; object-fit: cover; border: 1px solid var(--frame); box-shadow: 0 0 0 4px var(--bg0), 0 0 0 5px var(--rule); }
+
 .ledger { width: 100%; border-collapse: collapse; font-size: 17.5px; margin-top: 10px; }
 .ledger th { text-align: left; font-weight: normal; color: var(--faded); padding: 4px 6px 4px 0; white-space: nowrap; vertical-align: top; }
 .ledger td { text-align: right; padding: 4px 0; }
@@ -169,14 +164,6 @@ h2.title { font-family: var(--title); font-size: 42px; margin: 0 0 6px; line-hei
 .notice { max-width: 680px; padding: 10px 14px; border: 1px solid var(--rule-soft); background: var(--wash); font-size: 18px; }
 
 /* Art slots (§38.3): a labeled frame where each piece of art will go */
-.banner { position: relative; width: 100%; max-width: 900px; aspect-ratio: 6/1; display: flex; align-items: flex-end; justify-content: flex-end; margin: 6px 0 8px;
-  background: radial-gradient(ellipse 50% 90% at 78% 30%, var(--bg2), transparent 75%), linear-gradient(90deg, var(--bg0), var(--bg1)); border-bottom: 1px solid var(--rule); }
-.banner p, .artslot p { margin: 0; color: var(--faded); font-style: italic; font-size: 14px; line-height: 1.35; padding: 4px 10px; text-align: right; }
-.banner small, .artslot small { display: none; }
-.plate { position: relative; padding: 12px; background: var(--solid); border: 1px solid var(--frame); box-shadow: 0 0 0 5px var(--bg0), 0 0 0 6px var(--rule), 3px 5px 14px rgba(0,0,0,.35); max-width: 680px; margin: 14px 0 22px; }
-.plate .art { aspect-ratio: 3/2; display: flex; align-items: center; justify-content: center; text-align: center; background: linear-gradient(160deg, rgba(64,96,110,.55), rgba(150,110,60,.45) 55%, rgba(110,60,40,.5)); border: 1px solid var(--frame); }
-.plate .art p { margin: 0; background: var(--solid); padding: 8px 14px; font-style: italic; color: var(--frame); font-size: 18px; }
-.plate .cap { text-align: center; font-style: italic; font-size: 18px; margin-top: 9px; color: var(--frame); }
 
 /* Choices (§38.6) */
 .choices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 680px; }
@@ -250,7 +237,7 @@ h2.title { font-family: var(--title); font-size: 42px; margin: 0 0 6px; line-hei
 .stepper input, .stepper b { width: 3.2em; text-align: center; border: 0; border-left: 1px solid var(--rule-soft); border-right: 1px solid var(--rule-soft); background: transparent; font: inherit; height: 38px; line-height: 38px; font-weight: normal; -moz-appearance: textfield; }
 .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .total { font-style: italic; color: var(--faded); font-size: 17px; }
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 16px; border-bottom: 1px solid var(--rule-soft); padding-bottom: 8px; }
+
 .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; max-width: 680px; }
 .opt { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 12px; background: var(--card); border: 1px solid var(--rule); border-radius: 3px; }
 .opt.on { background: var(--wash); box-shadow: inset 0 0 0 1px var(--accent); border-color: var(--accent); }
@@ -287,12 +274,6 @@ h2.title { font-family: var(--title); font-size: 42px; margin: 0 0 6px; line-hei
 .toast { position: fixed; bottom: 1.2em; left: 50%; transform: translateX(-50%); background: #120a05; color: #f3e6c4; border: 1px solid #b8862b; padding: .6em 1.2em; border-radius: 2px; z-index: 60; font-size: 17px; box-shadow: 0 8px 26px rgba(0,0,0,.6); }
 .savetext { width: 100%; height: 8em; font-family: monospace; font-size: 13px; background: var(--solid); border: 1px solid var(--rule); padding: .5em; }
 textarea.note-box { width: 100%; font: inherit; font-size: 18px; padding: 8px 10px; background: var(--card2); border: 1px solid var(--rule); border-radius: 3px; }
-.qcard { border-top: 1px dotted var(--rule-soft); padding: 10px 0; }
-.qcard h4 { font-family: var(--title); font-size: 23px; margin: 0 0 2px; }
-.qcard .obj { font-style: italic; }
-.qcard .dl { font-size: 16.5px; font-style: italic; color: var(--faded); }
-.qcard .dl.last { color: var(--accent); }
-.jdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: 6px; }
 
 /* Title screen */
 .stage.titlestage { max-width: none; min-height: 100vh; padding: 0; isolation: isolate; }
@@ -314,13 +295,7 @@ textarea.note-box { width: 100%; font: inherit; font-size: 18px; padding: 8px 10
 .panel.wide:has(.devgrid) { max-width: 1180px; } .devgrid { columns: 2 420px; column-gap: 34px; } .devgrid .devgroup { break-inside: avoid; } .devgrid .devgroup > .sc { color: var(--accent); font-size: 18px; } .devgrid select { max-width: 100%; }
 
 /* Minigames (§38.8): one clickable-image system */
-.hotframe { position: relative; width: 100%; max-width: 680px; aspect-ratio: 16/10; border: 1px solid var(--frame); box-shadow: 0 0 0 4px var(--bg0), 0 0 0 5px var(--rule);
-  background: linear-gradient(120deg, var(--bg1), var(--bg2)); margin: 8px 0 14px; }
-.hotframe .framelabel { position: absolute; left: 10px; bottom: 8px; font-size: 13.5px; font-style: italic; color: var(--faded); background: var(--solid); padding: 2px 8px; }
-.hot { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 8px; border: 2px dashed var(--accent); border-radius: 6px; background: var(--solid); font-family: var(--text); font-variant-caps: small-caps; font-size: 17px; letter-spacing: .05em; cursor: pointer; }
-.hot:hover:not(.off), .hot:focus-visible, .hot.lit { border-style: solid; border-color: var(--accent); background: var(--solid); box-shadow: 0 0 0 4px var(--wash); }
-.hot.off { opacity: .5; cursor: not-allowed; }
-.hot .sub { font-family: var(--text); font-style: italic; font-size: 14.5px; letter-spacing: 0; color: var(--faded); }
+
 .hotmenu { max-width: 680px; border: 1px solid var(--rule); background: var(--card2); padding: 10px 14px; margin: 0 0 14px; }
 .gauges { display: flex; gap: 30px; align-items: center; flex-wrap: wrap; margin: 6px 0 4px; }
 .gauge .lbl { font-family: var(--text); font-variant-caps: small-caps; letter-spacing: .08em; color: var(--faded); font-size: 16px; display: block; }
@@ -338,12 +313,7 @@ textarea.note-box { width: 100%; font: inherit; font-size: 18px; padding: 8px 10
 .wreck { border: 1px solid var(--rule); border-radius: 3px; padding: 10px 14px; margin: 10px 0; max-width: 680px; background: var(--card); display: flex; gap: 14px; }
 .wreck .wthumb { flex: 0 0 120px; aspect-ratio: 4/3; border: 1px solid var(--frame); display: flex; align-items: center; justify-content: center; font-size: 13px; font-style: italic; color: var(--faded); text-align: center; background: linear-gradient(120deg, var(--bg1), var(--bg2)); }
 .wreck h4 { font-family: var(--title); font-size: 23px; margin: 0 0 2px; text-transform: none; }
-.dicetable { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
-.dicetable .felt { flex: 1 1 420px; max-width: 560px; aspect-ratio: 16/10; position: relative; border: 1px solid var(--frame); box-shadow: 0 0 0 4px var(--bg0), 0 0 0 5px var(--rule);
-  background: radial-gradient(ellipse at 50% 50%, rgba(140,100,50,.25), rgba(0,0,0,.35)), repeating-linear-gradient(135deg, rgba(0,0,0,.35) 0 1px, transparent 1px 9px); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 14px; }
-.dicetable .cupsrow { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-.dicetable .bidbox { font-family: var(--title); font-size: 26px; background: var(--solid); padding: 4px 14px; border: 1px solid var(--rule); display: inline-flex; align-items: center; gap: 8px; }
-.dicetable .scoreboard { flex: 0 0 200px; border: 1px solid var(--rule); background: var(--card2); padding: 10px 14px; font-size: 17px; }
+
 .die { width: 44px; height: 44px; display: inline-block; }
 .die.sm { width: 30px; height: 30px; }
 .faces { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -407,9 +377,7 @@ textarea.note-box { width: 100%; font: inherit; font-size: 18px; padding: 8px 10
 .alloc tr + tr { border-top: 1px dotted var(--rule-soft); }
 .alloc.small-rows th, .alloc.small-rows td { padding-top: 3px; padding-bottom: 3px; font-size: 18px; }
 .alloc td.edge { color: var(--faded); text-align: right; padding-left: 1em; width: 3em; }
-.badge-free { font-size: 14px; background: var(--good); color: var(--bg0); padding: 0 6px; border-radius: 2px; margin-left: 6px; font-family: var(--text); font-variant-caps: small-caps; }
-.family { margin: 6px 0; max-width: 620px; }
-.family summary { cursor: pointer; padding: 4px 0; font-size: 21px; }
+
 .todo { color: var(--bad); font-size: 17px; }
 .todo ul { margin: 4px 0; padding-left: 1.2em; }
 .step-nav { margin-top: 24px; }
@@ -442,7 +410,7 @@ button.big { font-size: 22px; padding: 12px 30px; }
   .tabbar { display: flex; position: sticky; bottom: 0; justify-content: space-between; background: var(--bg0); border-top: 1px solid var(--rule); padding: 3px 4px 7px; z-index: 5; }
   .tobj { width: auto; flex: 1 1 0; min-width: 0; min-height: 48px; }
   .tobj img { width: 38px; height: 38px; }
-  .tobj span { font-size: 11.5px; letter-spacing: 0; }
+  .tobj span { font-size: 12.5px; letter-spacing: 0; }
   .tobj svg { width: 24px; height: 24px; margin: 7px; }
   .newdot { right: 6px; top: 2px; }
   .woodpanel { border-width: 5px; outline-offset: -9px; }
@@ -456,7 +424,6 @@ button.big { font-size: 22px; padding: 12px 30px; }
   .castcol.onphone { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px 18px; margin: 8px 0 14px; }
   .castcol.onphone .castframe { flex-direction: column; gap: 0; }
   .castcol.onphone .cap { margin-top: 8px; font-size: 13.5px; }
-  .banner { aspect-ratio: 4/1; }
   .bark { position: static; width: auto; margin: 6px 0; }
   .panel { padding: 24px 18px; }
   .row2 { grid-template-columns: 1fr; }
@@ -465,8 +432,7 @@ button.big { font-size: 22px; padding: 12px 30px; }
     .ship-plate { flex-direction: column; align-items: flex-start; }
   .opts { grid-template-columns: 1fr; }
   .wreck { flex-direction: column; }
-  .dicetable .scoreboard { order: -1; flex: 1 1 100%; }
-  .hot { font-size: 13.5px; padding: 3px; line-height: 1.15; gap: 1px; } .hot .sub { font-size: 12px; line-height: 1.1; }
+
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 .panel .close { min-height: 40px; width: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
@@ -549,8 +515,8 @@ button.big { font-size: 22px; padding: 12px 30px; }
 @media (hover: none) {
   .primary:hover:not(:disabled) { filter: none; }
   .tobj:hover { filter: none; transform: none; }
-  .secondary:hover:not(:disabled), .btn:hover:not(:disabled) { background: var(--card2); }
-  .menubtn:hover:not(.on) { background: var(--card); }
+  .secondary:hover:not(:disabled) { background: var(--card2); }
+
   .choice:not(.locked):not(.done):hover { background: var(--card); border-color: var(--rule); box-shadow: none; }
   .stepper button:hover:not(:disabled) { background: none; }
 }
@@ -629,7 +595,6 @@ details.stats > summary { cursor: pointer; color: var(--faded); font-style: ital
 .sliderwrap .ticks i { position: absolute; top: 0; transform: translateX(-50%); font-style: normal; font-size: 15px; color: var(--faded); text-align: center; line-height: 1; }
 .sliderwrap .ticks i b { display: block; width: 1.5px; height: 7px; margin: 0 auto 3px; background: var(--frame); }
 /* Liar's Dice: the opponent's name, smaller (B20). */
-h2.title.smallname { font-size: 28px; margin: 2px 0 8px; }
 
 /* ---- The captain's table and the sea chart (Art Overhaul Build Plan, PR 4) ---- */
 .sronly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -666,9 +631,9 @@ h2.title.smallname { font-size: 28px; margin: 2px 0 8px; }
 .sealab { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; font: italic 400 max(11px, 1.85cqw)/1.1 var(--text); letter-spacing: .05em; color: #3a2a18; }
 .spot.ocean { border-radius: 40%; }
 /* The towns' names, larger, over the chart's own small print. */
-.portlab { position: absolute; left: 50%; transform: translate(-50%, -50%); padding: .1em .7em; white-space: nowrap; font: italic 600 max(11px, 1.62cqw)/1.15 var(--text); color: #2a1a0c; background: radial-gradient(closest-side, #ebdcb2 62%, rgba(235,220,178,0)); }
+.portlab { position: absolute; left: 50%; transform: translate(-50%, -50%); padding: .1em .7em; white-space: nowrap; font: italic 600 max(12.5px, 1.62cqw)/1.15 var(--text); color: #2a1a0c; background: radial-gradient(closest-side, #ebdcb2 62%, rgba(235,220,178,0)); }
 .spot.water .portlab { background: radial-gradient(closest-side, #f0e5cb 62%, rgba(240,229,203,0)); }
-.spot.uncharted .portlab { font-weight: 400; font-size: max(10px, 1.4cqw); color: #5a432a; }
+.spot.uncharted .portlab { font-weight: 400; font-size: max(11.5px, 1.4cqw); color: #5a432a; }
 .token { position: absolute; left: -46%; bottom: 46%; width: max(22px, 3.1cqw); filter: drop-shadow(2px 5px 3px rgba(0,0,0,.5)); animation: bobbing 3.2s ease-in-out infinite; z-index: 1; pointer-events: none; }
 .spot.ocean .token { left: 50%; bottom: 88%; margin-left: -14px; }
 @keyframes bobbing { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
@@ -778,7 +743,7 @@ h2.title.smallname { font-size: 28px; margin: 2px 0 8px; }
 .stbar .stfill.neg { background: var(--bad); }
 .stbar .stzero { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--frame); }
 .stbar .stick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rule-soft); }
-.stbar .stlab { position: absolute; top: 15px; transform: translateX(-50%); font-size: 10.5px; line-height: 1; color: var(--faded); }
+.stbar .stlab { position: absolute; top: 15px; transform: translateX(-50%); font-size: 12px; line-height: 1; color: var(--faded); }
 .stnum { font-size: 14px; color: var(--faded); }
 /* #20, #21 of the build 0.9 pins: info boxes are smaller and tighter (strip, scouting card, service cards, tables). */
 .ledger { font-size: 16px; margin-top: 6px; }
@@ -818,8 +783,6 @@ h2.title.smallname { font-size: 28px; margin: 2px 0 8px; }
 
 /* Rule 6 of the scroll rule (3-36, 3-37): compact the minigames' pictures so
    the header, the game and its buttons fit on one desktop screen. */
-.mg-dive .hotframe, .mg-drink .hotframe { max-width: 460px; }
-.dicetable .felt { max-width: 420px; flex-basis: 320px; }
 
 /* 3-11 of the build 0.9 pins: a check's odds always open downward. The
    browser's scroll anchoring could shift the page when a box opened near
@@ -842,9 +805,7 @@ html, body { overflow-anchor: none; }
 .beside.bres .bmain .rbox { margin-top: 0; }
 
 /* The notice board's generated notices (M9 PR 3, §17.4.8). */
-.bountycard { display: flex; gap: 12px; align-items: flex-start; }
-.bountycard .bsil { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
-.bountycard .bsil .small { font-size: 12px; font-style: italic; color: var(--faded); }
+
 .stamp { border: 1.5px solid currentColor; padding: 0 6px; border-radius: 2px; }
 .stamp.s-deceased, .stamp.s-expired { color: var(--bad, var(--bad)); }
 .stamp.s-collected { color: var(--good, var(--good)); }
@@ -873,8 +834,6 @@ html, body { overflow-anchor: none; }
 
 /* Fleet setup's choices (Playtest Pins 0.10, 3-24): quiet toggles, outlined,
    the chosen one filled; the start button alone keeps the strong style. */
-button.toggle { font-family: var(--text); font-size: 15px; padding: 3px 10px; margin: 2px 2px; background: transparent; color: var(--ink, var(--ink)); border: 1px solid var(--mid); border-radius: 3px; box-shadow: none; cursor: pointer; }
-button.toggle.on { background: var(--wash); border-color: var(--faded); font-weight: bold; }
 
 /* The notice board (Playtest Pins 0.10, 2-19): notices pinned side by side,
    wrapping, each with a slight tilt, a pin and its stamp. */
@@ -886,8 +845,7 @@ button.toggle.on { background: var(--wash); border-color: var(--faded); font-wei
 .board .notice.pinned:nth-child(3n) { transform: rotate(-.4deg); }
 .board .notice.pinned::before { content: ""; position: absolute; top: -6px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #e06a50, #8e2a1a 70%); box-shadow: 1px 2px 2px rgba(0,0,0,.4); }
-.board .bountycard { flex-direction: column; gap: 6px; }
-.board .bountycard .bsil { flex-direction: row; gap: 8px; }
+
 .board .notice .stamp { position: absolute; right: 10px; bottom: 8px; font-size: 15px; letter-spacing: .14em; padding: 1px 8px; border: 2px solid currentColor; transform: rotate(-8deg); color: #8a4a1a; opacity: .85; }
 .board .notice .stamp.s-open { color: var(--good); }
 @media (max-width: 640px) { .board { padding: 14px 8px; } .board .notice.pinned { flex-basis: 100%; max-width: none; } }
@@ -933,7 +891,7 @@ button.toggle.on { background: var(--wash); border-color: var(--faded); font-wei
 .lb .u .b { position: relative; width: 100%; height: 100%; border-radius: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; border: 3px solid; box-shadow: 0 1px 3px rgba(0,0,0,.45); font-family: Georgia, serif; color: #fbefd6; }
 .lb .u svg { width: 42%; height: 30%; }
 .lb .u .h { font-size: clamp(11px, 3.4vw, 15px); font-weight: 700; }
-.lb .u .s { font-size: clamp(7px, 2vw, 9px); opacity: .9; white-space: nowrap; overflow: hidden; max-width: 100%; }
+.lb .u .s { font-size: clamp(8.5px, 2.4vw, 10px); opacity: .9; white-space: nowrap; overflow: hidden; max-width: 100%; }
 .lb .u.Op .b { background: #7a2318; } .lb .u.Ap .b { background: #9a5a1c; } .lb .u.Ep .b { background: #22406a; }
 .lb .u.On .b { background: #183a5e; } .lb .u.An .b { background: #4a6f9e; } .lb .u.En .b { background: #7a2318; }
 .lb .u.hid .b { opacity: .55; border-style: dashed; } .lb .u.done .b { filter: saturate(.35) brightness(.85); } .lb .u.rout .b { transform: rotate(-14deg); }
@@ -1304,3 +1262,40 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
   .setsail, .seasonend { flex-direction: column; align-items: stretch; gap: 6px; text-align: center; }
 }
 @media (max-width: 760px) and (max-height: 720px) { .pro-mapbox { height: 31vh; } .pro-text p.t { font-size: 15.5px; line-height: 1.45; } }
+
+/* ---- Fingers (build plan PR 12): on a touch screen, or any phone-sized
+   window, what you tap is at least about 40px tall, and nothing you read is tiny. ---- */
+@media (max-width: 760px), (hover: none) {
+  button.link { min-height: 40px; padding: 0 4px; }
+  .secondary, .primary, .maxbtn { min-height: 40px; }
+  details > summary { min-height: 40px; padding-top: 8px; padding-bottom: 8px; }
+  input[type=checkbox], input[type=radio] { width: 22px; height: 22px; flex: none; vertical-align: -5px; }
+  input[type=text], input[type=number], select { min-height: 40px; }
+  input.slider { height: 32px; }
+  .stepper button { width: 40px; height: 40px; } .stepper input, .stepper b { height: 40px; line-height: 40px; }
+  .choice .oddsbtn { min-height: 40px; }
+}
+@media (max-width: 760px) {
+  /* The hands for hire: the count and its Max stay on one line. */
+  table.grid td:has(.maxbtn) { white-space: nowrap; }
+  table.grid:has(.maxbtn) :is(th, td) { padding-left: 0; padding-right: 8px; } table.grid:has(.maxbtn) :is(th, td):last-child { padding-right: 0; }
+  table.grid:has(.maxbtn) th { font-size: 14px; letter-spacing: .04em; }
+  table.grid .stepper :is(input, b) { width: 2.1em; } table.grid .maxbtn { margin-left: 4px; padding: 6px 8px; vertical-align: top; }
+}
+@media (max-width: 380px) {
+  table.grid:has(.maxbtn) :is(th, td) { padding-right: 5px; }
+  table.grid .stepper button { width: 34px; } table.grid .stepper :is(input, b) { width: 1.8em; } table.grid .maxbtn { padding: 6px 4px; margin-left: 2px; font-size: 14px; }
+  table.grid:has(.maxbtn) th { font-size: 12.5px; letter-spacing: 0; }
+}
+@media (max-width: 340px) {
+  .stepper button { width: 32px; } .stepper :is(input, b) { width: 1.8em; }
+  table.grid td:has(.maxbtn) { white-space: normal; } table.grid td .maxbtn { margin: 4px 0 0; }
+  table.grid { font-size: 15.5px; } table.grid :is(th, td) { padding-right: 4px; }
+}
+@media (max-width: 760px), (hover: none) {
+  .cards button[data-act="trade"] { min-height: 40px; }
+  /* The sea's names and the drinker's hands: small to look at, bigger to press. */
+  .spot.ocean::after, .ghot.g-hands::after { content: ""; position: absolute; inset: -9px 0; }
+}
+/* While the game's files arrive. */
+.booting { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; font: italic 20px var(--text); color: #a9bcc4; background: #050a12; }

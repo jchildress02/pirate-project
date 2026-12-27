@@ -43,8 +43,7 @@
   }
   function inline(t) { return esc(smart(t)).replace(/\*([^*]+)\*/g, "<em>$1</em>").replace(/\n/g, "<br>"); }
 
-  // Printer's quotes: IM Fell has no straight quote that reads as an
-  // opening one, so "this" becomes “this” and don't becomes don’t.
+  // Printer's quotes: curly ones suit the page better than straight ones, so "this" becomes “this” and don't becomes don’t.
   function smart(t) {
     return String(t == null ? "" : t)
       .replace(/(^|[\s(\[\u2014-])"/g, "$1\u201c").replace(/"/g, "\u201d")
@@ -568,12 +567,6 @@
 
   // ---- Art slots (§38.3) ----
 
-  function banner(label) {
-    return '<div class="banner"><p>Woodcut banner · ' + esc(label) + "<small>3 : 1 · art spec 1800 × 600</small></p></div>";
-  }
-  function plate(label) {
-    return '<div class="plate"><div class="art"><p>Color plate · ' + esc(label) + '<br><small>replaces the banner for this scene · 3 : 2 · art spec 1500 × 1000</small></p></div></div>';
-  }
   // The labeled stand-in for a picture that isn't here yet (PC.data.art).
   function artStand(label, size) {
     return '<div class="frame"><span>Portrait<br>' + esc(label) + "<br><small>" + esc(size.join(" × ")) + "</small></span></div>";
@@ -855,10 +848,10 @@
 
   // For the files after this one.
   Object.assign(UI, { reducedMotion: reducedMotion, moraleBandNotice: moraleBandNotice,
-    toast: toast, badge: badge, inline: inline, chips: chips, rbox: rbox, esc: esc, banner: banner, prose: prose,
+    toast: toast, badge: badge, inline: inline, chips: chips, rbox: rbox, esc: esc, prose: prose,
     opts: opts, opt: opt, plural: plural, OUTCOME: OUTCOME, N: N, gold: gold, assetUrl: assetUrl, sil: sil,
     settings: settings, DIVIDER: DIVIDER, BUILD: BUILD, ic: ic, meters: meters, officerFace: officerFace,
-    placeInfo: placeInfo, npcName: npcName, castFrames: castFrames, plate: plate, signed: signed, INK: INK, apText: apText,
+    placeInfo: placeInfo, npcName: npcName, castFrames: castFrames, signed: signed, INK: INK, apText: apText,
     nodeHead: nodeHead, sayFor: sayFor, qstep: qstep, totalSlot: totalSlot, val: val, joinQuotes: joinQuotes,
     dirtyName: dirtyName, nameCard: nameCard, who: who, castFrame: castFrame, afford: afford, rollBadge: rollBadge,
     CARET: CARET, tierWord: tierWord, titleCase: titleCase, shape: shape, med: med, aOrAn: aOrAn,

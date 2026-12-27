@@ -9,7 +9,7 @@
   var UI = PC.ui;
   var state; UI.follow(function (s) { state = s; });
   var INK = UI.INK, N = UI.N, nodeHead = UI.nodeHead, sayFor = UI.sayFor, prose = UI.prose, esc = UI.esc,
-    DIVIDER = UI.DIVIDER, banner = UI.banner, opt = UI.opt, opts = UI.opts, endSeasonLabel = UI.endSeasonLabel,
+    DIVIDER = UI.DIVIDER, opt = UI.opt, opts = UI.opts, endSeasonLabel = UI.endSeasonLabel,
     plural = UI.plural, inline = UI.inline, gold = UI.gold, chips = UI.chips, qstep = UI.qstep,
     totalSlot = UI.totalSlot, val = UI.val, joinQuotes = UI.joinQuotes, dirtyName = UI.dirtyName,
     settings = UI.settings, nameCard = UI.nameCard, apText = UI.apText, who = UI.who, castFrame = UI.castFrame,
