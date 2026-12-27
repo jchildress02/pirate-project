@@ -2,8 +2,7 @@
  * §43.13; the Stash Handoff (M10), S1-S8; Milestone 10, PR 1).
  *
  * Numbers are placeholders (the Tuning Table's "stash numbers" line, §13.2).
- * Every line marked PLACEHOLDER is a stand-in for the author (Placeholder
- * Fill-In Sheet Part 4).
+ * The lines are the author's (Placeholder Fill-In Sheet Part 4).
  */
 (function () {
   "use strict";
@@ -37,38 +36,38 @@
       heading: "Your Stash",
       hint: "Bury or dig up your gold",
       hintNew: "Bury some of your gold here",
-      blurb: "PLACEHOLDER: Away from the town, under a twisted live oak only you could find again, a chest lies a few feet down.",
-      blurbNew: "PLACEHOLDER: There are quiet places on this island where a man could bury a chest and nobody would ever know.",
+      blurb: "Your chest is buried beneath a gnarled tree, some distance away from the town. Right where you left it.",
+      blurbNew: "There are many hidden places here where a man could bury his treasure.",
     },
 
     lines: {
-      buried: "PLACEHOLDER: You and a man you trust dig by lantern light. The chest goes in heavier than it came out.",
-      firstBuried: "PLACEHOLDER: You pick your spot, count your paces, and bury the chest. Your stash is here now.",
-      dug: "PLACEHOLDER: You dig up the chest and count out what you need.",
-      emptied: "PLACEHOLDER: You dig up the chest and take every coin. There's nothing buried here now.",
-      splitBuried: "PLACEHOLDER: While the crew drink their shares, you slip away and bury part of yours.",
+      buried: "You and [Quartermaster] dig by lantern light. The chest goes in heavier than it came out.",
+      firstBuried: "You pick your spot and bury the chest several feet below the earth. Your stash is here now.",
+      dug: "You dig up the chest and count out what you need.",
+      emptied: "You dig up the chest and take every coin. There's nothing buried here now.",
+      splitBuried: "While the crew drink their shares, you slip away and bury part of yours.",
       skim: {
-        clean: "PLACEHOLDER: A little off the top, while the Quartermaster's back is turned. Nobody notices.",
-        partial: "PLACEHOLDER: You get the gold away, but a few of the hands give you long looks afterward.",
-        setback: "PLACEHOLDER: \"Counting the chest, Captain?\" Half the crew saw you. The gold goes back, and the grumbling starts.",
+        clean: "A little off the top, while the Quartermaster's back is turned. Nobody notices.",
+        partial: "You pocket a few pieces, but a few of the hands eye you suspiciously afterward.",
+        setback: "\"Hands out of the chest, Captain,\" someone barks. Half the crew saw you. The gold goes back, and the grumbling starts.",
       },
       access: {
-        intro: "PLACEHOLDER: Soldiers walk the road past your hiding place. You'll need to get past them to reach it.",
-        clean: "PLACEHOLDER: Nobody stops you. The chest is right where you left it.",
-        partial: "PLACEHOLDER: It costs you some nerve, but you reach the chest.",
-        setback: "PLACEHOLDER: A patrol turns you back, and someone takes a good long look at your face. Not today.",
+        intro: "A patrol of the town guard passes just past your hiding spot. You'll need to get there without being spotted.",
+        clean: "Nobody stops you. The chest is right where you left it.",
+        partial: "A few close calls, but you manage to reach the chest and dig it up without being seen.",
+        setback: "The patrol notices you, and chases you off. You'll have to leave your buried treasure behind for now.",
         barred: "You were turned back from your stash this visit. Try again when you next arrive.",
       },
-      hint: "PLACEHOLDER: [Quartermaster] eyes your purse. \"That's a lot of gold to carry around, Captain. Ever think of burying some of it somewhere safe?\"",
-      variantB: "PLACEHOLDER: [Quartermaster] leans in close. \"That's your family's money, Captain. Don't carry it to sea. Bury it somewhere only you know.\"",
+      hint: "[Quartermaster] eyes your purse. \"That's a lot of gold to carry around, Captain. Ever think of burying some of it somewhere safe?\"",
+      variantB: "[Quartermaster] leans in close. \"That's a lot of gold, Captain. Might be worth burying it somewhere safe. Greed makes a man do terrible things.\"",
       buyback: {
-        offer: "PLACEHOLDER: \"The [Ship]? She's still on the books. Pay what she's worth and what she's run up at anchor, and she's yours again.\"",
-        bought: "PLACEHOLDER: The clerk stamps the papers, and the [Ship] is yours again. Her old crew are long gone.",
+        offer: "\"The [Ship]? We've still got her. Pay what she's worth and what it's cost us to keep her here, and she's yours again.\"",
+        bought: "The clerk stamps the papers, and the [Ship] is yours again. Her old crew are long gone.",
         soldOff: "Word comes from [Place]: the impounded [Ship] has been sold off. She's gone for good.",
       },
       fetch: {
-        brought: "PLACEHOLDER: [Name] comes back after a long season with your chest. You buy a used cutter out of it and keep the rest.",
-        ranOff: "PLACEHOLDER: [Name] never comes back. Neither does your gold.",
+        brought: "For several months, you wonder if [Name] is coming back. Finally, he does, and he's got your chest. You dig into the stash to buy a small cutter and set sail.",
+        ranOff: "[Name] never comes back. Neither does your gold.",
       },
     },
   };

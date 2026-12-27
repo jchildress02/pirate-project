@@ -104,7 +104,7 @@
     s.node = here(state);
     s.gold += amount;
     PC.state.addLog(state, "Buried " + amount + " gold in your stash at " + PC.world.placeName(s.node) + (opts.split ? " (the split)" : "") + ".");
-    return { gold: amount, total: s.gold, first: first, line: opts.split ? D().lines.splitBuried : first ? D().lines.firstBuried : D().lines.buried };
+    return { gold: amount, total: s.gold, first: first, line: PC.text.render(opts.split ? D().lines.splitBuried : first ? D().lines.firstBuried : D().lines.buried, state) };
   }
   function canDig(state) {
     if (!isHere(state)) return { ok: false, why: "Nothing buried here" };

@@ -95,6 +95,10 @@
       var br = state.captain.brother, bn = br && (br.first || br.name);
       s = s.replace(/(^|[.!?]["\u201d]?\s+|\n|["\u201c])\[Brother\]/g, function (m, pre) { return pre + (bn || "Your brother"); }).replace(/\[Brother\]/g, bn || "your brother");
     }
+    // [Ship or Fleet]: "ship" alone, "fleet" with others; [New Flagship]: the
+    // fleet ship the captain crosses to if the flagship goes down.
+    var others = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; }), next = others.filter(function (f) { return f.kind === "fleet"; })[0];
+    s = s.replace(/\[Ship or Fleet\]/g, others.length ? "fleet" : "ship").replace(/\[New Flagship\]/g, next ? next.name || next.cls : "nearest ship");
     // [Loss Target] by loss variant (S17 appendix, the mentor beat).
     s = s.replace(/\[Loss Target\]/g, LOSS_TARGET[state.captain.loss] || "what you lost");
     // [Quartermaster]: the officer's first name, or the Acting Quartermaster.

@@ -332,10 +332,10 @@
     ],
   };
   // She founders. With a fleet: the survivors cross over, and the path's
-  // last line follows ([WRITE: one line, optional]: PLACEHOLDER).
+  // last line follows (Fill-In Sheet Part 4).
   S.sp1_pir_founder_fleet = {
     id: "sp1_pir_founder_fleet", kind: "choice", title: "She Founders", where: "At sea, off Ocracoke", ap: 0, repeat: "once", setpiece: true,
-    setup: "PLACEHOLDER: She goes down at last. Your men scramble across to your fleet as the sea takes your flagship.",
+    setup: "After a long battle against the elements, the [Ship Name] begins to sink. Your men quickly scramble across to the [New Flagship] as you watch her go down.",
     choices: [{ id: "on", label: "Continue", result: { text: "", effects: [{ hook: "sp1_founder" }], exit: AFTER_STORM } }],
   };
   S.sp1_pir_founder = {
@@ -347,7 +347,7 @@
       "At last, you spot a pair of sails on the horizon. You wave your arms frantically as they come closer, and the ship seems to spot you. She’s a Frisian-flagged merchantman, and her crew haul you aboard and provide you with desperately needed food and water. They’re headed to Nassau and resolve to drop you there upon arrival."),
     choices: [{ id: "ashore", label: "Continue",
       // Nassau isn't live: the stand-in sets him ashore at Ocracoke (Post-Setpiece §1.5), with a placeholder last line.
-      result: { text: [W({ not: fn("sp1_admHeld") }, "PLACEHOLDER: The merchantman puts in at Ocracoke on her way south, and her captain sets you ashore there with a few of your men who were pulled from the water."),
+      result: { text: [W({ not: fn("sp1_admHeld") }, "The merchantman deposits you and any other men they managed to fish out on the other side of Ocracoke Island. It’s a long, quiet walk back to the beach."),
         // Post-Setpiece 2.7: the stand-in landing under the Admiralty.
         W(fn("sp1_admHeld"), "The locals who fished you out of the water set you ashore. The marines occupying the island don't pay you much mind. You'll need to find a boat.")], effects: [{ hook: "sp1_founder" }], exit: "hub" } }],
   };
