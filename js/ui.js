@@ -21,6 +21,8 @@
 
   // Every screen sits on its mood's night (or day): css/moods.css.
   function frame(inner, look) {
+    // The Captain and Ship menus bring their own candlelight, the bar included.
+    if (state && (UI.menu === "captain" || UI.menu === "ship")) look = { mood: "revelry", ornament: "rope" };
     look = look || (state && PC.mood.of(state)) || { mood: "shore", ornament: "rope" };
     document.documentElement.className = "mood-" + look.mood + (reducedMotion() ? " reduce-motion" : "");
     return '<div class="desk mood-' + look.mood + " orn-" + look.ornament + (state && state.current ? " scr-" + state.current.screen : "") + (reducedMotion() ? " reduce-motion" : "") + '"><div class="page">' + inner + "</div></div>";

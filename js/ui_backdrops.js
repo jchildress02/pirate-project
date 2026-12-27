@@ -92,6 +92,18 @@
         rect(1150, 210, 230, 610, "#0a0705") + rect(1162, 222, 206, 598, "#33200f") + [1162, 1214, 1266, 1318].map(function (x) { return rect(x, 222, 4, 598, "#1a0f07"); }).join("") + rect(1162, 300, 206, 18, "#101417") + rect(1162, 690, 206, 18, "#101417") + rect(1218, 350, 94, 90, "#ffb14a", ' class="lamp" opacity=".75"') + [1236, 1262, 1288].map(function (x) { return rect(x, 350, 8, 90, "#0a0d10"); }).join("") + '<circle cx="1265" cy="395" r="230" fill="url(#scWarm)" class="glow"/>' + rect(1340, 520, 18, 40, "#101417") +
         path("M0 820H1440V900H0Z", "#0a0e11") + g(scatter(60, 5, function (a, b) { var x = a * 360, y = 836 + b * 44; return '<path d="M' + x.toFixed(0) + " " + y.toFixed(0) + "l" + (20 + b * 30).toFixed(0) + " " + (-14 + a * 20).toFixed(0) + '"/>'; }), 'stroke="#8a7644" stroke-width="3" opacity=".8"') + g('<path d="M60 420q-12 60 10 110t0 90"/><circle cx="66" cy="640" r="20"/><path d="M110 420q12 50 -6 96t4 80"/><circle cx="110" cy="614" r="20"/>', 'fill="none" stroke="#5a656e" stroke-width="7" stroke-dasharray="14 5"') + rect(1040, 800, 70, 44, "#3a2614") + rect(1034, 792, 82, 12, "#5a3a20");
     },
+    // Below decks: hammocks slung from the beams, barrels, a swinging lantern (the Ship menu).
+    hold: function () {
+      var ham = function (x, w, c, late) { return '<g class="ride' + (late ? " late" : "") + '">' + path("M" + x + " 150C" + (x + w * 0.25) + " 262 " + (x + w * 0.75) + " 262 " + (x + w) + " 150C" + (x + w * 0.76) + " 222 " + (x + w * 0.24) + " 222 " + x + " 150Z", c) + path("M" + x + " 150C" + (x + w * 0.25) + " 244 " + (x + w * 0.75) + " 244 " + (x + w) + " 150", "none", ' stroke="#6b5434" stroke-width="4"') + "</g>"; };
+      return rect(0, 0, 1440, 900, "#1a0f08") + scatter(9, 4, function (a, b, i) { return rect(0, i * 104, 1440, 98, i % 2 ? "#26170b" : "#2c1b0e"); }) + '<ellipse cx="720" cy="330" rx="760" ry="470" fill="url(#scWarm)" opacity=".55" class="glow"/>' + rect(0, 0, 1440, 34, "#0e0704") + rect(0, 128, 1440, 22, "#150b05") + [150, 520, 900, 1270].map(function (x) { return rect(x, 0, 40, 900, "#170c06") + rect(x + 6, 0, 5, 900, "#2a190c"); }).join("") +
+        path("M0 0C56 320 56 580 0 900ZM1440 0C1384 320 1384 580 1440 900Z", "#0b0503") + ham(196, 316, "#8a7458") + ham(566, 326, "#77634a", 1) + ham(946, 316, "#6b5a40") + g(at(1130, 214, 1.5, lantern()), 'class="swing" style="transform-origin:1130px 34px"') +
+        at(70, 892, 1.9, barrel("#5a3a20", "#2a1a0c")) + at(160, 896, 1.5, barrel("#4a2e18", "#22140a")) + at(1370, 892, 1.9, barrel("#5a3a20", "#2a1a0c")) + at(1282, 896, 1.5, crate("#4a2f1a", "#2a190c")) + at(1300, 826, 1, crate("#573a20", "#2a190c"));
+    },
+    // The captain's table in the dark, for his own sheet.
+    table: function () {
+      return rect(0, 0, 1440, 900, "#1c1008") + scatter(12, 6, function (a, b, i) { return rect(i * 122, 0, 118, 900, i % 2 ? "#3a2313" : "#412816") + path("M" + (i * 122 + 20 + a * 60) + " 0Q" + (i * 122 + 60) + " " + (300 + b * 300) + " " + (i * 122 + 30 + b * 60) + " 900", "none", ' stroke="#2a180c" stroke-width="2"'); }) + '<ellipse cx="330" cy="300" rx="620" ry="520" fill="url(#scWarm)" class="glow"/>' +
+        at(1376, 760, 1.5, path("M-14 0H14V-60H-14Z", "#e6d8b8") + '<g class="flames"><ellipse cx="0" cy="-76" rx="8" ry="16" fill="#ffc760"/></g><ellipse cx="0" cy="4" rx="38" ry="10" fill="#b8862b"/>') + g(scatter(9, 11, function (a, b, i) { return '<ellipse cx="' + (1240 + a * 150).toFixed(0) + '" cy="' + (780 + b * 80).toFixed(0) + '" rx="17" ry="8" fill="' + (i % 2 ? "#d9a441" : "#f0c46a") + '" stroke="#7a5414" stroke-width="2"/>'; }));
+    },
     deck: function () { return deck(false); },
     chest: function () { return deck(true); },
   };
@@ -193,6 +205,29 @@
     }
     return { kind: "backdrop", html: backdrop(k, k === "storm" || (/^(beach|ruin|harbor|sea|grave)$/.test(k) && foul())) };
   };
+  // Your cabin (§32.6), its display spots on the wall with what hangs there; and
+  // your ships at anchor. Both are strips across the top of their page.
+  function cabinArt(spots, held) {
+    var frame = function (i) {
+      var x = 700 + (i - (spots - 1) / 2) * 190, it = held[i];
+      return rect(x - 66, 66, 132, 104, "#6a4a1c") + rect(x - 60, 72, 120, 92, it ? "#1d2f36" : "#1a0f08") + rect(x - 60, 72, 120, 92, "none", ' stroke="#d9a441" stroke-width="2"') + (it ? '<circle cx="' + x + '" cy="' + 112 + '" r="70" fill="url(#scWarm)" class="glow"/>' + path("M" + (x - 22) + " 142L" + x + " 88L" + (x + 22) + " 142Q" + x + " 154 " + (x - 22) + " 142Z", "#e0b04e") + '<circle cx="' + x + '" cy="98" r="9" fill="#f4d27a"/>' : "");
+    };
+    var frames = ""; for (var i = 0; i < spots; i++) frames += frame(i);
+    return '<svg viewBox="0 0 1200 320" preserveAspectRatio="xMidYMid slice">' + K.LIGHTS + rect(0, 0, 1200, 320, "#24140a") + scatter(20, 5, function (a, b, i) { return rect(i * 61, 0, 58, 320, i % 2 ? "#2e1b0e" : "#352012"); }) +
+      // Stern windows over the sea at night, a desk with a chart, a bunk, a chest.
+      path("M60 40H430L410 220H80Z", "#120a05") + path("M74 50H416L398 210H92Z", "#0b1d2e") + path("M84 150H406L398 210H92Z", "#0f2b3d") + '<circle cx="330" cy="88" r="17" fill="#f0f1e4"/>' + g(at(0, 0, 1, scatter(6, 3, function (a, b, i) { return '<rect class="sh' + i % 3 + '" x="' + (306 + a * 24).toFixed(0) + '" y="' + (158 + i * 8) + '" width="' + (30 + b * 24).toFixed(0) + '" height="3" fill="#e4e6da"/>'; }))) + path("M160 50L166 210M245 50V210M330 50L324 210M80 118H410", "none", ' stroke="#3a2412" stroke-width="7"') + frames + rect(0, 262, 1200, 58, "#170c06") +
+      path("M480 238H760V252H480ZM498 252V310M742 252V310", "#4a2c17", ' stroke="#4a2c17" stroke-width="12"') + path("M530 238L560 220H690L710 238Z", "#e6d2a6") + path("M574 232Q610 222 640 230T690 226", "none", ' stroke="#7a2416" stroke-width="2.5"') + at(736, 238, 0.7, path("M-10 0H10V-34H-10Z", "#e6d8b8") + '<g class="flames"><ellipse cx="0" cy="-44" rx="5" ry="10" fill="#ffc760"/></g>') + '<circle cx="736" cy="206" r="120" fill="url(#scWarm)" class="glow"/>' +
+      path("M880 214H1180V300H880Z", "#3a2212") + path("M888 196Q1030 178 1172 196V232H888Z", "#7a2a22") + path("M888 190H950V214H888Z", "#e6d8b8") + at(830, 300, 0.8, path("M-60 0V-40H60V0Z", "#5a3418") + path("M-60 -40C-60 -66 60 -66 60 -40Z", "#6b4020") + rect(-60, -44, 120, 8, "#d9a441")) + g(at(1090, 96, 0.8, lantern()), 'class="swing" style="transform-origin:1090px 40px"') + "</svg>";
+  }
+  function fleetArt(ships) {
+    var n = Math.max(1, ships.length), gap = 1040 / n;
+    return '<svg viewBox="0 0 1200 320" preserveAspectRatio="xMidYMid slice">' + K.LIGHTS + '<defs><linearGradient id="flSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0d14"/><stop offset=".62" stop-color="#7a3a2c"/><stop offset=".64" stop-color="#e09a5a"/></linearGradient></defs><rect width="1200" height="320" fill="url(#flSky)"/><circle cx="940" cy="196" r="180" fill="url(#scWarm)"/>' + rect(0, 206, 1200, 120, "#4a2a26") +
+      ships.map(function (s, i) {
+        var c = PC.data.hunt.CLASSES[s.cls] || { size: 1 }, big = c.size >= 2, k = (big ? 0.66 + Math.min(4, c.size - 2) * 0.12 : 0.95) * (i ? 0.86 : 1.1), x = 80 + gap * (i + 0.5);
+        return '<g class="ride' + (i % 2 ? " late" : "") + '">' + at(x, 226, k, big ? frigate("#140a08", "#c9a88a", null, "#0a0606") : sloop("#140a08", "#c9a88a", 1) + path("M0 -98C10 -106 20 -92 34 -100V-84C22 -78 10 -92 0 -84Z", "#0a0606", ' class="flagfly"')) + "</g>";
+      }).join("") + '<g transform="scale(1.5 1)">' + swell(242, "#351b18", 0.95, "surf slow", 5) + swell(278, "#22100e", 0.97, "surf", 7) + "</g></svg>";
+  }
+  UI.cabinArt = cabinArt; UI.fleetArt = fleetArt;
   UI.backdropKeys = Object.keys(WIDE); UI.plateKeys = Object.keys(PLATE);
   UI.drawBackdrop = backdrop; UI.drawPlate = picture;
   UI.plateSvg = function (key) { return PLATE[key](); };
