@@ -37,7 +37,7 @@
     ["geezer", "Geezer Flanagan"],
     ["horace", "Horace Daley"],
   ]);
-  // The overhaul's art, by the build plan's §9. Only the objects are drawn so far (the top bar).
+  // The overhaul's art, by the build plan's §9. The objects (the top bar, the table) and the chart are in.
   add("object", "objects", [1024, 1024], [
     ["journal", "Logbook (Journal)", true], ["rumors", "Spyglass (Rumors)", true], ["captain", "Skull in a tricorn (Captain)", true], ["notes", "Inkwell and quill (Notes)", true],
     ["ship", "Ship in a bottle (Ship)", true], ["articles", "Sealed scroll (Articles)", true], ["menu", "Compass (Menu)", true],
@@ -45,7 +45,7 @@
   add("node", "nodes", [1600, 1000], [["ocracoke", "Ocracoke by moonlight"], ["norfolk", "Norfolk by day"], ["beaufort", "Beaufort's bayou"]]);
   add("plate", "plates", [1500, 1000], [["ocracoke_barrage", "The barrage at Ocracoke"], ["ocracoke_landing", "The marines land at Ocracoke"], ["ocracoke_rearguard", "The Rearguard"]]);
   add("ui", "ui", [1600, 1000], [["title", "The title screen"]]);
-  add("map", "map", [3000, 2000], [["world_chart", "The sea chart"]]);
+  add("map", "map", [3000, 2000], [["world_chart", "The sea chart", true]]);
 
   // Which character slot each person in the game uses.
   var PEOPLE = {
