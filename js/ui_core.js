@@ -710,7 +710,7 @@
 
   function nodeHead(key) {
     var pl = placeInfo(key);
-    return '<div class="where">' + esc(pl.node + (key === "town" ? "" : " · " + pl.heading)) + "</div>" + banner(pl.banner) +
+    return '<div class="where">' + esc(pl.node) + "</div>" +
       '<h2 class="title">' + esc(pl.heading) + "</h2>";
   }
 

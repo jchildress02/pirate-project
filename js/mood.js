@@ -26,7 +26,8 @@
     if (nd.kind === "ocean") return "shore";
     if (node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.ruined(state)) return "battle";
     if (node === "norfolk" || (node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state))) return "daylight";
-    return p && p !== "beach" && p !== "outside" && p !== "arrival" && p !== "ship" ? "revelry" : "shore";
+    // Indoors by candlelight; everything out of doors is moonlit (the docks and the clerk's tent since PR 5).
+    return p === "merchant" || p === "admiralty" ? "revelry" : "shore";
   }
   function here(state) { return state.location ? PC.node.here(state) : null; }
 

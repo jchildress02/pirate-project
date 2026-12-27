@@ -130,7 +130,7 @@ h1, h2, h3, h4, .capname { color: var(--head); }
 .vbar span { font-size: 15px; text-align: center; line-height: 1.15; }
 .vbar .sc { font-size: 13.5px; color: var(--faded); }
 /* A centered reading column where the screen is mostly words. */
-.st-node, .st-jail, .st-shipless, .st-mutiny, .st-split, .st-event { max-width: 748px; }
+.st-jail, .st-shipless, .st-mutiny, .st-split, .st-event { max-width: 748px; }
 .st-scene { max-width: 780px; }
 .st-scene:has(.castcol.besides) { max-width: 930px; }
 .tabbar { display: none; }
@@ -987,3 +987,99 @@ button.toggle.on { background: var(--wash); border-color: var(--faded); font-wei
    an automatic check's line under a scene's text. */
 .sptag { font-variant: small-caps; letter-spacing: .04em; color: var(--bad); font-size: .82em; margin-left: 8px; white-space: nowrap; }
 .autochk { margin: 6px 0 0; }
+
+/* ---- Towns (PR 5): words on the dark side, the picture bleeding in from the other (js/ui_scenery.js) ---- */
+.st-node { --col: 640px; --edge: max(44px, calc((100vw - 1560px) / 2)); max-width: none; width: var(--col); margin: 0 0 0 var(--edge); padding: 14px 0 48px; min-height: calc(100vh - 90px); isolation: isolate; }
+.st-node.inside { --col: 720px; }
+.scenery { position: fixed; z-index: -1; top: 0; right: 0; bottom: 0; left: calc(var(--edge) + var(--col) - 170px); overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.12) 150px, #000 340px); mask-image: linear-gradient(90deg, transparent 0, rgba(0,0,0,.12) 150px, #000 340px); }
+.scenery > svg, .scenery > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+h2.title.town { font-size: 74px; line-height: 1; margin: 2px 0 0; text-shadow: 0 0 34px var(--glow); }
+.st-node .divider { max-width: 420px; margin-left: 0; background-position: 0 50%; }
+.st-node .prose.blurb { font-style: italic; font-size: 19px; line-height: 1.5; margin: 0 0 14px; max-width: 580px; }
+.locs .choices { gap: 0; }
+.locs .choice { position: relative; flex-direction: row; align-items: center; background: none; border: 0; border-left: 2px solid var(--rule); border-radius: 0; }
+.locs .choice .row { flex: 0 0 auto; min-width: 232px; }
+.locs .choice .pick { font-family: var(--title); font-size: 27px; line-height: 1.15; padding: 8px 14px; color: var(--head); align-items: center; }
+.locs .choice .pick::after { content: ""; position: absolute; inset: 0; }
+/* The whole row is the button: a pressed .pick mustn't move, or the row slips out from under the pointer. */
+.locs .choice .pick.pressing, .locs .choice .pick:active { transform: none !important; filter: none !important; box-shadow: none !important; }
+.locs .choice:active { background: linear-gradient(90deg, var(--wash), transparent); }
+.locs .choice .meta { margin: 0; padding: 4px 6px 4px 0; font-size: 16px; line-height: 1.3; font-style: normal; }
+.locs .choice:not(.locked):hover { background: linear-gradient(90deg, var(--wash), transparent); border-color: var(--accent); box-shadow: none; }
+.locs .choice:not(.locked):hover .pick { text-shadow: 0 0 18px var(--glow); }
+.locs .choice.locked { opacity: 1; }
+.locs .choice.locked .row, .locs .choice.locked .meta:not(.lock) { opacity: .5; }
+.locs .choice.locked:has(.lock) .meta:not(.lock) { display: none; }
+.locs .placeicon { vertical-align: -5px; }
+.locs .sptag { font-family: var(--text); font-size: 15px; }
+.locs.sea { margin-top: 12px; }
+.setsail, .seasonend { display: flex; align-items: center; gap: 16px; margin: 18px 0 0; font-size: 16px; }
+.setsail .primary { font-size: 29px; padding: 8px 40px; }
+.seasonend { margin-top: 14px; }
+
+/* What moves. --t keeps the clock across redraws, --d staggers the pieces. */
+.scenery * { animation-delay: calc(var(--t, 0s) + var(--d, 0s)); }
+.scenery .tw0, .scenery .tw1, .scenery .tw2 { animation: twinkle 5s ease-in-out infinite; } .scenery .tw1 { --d: -1.7s; } .scenery .tw2 { --d: -3.1s; }
+.scenery .sh0, .scenery .sh1, .scenery .sh2 { animation: shimmer 3.4s ease-in-out infinite; } .scenery .sh1 { --d: -1.2s; } .scenery .sh2 { --d: -2.3s; }
+.scenery .surf { animation: surf 7s ease-in-out infinite; } .scenery .surf.slow { animation-duration: 11s; --d: -3s; }
+.scenery .ride { animation: ride 8s ease-in-out infinite; } .scenery .ride.late { --d: -3.4s; animation-duration: 6s; }
+.scenery .cloud { animation: drift 90s ease-in-out infinite alternate; }
+.scenery .fog { animation: drift 40s ease-in-out infinite alternate; }
+.scenery .lamp { animation: lamp 4.6s ease-in-out infinite; }
+.scenery .glow { animation: lamp 3.1s ease-in-out infinite; }
+.scenery .flames { transform-box: fill-box; transform-origin: 50% 100%; animation: flames 1.1s ease-in-out infinite; }
+.scenery .sway, .scenery .flagfly { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 6s ease-in-out infinite; }
+.scenery .flagfly { transform-origin: 0 50%; animation: flagfly 2.8s ease-in-out infinite; }
+.scenery .swing { animation: swing 6.4s ease-in-out infinite; } .scenery .swing.slow { animation-duration: 8.2s; }
+.scenery .smokes { animation: smokes 14s ease-in-out infinite alternate; }
+.scenery .smokecol { animation: smokes 18s ease-in-out infinite alternate; }
+.scenery .fly { animation: firefly 5.6s ease-in-out infinite; }
+.scenery .ember { opacity: 0; animation: ember 6s linear infinite; }
+.scenery path.glint { opacity: 0; transform-box: fill-box; animation: glintstar 4.8s ease-in-out infinite; }
+.scenery .gull { transform-box: fill-box; transform-origin: 50% 50%; animation: gull 3.2s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .85; } 50% { opacity: .35; } }
+@keyframes shimmer { 0%, 100% { opacity: .5; transform: translateX(0); } 50% { opacity: .16; transform: translateX(5px); } }
+@keyframes surf { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-22px, 5px); } }
+@keyframes ride { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+@keyframes drift { from { transform: translateX(-24px); } to { transform: translateX(30px); } }
+@keyframes lamp { 0%, 100% { opacity: 1; } 22% { opacity: .84; } 39% { opacity: .97; } 58% { opacity: .78; } 80% { opacity: .94; } }
+@keyframes flames { 0%, 100% { transform: scale(1, 1); } 23% { transform: scale(.95, 1.08) skewX(2deg); } 47% { transform: scale(1.04, .94) skewX(-2deg); } 71% { transform: scale(.97, 1.05) skewX(1deg); } }
+@keyframes sway { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.8deg); } }
+@keyframes flagfly { 0%, 100% { transform: skewY(-3deg); } 50% { transform: skewY(4deg) scaleX(.96); } }
+@keyframes swing { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes smokes { from { transform: translate(-14px, 8px); } to { transform: translate(16px, -14px); } }
+@keyframes firefly { 0%, 100% { opacity: 0; transform: translate(0, 0); } 40% { opacity: .95; } 60% { opacity: .5; transform: translate(14px, -18px); } }
+@keyframes ember { 0% { opacity: 0; transform: translate(0, 0); } 10% { opacity: .95; } 100% { opacity: 0; transform: translate(34px, -420px); } }
+@keyframes glintstar { 0%, 70%, 100% { opacity: 0; } 82% { opacity: 1; } }
+@keyframes gull { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.55); } }
+/* Foul weather: short streaks of rain, and lightning a long way off. */
+.scenery .rain { position: absolute; inset: -140px 0 0; opacity: .5; animation: rain .75s linear infinite;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cg stroke='%23cfe0ea' stroke-width='1.3' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M18 12l-4 17M62 50l-3 14M104 20l-4 18M36 92l-4 16M88 104l-3 13M126 78l-4 17'/%3E%3C/g%3E%3C/svg%3E"); }
+.scenery .flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at 70% 0%, rgba(214,226,255,.75), transparent 65%); animation: flash 13s linear infinite; }
+.scenery:has(.rain) > svg, .scenery:has(.rain) > img { filter: saturate(.7) brightness(.8); }
+@keyframes rain { to { transform: translate(-30px, 140px); } }
+@keyframes flash { 0%, 91%, 94%, 100% { opacity: 0; } 92% { opacity: .8; } 95% { opacity: .5; } 97% { opacity: 0; } }
+.reduce-motion .scenery .flash { display: none; }
+@media (prefers-reduced-motion: reduce) { .scenery .flash { display: none; } }
+
+/* A narrow window or a phone: the picture is a band across the top, fading into the page. */
+@media (max-width: 1080px) {
+  .st-node, .st-node.inside { --col: auto; width: auto; max-width: 720px; margin: 0 auto; padding: 210px 24px 32px; position: relative; }
+  .st-node .scenery > svg, .st-node .scenery > img { height: 108vw; min-height: 100%; top: -33vw; bottom: auto; }
+  .st-node .scenery { position: absolute; top: -10px; left: 50%; right: auto; bottom: auto; width: 100vw; height: 330px; transform: translateX(-50%);
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 46%, rgba(0,0,0,.22) 68%, transparent 96%); mask-image: linear-gradient(180deg, #000 0, #000 46%, rgba(0,0,0,.22) 68%, transparent 96%); }
+}
+@media (max-width: 760px) {
+  .st-node, .st-node.inside { padding: 172px 16px 24px; }
+  .st-node .scenery { height: 290px; }
+  .st-node .ctrl { font-size: 15px; letter-spacing: .05em; }
+  .st-node .ctrl, .st-node .where, .st-node h2.title { text-shadow: 0 0 5px var(--bg0), 0 0 10px var(--bg0), 0 0 16px var(--bg0); }
+  h2.title.town { font-size: 50px; }
+  .st-node .prose.blurb { font-size: 17.5px; }
+  .locs .choice { flex-direction: column; align-items: stretch; }
+  .locs .choice .row { min-width: 0; }
+  .locs .choice .pick { font-size: 24px; padding: 8px 12px 6px; }
+  .locs .choice .meta { padding: 0 12px 8px; margin-top: -4px; font-size: 15px; }
+  .setsail, .seasonend { flex-direction: column; align-items: stretch; gap: 6px; text-align: center; }
+}

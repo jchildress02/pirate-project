@@ -4804,10 +4804,23 @@ test("every mood's text is readable on its page, its panels and its hover", func
     eq(low.join("; "), "", m);
   });
 });
+test("scenery: every port and place has a picture of its own, and a finished painting takes its spot", function () {
+  var fs = require("fs"), path = require("path"), ui = globalThis.PC.ui, s = fresh();
+  var follow = null;
+  globalThis.PC.ui = { follow: function (f) { follow = f; }, esc: String, assetUrl: String };
+  try {
+    (0, eval)(fs.readFileSync(path.join(__dirname, "..", "js", "ui_scenery.js"), "utf8")); follow(s);
+    var U = globalThis.PC.ui, key = function (n, p) { var h = U.scenery(n, p); ok(h.length > 1500 && h.indexOf("undefined") < 0 && h.indexOf("NaN") < 0, n + "/" + p); return /sc-(\w+)/.exec(h)[1]; };
+    Object.keys(PC.data.nodes).forEach(function (n) { key(n, null); Object.keys(PC.data.nodes[n].locations || {}).forEach(function (p) { key(n, p); }); });
+    eq([key("ocracoke", null), key("norfolk", null), key("hatteras", null), key("ocracoke", "docks"), key("norfolk", "docks"), key("ocracoke", "merchant"), key("norfolk", "merchant"), key("ocracoke", "stash")].join(), "ocracoke,norfolk,hatteras,docks_night,docks_day,merchant_night,merchant_day,stash");
+    U.sceneryKeys.forEach(function (k) { ok(PC.data.art.slot("node/" + k), "an art slot for " + k); });
+    PC.data.art.slot("node/norfolk").ready = true; ok(U.scenery("norfolk", null).indexOf('<img src="assets/nodes/norfolk.webp"') > 0);
+  } finally { PC.data.art.slot("node/norfolk").ready = false; globalThis.PC.ui = ui; }
+});
 test("the stylesheet names no colors of its own: every var() it uses is a token", function () {
   var css = require("fs").readFileSync(require("path").join(__dirname, "..", "css", "style.css"), "utf8"), T = moodTokens().shore, own = {};
   css.replace(/--([a-z0-9-]+):/g, function (m, k) { own[k] = true; return m; });
-  (css + uiSource()).replace(/var\(--([a-z0-9-]+)/g, function (m, k) { ok(T[k] || own[k] || k === "c" || k === "fw", "no token --" + k); return m; });
+  (css + uiSource()).replace(/var\(--([a-z0-9-]+)/g, function (m, k) { ok(T[k] || own[k] || k === "c" || k === "fw" || k === "t", "no token --" + k); return m; });
 });
 test("the sea chart: every place has a spot on it, nothing secret does, and each stretch of coast has a holder", function () {
   var W = PC.data.world, ids = W.places.map(function (p) { return p.id; });
@@ -4822,7 +4835,7 @@ test("the sea chart: every place has a spot on it, nothing secret does, and each
 test("each screen takes its mood and its divider", function () {
   var s = PC.state.newGame(PC.data.testCaptain, { seed: "mood" }); PC.devtools.skipQuests(s);
   var at = function (node, place) { PC.node.initNode(s, node); s.location = { node: node, place: place || null, queue: [] }; s.current = { screen: "node" }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };
-  eq(at("ocracoke"), "shore rope"); eq(at("ocracoke", "tavern"), "revelry rope"); eq(at("ocracoke", "graveyard"), "grotto rope"); eq(at("ocracoke", "stash"), "grotto rope");
+  eq(at("ocracoke"), "shore rope"); eq(at("ocracoke", "tavern"), "revelry rope"); eq(at("ocracoke", "docks"), "shore rope"); eq(at("ocracoke", "merchant"), "revelry rope"); eq(at("ocracoke", "graveyard"), "grotto rope"); eq(at("ocracoke", "stash"), "grotto rope");
   eq(at("norfolk"), "daylight iron"); eq(at("norfolk", "admiralty"), "daylight iron"); eq(at("norfolk", "tavern"), "revelry rope"); eq(at("hatteras"), "shore rope");
   at("ocracoke");
   var scene = function (id) { s.current = { screen: "scene", sceneId: id }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };

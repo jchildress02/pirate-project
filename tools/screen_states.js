@@ -54,7 +54,7 @@
     ["settings", null, ['[data-act="titlesettings"], [data-act="openmenu"][data-menu="settings"], button:has-text("Settings")'], "educed motion"],
     ["prologue", null, ['button:has-text("New game")'], null],
 
-    ["ocracoke", base, [], "To sea"],
+    ["ocracoke", base, [], "Hunt for Prizes"],
     ["ocracoke-arrival-popup", function () { var s = base(); s.crew.wounded = 2; PC.node.arrive(s, "ocracoke", { fromHunt: true }); return s; }, [], null],
     ["ocracoke-tavern", base, [go("tavern")], "Officers for hire"],
     ["ocracoke-docks", base, [go("docks")], "Hands on the Docks"],
@@ -66,7 +66,7 @@
     ["ocracoke-ruined", function () { var s = base(); s.time.season = 2; s.flags.sp1_started = true; PC.ocrAfter.settle(s, "pirate", "ocr_pirate_victory"); return at(s, "ocracoke"); }, [], "ruins"],
     ["ocracoke-admiralty", function () { var s = base(); s.time.season = 2; s.flags.sp1_started = true; PC.ocrAfter.settle(s, "admiralty", "ocr_key_victory"); return at(s, "ocracoke"); }, [], "Admiralty"],
 
-    ["norfolk", function () { return norfolk(base()); }, [], "To sea"],
+    ["norfolk", function () { return norfolk(base()); }, [], "Hunt for Prizes"],
     ["norfolk-admiralty", function () { return norfolk(base()); }, [go("admiralty")], "Notice Board"],
     ["norfolk-tavern", function () { return norfolk(base()); }, [go("tavern")], "Officers for hire"],
     ["norfolk-dockyard", function () { return norfolk(base()); }, [go("docks")], "Hands on the Docks"],
@@ -116,7 +116,7 @@
     ["short-ship-in-port", function () { return shortBrig(); }, [], "needs 10 hands more"],
     ["short-ship-leaving", function () { return shortBrig(); }, ['[data-act="hunt"]'], "Sell her and sail"],
     ["short-ship-leaves", function () { return shortBrig(); }, ['[data-act="hunt"]', '[data-act="confirmok"]'], "At sea"],
-    ["short-ship-at-sea", function () { var s = shortBrig(); at(s, "hatteras"); return s; }, [menu("menu")], "Let her go"],
+    ["short-ship-at-sea", function () { var s = shortBrig(); at(s, "hatteras"); return s; }, [], "Let her go"],
     ["ocracoke-volunteers", function () {
       var s = base(); s.time.season = 2; s.flags.sp1_started = true; PC.ocrAfter.settle(s, "pirate", "pirate_win"); at(s, "ocracoke");
       s.crew.count = 2; s.crew.tiers = { Green: 2 }; return s;

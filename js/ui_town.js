@@ -70,7 +70,7 @@
     var c = CONTROL[nd.control] || [nd.control, "none"];
     var pres = nd.present || { places: {} };
     var html = '<div class="ctrl" style="color:' + INK[c[1]] + '">' + flagSvg(c[1]) + esc(c[0]) + (nd.freePort ? " · Free Port" : "") + " · " + esc(pres.prosperityWord || nd.tier) + "</div>" +
-      banner(pres.places.town ? pres.places.town.banner : nd.name) + '<h2 class="title">' + esc(nd.name) + '</h2><div class="prose dropcap">' + prose((PC.ocrAfter && state.location.node === "ocracoke" && PC.ocrAfter.blurb(state)) || (isWinter() && nd.winterBlurb ? nd.winterBlurb : nd.blurb)) + '</div><div style="clear:both"></div>';
+      '<h2 class="title town">' + esc(nd.name) + "</h2>" + DIVIDER + '<div class="prose blurb">' + prose((PC.ocrAfter && state.location.node === "ocracoke" && PC.ocrAfter.blurb(state)) || (isWinter() && nd.winterBlurb ? nd.winterBlurb : nd.blurb)) + '</div><div style="clear:both"></div>';
     var ps = N().places(state).filter(function (p) { return !p.hidden; });
     var row = function (p) {
       var pl = pres.places[p.id] || p.pres || {};
@@ -81,14 +81,14 @@
       if (p.id === "ship") return opt({ act: "openmenu", attrs: 'data-menu="ship"', html: label, meta: hint ? esc(hint) : null });
       return opt({ act: "goplace", attrs: 'data-place="' + p.id + '"', html: label, meta: hint ? esc(hint) : null, lock: p.locked ? p.why : null });
     };
-    html += '<div class="h4" style="max-width:680px">Town</div>' + opts(ps.filter(function (p) { return p.id !== "ship"; }).map(row));
-    html += '<div class="h4" style="max-width:680px">Your ship</div>' + opts(ps.filter(function (p) { return p.id === "ship"; }).map(row));
-    html += '<div class="h4" style="max-width:680px">To sea</div>' + opts(toSea(nd));
+    html += places(ps.map(row)) + toSea(nd);
     return html + seasonFooter();
   }
 
   // Hunt for Prizes and Set Sail (§41.4). Leaving without Articles fires
   // the first signing (§40.5).
+  // A town's places: a plain list on the dark, not boxes.
+  function places(list) { return '<div class="locs">' + opts(list) + "</div>"; }
   function toSea(nd) {
     var pres = nd.present || {};
     var waters = PC.data.hunt.WATERS[PC.data.hunt.HOME_WATERS[nd.id] || nd.waters || "north"].name;
@@ -99,18 +99,16 @@
       var tail = nd.kind === "ocean" ? "you stay out at sea when it's done" : "back to " + nd.name + " for free (the port fee again)";
       hunt = opt({ act: "hunt", label: "Hunt for Prizes", ap: 1, meta: esc((isWinter() && pres.huntWinter ? pres.huntWinter + " " : "") + "1 action a batch of sightings, up to 3 · " + waters + " · " + tail), lock: c.ok ? null : c.why });
     }
-    var sail = state.articles ? opt({ act: "openmap", label: "Set Sail", meta: "The chart: Ocracoke, Norfolk and the open sea" + (PC.world.splitWinter(state) ? "" : "") ,
-      lock: PC.world.splitWinter(state) ? "The split takes the whole Winter" : null }) :
-      opt({ act: "firstsigning", label: "Set Sail", meta: "The chart · sign the Articles before you sail" });
-    return [hunt, sail];
+    var split = state.articles && PC.world.splitWinter(state);
+    return '<div class="locs sea">' + opts([hunt]) + '</div><div class="setsail"><button class="primary" data-act="' + (state.articles ? "openmap" : "firstsigning") + '"' + (split ? " disabled" : "") + '>Set Sail</button><span class="' + (split ? "bad" : "faded") + '">' +
+      (split ? "The split takes the whole Winter" : state.articles ? "The chart: Ocracoke, Norfolk and the open sea" : "The chart · sign the Articles before you sail") + "</span></div>";
   }
 
   function oceanPanel(nd) {
     var pres = nd.present || { places: {} };
     var html = '<div class="ctrl" style="color:' + INK.sea + '">Open Water · the ' + esc(nd.zone === "south" ? "south" : "north") + " weather zone</div>" +
-      banner(pres.places.town ? pres.places.town.banner : nd.name) + '<h2 class="title">' + esc(nd.title || nd.name) + '</h2><div class="prose dropcap">' + prose(nd.blurb) + '</div><div style="clear:both"></div>';
-    html += '<div class="h4" style="max-width:680px">Your ship</div>' + opts([opt({ act: "openmenu", attrs: 'data-menu="ship"', label: "The Ship", meta: "Your ship, crew and cargo" })]);
-    html += '<div class="h4" style="max-width:680px">To sea</div>' + opts(toSea(nd));
+      '<h2 class="title town">' + esc(nd.title || nd.name) + "</h2>" + DIVIDER + '<div class="prose blurb">' + prose(nd.blurb) + '</div><div style="clear:both"></div>';
+    html += places([opt({ act: "openmenu", attrs: 'data-menu="ship"', html: placeIcon("ship") + "The Ship", meta: "Your ship, crew and cargo" })]) + toSea(nd);
     return html + seasonFooter();
   }
 
@@ -118,8 +116,7 @@
   // the voyage he wants stays where he is as the season turns).
   function seasonFooter() {
     if (!state.ap.left) return "";
-    return '<div class="h4" style="max-width:680px">The season</div>' + opts([opt({ act: "endseason", label: endSeasonLabel(),
-      meta: "You have " + plural(state.ap.left, "action") + " left." })]);
+    return '<div class="seasonend"><button class="secondary" data-act="endseason">' + endSeasonLabel() + '</button><span class="faded">You have ' + plural(state.ap.left, "action") + " left.</span></div>";
   }
 
   // ---- The Winter split (§26.9, §26.10) ------------------------------------------

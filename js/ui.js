@@ -38,7 +38,7 @@
     if (screen === "end") return drawEnd();
     var content = screen === "hub" ? hubPanel() : screen === "node" ? noActionsBanner() + UI.shortNotice() + nodePanel() : screen === "minigame" ? minigamePanel() :
       screen === "map" ? mapPanel() : screen === "landbattle" && PC.uiLand ? PC.uiLand.panel() : screen === "split" ? splitPanel() : screen === "jail" ? jailPanel() : screen === "shipless" ? shiplessPanel() : screen === "mutiny" && PC.mutiny ? mutinyPanel() : screen === "event" && PC.voyageEvents ? eventPanel() : scenePanel();
-    UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + '">' + content + "</main>" + tabBar()) +
+    UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + (screen === "node" ? (state.location.place ? " inside" : " town") : "") + '">' + (screen === "node" ? UI.scenery(PC.node.here(state), state.location.place) : "") + content + "</main>" + tabBar()) +
       popupHtml() + menuHtml();
     wire();
     if (screen === "map") UI.mapMounted();
