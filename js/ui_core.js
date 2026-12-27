@@ -358,16 +358,28 @@
     return best;
   }
 
+  // The Captain and Ship pages start just under the bar, however tall it has grown.
+  function fitFull() {
+    var full = UI.root && UI.root.querySelector(".modal.full"), bar = UI.root && UI.root.querySelector(".topbar");
+    if (full && bar) full.style.paddingTop = Math.ceil(bar.getBoundingClientRect().height + 12) + "px";
+  }
+  if (globalThis.addEventListener) globalThis.addEventListener("resize", fitFull);
+
   // Picks that leave the page exactly where it is (rule 4).
   var STAY_PUT = { artpick: 1 };
   function land(snap, el) {
     var modal = UI.root.querySelector(".modal:not(.popup)");
+    // A phone's row of menu tabs slides sideways: bring the open one into view.
+    var tab = modal && modal.querySelector(".mtab.on");
+    if (tab) tab.parentNode.scrollLeft = tab.offsetLeft - tab.parentNode.offsetLeft - 40;
+    fitFull();
     // 3. Menus.
     if (UI.menu && UI.menu !== snap.menu) return;                       // a menu opened over the page
     if (!UI.menu && snap.menu) return;                               // a menu closed
     if (modal && UI.menu) {
       // Pin 1-6: a new Ship tab opens at the top, with the tab buttons in view.
-      if (snap.act === "shiptab") { modal.scrollTop = 0; return; }
+      if (snap.act === "shiptab" || snap.act === "captab") modal.scrollTop = 0;
+      if (snap.act === "shiptab" || snap.act === "captab") return;
       modal.scrollTop = snap.panelTop;
       if (UI.menu === "dev") return; // the Developer panel is all buttons: it never moves
       if (snap.stay) return; // rule 4: picking an Article leaves the page where it is (3-8)

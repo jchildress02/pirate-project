@@ -41,11 +41,23 @@
   var town = '[data-place="%"]';
   function go(p) { return town.replace("%", p); }
   function menu(m) { return '[data-act="openmenu"][data-menu="' + m + '"]'; }
+  function ctab(t) { return '[data-act="captab"][data-tab="' + t + '"]'; }
   function tab(t) { return '[data-act="shiptab"][data-tab="' + t + '"]'; }
 
   function shortBrig() {
     var s = base(); PC.hunt.devFleetShip(s, "Brig"); s.fleet[0].kind = "prize"; s.fleet[0].officer = null; (s.officers || []).forEach(function (o) { o.aboard = "flagship"; });
     s.fleet[0].crew = 1; s.fleet[0].crewTiers = { Green: 1 }; s.crew.count = 6; s.crew.tiers = { Green: 6 }; return s;
+  }
+
+  // A captain who has done well: a full table of officers, a brig, things on the wall.
+  function rich() {
+    var s = base(), o = s.officers[0], T = PC.data.creator.OFFICER_TYPES, D = PC.data.items.catalog;
+    T.filter(function (x) { return x.id !== o.type; }).slice(0, 4).forEach(function (x, i) { var n = JSON.parse(JSON.stringify(o)); n.id = "test_" + i; n.first = "Bartholomew"; n.last = "Tidewater"; n.type = x.id; n.role = null; n.portrait = null; n.mentor = false; s.officers.push(n); });
+    s.ship.type = "Galleon"; s.ship.cabin = Object.keys(D).filter(function (k) { return D[k].slot === "display"; }).slice(0, 2);
+    s.meters.standing.frisia = 80; s.meters.standing.avalon = -72; s.meters.standing.pirates = 45; s.meters.heat = s.meters.heat || {}; s.meters.heat.avalon = 60; s.meters.dread = 4;
+    PC.hunt.devFleetShip(s, "Brig"); PC.hunt.devFleetShip(s, "Frigate");
+    s.money.purse = 90000; ["warehouse", "home"].forEach(function (h) { PC.holdings.buy(s, h); });
+    return s;
   }
 
   // A fight won: straight to the screens after it.
@@ -183,11 +195,22 @@
     ["menu-journal-notes", base, [menu("journal"), '[data-act="jtab"][data-tab="notes"]'], null],
     ["menu-rumors", base, [menu("rumors")], "Rumors"],
     ["menu-captain", base, [menu("captain")], "Captain"],
-    ["menu-officer", base, [menu("ship"), tab("officers"), '[data-act="openmenu"][data-menu^="officer:"]'], null],
+    ["menu-captain-skills", base, [menu("captain"), ctab("skills")], "Marksmanship"],
+    ["menu-captain-traits", base, [menu("captain"), ctab("traits")], "Tags"],
+    ["menu-captain-items", base, [menu("captain"), ctab("items")], "Inventory"],
+    ["menu-captain-holdings", base, [menu("captain"), ctab("holdings")], "Holdings"],
+    ["menu-captain-officers", base, [menu("captain"), ctab("officers")], "Davey"],
+    ["menu-captain-norfolk", function () { return norfolk(base()); }, [menu("captain")], "Standing"],
+    ["menu-ship-unsigned", function () { var s = base(); s.articles = null; return s; }, [menu("ship")], "Sign the Articles"],
+    ["rich-captain", rich, [menu("captain")], "Honored"],
+    ["rich-holdings", rich, [menu("captain"), ctab("holdings")], "Ocracoke"],
+    ["rich-crew", rich, [menu("ship")], "Tidewater"],
+    ["rich-cabin", rich, [menu("ship"), tab("cabin")], "Display spots"],
+    ["rich-fleet", rich, [menu("ship"), tab("fleet")], "Frigate"],
+    ["menu-officer", base, [menu("ship"), tab("crew"), '[data-act="openmenu"][data-menu^="officer:"]'], null],
     ["menu-ship-articles", base, [menu("ship"), tab("articles")], "Quarter"],
     ["menu-ship-crew", base, [menu("ship"), tab("crew")], "Morale"],
     ["menu-ship-fleet", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); return s; }, [menu("ship"), tab("fleet")], "flagship"],
-    ["menu-ship-officers", base, [menu("ship"), tab("officers")], "Davey"],
     ["menu-ship-cargo", base, [menu("ship"), tab("cargo")], "Hold"],
     ["menu-ship-cabin", base, [menu("ship"), tab("cabin")], "Cabin"],
   ];

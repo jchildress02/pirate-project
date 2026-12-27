@@ -21,7 +21,13 @@
 
   // ---- The Ship (§41.11) ----
 
-  var SHIP_TABS = [["articles", "Articles"], ["crew", "Crew"], ["fleet", "Fleet"], ["officers", "Officers"], ["cargo", "Cargo"], ["cabin", "Your Cabin"]];
+  // The overhaul's five pages. "officers" (an old save's tab) opens the crew's page; "cargo" is The Ship.
+  var SHIP_TABS = [["crew", "Crew & Officers"], ["articles", "Articles"], ["cargo", "The Ship"], ["cabin", "Your Cabin ›"], ["fleet", "Fleet ›"]];
+  function tabRow(tabs, on, act) {
+    return '<nav class="mtabs">' + tabs.map(function (t) { return '<button class="mtab' + (t[0] === on ? " on" : "") + '" data-act="' + act + '" data-tab="' + t[0] + '">' + esc(t[1]) + "</button>"; }).join("") + "</nav>";
+  }
+  // The diamond pips a stat is shown in (four, or as many as he has).
+  function statPips(n) { var o = ""; for (var i = 0; i < Math.max(4, n); i++) o += '<i class="spip' + (i < n ? " on" : "") + '"></i>'; return '<span class="spips" title="' + n + '">' + o + "</span>"; }
 
   // The Ship as a menu over any screen (A1, B27). In a battle it can be
   // read but nothing changes; away from port (a scene, a minigame, the
@@ -39,16 +45,14 @@
     if (!state.location) return "<h2>The Ship</h2><p class=\"note\">Only in port.</p>";
     if (state.shipless || state.jail) return "<h2>The Ship</h2><p class=\"note\">" + (state.jail ? "You're in no position to give orders." : "You have no ship.") + "</p>";
     var lock = shipLock(false);
-    return "<h2>The Ship</h2>" + '<p class="note" style="margin:0 0 8px"><i>' + esc(state.ship.name) + "</i>, your " + esc(state.ship.type.toLowerCase()) +
+    return "<h2>" + esc(state.ship.name) + "</h2>" + '<p class="msub">Your ' + esc(state.ship.type.toLowerCase()) +
       (lock ? " · " + esc(lock) + ": you can look, but nothing changes." : state.current.screen !== "node" ? " · Away from port: what takes an action waits until you're back." : "") + "</p>" + shipMenu();
   }
 
   function shipMenu() {
     var tab = state.location.tab || (state.articles ? "crew" : "articles");
-    var html = '<div class="tabs">' + SHIP_TABS.map(function (t) {
-      return '<button data-act="shiptab" data-tab="' + t[0] + '" class="menubtn' + (t[0] === tab ? " on" : "") + '">' + t[1] + "</button>";
-    }).join("") + "</div>" + barkHtml() + sayFor("ship");
-    return html + ({ articles: articlesTab, crew: crewTab, fleet: fleetTab, officers: officersTab, cargo: cargoTab, cabin: cabinTab })[tab]();
+    if (tab === "officers") tab = "crew";
+    return tabRow(SHIP_TABS, tab, "shiptab") + '<div class="mpage mp-' + tab + '">' + barkHtml() + sayFor("ship") + ({ articles: articlesTab, crew: crewTab, fleet: fleetTab, cargo: cargoTab, cabin: cabinTab })[tab]() + "</div>";
   }
 
   // An officer's bark: a small card in the corner of the screen (§38.6).
@@ -94,7 +98,7 @@
     var html = signed_ ? '<p class="small">Signed ' + esc(PC.state.SEASONS[state.articles.signed.season]) + " " + state.articles.signed.year + ".</p>" + sayFor("ship:articles") :
       '<div class="prose dropcap">' + prose(PC.data.firstSigning) + "</div>" +
       '<p class="small">You set the terms; the crew holds you to every word. The Standard terms are fair. Signing costs no action.</p>';
-    html += A.SLOTS.map(function (s) {
+    html += '<div class="artgrid">' + A.SLOTS.map(function (s) {
       return '<div class="svc"><h4 style="margin-bottom:0">' + esc(s.name) + '</h4><p class="note" style="margin:0 0 6px">' + esc(PURPOSE[s.id] || "") +
         (s.noGreed ? " No Greed · change any time." : "") + '</p><div class="opts">' + s.options.map(function (o) {
           var on = terms[s.id] === o.id;
@@ -106,7 +110,7 @@
             '<span class="small">' + esc(o.text) + (s.noGreed ? "" : " · " + greedWord(o.greed)) + (c && c.ok && c.morale ? " · +" + c.morale + " morale" : "") + "</span>" +
             (c && !c.ok ? '<span class="small lock">' + esc(c.why) + "</span>" : "") + "</button>";
         }).join("") + "</div></div>";
-    }).join("");
+    }).join("") + "</div>";
     var check = !signed_ && rd.dr != null ? PC.checks.assess(state, { type: "Pirate Code", dr: rd.dr }) : null;
     html += '<div class="svc" style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">' + greedGauge(g) + '<div style="flex:1;min-width:220px"><p class="sc" style="margin:0">Greed: ' + esc(rep.name) + "</p>" +
       '<ul class="small" style="padding-left:1.1em;margin:4px 0">' +
@@ -128,7 +132,11 @@
       var n = c.tiers[t] || 0;
       return n ? '<i title="' + n + " " + t + '" style="position:static;display:inline-block;height:100%;width:' + (100 * n / sh.crewMax) + "%;background:" + colors[t] + '"></i>' : "";
     }).join("") + (c.wounded ? '<i title="' + c.wounded + ' wounded" style="position:static;display:inline-block;height:100%;width:' + (100 * c.wounded / sh.crewMax) + '%;background:repeating-linear-gradient(45deg,var(--bad) 0 2px,transparent 2px 5px)"></i>' : "") + "</div>";
-    var html = '<div class="svc"><h4>Hands · ' + c.count + " of " + sh.crewMax + (c.wounded ? " · " + c.wounded + " wounded" : "") + "</h4>" + bar +
+    var food = PC.crew.food(state), num = function (label, n, sub, bar) { return '<div class="bignum"><span class="lab">' + label + "</span><b>" + n + "</b>" + (bar || "") + (sub ? '<span class="small">' + sub + "</span>" : "") + "</div>"; };
+    var html = '<div class="bignums">' + num("Hands", c.count + ' <small>of ' + sh.crewMax + "</small>", c.wounded ? c.wounded + " wounded" : "at least " + (sh.crewMin || 5) + " to sail") +
+      num("Morale", c.morale, esc(C.band(c.morale)), '<div class="hbar"><i style="width:' + c.morale + '%;background:var(--good)"></i></div>') + num("Crew gold", gold(state.money.crew), "one share: " + gold(Math.round(C.oneShare(state)))) + num("Provisions", food, esc(state.location && PC.world.apOfFood ? UI.wholeActions(PC.world.apOfFood(state)) + " at sea" : seaTime(food))) + "</div>" +
+      '<div class="lab">Officers</div>' + officersRow() + '<div class="mcols"><div>';
+    html += '<div class="svc"><h4>Hands · ' + c.count + " of " + sh.crewMax + (c.wounded ? " · " + c.wounded + " wounded" : "") + "</h4>" + bar +
       '<p class="small">' + PC.data.economy.TIER_ORDER.filter(function (t) { return c.tiers[t]; }).map(function (t) { return '<span title="' + esc(TIER_TIP[t]) + '" style="border-bottom:1px dotted">' + c.tiers[t] + " " + t + "</span>"; }).join(" · ") + "</p></div>";
     // Prisoners and captives (§17.4.4; M9 PR 3): listed together; a prisoner can be released or killed.
     var pris = PC.bounties ? PC.bounties.prisoners(state) : [];
@@ -138,13 +146,12 @@
         return '<p class="small" style="margin:4px 0"><b>' + esc(p.name) + "</b> · " + (p.kind === "bounty" ? "wanted by the Admiralty: Lieutenant Howe pays the alive rate" : p.kind === "wanted" ? "the Admiral's man: bring him to the Admiralty House in Norfolk" : "a French straggler: Lieutenant Howe pays " + PC.data.bounties.STRAGGLER_REWARD) +
           ' <button class="secondary" data-act="prisrelease" data-id="' + esc(p.id) + '">Let him go</button> <button class="secondary" data-act="priskill" data-id="' + esc(p.id) + '">Kill him</button></p>';
       }).join("") + "</div>";
-    html += '<div class="svc"><h4>Morale · ' + c.morale + " · " + esc(C.band(c.morale)) + '</h4><div class="hbar" style="height:12px;max-width:680px"><i style="width:' + c.morale + '%;background:var(--good)"></i></div></div>';
     html += '<table class="ledger wide">' +
       '<tr><th><span title="The average worth of your hands (Green 0 to Veteran 3), less 1 in a season when raw hands are over a quarter of the crew." style="border-bottom:1px dotted">Skill</span></th><td>' + C.skill(state) + (c.raw > 0.25 * c.count ? ' <span class="note">(raw hands this season: −1)</span>' : "") + "</td></tr>" +
       '<tr><th><span title="How well the crew follow orders. Fed by your Quartermaster, Strict Articles and Make an Example." style="border-bottom:1px dotted">Discipline</span></th><td>' + C.discipline(state) + "</td></tr>" +
       '<tr><th><span title="Skill and Discipline together: what the crew adds in a fight." style="border-bottom:1px dotted">Crew Rating</span></th><td>' + C.crewRating(state) + "</td></tr>" +
-      lrow("Guns drilled", C.drilled(state) ? "Yes" : "No") +
-      '<tr><th><span title="What one hand takes from a haul, at the current Articles." style="border-bottom:1px dotted">One share</span></th><td>' + gold(Math.round(C.oneShare(state))) + " crew gold</td></tr></table>";
+      lrow("Guns drilled", C.drilled(state) ? "Yes" : "No") + "</table>";
+    var acts = html; html = "";
     var rallyUsed = C.usedThisSeason(state, "rally"), drillUsed = C.usedThisSeason(state, "drill");
     var ex = C.canMakeExample(state);
     html += sayFor("ship:crew") + opts([
@@ -155,14 +162,15 @@
       opt({ act: "example", label: "Make an example of a troublemaker", check: ex.ok ? PC.checks.assess(state, { type: "Discipline", dr: 2 }) : null,
         meta: "No action · once a season, only when the crew is Sullen or Mutinous. Clean: Pressure −2, Discipline +1 for the season, Dread up. Partial: Pressure −1, morale −5. Setback: morale −5.", lock: shipLock(false) || (ex.ok ? null : ex.why) }),
     ]);
-    var giveMax = state.money.purse;
+    var right = html, giveMax = state.money.purse;
+    html = acts;
     html += '<div class="svc"><h4>Give to the crew</h4>' + sayFor("ship:give") + '<p class="small">Move gold from your purse into crew gold: +1 morale for every ' + PC.data.meterRules.GIFT_GOLD_PER_MORALE + ' gold a head (at most +10 a gift, +15 a season).</p>' +
       // The purse beside the stepper (B33).
       (giveMax > 0 ? '<div class="buyrow"><span class="small">Your purse: <b>' + gold(state.money.purse) + "</b></span>" + qstep("q-give", Math.min(giveMax, c.count * 5 * 2), giveMax) + '<button class="secondary" data-act="give" data-for="q-give"' + lockAttr(shipLock(false)) + '>Give</button> ' +
         totalSlot(function () { var n = val("q-give"); return gold(n) + " gold · morale +" + (n > 0 ? PC.crew.giftMorale(state, n) : 0); }) + "</div>" : '<p class="note">Your purse is empty.</p>') + "</div>";
     html += '<div class="svc"><h4>Rationing</h4><p class="small">' + (c.rationing ? "On: provisions burn 25% slower, and a Ration Stores check each season sets the cost to morale." : "Off.") + "</p>" +
       '<button class="secondary" data-act="rationing"' + lockAttr(shipLock(false)) + ">" + (c.rationing ? "Lift rationing" : "Order rationing") + "</button></div>";
-    return html;
+    return html + "</div><div>" + right + "</div></div>";
   }
 
   // The Fleet view (A2-A3 of the M5 playtest): every ship you hold, her
@@ -179,7 +187,7 @@
   function fleetTab() {
     var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
     var cap = PC.crew.holdCapacity(state);
-    var html = '<div class="svc"><h4>The hold</h4>' + holdBarHtml(holdNow()) + '<p class="small">One shared hold: every ship adds her space to the total. ' +
+    var html = '<div class="mstrip">' + UI.fleetArt([{ cls: state.ship.type }].concat(fl)) + "</div>" + '<div class="svc"><h4>The hold</h4>' + holdBarHtml(holdNow()) + '<p class="small">One shared hold: every ship adds her space to the total. ' +
       PC.crew.holdByShip(state).map(function (h) { return (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>" : dirtyName(h.name, h.dirty, false, true)) + " " + h.cargo; }).join(" + ") + " = " + cap + ".</p></div>";
     html += sayFor("ship:fleet");
     var sh = state.ship, c = state.crew;
@@ -227,17 +235,24 @@
       (full ? "" : '<button class="link small" data-act="openmenu" data-menu="officer:' + esc(o.id) + '">Notes ›</button>') + "</div></div>";
   }
 
-  function officersTab() {
-    var list = aboard();
-    var q = state.actingQM && state.actingQM.active ? '<div class="person" style="margin:12px 0">' + sil(72, 108) + '<div class="pmain"><div class="namecard"><b>' + esc(state.actingQM.full) +
-      '</b><span class="role">Acting Quartermaster</span></div><p class="small">With no officers aboard, the crew elected one of their own. No officer slot, no bonuses; a real officer wins the next vote.</p></div></div>' : "";
-    if (!list.length) return q + '<p class="note">No officers aboard.</p>';
-    return q + list.map(function (o) { return officerCard(o); }).join("") +
-      '<p class="note">Officers are hired at the Tavern: 1,000 crew gold each. One of each type; a new hire of a type you hold replaces the old one.</p>';
+  // The officers aboard as a row of cards; a card opens his notes (pin 1-29: they close back here).
+  function officersRow() {
+    var list = aboard(), T = PC.data.creator.OFFICER_TYPES;
+    var card = function (o) {
+      var ty = T.filter(function (x) { return x.id === o.type; })[0], traits = [o.voice, o.secondary, o.third, o.unique && o.unique !== o.voice ? o.unique : null].filter(Boolean);
+      return '<button class="ocard" data-act="openmenu" data-menu="officer:' + esc(o.id) + '">' + officerFace(o, 88, 132) + "<b>" + esc((o.first + " " + (o.last || "")).trim()) + '</b><span class="role">' + esc(o.type + (officerRole(o) ? " · " + officerRole(o) : "")) + "</span>" + relWord(PC.npcs.rungName(o.rung)) +
+        (traits.length ? '<span class="small"><i>' + esc(traits.join(", ")) + "</i></span>" : "") + (ty ? '<span class="small">' + esc(ty.perk) + "</span>" : "") + (o.mentor && ty ? '<span class="small">Old Lessons: ' + esc(ty.lessons) + "</span>" : "") + "</button>";
+    };
+    var q = state.actingQM && state.actingQM.active ? '<div class="ocard still">' + sil(88, 132) + "<b>" + esc(state.actingQM.full) + '</b><span class="role">Acting Quartermaster</span><span class="small">With no officers aboard, the crew elected one of their own. No bonuses; a real officer wins the next vote.</span></div>' : "";
+    return '<div class="ocards">' + q + list.map(card).join("") + '<div class="ocard still empty">' + sil(88, 132) + '<b>Empty berth</b><span class="small">Hire an officer at a Tavern: 1,000 crew gold. One of each type; a new hire of a type you hold replaces the old one.</span></div></div>';
   }
 
   function cargoTab() {
-    var html = holdBar() + '<p class="small">Treasure packs five units to a slot. Every ship\'s hold adds to one total (see Fleet).</p>';
+    var sh = state.ship, hp = Math.max(0, Math.min(100, 100 * sh.hull / sh.hullMax));
+    var html = '<div class="mcols shipcols"><div><div class="shipface">' + shipArtHtml(sh.type, false, 2.1) + '</div><p class="shipname">' + esc(sh.name) + '</p><p class="note" style="margin:0 0 8px">' + esc(sh.type) + "</p>" +
+      '<div class="meterrow"><span>Hull</span><span class="sc">' + Math.round(sh.hull) + " of " + sh.hullMax + '</span></div><div class="hbar" style="height:10px"><i style="width:' + hp + "%;background:" + (hp < 50 ? "var(--bad)" : "var(--good)") + '"></i></div>' +
+      '<table class="ledger">' + lrow("Speed", sh.speed) + lrow("Guns", sh.guns + " of " + sh.gunsMax) + lrow("Hold", PC.crew.slotsUsed(state) + " of " + PC.crew.holdCapacity(state)) + lrow("Crew Rating", PC.crew.crewRating(state)) + "</table>" + renameRow("flagship", sh.name) + "</div><div>";
+    html += '<div class="lab">Cargo</div>' + holdBarHtml(holdNow()) + '<p class="small">Treasure packs five units to a slot. Every ship\'s hold adds to one total (see Fleet).</p>';
     var rows = [{ what: "provisions", label: "Provisions lots", n: state.provisions, dirty: false }];
     ["clean", "dirty"].forEach(function (k) { if (state.cargo.treasure[k]) rows.push({ what: "treasure", label: "Treasure", n: state.cargo.treasure[k], dirty: k === "dirty" }); });
     Object.keys(state.cargo.goods).forEach(function (g) {
@@ -255,7 +270,7 @@
     html += '<div class="svc"><h4>' + STORES + " Open the stores</h4>" + sayFor("ship:stores") + "<p class=\"small\">Once a season, no action: " + plural(need, "unit") + " of drink or tobacco for your " + state.crew.count + " hands.</p>" +
       (used ? '<p class="note">Opened this season.</p>' : !choices.length ? '<p class="note">Not enough drink or tobacco aboard.</p>' :
         '<div class="actions">' + choices.map(function (c) { return '<button class="secondary" data-act="stores" data-good="' + esc(c.good) + '"' + lockAttr(shipLock(false)) + '>Open the ' + esc(c.good.toLowerCase()) + " (+" + c.morale + " morale)</button>"; }).join("") + "</div>") + "</div>";
-    return html;
+    return html + "</div></div>";
   }
 
   // Forge a Clearance (§20.3): roll first, then pick what to clear.
@@ -310,8 +325,8 @@
   }
 
   function cabinTab() {
-    return '<div class="hotframe" style="display:flex;align-items:center;justify-content:center"><p class="note" style="text-align:center;background:var(--solid);padding:6px 14px">Woodcut · your cabin (simple)<br>16 : 10 · 1600 × 1000</p></div>' +
-      cabinBlock();
+    var v = PC.items.view(state);
+    return (v.cabinSpots ? '<div class="mstrip">' + UI.cabinArt(v.cabinSpots, v.cabin) + "</div>" : "") + cabinBlock();
   }
 
   // ---- The always-available menus (§38.5, §41.12) ---------------------------
@@ -330,6 +345,10 @@
       if (globalThis.console) console.error(err);
       UI.menu = null;
       return UI.dialogHtml();
+    }
+    // Captain and Ship fill the page under the bar, the menu objects still in reach (build plan PR 8).
+    if (state && (UI.menu === "captain" || UI.menu === "ship")) {
+      return '<div class="modal full mood-revelry orn-rope">' + UI.drawBackdrop(UI.menu === "ship" ? "hold" : "table") + '<div class="fullmenu menu-' + UI.menu + '"><button class="secondary close" data-act="closemenu" aria-label="Close">' + ic("x") + "</button>" + body + "</div></div>" + UI.dialogHtml();
     }
     return '<div class="modal mood-revelry orn-rope" data-act="closemenu"><div class="panel woodpanel' + (UI.menu === "captain" || UI.menu === "dev" || UI.menu === "ship" ? " wide" : "") + '" data-stop="1">' +
       '<button class="secondary close" data-act="closemenu" aria-label="Close">' + ic("x") + "</button>" + body + "</div></div>" + UI.dialogHtml();
@@ -433,12 +452,11 @@
         var mod = a.parts.filter(function (p) { return !/^(Cunning|Daring|Command|Seamanship|Charm|Grit)$/.test(p.label) && !/training|Difficulty/i.test(p.label); }).length;
         return { t: t, total: a.edge, trained: (c.training || {})[t] || 0, mod: mod, player: T[t].player };
       }).filter(function (x) { return showAllSkills || x.trained || x.mod; });
-      if (!list.length) return;
-      html += '<p class="sc" style="margin:10px 0 2px">' + esc(s) + " " + c.stats[s] + '</p><table class="ledger" style="max-width:420px">' + list.map(function (x) {
+      html += '<div class="skillcol"><p class="skillhead">' + esc(s) + statPips(c.stats[s]) + '</p><table class="ledger">' + (list.length ? "" : '<tr><td class="note" style="text-align:left">Nothing special</td></tr>') + list.map(function (x) {
         return '<tr><th><span' + (x.player ? ' title="' + esc(x.player) + '" style="border-bottom:1px dotted"' : "") + ">" + esc(x.t) + "</span>" + (x.trained ? ' <span class="note">trained +' + x.trained + "</span>" : "") + "</th><td>" + signed(x.total) + "</td></tr>";
-      }).join("") + "</table>";
+      }).join("") + "</table></div>";
     });
-    return html + '<p><button class="link" data-act="allskills">' + (showAllSkills ? "Show only my skills" : "Show all " + Object.keys(T).length) + "</button></p>";
+    return '<div class="skillgrid">' + html + "</div>" + '<p><button class="link" data-act="allskills">' + (showAllSkills ? "Show only my skills" : "Show all " + Object.keys(T).length) + "</button></p>";
   }
 
   // The full captain sheet (§41.12).
@@ -468,30 +486,31 @@
       b.map(function (x) { return '<p class="notice warn">' + esc(x) + "</p>"; }).join("") + "</div></details>";
   }
 
+  var CAP_TABS = [["overview", "Overview"], ["skills", "Skills"], ["traits", "Traits & Tags"], ["items", "Items & Clothes"], ["holdings", "Holdings"], ["officers", "Officers"]], capTab = "overview";
+  var CURL = '<svg viewBox="0 0 80 26" aria-hidden="true"><path d="M40 14C24 2 10 8 16 18C22 24 32 18 28 11M40 14C56 2 70 8 64 18C58 24 48 18 52 11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M40 6l5 7-5 7-5-7z" fill="currentColor"/></svg>';
   function menuCaptain() {
     var c = state.captain, pic = PC.creator.captainPortrait(c);
     var loss = (PC.data.creator.LOSSES || []).filter(function (l) { return l.id === c.loss; })[0];
-    var stats = PC.checks.STATS.map(function (s) { return '<div class="vbar" style="width:auto"><span class="gp" style="font-size:34px">' + c.stats[s] + '</span><span class="sc">' + esc(s) + "</span></div>"; }).join("");
-    var lines = function (list, kind) {
-      return list.map(function (n) {
-        return '<li><b style="font-weight:normal">' + (kind === "flaw" ? '<span class="manicule flaw">☞</span> ' : "") + esc(n) + '</b> <span class="note">' + esc(modLine(n)) + "</span></li>";
-      }).join("");
-    };
-    return "<h2>Captain</h2>" + '<div class="person">' + (pic ? '<img src="' + assetUrl(pic) + '" alt="" style="width:120px;height:180px">' : "") +
-      '<div class="pmain"><p class="gp" style="font-size:30px;margin:0">' + esc((c.first + " " + c.last).trim()) + "</p>" +
-      '<p style="margin:2px 0">Age ' + c.age + " · Ash-Born of " + esc(c.homeCity) + (c.profession ? " · once " + esc(aOrAn(c.profession.toLowerCase())) : "") + "</p>" +
-      (loss ? '<p class="small" style="margin:2px 0">' + esc(loss.name) + ": " + esc(loss.tag) + "</p>" : "") +
-      '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px">' + stats + "</div></div></div>" +
-      '<div class="h4">Skills</div>' + skillsBlock() +
-      '<div class="h4">Traits, flaw, old ailments and tags</div><ul style="padding-left:1.1em;font-size:18px">' +
-      lines(c.traits || []) + lines(c.flaws || [], "flaw") + lines(c.debuffs || []) + lines((c.tags || []).filter(function (t) { return (c.debuffs || []).indexOf(t) < 0; })) + "</ul>" +
-      equipBlock() + holdingsPanel() +
-      '<div class="h4">Ship and stores</div><table class="ledger wide">' +
-      lrow("Ship", esc(state.ship.type) + " <i>" + esc(state.ship.name) + "</i>") + lrow("Hull · Speed", Math.round(state.ship.hull) + " / " + state.ship.hullMax + " · " + state.ship.speed) +
-      lrow("Guns", state.ship.guns + " of " + state.ship.gunsMax) + lrow("Crew", plural(state.crew.count, "hand") + (state.crew.wounded ? " + " + state.crew.wounded + " wounded" : "") + " · morale " + state.crew.morale) +
-      lrow("Provisions", esc(foodWords()) + " · " + esc(seaTime(PC.crew.food(state)))) +
-      lrow("Hold", PC.crew.slotsUsed(state) + " of " + PC.crew.holdCapacity(state)) + lrow("Crew Rating", PC.crew.crewRating(state)) + "</table>" +
-      meters(true) + alliesBlock() + letterLine() + meterHelp() + '<p class="small" style="margin-top:12px">' + seal().replace('class="seal"', 'class="seal" style="display:inline-flex"') + "</p>";
+    var side = '<aside class="capside"><div class="oval">' + (pic ? '<img src="' + assetUrl(pic) + '" alt="">' : "") + '<span class="curl top">' + CURL + '</span><span class="curl low">' + CURL + '</span></div><div class="capwho"><p class="capfull">' + esc((c.first + " " + c.last).trim()) + "</p>" +
+      '<p class="capline">Age ' + c.age + " · Ash-Born of " + esc(c.homeCity) + (c.profession ? " · once " + esc(aOrAn(c.profession.toLowerCase())) : "") + (loss ? "<br>" + esc(loss.name) : "") + (state.shipless || state.jail ? "" : "<br>Captain of the <i>" + esc(state.ship.name) + "</i>") + "</p></div></aside>";
+    var page = { overview: capOverview, skills: skillsBlock, traits: capTraits, items: equipBlock, holdings: holdingsPanel, officers: officersRow }[capTab]();
+    return '<h2 class="srh">Captain</h2><div class="capcols">' + side + '<div class="capmain">' + tabRow(CAP_TABS, capTab, "captab") + '<div class="mpage cp-' + capTab + '">' + page + "</div></div></div>";
+  }
+  function capTraitGroups() {
+    var c = state.captain, bad = c.debuffs || [];
+    return [["Traits", c.traits || [], ""], [(c.flaws || []).length > 1 ? "Flaws" : "Flaw", c.flaws || [], "bad"], ["Old ailments", bad, "bad"], ["Tags", (c.tags || []).filter(function (t) { return bad.indexOf(t) < 0; }), ""]].filter(function (x) { return x[1].length; });
+  }
+  function capOverview() {
+    var c = state.captain;
+    return '<div class="mcols"><div><div class="lab">Stats</div>' + PC.checks.STATS.map(function (s) { return '<div class="strow"><span>' + esc(s) + "</span>" + statPips(c.stats[s]) + "</div>"; }).join("") +
+      capTraitGroups().map(function (x) { return '<div class="capgroup"><span class="lab">' + x[0] + "</span><p" + (x[2] ? ' class="bad"' : "") + ">" + x[1].map(function (n) { var m = modLine(n); return "<span" + (m ? ' class="tipw" title="' + esc(m) + '"' : "") + ">" + esc(n) + "</span>"; }).join(" · ") + "</p></div>"; }).join("") + letterLine() + alliesBlock() +
+      '</div><div><div class="purseline"><div class="bignum"><span class="lab">Purse</span><b>' + gold(state.money.purse) + "</b></div>" + (PC.stash && PC.stash.gold(state) ? '<div class="bignum"><span class="lab">Stash</span><b>' + gold(PC.stash.gold(state)) + '</b><span class="small">buried at ' + esc(PC.world.placeName(PC.stash.nodeOf(state))) + "</span></div>" : "") + "</div>" +
+      meters(true) + meterHelp() + "</div></div>";
+  }
+  function capTraits() {
+    return capTraitGroups().map(function (x) {
+      return '<div class="lab">' + x[0] + '</div><ul class="traitlist">' + x[1].map(function (n) { return "<li" + (x[2] ? ' class="flawed"' : "") + "><b>" + esc(n) + '</b><span class="small">' + esc(modLine(n) || "") + "</span></li>"; }).join("") + "</ul>";
+    }).join("");
   }
 
   // The equipment screen (§32.3, §41.12; M9 PR 5): the slots, then the
@@ -503,7 +522,7 @@
       var val = s.item ? "<b style=\"font-weight:normal\">" + esc(s.item) + "</b>" + tierNote(s.tier) + '<br><span class="small">' + esc(s.effect || "") + (s.inert ? ' <span class="note">(' + esc(s.inert) + ")</span>" : "") + "</span>" +
         (lk ? "" : ' <button class="link" data-act="unequip" data-key="' + s.key + '">Take off</button>')
         : '<span class="note">' + esc(s.note || "Empty") + "</span>";
-      return lrow(s.name, val);
+      return '<div class="eslot' + (s.item ? "" : " none") + '"><span class="lab">' + esc(s.name) + "</span><div>" + val + "</div></div>";
     }).join("");
     var inv = v.inventory.map(function (it) {
       var btns = "";
@@ -521,10 +540,10 @@
         (it.effect ? '<br><span class="small">' + esc(it.effect) + (it.inert ? ' <span class="note">(' + esc(it.inert) + ")</span>" : "") + "</span>" : "") +
         (how ? ' <span class="note">· ' + esc(how) + "</span>" : "") + (btns ? '<div class="small" style="margin:2px 0 8px;display:flex;gap:14px;flex-wrap:wrap">' + btns + "</div>" : "") + "</li>";
     }).join("");
-    return '<div class="h4">Equipment</div>' + (lk ? '<p class="notice">' + esc(lk) + "</p>" : "") +
+    return '<div class="lab">What you wear</div>' + (lk ? '<p class="notice">' + esc(lk) + "</p>" : "") +
       '<p class="small" style="margin:2px 0">In a boarding you fight with <b style="font-weight:normal">' + esc(v.melee) + "</b>" + (v.guns.length ? " and fire the " + esc(v.guns.join(" and the ")) : ", with no gun for the boarding shot") + ".</p>" +
-      '<table class="ledger wide">' + slots + "</table>" +
-      '<div class="h4">Inventory</div>' + (inv ? '<ul style="padding-left:1.1em;font-size:18px">' + inv + "</ul>" : '<p class="small">Nothing else.</p>') +
+      '<div class="eslots">' + slots + "</div>" +
+      '<div class="lab">Inventory</div>' + (inv ? '<ul class="traitlist inv">' + inv + "</ul>" : '<p class="small">Nothing else.</p>') +
       (v.cabin.length ? '<p class="small">In your cabin: ' + esc(v.cabin.map(function (c) { return c.name; }).join(", ")) + ".</p>" : "") +
       '<p class="note">Only what you wear works, except the Pistol Brace, what you use, and what hangs in your cabin. Changing costs no actions.</p>';
   }
@@ -544,7 +563,7 @@
     // The stash's balance (S7).
     if (PC.stash && PC.stash.gold(state)) rows.unshift(lrow("Your stash", gold(PC.stash.gold(state)) + ' gold <span class="note">· buried at ' + esc(PC.world.placeName(PC.stash.nodeOf(state))) + "</span>"));
     if (v.trade) rows.push(lrow("Trade ship", "The " + esc(v.trade.name) + ' <span class="note">· enrolled at ' + esc(v.trade.node) + " · about " + gold(v.trade.income) + " a season · " + gold(v.trade.ledger) + " waiting</span>"));
-    return '<div class="h4">Holdings</div>' + (rows.length ? '<table class="ledger wide">' + rows.join("") + "</table>" : '<p class="small">None yet.</p>') +
+    return '<div class="lab">Holdings</div>' + (rows.length ? '<table class="ledger wide">' + rows.join("") + "</table>" : '<p class="small">None yet.</p>') +
       '<p class="note">Earnings wait at each port and come to your purse when you arrive there.</p>';
   }
 
@@ -658,7 +677,11 @@
       state.location.tab = "articles";
       state.location.say = null; state.location.bark = null;
     },
+    "captab": function (el) { capTab = el.dataset.tab; },
     "openmenu": function (el) {
+      // The lit object puts its menu away again.
+      if (el.classList && el.classList.contains("tobj") && el.classList.contains("on")) { UI.menu = null; UI.menuReturn = null; return; }
+      if (/^officer:/.test(el.dataset.menu || "") && UI.menu === "captain") { UI.menuReturn = "captain"; UI.menu = el.dataset.menu; return; }
       // Pin 1-29: an officer's Notes opened from the Ship menu close back to it.
       UI.menuReturn = UI.menu === "ship" && /^officer:/.test(el.dataset.menu || "") ? "ship" : null;
       UI.menu = el.dataset.menu;
