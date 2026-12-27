@@ -398,6 +398,8 @@
     // The captain's table: picking a port leaves the page where it is.
     if (state && state.current && state.current.screen === "map") return snap.scr === "map" ? scrollToY(snap.y) : scrollTop();
     var same = landKey() === snap.land;
+    // A minigame beside its picture (PR 10): it all fits on a wide screen, so the page stays at the top.
+    if (state && state.current && state.current.screen === "minigame" && state.minigame && state.minigame.kind !== "hunt" && (globalThis.innerWidth || 0) > 1000) return scrollTop();
     // 5. The creator, inside a step: stay exactly where it was.
     if (same && !state && UI.creating) return scrollToY(snap.y);
     // 6. Minigames: the game's header.

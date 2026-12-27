@@ -936,7 +936,7 @@
     // A Dying Pirate's Wish: the Miranda is the only wreck until the mermaid comes up (§18.2).
     if (PC.salvage.mirandaPending(state)) {
       var rc = PC.salvage.canRetryMiranda(state);
-      return html + '<div class="wreck"><div class="wthumb">Woodcut<br>the <i>Miranda</i></div><div><h4>The <i>Miranda</i></h4><p class="small">' + esc(S.miranda.flavor) + "</p>" +
+      return html + '<div class="wreck">' + UI.wreckThumb("brig") + '<div><h4>The <i>Miranda</i></h4><p class="small">' + esc(S.miranda.flavor) + "</p>" +
         '<p class="small">Ollie waits on the beach. Geezer\'s mermaid is still down there.</p>' +
         '<div class="actions"><button class="primary" data-act="miranda" data-cost-ap="1"' + (rc.ok ? "" : " disabled") + ">Dive for the mermaid again (1 action)</button>" +
         (rc.ok ? "" : '<span class="lock">' + esc(rc.why) + "</span>") + "</div></div></div></div>";
@@ -946,7 +946,7 @@
     html += '<p class="note">' + esc(S.lines.offered) + (wrecks.some(function (w) { return w.type === "frigate"; }) ? " " + esc(S.lines.frigate) : "") + "</p>";
     if (!cd.ok) html += '<p class="notice">' + esc(cd.why) + "</p>";
     wrecks.forEach(function (w) {
-      html += '<div class="wreck"><div class="wthumb">Woodcut<br>a ' + esc(w.type) + " wreck</div><div><h4>A " + esc(titleCase(w.type)) + "</h4>" + '<p class="small">' + esc(w.flavor) + "</p>" +
+      html += '<div class="wreck">' + UI.wreckThumb(w.type) + "<div><h4>A " + esc(titleCase(w.type)) + "</h4>" + '<p class="small">' + esc(w.flavor) + "</p>" +
         '<p class="small">' + zoneTiers(w.type) + "</p>" +
         '<div class="actions" style="margin-top:6px"><button class="primary" data-act="divewreck" data-cost-ap="1" data-wreck="' + esc(w.id) + '"' + (cd.ok ? "" : " disabled") + ">Dive (1 action)</button>" +
         '<button class="secondary" data-act="divequick" data-cost-ap="1" data-wreck="' + esc(w.id) + '"' + (cd.ok ? "" : " disabled") + ">Quick Dive (1 action)</button></div></div></div>"; // the Dive / Quick Dive note is cut (2-7)
