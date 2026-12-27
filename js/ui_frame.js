@@ -52,16 +52,16 @@
     if (v.how === "year" && v.year) rows.unshift(["This year", "Prizes taken " + v.year.prizes + " · your purse " + (v.year.purse >= 0 ? "+" : "−") + gold(Math.abs(v.year.purse)) +
       " · " + (v.year.split ? "the crew split in Winter" : "no split") + (v.year.tradeShip ? " · trade ship: the " + esc(v.year.tradeShip) : "") + " · ports: " + esc(v.year.visited.join(", "))]);
     var how = v.how === "stopped" || v.how === "year" ? "" : '<div class="prose dropcap">' + prose(PC.data.huntLines.gameOver[(state.gameOver && PC.data.huntLines.gameOver[state.gameOver.line]) ? state.gameOver.line : v.how === "died" ? "died" : "captured"]) + "</div>";
-    UI.root.innerHTML = UI.frame('<div class="endscreen" style="padding:18px 16px 32px;max-width:720px;margin:0 auto">' + '<p class="sc" style="margin:0">' + esc(v.season) + "</p>" +
-      '<h2 class="title">' + esc(head) + "</h2>" + how +
-      '<div class="person" style="margin:12px 0">' + (pic ? '<img src="' + assetUrl(pic) + '" alt="" style="width:96px;height:auto">' : sil(72, 108)) +
-      '<div class="pmain"><div class="namecard"><b>' + esc(v.captain) + '</b><span class="role">Captain of the ' + esc(v.ship.name) + " · " + esc(v.ship.type) + "</span></div>" +
-      (v.reputation ? '<p class="small"><i>' + esc(v.reputation) + "</i></p>" : "") + "</div></div>" +
-      '<table class="grid">' + rows.map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + r[1] + "</td></tr>"; }).join("") + "</table>" +
+    // Alive, the ship sails on in the fog; dead, a grave by the water. The account is the logbook's last spread.
+    var gone = v.how !== "stopped" && v.how !== "year";
+    UI.root.innerHTML = UI.frame('<main class="stage titlestage endstage">' + UI.drawBackdrop(gone ? "grave" : "title") + '<div class="endscreen"><div class="book mood-paper"><div class="pg left"><p class="sc kick">' + esc(v.season) + "</p>" +
+      '<h2 class="pgh big">' + esc(head) + '</h2><div class="endwho">' + (pic ? '<img class="brassed" src="' + assetUrl(pic) + '" alt="">' : sil(120, 180)) +
+      '<div><p class="endname">' + esc(v.captain) + '</p><p class="note">Captain of the ' + esc(v.ship.name) + "<br>" + esc(v.ship.type) + "</p>" + (v.reputation ? "<p><i>" + esc(v.reputation) + "</i></p>" : "") + "</div></div>" + how +
       '<p class="note">' + esc(v.how === "year" ? Y.note : v.how === "stopped" ? L.note : L.overNote) + "</p>" +
       '<div class="actions"><button class="primary" data-act="quit">Return to title</button>' +
       (settings.dev && v.how === "stopped" ? '<button class="secondary" data-act="keepplaying">Developer: keep playing (actions topped up)</button>' : "") +
-      (settings.dev && v.how === "year" ? '<button class="secondary" data-act="keepplaying">Developer: keep playing into ' + (state.time.year + 1) + "</button>" : "") + "</div></div>") +
+      (settings.dev && v.how === "year" ? '<button class="secondary" data-act="keepplaying">Developer: keep playing into ' + (state.time.year + 1) + "</button>" : "") + "</div></div>" +
+      '<div class="pg right"><h3 class="pgh">The reckoning</h3><table class="reckon">' + rows.map(function (r) { return "<tr><th>" + esc(r[0]) + "</th><td>" + r[1] + "</td></tr>"; }).join("") + "</table></div></div></div></main>", { mood: gone ? "storm" : "shore", ornament: "rope" }) +
       UI.popupHtml() + UI.menuHtml();
     UI.wire();
   }
@@ -91,23 +91,21 @@
 
   // ---- Title screen (§41.2) ----
 
+  // A ship in fog under the moon, the choices down the left (build plan PR 11).
+  // The build number is in Settings.
+  var CROSSBONES = '<svg class="crossbones" viewBox="0 0 300 34" aria-hidden="true"><path d="M0 17H112M188 17H300" stroke="var(--accent)" stroke-width="1.6"/><path d="M124 29L176 5M124 5L176 29" stroke="var(--faded)" stroke-width="3" stroke-linecap="round"/><path d="M150 3C139 3 135 10 135 15.500C135 20 138 22 139.500 26H160.500C162 22 165 20 165 15.500C165 10 161 3 150 3Z" fill="var(--head)"/><ellipse cx="144.500" cy="15.500" rx="3.300" ry="3.900" fill="var(--bg0)"/><ellipse cx="155.500" cy="15.500" rx="3.300" ry="3.900" fill="var(--bg0)"/><path d="M146 26V22.500M150 26V22.500M154 26V22.500" stroke="var(--bg0)" stroke-width="1.300"/></svg>';
   function drawTitle() {
     UI.liveTotals = [];
-    var save = PC.state.loadFromBrowser();
-    var cont = "";
+    var save = PC.state.loadFromBrowser(), rows = "";
+    var row = function (act, name, sub, more) { return '<button class="mb' + (more || "") + '" data-act="' + act + '"' + (act === "openmenu" ? ' data-menu="settings"' : "") + "><b>" + name + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</button>"; };
     if (save) {
-      var c = save.captain, pic = PC.creator.captainPortrait(c);
-      cont = '<button class="contcard" data-act="continue">' + (pic ? '<img src="' + assetUrl(pic) + '" alt="">' : sil(60, 90)) +
-        "<div><b>Continue</b><span>" + esc((c.first + " " + c.last).trim()) + " · <i>" + esc(save.ship.name) + "</i></span>" +
-        "<span>" + esc(PC.state.seasonName(save)) + " " + save.time.year + "</span></div></button>";
+      var c = save.captain, at = save.location && save.location.node ? PC.world.placeName(save.location.node) : "";
+      var pic = PC.creator.captainPortrait(c);
+      rows += '<button class="mb cont" data-act="continue">' + (pic ? '<img src="' + assetUrl(pic) + '" alt="">' : "") + "<span><b>Continue</b><small>Captain " + esc((c.first + " " + c.last).trim()) + " · <i>" + esc(save.ship.name) + "</i><br>" +
+        esc(PC.state.seasonName(save)) + " " + save.time.year + (at ? " · " + esc(at) : "") + "</small></span></button>";
     }
-    UI.root.innerHTML = UI.frame('<div class="title-screen"><h1>Pirate Chronicle</h1><span class="wt">(working title)</span>' + DIVIDER +
-      '<div class="title-buttons">' + cont +
-      '<button data-act="new" class="' + (save ? "secondary" : "primary") + '">New game</button>' +
-      '<button data-act="import" class="secondary">Load a save file</button>' +
-      '<button data-act="openmenu" data-menu="settings" class="secondary">Settings</button>' +
-      (settings.dev ? '<button data-act="quickask" class="secondary">Developer: quick start with the test captain</button>' : "") +
-      '</div><p class="version">' + esc(BUILD) + "</p></div>") + UI.menuHtml();
+    rows += row("new", "New Captain", "", save ? "" : " first") + row("quickask", "Quick Start", "A ready-made captain, straight to the beach") + row("import", "Load a Save") + row("openmenu", "Settings");
+    UI.root.innerHTML = UI.frame('<main class="stage titlestage">' + UI.drawBackdrop("title") + '<div class="title-screen"><h1>Pirate<br>Chronicle</h1>' + CROSSBONES + '<nav class="title-buttons">' + rows + "</nav></div></main>", { mood: "shore", ornament: "rope" }) + UI.menuHtml();
     UI.wire();
   }
 

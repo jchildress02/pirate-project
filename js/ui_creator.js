@@ -56,31 +56,30 @@
 
   function drawCreator() {
     var C = PC.creator;
+    var n = C.STEPS.length, ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+    // The knotted rope: a knot a step, gold where you are, brass where you've finished.
     var steps = C.STEPS.map(function (s, i) {
       var done = s.id === "review" ? !C.allErrors(draft).length : !C.stepErrors(draft, s.id).length;
-      return '<li class="' + (i === UI.stepIndex ? "on " : "") + (done ? "done" : "") + '">' +
-        '<button data-act="gostep" data-i="' + i + '">' + (i + 1) + ". " + esc(s.title) + "</button></li>";
+      return '<li class="' + (i === UI.stepIndex ? "on " : "") + (done ? "done" : "") + '"><button data-act="gostep" data-i="' + i + '" aria-label="Step ' + (i + 1) + ": " + esc(s.title) + (done ? ", done" : "") + '"' + (i === UI.stepIndex ? ' aria-current="step"' : "") + '><i class="knot">' + ROMAN[i] + "</i><span>" + esc(s.title) + "</span></button></li>";
     }).join("");
     var body = creatorStep(); // may settle a default pick (the portrait in view)
     var errs = C.stepErrors(draft, stepId());
-    var last = UI.stepIndex === C.STEPS.length - 1;
+    var last = UI.stepIndex === n - 1, id = stepId();
+    // Each portrait shows once, so the first step and the review need no card beside them.
+    var aside = id === "portrait" || id === "review" ? "" : '<aside class="preview">' + previewCard() + "</aside>";
     UI.liveTotals = [];
-    UI.root.innerHTML = UI.frame(
-      '<div class="creator"><header class="topbar"><div><span class="brand">Pirate Chronicle</span><span class="wt">(working title)</span></div><span class="when">A new captain</span>' +
-      '<span class="grow"></span><button class="menubtn" data-act="surprise" title="Fill every step at random">Surprise me</button>' +
-      '<button class="menubtn" data-act="resetdraft">Start over</button><button class="menubtn" data-act="quit">Title</button></header>' +
-      '<ol class="steps">' + steps + "</ol>" +
-      '<div class="creator-body"><main class="stage">' + '<section class="cstep cstep-' + stepId() + '">' + body + "</section>" +
-      '<div class="actions step-nav">' +
-      (UI.stepIndex > 0 ? '<button class="secondary" data-act="back">Back</button>' : "") +
-      (last ? "" : '<button data-act="next" class="primary">Next</button>') +
-      "</div>" +
+    UI.root.innerHTML = UI.frame('<main class="stage creator">' + UI.drawBackdrop("table") +
+      '<div class="crbar"><ol class="rope">' + ROPE + steps + '</ol><div class="crlinks"><button data-act="resetdraft">Start over</button><button data-act="quit">Title</button></div></div>' +
+      '<div class="creator-body' + (aside ? "" : " alone") + '"><section class="cstep cstep-' + id + '"><p class="sc kick stepno">Step ' + (UI.stepIndex + 1) + " of " + n + "</p>" + body + "</section>" + aside + "</div>" +
       (errs.length && !last ? '<ul class="todo">' + errs.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") + "</ul>" : "") +
-      "</main>" + '<aside class="preview">' + previewCard() + "</aside></div></div>", { mood: "revelry", ornament: "rope" }) + menuHtml();
+      '<div class="step-nav"><div class="actions">' + (UI.stepIndex > 0 ? '<button class="secondary" data-act="back">Back</button>' : "") + (last ? '<button class="primary" data-act="begin"' + (C.allErrors(draft).length ? " disabled" : "") + ">Set sail</button>" : '<button data-act="next" class="primary">Next</button>') +
+      '<button class="secondary" data-act="surprise" title="Fill every step at random">Surprise Me</button></div></div></main>', { mood: "revelry", ornament: "rope" }) + menuHtml();
     UI.wire();
   }
 
-  // The live captain card beside every step.
+  var ROPE = '<svg class="ropeline" viewBox="0 0 1000 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10C40 3 80 17 120 10S200 3 240 10S320 17 360 10S440 3 480 10S560 17 600 10S680 3 720 10S800 17 840 10S920 3 1000 10" fill="none" stroke="#3a2412" stroke-width="8" vector-effect="non-scaling-stroke"/><path d="M0 10C40 3 80 17 120 10S200 3 240 10S320 17 360 10S440 3 480 10S560 17 600 10S680 3 720 10S800 17 840 10S920 3 1000 10" fill="none" stroke="#c8a070" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M0 10C40 3 80 17 120 10S200 3 240 10S320 17 360 10S440 3 480 10S560 17 600 10S680 3 720 10S800 17 840 10S920 3 1000 10" fill="none" stroke="#7a5a36" stroke-width="5" stroke-dasharray="2 7" vector-effect="non-scaling-stroke"/></svg>';
+
+  // The live captain card beside most steps.
   function previewCard() {
     var C = PC.creator;
     var b = C.band(draft.age);
@@ -91,12 +90,12 @@
     if (draft.homeCity) bits.push("Ash-Born of " + draft.homeCity);
     if (draft.profession) bits.push("once " + aOrAn(draft.profession.toLowerCase()));
     var loss = C.lossById(draft.loss);
-    var stats = PC.checks.STATS.map(function (s) { return '<div class="vbar" style="width:auto"><span class="gp" style="font-size:24px">' + draft.stats[s] + '</span><span class="sc">' + esc(s) + "</span></div>"; }).join("");
+    var stats = PC.checks.STATS.map(function (s) { return '<div class="strow"><span>' + esc(s) + "</span>" + UI.statPips(draft.stats[s]) + "</div>"; }).join("");
     var tags = ["Ash-Born"].concat(loss ? [loss.tag] : [], draft.tags);
-    return (pic ? '<img class="preview-portrait" src="' + assetUrl(pic) + '" alt="">' : '<div class="preview-portrait empty">No portrait yet</div>') +
+    return (pic ? '<img class="preview-portrait brassed" src="' + assetUrl(pic) + '" alt="">' : '<div class="preview-portrait empty">No portrait yet</div>') +
       '<p class="capname" style="margin-top:4px">' + esc(name) + "</p>" +
       '<p class="note" style="margin:2px 0 8px">' + esc(bits.join(" · ")) + "</p>" +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px 10px">' + stats + "</div>" +
+      '<div class="pstats">' + stats + "</div>" +
       (draft.traits.length || draft.flaw ? '<p class="small"><span class="sc">Traits:</span> ' + esc(draft.traits.join(", ")) + (draft.flaw ? ' · <span class="manicule flaw" style="font-size:16px">☞</span> ' + esc(draft.flaw) : "") + "</p>" : "") +
       '<p class="small"><span class="sc">Tags:</span> ' + esc(tags.join(", ")) + "</p>" +
       (draft.debuffs.length ? '<p class="small"><span class="sc">Old ailments:</span> ' + esc(draft.debuffs.join(", ")) + "</p>" : "") +
@@ -151,26 +150,22 @@
     if (choices.length && !choices.some(function (c) { return c.set === draft.portraitSet; })) draft.portraitSet = choices[0].set; // what you see is what you pick
     var age = Number(draft.age) || 25;
     var track = "linear-gradient(90deg, var(--good) 0 " + (100 * 10.5 / 25) + "%, var(--mid) 0 " + (100 * 20.5 / 25) + "%, var(--bad) 0)";
-    return head("Your captain") +
-      '<label class="field"><span>Age</span><span class="sliderwrap"><input class="slider" type="range" min="15" max="40" step="1" value="' + age + '" data-act="age" style="background:' + track + '">' +
+    return head("Your captain") + '<div class="portraitstep">' + portraits(choices, "portraitSet", "Portrait") + '<div class="agepanel">' +
+      '<label class="field"><span class="ageline"><b>Age</b><b class="agenum">' + age + '</b></span><span class="sliderwrap"><input class="slider" type="range" min="15" max="40" step="1" value="' + age + '" data-act="age" aria-label="Age" style="background:' + track + '">' +
       // Labeled ticks on the track (B1 of the M5 playtest).
       '<span class="ticks" aria-hidden="true">' + [15, 20, 25, 30, 35, 40].map(function (t) { return '<i style="left:' + (100 * (t - 15) / 25) + '%"><b></b>' + t + "</i>"; }).join("") + "</span></span></label>" +
-      '<p class="sc" style="margin:0">Age ' + age + (b ? " · " + tagLine(b.tags) + ", " + ailmentLine(b.debuffs) : "") + "</p>" +
+      '<p class="sc bandline">' + (b ? tagLine(b.tags) + ", " + ailmentLine(b.debuffs) : "") + "</p>" +
       '<p class="note">15–25: one starting tag. 26–35: two tags and one old ailment. 36–40: three tags and two old ailments.</p>' +
-      (choices.length ? cycler(choices, "portraitSet", "Portrait") : "") +
-      '<p class="note" style="text-align:center">Your portrait ages with you, and an eyepatch replaces it if you lose an eye.</p>';
+      '<p class="note">Your portrait ages with you, and an eyepatch replaces it if you lose an eye.</p></div></div>';
   }
 
-  // No set names on screen (§12.2): the cycler counts, it doesn't name.
-  function cycler(choices, field, label) {
+  // Every portrait once, in brass (build plan PR 11). No set names on screen
+  // (§12.2): they're numbered, for a screen reader.
+  function portraits(choices, field, label) {
     var cur = getField(field);
-    var i = Math.max(0, choices.map(function (c) { return c.set; }).indexOf(cur));
-    var c = choices[i];
-    return '<div class="cycler">' +
-      '<button class="arrow" data-act="cycle" data-field="' + field + '" data-dir="-1" aria-label="Previous portrait">‹</button>' +
-      '<figure><img src="' + assetUrl(c.path) + '" alt="' + esc(label) + " " + (i + 1) + '">' +
-      "<figcaption>" + (i + 1) + " of " + choices.length + "</figcaption></figure>" +
-      '<button class="arrow" data-act="cycle" data-field="' + field + '" data-dir="1" aria-label="Next portrait">›</button></div>';
+    return '<div class="pgrid">' + choices.map(function (c, i) {
+      return '<button class="pf' + (c.set === cur ? " on" : "") + '" data-act="pick" data-field="' + field + '" data-value="' + esc(c.set) + '" aria-pressed="' + (c.set === cur) + '" aria-label="' + esc(label) + " " + (i + 1) + ' of ' + choices.length + '"><img src="' + assetUrl(c.path) + '" alt=""></button>';
+    }).join("") + "</div>";
   }
 
   function stepName() {
@@ -220,7 +215,7 @@
     return head("Stats", "Every stat starts at 1. Spend <b>" + left + "</b> more point" + (left === 1 ? "" : "s") + ", at most 2 in a stat. A stat adds to every check in its family.") +
       '<table class="alloc">' + PC.checks.STATS.map(function (s) {
         return "<tr><th>" + esc(s) + '<br><span class="note">' + esc(STAT_TEXT[s]) + "</span></th><td>" +
-          stepper("stat", s, draft.stats[s], C.canLowerStat(draft, s), C.canRaiseStat(draft, s)) + "</td></tr>";
+          stepper("stat", s, draft.stats[s], C.canLowerStat(draft, s), C.canRaiseStat(draft, s)) + '</td><td class="edge">' + UI.statPips(draft.stats[s]) + "</td></tr>";
       }).join("") + "</table>";
   }
 
@@ -240,21 +235,21 @@
     var left = C.trainingLeft(draft);
     var fam = familyTypes();
     var html = head("Training") +
-      '<div class="notice" style="position:sticky;top:0;z-index:3;background:var(--solid)">' + (left ? "<b>" + left + "</b> point" + (left === 1 ? "" : "s") + " left to spend." : "All points spent.") + "</div>" +
+      '<div class="notice points">' + (left ? "<b>" + left + "</b> point" + (left === 1 ? "" : "s") + " left to spend." : "All points spent.") + "</div>" +
       '<p class="note" style="font-size:19px;max-width:680px">Some things you learned the hard way. Spend <b>6 points</b> on the skills you know best—no more than 2 in any one.' +
       (draft.freePoint ? " Your old trade's free point is already in <b>" + esc(draft.freePoint) + "</b>." : "") + "</p>" +
       '<p class="note" style="max-width:680px">Your bonus is the stat plus your training, and it\'s added to every roll of that skill. With +3 or better, most everyday tasks are easy.</p>' +
       '<p class="note">' + (touch ? "Tap a skill for details." : "Hover over a skill for details.") + "</p>";
-    return html + PC.checks.STATS.map(function (s) {
-      return '<div class="h4" style="max-width:620px">' + esc(s) + " " + draft.stats[s] + " · " + esc(STAT_TEXT[s].toLowerCase()) + "</div>" +
+    return html + '<div class="traingrid">' + PC.checks.STATS.map(function (s) {
+      return '<section><div class="h4">' + esc(s) + " " + draft.stats[s] + " · " + esc(STAT_TEXT[s].toLowerCase()) + "</div>" +
         '<table class="alloc small-rows">' + fam[s].map(function (t) {
           var free = draft.freePoint === t ? ' <span title="Your old trade\'s free point" style="display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--gilt);border:1px solid var(--gilt);vertical-align:middle"></span>' : "";
           return '<tr><th><span class="skilltip" tabindex="0" title="' + esc(PC.data.checkTypes[t].player) + '" style="border-bottom:1px dotted">' + esc(t) + "</span>" + free +
             '<span class="note tipline" hidden>' + esc(PC.data.checkTypes[t].player) + "</span></th><td>" +
             stepper("train", t, C.trainingTotal(draft, t), C.canLowerType(draft, t), C.canRaiseType(draft, t)) +
             '</td><td class="edge">' + signed(draft.stats[s] + C.trainingTotal(draft, t)) + "</td></tr>";
-        }).join("") + "</table>";
-    }).join("");
+        }).join("") + "</table></section>";
+    }).join("") + "</div>";
   }
 
   // The officer-lean line (§12.7): which officers warm to this pick.
@@ -311,7 +306,7 @@
     var html = head("Your mentor", "An old hand who sailed with you out of the ashes: your first officer, your first Quartermaster, and already a friend. Once a season, you can reroll a failed check in something your mentor taught you.") +
       '<div class="row2">' + textField("Mentor's first name", "mentor.first", { max: 24 }) + textField("Last name", "mentor.last", { max: 24 }) + "</div>" +
       '<p><button class="secondary" data-act="randmentor">Random name</button></p>' +
-      cycler(choices, "mentor.portraitSet", "Mentor portrait") +
+      portraits(choices, "mentor.portraitSet", "Mentor portrait") +
       "<h3>Type</h3>" + '<div class="cards">' + Dc.OFFICER_TYPES.map(function (t) {
         return card("pick", "mentor.type", t.id, t.id, t.perk + ". Teaches: " + t.lessons + ".");
       }).join("") + "</div>";
@@ -336,7 +331,7 @@
   }
 
   function stepShip() {
-    return head("Your ship") + '<div class="ship-plate"><img class="ship-art" src="' + assetUrl(PC.data.shipArt("Sloop")) + '" alt="A sloop">' +
+    return head("Your ship") + '<div class="ship-plate"><img class="ship-art brassed" src="' + assetUrl(PC.data.shipArt("Sloop")) + '" alt="A sloop">' +
       '<p class="note" style="font-size:19px">She\'s battered and half-armed, but she\'s yours: 14 of 20 hull strength, 6 of 10 guns, a shallow draft for the shoals, and twelve green hands.</p></div>' +
       textField("Her name", "shipName", { max: 34 }) +
       '<p><button class="secondary" data-act="randship">Random name</button></p>' +
@@ -365,8 +360,8 @@
         return '<li><button class="link" data-act="gostep" data-i="' + i + '">' + esc(C.STEPS[i].title) + "</button>: " + esc(e.message) + "</li>";
       }).join("") + "</ul></div>";
     }
-    html += '<div style="display:flex;gap:18px;margin:6px 0 10px">' + (cap ? '<figure style="margin:0;text-align:center"><img src="' + assetUrl(cap) + '" alt="" style="width:120px;height:180px;object-fit:cover;border:1px solid var(--frame)"><figcaption class="note">You</figcaption></figure>' : "") +
-      (men ? '<figure style="margin:0;text-align:center"><img src="' + assetUrl(men) + '" alt="" style="width:120px;height:180px;object-fit:cover;border:1px solid var(--frame)"><figcaption class="note">Your mentor</figcaption></figure>' : "") + "</div>";
+    var fig = function (src, who, role) { return src ? '<figure><img class="brassed" src="' + assetUrl(src) + '" alt=""><figcaption><b>' + esc(who || "?") + "</b>" + role + "</figcaption></figure>" : ""; };
+    html += '<div class="reviewgrid"><div class="reviewfaces">' + fig(cap, (String(draft.first || "") + " " + String(draft.last || "")).trim(), "You") + fig(men, (String(m.first || "") + " " + String(m.last || "")).trim(), "Your mentor") + '</div><div class="reviewsecs">';
     html += sec("Your captain", "portrait", "<p>Age " + esc(draft.age) + "</p>") +
       sec("Name", "name", "<p>" + esc((String(draft.first) + " " + String(draft.last)).trim() || "?") + "</p>") +
       sec("Origin", "origin", "<p>Ash-Born of " + esc(draft.homeCity || "?") + (city ? ' <span class="note">(' + esc(city.effect) + ")</span>" : "") +
@@ -379,9 +374,8 @@
         (draft.debuffs.length ? '<br><span class="note">Old ailments:</span> ' + esc(draft.debuffs.join(", ")) : "") + "</p>") +
       sec("Your mentor", "mentor", "<p>" + esc((String(m.first) + " " + String(m.last)).trim() || "?") + (m.type ? ", " + esc(m.type) : "") +
         (m.voice ? "<br>" + esc(m.voice) + (m.secondary ? ", " + esc(m.secondary) : "") : "") + "</p>") +
-      sec("Your ship", "ship", "<p>" + (PC.creator.shipName(draft.shipName) ? "The <i>" + esc(PC.creator.shipName(draft.shipName)) + "</i>" : "?") + ", a battered sloop</p>") +
-      '<p style="max-width:680px;margin-top:14px">You start with <b>' + gold(600 + (city && city.gold ? city.gold : 0)) + " gold in the ship's chest</b> (the crew's, until it's split) and <b>nothing in your own purse</b>, plus 10 lots of provisions, " + esc(PC.data.creator.START.startKit) + ". <b>No one knows your name yet.</b></p>" +
-      '<div class="actions"><button class="primary big" data-act="begin"' + (errs.length ? " disabled" : "") + ">Set sail</button></div>";
+      sec("Your ship", "ship", "<p>" + (PC.creator.shipName(draft.shipName) ? "The <i>" + esc(PC.creator.shipName(draft.shipName)) + "</i>" : "?") + ", a battered sloop</p>") + "</div></div>" +
+      '<p class="startline">You start with <b>' + gold(600 + (city && city.gold ? city.gold : 0)) + " gold in the ship's chest</b> (the crew's, until it's split) and <b>nothing in your own purse</b>, plus 10 lots of provisions, " + esc(PC.data.creator.START.startKit) + ". <b>No one knows your name yet.</b></p>";
     return html;
   }
 
@@ -440,13 +434,6 @@
       var i = list.indexOf(v);
       if (i >= 0) list.splice(i, 1);
       else if (list.length < max) list.push(v);
-    },
-    "cycle": function (el) {
-      var f = el.dataset.field;
-      var choices = f === "portraitSet" ? PC.creator.captainPortraitChoices(draft) : PC.creator.mentorPortraitChoices(draft);
-      var i = choices.map(function (c) { return c.set; }).indexOf(getField(f));
-      i = (Math.max(0, i) + Number(el.dataset.dir) + choices.length) % choices.length;
-      setField(f, choices[i].set);
     },
     "stat": function (el) {
       var s = el.dataset.key, d = Number(el.dataset.d);

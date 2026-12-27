@@ -19,7 +19,7 @@
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Regular.woff") format("woff"); font-style: normal; font-weight: 400; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Italic.woff") format("woff"); font-style: italic; font-weight: 400; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-SemiBold.woff") format("woff"); font-style: normal; font-weight: 600; font-display: swap; }
-/* IM Fell goes with the last of the old look (PR 12); the prologue still uses it. */
+/* IM Fell goes with the last of the old look (PR 12). */
 @font-face { font-family: "IM Fell English"; src: url("../assets/fonts/IMFeENrm28P.woff") format("woff"); font-style: normal; font-display: swap; }
 @font-face { font-family: "IM Fell English"; src: url("../assets/fonts/IMFeENit28P.woff") format("woff"); font-style: italic; font-display: swap; }
 @font-face { font-family: "IM Fell English SC"; src: url("../assets/fonts/IMFeENsc28P.woff") format("woff"); font-display: swap; }

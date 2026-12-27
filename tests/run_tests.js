@@ -5576,9 +5576,23 @@ test("2-2 and 3-4: the one-armed pirate's token and the naming line's 'the'", fu
   ok(!/reasonable man\./.test(src) && /reasonable \{captain\.man\}/.test(src));
   var pro = require("fs").readFileSync(__dirname + "/../content/prologue.js", "utf8");
   ok(/You name her the <i>\{ship\}<\/i>\./.test(pro), "the naming line adds 'the'");
-  ok(!/West Africa/.test(pro) && /more dangerous and remote hunting grounds\./.test(pro), "3-1");
+  ok(!/West Africa/.test(pro) && /more dangerous and remote waters\./.test(pro), "3-1, as rewritten December 27");
   ok(/Ten years ago, the governors/.test(pro) && /a cunning archpirate named Amber Jack/.test(pro), "3-2");
   ok(/experienced officer the colonists call/.test(pro), "3-3");
+});
+
+test("the opening prologue (§40.2, rewritten December 27): twelve screens, eleven fades on 2-6, the pin 2-1a cuts kept", function () {
+  if (!PC.data.prologue) (0, eval)(require("fs").readFileSync(__dirname + "/../content/prologue.js", "utf8"));
+  var O = PC.data.prologue.OPENING;
+  eq(O.length, 12);
+  eq(O.map(function (s) { return s.paras.length; }).join(), "2,3,2,2,2,2,1,1,1,1,1,2");
+  eq(O.map(function (s) { return s.bg === "page" ? "p" : "n"; }).join(""), "nnnnnnnppppp");
+  eq(O[5].paras[1].html, "The New World is next.");
+  eq(O[6].paras[0].html, "1754");
+  eq(O.slice(7).map(function (s) { return s.paras.map(function (p) { return p.cue; }).join("+"); }).join(), "powers,jackRaids,capeFear,route,dawn+ocracoke");
+  ok(/senators of the young <span class="pw pw-sweden">Swedish Republic</.test(O[7].paras[0].html), "young sits outside the underline");
+  ok(!/colonial navy/.test(O[9].paras[0].html), "the navy clause stays cut");
+  eq(O[11].paras[1].end, "Create your captain");
 });
 
 test("2-4: the keeper's pointer to the one-armed pirate goes once he's been talked to", function () {

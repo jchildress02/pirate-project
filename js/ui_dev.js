@@ -27,7 +27,7 @@
     var grp = function (t, body) { return '<div class="devgroup"><span class="sc">' + t + "</span>" + body + "</div>"; };
     var b = function (a, t, extra) { return '<button class="secondary" data-act="' + a + '"' + (extra || "") + ">" + t + "</button>"; };
     var here = state.location ? N().nodeData(N().here(state)) : null;
-    return "<h2>Developer</h2>" +
+    return "<h2>Developer</h2>" + '<div class="devgrid">' +
       grp("Display", '<label class="tog"><input type="checkbox" data-act="toggledice"' + (state.settings.showDice ? " checked" : "") + "> Show the dice on results</label>" +
         '<label class="tog"><input type="checkbox" data-act="togglegender"' + (state.captain.gender === "f" ? " checked" : "") + "> Woman captain (tests the pronoun swap)</label>") +
       grp("Time", '<div class="actions">' + b("addap", "+1 action") + b("fillap", "Top up actions") + b("devnewseason", "End the season now") + b("tohub", "Back to the town menu") + "</div>" +
@@ -87,7 +87,7 @@
           if (!g) return esc(sl.label + ": (none)");
           var full = g.full || [g.first, g.last].filter(Boolean).join(" ");
           return esc(sl.label + ": " + full + " (" + (g.gender === "f" ? "woman" : "man") + (g.age ? ", " + g.age : "") + "; " + (g.traits || []).join(", ") + ")" + (sl.fixed ? " · Named" : "")); }).join(" · ") + "</p>" : "") +
-        "<p><b>Content check: errors</b></p>" + list(v.errors) + "<p><b>Warnings</b></p>" + list(v.warnings));
+        "<p><b>Content check: errors</b></p>" + list(v.errors) + "<p><b>Warnings</b></p>" + list(v.warnings)) + "</div>";
   }
 
   // ---- What the buttons do ----

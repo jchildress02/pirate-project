@@ -83,10 +83,11 @@
   function weather(w) { var s = hunt(base()); s.minigame.batch.condition = w; if (s.minigame.battle) s.minigame.battle.condition = w; return s; }
 
   var L = [
-    ["title", null, [], "New game"],
+    ["title", null, [], "New Captain"],
     ["title-continue", base, null, "Continue"],
     ["settings", null, ['[data-act="titlesettings"], [data-act="openmenu"][data-menu="settings"], button:has-text("Settings")'], "educed motion"],
-    ["prologue", null, ['button:has-text("New game")'], null],
+    ["end-died", function () { var s = base(); PC.summary.end(s, "died"); return s; }, [], "The reckoning"],
+    ["prologue", null, ['[data-act="new"]'], null],
 
     ["ocracoke", base, [], "Hunt for Prizes"],
     ["ocracoke-arrival-popup", function () { var s = base(); s.crew.wounded = 2; PC.node.arrive(s, "ocracoke", { fromHunt: true }); return s; }, [], null],
