@@ -135,7 +135,9 @@
     var pres = nd.present || { places: {} };
     var html = '<div class="ctrl" style="color:' + INK.sea + '">Open Water · the ' + esc(nd.zone === "south" ? "south" : "north") + " weather zone</div>" +
       '<h2 class="title town">' + esc(nd.title || nd.name) + "</h2>" + DIVIDER + '<div class="prose blurb">' + prose(nd.blurb) + '</div><div style="clear:both"></div>';
-    html += places([opt({ act: "openmenu", attrs: 'data-menu="ship"', html: placeIcon("ship") + "The Ship", meta: "Your ship, crew and cargo" })]) + toSea(nd);
+    html += places([opt({ act: "openmenu", attrs: 'data-menu="ship"', html: placeIcon("ship") + "The Ship", meta: "Your ship, crew and cargo" })]) +
+      // Too few hands to go anywhere (§21.8): the only thing to do is wait for a sail.
+      (PC.prison.isStranded(state) ? '<p class="notice warn">You don\'t have the hands to sail her.</p>' + '<div class="locs sea">' + opts([opt({ act: "jstrand", label: "Drift, and wait for a sail", meta: PC.data.prison.MAROON_AP + " actions pass. Somebody may tow you in." })]) + "</div>" : toSea(nd));
     return html + seasonFooter();
   }
 
@@ -568,9 +570,13 @@
     html += '<div class="block"><div class="h4">Hands on the Docks</div>' + sayFor("hands") + docksRollBlock();
     // Crew and room (P9 of the build 0.9 playtest pins): each ship's crew
     // against her berths, and the room left on the flagship.
-    html += '<p class="small">' + ["<i>" + esc(sh.name) + "</i>: crew " + (state.crew.count + (state.crew.wounded || 0)) + " / max " + sh.crewMax + " (minimum " + (sh.crewMin || 0) + ")" + (state.crew.wounded ? ", " + state.crew.wounded + " of them wounded" : "")]
+    html += '<p class="small">' + ["<i>" + esc(sh.name) + "</i>: crew " + (state.crew.count + (state.crew.wounded || 0)) + " / max " + sh.crewMax + " (" + UI.sailWords("minimum ", "") + ")" + (state.crew.wounded ? ", " + state.crew.wounded + " of them wounded" : "")]
       .concat((state.fleet || []).filter(function (f) { return !f.out && !f.ally; }).map(function (f) { return esc(f.name || f.cls) + ": crew " + (f.crew || 0) + " / max " + (f.crewMax || f.crew || 0) + " (minimum " + (f.crewMin || 0) + ")"; })).join(" · ") +
       " · <b>Room for " + berths + " more</b>.</p>";
+    // Broke and short of hands: men who'll come for a share (1-49).
+    var share = N().shareOffer(state);
+    if (share) html += '<div class="svc"><p class="notice warn" style="margin:0 0 6px">You need ' + plural(share.n, "more hand") + " to sail, and you can't afford to sign them.</p>" +
+      opts([opt({ act: "signshare", label: "Offer them a share instead of pay", ap: 1, meta: "1 action · " + plural(share.n, "Green hand") + ", for nothing up front.", lock: share.ok ? null : share.why })]) + "</div>";
     var tiers = PC.data.economy.TIER_ORDER.filter(function (t) { return avail[t] || (N().season(state).pool[t]); });
     var why = N().poolReason(state); // 2-17: say why the pool is closed or thin
     if (why) html += '<p class="note">' + esc(why) + "</p>";
@@ -1087,6 +1093,7 @@
     "upgrade": function (el) { var id = who("shipwright"); var r = N().upgrade(state, el.dataset.track); say(id, firstName(id), r.line, null, null, r.failed ? null : { chips: [goldChip(-(r.cost || 0))] }); bought(r, "Upgrade bought"); },
     "guns": function (el) { var id = who("shipwright"); var n = qty(el); var r = N().buyGuns(state, n); say(id, firstName(id), r.line, null, null, r.failed ? null : { chips: [textChip("hull", "+" + plural(n, "gun"), "good"), goldChip(-(r.cost || 0))] }); bought(r, "Bought " + plural(n, "gun")); },
     // One Sign button for every tier (§41.8).
+    "signshare": function () { var r = N().signForShare(state); say("hands", null, r.line, null, null, { chips: [textChip("officer", "+" + plural(r.n, "Green hand"), "good")] }); },
     "signhands": function (el) {
       var plan = {};
       el.dataset.tiers.split(",").forEach(function (t) { plan[t] = val("q-hire-" + t); });

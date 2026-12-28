@@ -161,6 +161,12 @@
     // A wounded captain leads the charge: the warning, then "Do it anyway".
     ["battle-prize", function () { return afterBattle(0); }, [], null],
     ["battle-prize-settle", function () { return afterBattle(0); }, ['[data-act="hprize"]'], null],
+    // Few hands: what joins opens her hull's choices, or he leaves his own ship (Playtest Pins 0.13).
+    ["battle-prize-short", function () { var s = afterBattle(0); s.crew.tiers = { Green: 3 }; s.crew.count = 3; s.minigame.after.current && (s.minigame.after.current.volunteers = 8); return s; }, ['[data-act="hrepair"], [data-act="hprize"], input[value="recruit"]'], null],
+    ["adrift", function () { var s = base(); at(s, "hatteras"); s.crew.tiers = { Green: 2 }; s.crew.count = 2; return s; }, [], "Drift, and wait for a sail"],
+    ["adrift-sail", function () { var s = base(); at(s, "hatteras"); s.crew.tiers = { Green: 2 }; s.crew.count = 2; return s; }, ['[data-act="jstrand"]'], "ask for a tow"],
+    ["docks-share", function () { var s = base(); at(s, "ocracoke"); s.crew.tiers = { Green: 2 }; s.crew.count = 2; s.money.crew = 0; s.money.purse = 0; return s; }, [go("docks"), counter("hands")], "Offer them a share"],
+    ["fleet-quartermaster", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); s.fleet[0].kind = "prize"; s.fleet[0].officer = null; s.officers.forEach(function (o) { o.aboard = "flagship"; }); s.officers = s.officers.slice(0, 1); s.officers[0].quartermaster = true; return s; }, [menu("ship"), tab("fleet"), '[data-act="makefleet"]'], "Give up your Quartermaster"],
     ["battle-wounded-charge", function () {
       for (var k = 0; k < 40; k++) {
         var s = base(); s.world.seed = "charge" + k; s.crew.tiers = { Seasoned: 30 }; s.crew.count = 30; hunt(s);

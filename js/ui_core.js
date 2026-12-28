@@ -652,6 +652,7 @@
   }
   function val(id) { var el = document.getElementById(id); return el ? Math.max(0, Math.floor(Number(el.value)) || 0) : 0; }
   function refreshTotals() {
+    if (UI.syncHull) UI.syncHull();
     UI.liveTotals.forEach(function (t) { var el = document.getElementById(t.id); if (el) el.innerHTML = t.fn(); });
     syncBidFaces();
   }
@@ -791,6 +792,8 @@
   var pendingConfirm = null;
   // Leaving port with a ship that can't be crewed asks first, and gives her
   // up only on the captain's word (P-1). True while he's being asked.
+  // "at least 5 to sail", or that the captain can sail her alone (1-51).
+  UI.sailWords = function (before, after) { var n = PC.crew.sailMin(state); return n ? before + n + after : "you can sail her alone"; };
   function leaveAsks(el) {
     if (PC.node.isOcean(PC.node.here(state))) return false;
     var w = PC.node.shortWarning(state);

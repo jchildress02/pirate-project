@@ -62,6 +62,13 @@
 
   function headcount(state) { return state.crew.count; }
 
+  // The fewest hands a ship can sail with as the flagship (ruled December 27,
+  // Playtest Pins 0.13, 1-51): the captain can work a cutter alone. Only as
+  // the flagship: a prize or fleet cutter hasn't got him aboard and keeps her
+  // minimum. Ask this, never `ship.crewMin || 5` (which reads 0 as 5).
+  function minAsFlagship(cls, crewMin) { return cls === "Cutter" ? 0 : crewMin || 5; }
+  function sailMin(state) { return minAsFlagship(state.ship.type, state.ship.crewMin); }
+
   function skill(state) {
     var c = state.crew, n = 0, sum = 0;
     Object.keys(TIER_VALUE).forEach(function (t) { n += c.tiers[t] || 0; sum += (c.tiers[t] || 0) * TIER_VALUE[t]; });
@@ -281,7 +288,7 @@
   // her minimum crew until she's sold. Free (no action) whenever no battle
   // is being fought. The greenest hands move first (DEFAULT).
   function shipCrew(state, id) {
-    if (id === "flagship") return { id: id, crew: state.crew.count, wounded: state.crew.wounded || 0, min: state.ship.crewMin || 5, max: state.ship.crewMax, tiers: state.crew.tiers };
+    if (id === "flagship") return { id: id, crew: state.crew.count, wounded: state.crew.wounded || 0, min: PC.crew.sailMin(state), max: state.ship.crewMax, tiers: state.crew.tiers };
     var f = (state.fleet || []).filter(function (x) { return x.id === id && !x.out; })[0];
     if (!f) return null;
     f.crewTiers = f.crewTiers || { Green: f.crew };
@@ -323,6 +330,7 @@
   // headcount (assumption).
   function addHands(state, tier, n) {
     var c = state.crew;
+    if (n <= 0) return;
     var joinAt = Math.max(c.morale, 50 + (c.floor || 0));
     c.morale = Math.round((c.morale * c.count + joinAt * n) / (c.count + n));
     c.tiers[tier] = (c.tiers[tier] || 0) + n;
@@ -472,6 +480,7 @@
   }
 
   PC.crew = {
+    sailMin: sailMin, minAsFlagship: minAsFlagship,
     BANDS: BANDS,
     band: band,
     addMorale: addMorale, floor: floor,

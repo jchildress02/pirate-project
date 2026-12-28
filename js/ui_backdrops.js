@@ -204,7 +204,7 @@
 
   UI.sceneArt = function () {
     var c = state.current, node = state.location ? PC.node.here(state) : "ocracoke", k, ev;
-    if (c.screen === "jail") k = state.jail && state.jail.kind === "marooned" ? "isle" : "cell";
+    if (c.screen === "jail") k = state.jail && state.jail.kind === "marooned" ? (state.jail.tow ? "sea" : "isle") : "cell";
     else if (c.screen === "mutiny") k = "deck";
     else if (c.screen === "split") k = "chest";
     else if (c.screen === "shipless") k = spotKey(node, null);

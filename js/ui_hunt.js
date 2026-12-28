@@ -457,28 +457,56 @@
       return '<label class="pick' + (lock ? " locked" : "") + '"><input type="radio" name="' + name + '" value="' + esc(val) + '"' + (on ? " checked" : "") + (lock ? " disabled" : "") + "> <b>" + esc(label) + "</b>" +
         (note || lock ? '<span class="note"> · ' + esc(lock || note) + "</span>" : "") + "</label>";
     };
-    html += '<div class="h4">Her hull</div>' + p.hullOptions.map(function (o) {
-      var off = o.id === "fleet" && !o.lock && o.officers.length ? ' <select class="hofficer">' + o.officers.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name + " (" + x.type + ")") + "</option>"; }).join("") + "</select>" : "";
-      // #46: which prize she replaces, and what becomes of the old one.
-      if (o.id === "replace" && !o.lock) off = '<div class="swaprow small">In place of <select class="hreplace">' + o.olds.map(function (x) {
-          return '<option value="' + esc(x.id) + '"' + (x.lock ? " disabled" : "") + ">" + esc(x.name + " · crew " + x.crew + " · hold " + x.cargo + (x.over ? " · " + x.over + " would go over the side" : "") + (x.lock ? " · " + x.lock : "")) + "</option>";
-        }).join("") + '</select> · then <label><input type="radio" name="h-oldfate" value="release" checked> let her go</label> <label><input type="radio" name="h-oldfate" value="scuttle"> scuttle her</label>' +
-        (o.olds.some(function (x) { return x.over; }) ? '<p class="notice warn" style="margin:4px 0">Her hold is smaller than the one she replaces: what no longer fits goes over the side.</p>' : "") + "</div>";
-      return radio("h-hull", o.id, o.label, o.addsHold && !o.lock ? "her hold adds " + o.addsHold + " · " + o.note : o.note, o.lock, o.id === "release") + off;
-    }).join("");
+    // Her people first: hands who join count toward what her hull needs (Playtest Pins 0.13, 1-49).
     html += '<div class="h4">Her crew (' + p.crew + ")</div>" +
       radio("h-crew", "release", "Release them", null, null, true) +
       radio("h-crew", "recruit", "Recruit the willing", p.volunteers ? p.volunteers + " " + p.volTier + " hands want to sign on" : null, p.volunteers ? null : "Nobody wants to", false) +
       radio("h-crew", "execute", "Execute them", "Half the Heat, Dread +3" + (p.execute.legal ? "" : ". " + p.execute.why), null, false);
-    // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
-    if (p.captainFate) html += '<div class="h4">Her captain, ' + esc(p.captainFate.name || "") + "</div>" + '<div class="person">' + (p.captainFate.person ? castFrame(p.captainFate.person, { w: 100, known: true }) : "") + '<p class="small pmain" style="margin:0 0 4px">' + inline(p.captainFate.setup) + "</p></div>" +
-      p.captainFate.options.map(function (o, i) { return radio("h-capt", o.id, o.label, o.note, null, i === 0); }).join("");
     if (p.captives) html += '<div class="h4">' + plural(p.captives, "captive") + " aboard her</div>" +
       radio("h-cap", "free", "Take them aboard to free them", "Freed at a free port for a reward", null, true) +
       radio("h-cap", "recruit", "Recruit them", "They all join as Green hands, as berths allow", null, false) +
       radio("h-cap", "leave", "Leave them with her", null, null, false);
+    html += '<div class="h4">Her hull</div>' + p.hullOptions.map(function (o) {
+      var off = o.id === "fleet" && o.officers.length ? ' <select class="hofficer">' + o.officers.map(function (x) { return '<option value="' + esc(x.id) + '" data-qm="' + esc(x.qm || "") + '">' + esc(x.name + " (" + x.type + (x.qm ? ", Quartermaster" : "") + ")") + "</option>"; }).join("") + '</select><p class="notice warn qmwarn" hidden></p>' : "";
+      // #46: which prize she replaces, and what becomes of the old one.
+      if (o.id === "replace" && o.olds) off = '<div class="swaprow small">In place of <select class="hreplace">' + o.olds.map(function (x) {
+          return '<option value="' + esc(x.id) + '" data-locks="' + esc(JSON.stringify(x.locks || {})) + '"' + (x.lock ? " disabled" : "") + ">" + esc(x.name + " · crew " + x.crew + " · hold " + x.cargo + (x.over ? " · " + x.over + " would go over the side" : "") + (x.lock ? " · " + x.lock : "")) + "</option>";
+        }).join("") + '</select> · then <label><input type="radio" name="h-oldfate" value="release" checked> let her go</label> <label><input type="radio" name="h-oldfate" value="scuttle"> scuttle her</label>' +
+        (o.olds.some(function (x) { return x.over; }) ? '<p class="notice warn" style="margin:4px 0">Her hold is smaller than the one she replaces: what no longer fits goes over the side.</p>' : "") + "</div>";
+      var note = o.addsHold && o.id !== "swap" ? "her hold adds " + o.addsHold + " · " + o.note : o.note;
+      return '<div class="hullopt" data-locks="' + esc(JSON.stringify(o.locks)) + '" data-note="' + esc(note) + '">' + radio("h-hull", o.id, o.label, note, o.lock, o.id === "release") + (off ? '<div class="hullmore">' + off + "</div>" : "") + "</div>";
+    }).join("");
+    // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
+    if (p.captainFate) html += '<div class="h4">Her captain, ' + esc(p.captainFate.name || "") + "</div>" + '<div class="person">' + (p.captainFate.person ? castFrame(p.captainFate.person, { w: 100, known: true }) : "") + '<p class="small pmain" style="margin:0 0 4px">' + inline(p.captainFate.setup) + "</p></div>" +
+      p.captainFate.options.map(function (o, i) { return radio("h-capt", o.id, o.label, o.note, null, i === 0); }).join("");
     return html + '<div class="actions"><button class="primary" data-act="hprize">Settle her</button></div></div>';
   }
+
+  // Her hull's choices follow the choices for her people: what a pick locks or
+  // opens, and the Quartermaster's warning (1-34, 1-49).
+  UI.syncHull = function () {
+    var opts_ = document.querySelectorAll(".hullopt");
+    if (!opts_.length) return;
+    var on = function (n) { var x = document.querySelector('input[name="' + n + '"]:checked'); return x && x.value === "recruit" ? "recruit" : null; };
+    var key = (on("h-crew") || "release") + "|" + (on("h-cap") || "free"), lost = false;
+    opts_.forEach(function (d) {
+      var locks = JSON.parse(d.dataset.locks), lock = locks[key], inp = d.querySelector('input[name="h-hull"]'), more = d.querySelector(".hullmore"), note = d.querySelector("label .note");
+      d.hidden = !(key in locks);
+      inp.disabled = d.hidden || !!lock;
+      if (inp.disabled && inp.checked) { inp.checked = false; lost = true; }
+      d.querySelector("label").classList.toggle("locked", !!lock);
+      if (note) note.textContent = " · " + (lock || d.dataset.note);
+      if (more) more.hidden = !!lock;
+      var olds = d.querySelector(".hreplace");
+      if (olds) {
+        [].forEach.call(olds.options, function (o) { o.disabled = !!JSON.parse(o.dataset.locks)[key]; });
+        if (olds.options[olds.selectedIndex] && olds.options[olds.selectedIndex].disabled) { var first = [].filter.call(olds.options, function (o) { return !o.disabled; })[0]; if (first) olds.value = first.value; }
+      }
+      var sel = d.querySelector(".hofficer"), w = d.querySelector(".qmwarn");
+      if (sel && w) { var q = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].dataset.qm : ""; w.textContent = q; w.hidden = !q || !inp.checked; }
+    });
+    if (lost) { var r = document.querySelector('input[name="h-hull"][value="release"]'); if (r) r.checked = true; }
+  };
 
   // The stacked hold bar on the prize screen, live as the steppers and her
   // hull choice move (A7, B42).

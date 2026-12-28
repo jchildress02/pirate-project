@@ -216,13 +216,32 @@
 
   // The post falls vacant (a fleet command, a dismissal): the Acting
   // Quartermaster steps in until the vote.
-  function vacate(state) {
+  // was: the officer who gave it up for a ship of his own. If he's back
+  // aboard before the crew votes, the post is his again, with no vote (ruled
+  // December 27, Playtest Pins 0.13, 1-34).
+  function vacate(state, was) {
     var aq = actingRecord(state);
     aq.pending = true;
+    aq.was = was ? was.id : null;
     ensureQuartermaster(state);
   }
 
+  function takesPostBack(state) {
+    var aq = state.actingQM;
+    if (!aq || !aq.pending || !aq.was) return null;
+    var ab = onFlagship(state);
+    return ab.some(function (o) { return o.quartermaster; }) ? null : ab.filter(function (o) { return o.id === aq.was; })[0] || null;
+  }
+  function restoreQuartermaster(state) {
+    var o = takesPostBack(state), aq = state.actingQM;
+    if (!o) return null;
+    o.quartermaster = true; aq.active = false; aq.pending = false; aq.was = null;
+    PC.state.addLog(state, (o.first + " " + (o.last || "")).trim() + " is back aboard, and Quartermaster again.");
+    return o;
+  }
+
   function ensureQuartermaster(state, winner) {
+    restoreQuartermaster(state);
     var ab = onFlagship(state), aq = state.actingQM;
     if (ab.some(function (o) { return o.quartermaster; })) {
       if (aq) { aq.active = false; aq.pending = false; }
@@ -254,6 +273,7 @@
     "Paranoid": 0, "Secretive": 0, "Lonesome": 0 };
 
   function votePending(state) {
+    restoreQuartermaster(state);
     var aq = state.actingQM;
     return !!(aq && aq.active && aq.pending && onFlagship(state).length);
   }
@@ -301,7 +321,7 @@
     onFlagship(state).forEach(function (o) { o.quartermaster = false; });
     w.quartermaster = true;
     var aq = state.actingQM;
-    if (aq) { aq.active = false; aq.pending = false; }
+    if (aq) { aq.active = false; aq.pending = false; aq.was = null; }
     PC.state.addLog(state, "The crew vote: " + scores[0].name + " is your Quartermaster" + (aq ? ", and " + aq.full + " goes back to the crew" : "") + ".");
     return { winner: w, scores: scores };
   }
@@ -310,6 +330,8 @@
   function quartermaster(state) {
     var o = onFlagship(state).filter(function (x) { return x.quartermaster; })[0];
     if (o) return o;
+    if (takesPostBack(state)) return takesPostBack(state);
+    if (!state.crew.count && !state.crew.wounded) return null; // no crew to elect one
     return state.actingQM && state.actingQM.active ? state.actingQM : null;
   }
 
@@ -386,7 +408,14 @@
   // Quartermaster opens the post (the Acting Quartermaster holds it, §25.9).
   function traitsOf(o) { return [o.voice, o.secondary, o.third, o.unique].filter(Boolean); }
   function freeCaptains(state) {
-    return aboard(state).filter(function (o) { return (o.aboard || "flagship") === "flagship"; });
+    // The Quartermaster last, so nobody hands his post away by not looking (1-34).
+    return aboard(state).filter(function (o) { return (o.aboard || "flagship") === "flagship"; })
+      .sort(function (a, b) { return (a.quartermaster ? 1 : 0) - (b.quartermaster ? 1 : 0); });
+  }
+  function qmWarning(o, ship) {
+    if (!o || !o.quartermaster) return null;
+    var he = o.gender === "f" ? "she" : "he";
+    return o.first + " is your Quartermaster. A ship's captain can't hold the post, so if " + he + " takes " + ship + " the crew will vote for someone new. If " + he + " comes back before they do, it's " + (he === "she" ? "hers" : "his") + " again.";
   }
   function commissionLine(o, f) {
     var name = (o.first + " " + (o.last || "")).trim(), ship = f.name || f.cls;
@@ -401,7 +430,7 @@
     f.kind = "fleet"; f.officer = o.id;
     o.rung = Math.min(top, (o.rung || 0) + 1);
     passed.forEach(function (x) { x.rung = Math.max(low, (x.rung || 0) - 1); });
-    if (o.quartermaster) { o.quartermaster = false; vacate(state); }
+    if (o.quartermaster) { o.quartermaster = false; vacate(state, o); }
     else ensureQuartermaster(state);
     PC.state.addLog(state, (o.first + " " + (o.last || "")).trim() + " takes command of the " + (f.name || f.cls) + ".");
     return { line: commissionLine(o, f), officer: o, passed: passed.map(function (x) { return (x.first + " " + (x.last || "")).trim(); }) };
@@ -418,7 +447,7 @@
     var offs = freeCaptains(state);
     if (!offs.length) return { ok: false, why: "Needs an officer aboard your flagship to captain her" };
     var short = Math.max(0, (f.crewMin || 0) - (f.crew || 0));
-    if (short > state.crew.count - (state.ship.crewMin || 5)) return { ok: false, why: "Not enough hands to crew her (" + f.crewMin + ")" };
+    if (short > state.crew.count - PC.crew.sailMin(state)) return { ok: false, why: "Not enough hands to crew her (" + f.crewMin + ")" };
     return { ok: true, officers: offs, ship: f };
   }
   function makeFleetShip(state, fid, officerId) {
@@ -440,7 +469,7 @@
 
   PC.officers = {
     commission: commission, canCommission: canCommission, makeFleetShip: makeFleetShip,
-    ensureQuartermaster: ensureQuartermaster,
+    ensureQuartermaster: ensureQuartermaster, restoreQuartermaster: restoreQuartermaster, freeCaptains: freeCaptains, qmWarning: qmWarning,
     vacate: vacate,
     votePending: votePending,
     voteScores: voteScores,

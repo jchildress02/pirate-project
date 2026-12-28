@@ -133,7 +133,7 @@
       return n ? '<i title="' + n + " " + t + '" style="position:static;display:inline-block;height:100%;width:' + (100 * n / sh.crewMax) + "%;background:" + colors[t] + '"></i>' : "";
     }).join("") + (c.wounded ? '<i title="' + c.wounded + ' wounded" style="position:static;display:inline-block;height:100%;width:' + (100 * c.wounded / sh.crewMax) + '%;background:repeating-linear-gradient(45deg,var(--bad) 0 2px,transparent 2px 5px)"></i>' : "") + "</div>";
     var food = PC.crew.food(state), num = function (label, n, sub, bar) { return '<div class="bignum"><span class="lab">' + label + "</span><b>" + n + "</b>" + (bar || "") + (sub ? '<span class="small">' + sub + "</span>" : "") + "</div>"; };
-    var html = '<div class="bignums">' + num("Hands", c.count + ' <small>of ' + sh.crewMax + "</small>", c.wounded ? c.wounded + " wounded" : "at least " + (sh.crewMin || 5) + " to sail") +
+    var html = '<div class="bignums">' + num("Hands", c.count + ' <small>of ' + sh.crewMax + "</small>", c.wounded ? c.wounded + " wounded" : UI.sailWords("at least ", " to sail")) +
       num("Morale", c.morale, esc(C.band(c.morale)), '<div class="hbar"><i style="width:' + c.morale + '%;background:var(--good)"></i></div>') + num("Crew gold", gold(state.money.crew), "one share: " + gold(Math.round(C.oneShare(state)))) + num("Provisions", food, esc(state.location && PC.world.apOfFood ? UI.wholeActions(PC.world.apOfFood(state)) + " at sea" : seaTime(food))) + "</div>" +
       '<div class="lab">Officers</div>' + officersRow() + '<div class="mcols"><div>';
     html += '<div class="svc"><h4>Hands · ' + c.count + " of " + sh.crewMax + (c.wounded ? " · " + c.wounded + " wounded" : "") + "</h4>" + bar +
@@ -193,7 +193,7 @@
     var sh = state.ship, c = state.crew;
     var offsOn = function (id) { return aboard().filter(function (o) { return (o.aboard || "flagship") === id; }); };
     html += '<div class="fleetship">' + shipArtHtml(sh.type) + '<div class="pmain"><b><i>' + esc(sh.name) + '</i></b> <span class="note">' + esc(sh.type) + " · your flagship</span>" +
-      '<p class="small" style="margin:2px 0">Crew ' + c.count + " of " + sh.crewMax + " (at least " + (sh.crewMin || 5) + ")" + (c.wounded ? " · " + c.wounded + " wounded" : "") +
+      '<p class="small" style="margin:2px 0">Crew ' + c.count + " of " + sh.crewMax + " (" + UI.sailWords("at least ", "") + ")" + (c.wounded ? " · " + c.wounded + " wounded" : "") +
       " · hull " + Math.round(sh.hull) + "/" + sh.hullMax + " · " + sh.guns + " guns · hold " + sh.cargo + "</p>" +
       (offsOn("flagship").length ? '<p class="small" style="margin:0">Officers aboard: ' + offsOn("flagship").map(function (o) { return esc(o.first + " " + (o.last || "")) + (o.quartermaster ? " (Quartermaster)" : ""); }).join(", ") + "</p>" : "") + renameRow("flagship", sh.name) + "</div></div>";
     if (!fl.length) return html + '<p class="note">No other ships yet. After a battle you can keep a captured ship as a prize ship (her hold joins yours) or a fleet ship (an officer captains her and she fights beside you).</p>';
@@ -202,6 +202,9 @@
       html += '<div class="fleetship">' + shipArtHtml(f.cls) + '<div class="pmain"><b>' + dirtyName(f.name || f.cls, f.dirty, false, true) + '</b> <span class="note">' + esc(f.cls) + " · " + (f.kind === "fleet" ? "fleet ship" : "prize ship") + "</span>" +
         '<p class="small" style="margin:2px 0">' + (f.kind === "fleet" ? "Captain: " + (capt ? esc(capt.first + " " + (capt.last || "")) + " (" + esc(capt.type) + ")" : "none") + " · " : "") +
         "Crew " + f.crew + " of " + f.crewMax + " (at least " + f.crewMin + ")" + (f.wounded ? " · " + f.wounded + " wounded" : "") + " · hull " + Math.round(f.hull) + "/" + f.hullMax + " · " + f.guns + " guns · adds " + (f.cargo || 0) + " to the hold</p>";
+      // Any ship can carry the flag (1-30).
+      var fg = PC.hunt.canMakeFlagship(state, f.id), fgl = shipLock(false);
+      html += '<div class="buyrow" style="margin:6px 0 0">' + (fg.ok && !fgl ? '<button class="secondary" data-act="makeflag" data-ship="' + esc(f.id) + '">Make her your flagship</button>' : '<span class="note">Make her your flagship: ' + esc(fgl || fg.why) + "</span>") + "</div>";
       if (f.kind === "fleet") {
         var to = PC.crew.canMoveHands(state, "flagship", f.id), back = PC.crew.canMoveHands(state, f.id, "flagship");
         html += '<div class="buyrow" style="margin:4px 0">' +
@@ -666,9 +669,17 @@
       var r = PC.crew.renameShip(state, el.dataset.ship, box ? box.value : "");
       toast("She's the " + r.name + " now");
     },
+    "makeflag": function (el) {
+      var r = PC.hunt.makeFlagship(state, el.dataset.ship);
+      say("ship:fleet", null, "You move your flag to the *" + r.ship.name + "*.", null, null, { chips: [textChip("ship", "New flagship: " + r.ship.name, "good"), textChip("ship", r.old.name + (r.captain ? ": " + r.captain + " commands her now" : " is a prize ship now"))] });
+    },
     "makefleet": function (el) {
-      var sel = document.getElementById("fc-" + el.dataset.ship);
-      var r = PC.officers.makeFleetShip(state, el.dataset.ship, sel ? sel.value : null);
+      var sel = document.getElementById("fc-" + el.dataset.ship), pick = el.dataset.officer || (sel ? sel.value : null);
+      // The Quartermaster gives up his post for a ship: said first (1-34).
+      var o = aboard().filter(function (x) { return x.id === pick; })[0], ship = (state.fleet || []).filter(function (x) { return x.id === el.dataset.ship; })[0];
+      var warn = o && ship ? PC.officers.qmWarning(o, "the *" + (ship.name || ship.cls) + "*") : null;
+      if (warn) { el.dataset.officer = pick; if (UI.confirmFirst(el, "Give up your Quartermaster?", warn, "Give " + (o.gender === "f" ? "her" : "him") + " the ship")) return; }
+      var r = PC.officers.makeFleetShip(state, el.dataset.ship, pick);
       say("ship:fleet", null, r.line, null, null, { chips: [textChip("ship", "Fleet ship: " + (function (f) { return f ? f.name || f.cls : ""; })((state.fleet || []).filter(function (x) { return x.id === el.dataset.ship; })[0])),
         textChip("officer", (r.officer.first + " " + (r.officer.last || "")).trim() + " +1 rung"),
         r.passed.length ? textChip("officer", r.passed.join(", ") + " −1 rung: passed over", "bad") : null] });

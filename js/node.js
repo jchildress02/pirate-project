@@ -839,6 +839,7 @@
   // the flagship. Hands with no berth are paid off.
   function handsComeHome(state, f) {
     (state.officers || []).forEach(function (o) { if (o.aboard === f.id) o.aboard = "flagship"; });
+    PC.officers.restoreQuartermaster(state);
     var home = 0, paid = 0, each = PC.crew.payOffEach(state);
     var tiers = f.crewTiers || { Green: f.crew };
     E().TIER_ORDER.forEach(function (t) {
@@ -927,7 +928,8 @@
     var L = PC.data.volunteers, ids = ["flagship"].concat((state.fleet || []).filter(function (f) { return !f.out && !f.ally; }).map(function (f) { return f.id; }));
     var chips = [], total = 0;
     ids.forEach(function (id) {
-      var c = PC.crew.shipCrew(state, id), n = c.min - c.crew;
+      // A cutter gets her usual hands too, though he could sail her alone.
+      var c = PC.crew.shipCrew(state, id), n = (id === "flagship" ? state.ship.crewMin || 5 : c.min) - c.crew;
       if (n <= 0) return;
       if (id === "flagship") PC.crew.addHands(state, L.tier, n);
       else { c.tiers[L.tier] = (c.tiers[L.tier] || 0) + n; c.rec.crew += n; }
@@ -1058,6 +1060,7 @@
     state.fleet = state.fleet.filter(function (x) { return x !== f; });
     var wasFleet = f.kind === "fleet", officer = f.officer || null;
     (state.officers || []).forEach(function (o) { if (o.aboard === fid) o.aboard = "flagship"; });
+    PC.officers.restoreQuartermaster(state);
     var home = 0, paidOff = 0, each = PC.crew.payOffEach(state);
     var tiers = f.crewTiers || { Green: f.crew };
     E().TIER_ORDER.forEach(function (t) {
@@ -1076,7 +1079,7 @@
     var l = laidUpHere(state).filter(function (x) { return x.ship.id === fid; })[0];
     if (!l) return { ok: false, why: "She isn't laid up here" };
     if (l.owed && !PC.crew.canPay(state, l.owed)) return { ok: false, why: "Needs " + l.owed + " gold for her anchorage" };
-    var spare = state.crew.count - (state.ship.crewMin || 5);
+    var spare = state.crew.count - PC.crew.sailMin(state);
     if (spare < (l.ship.crewMin || 0)) return { ok: false, why: "Needs " + l.ship.crewMin + " hands to spare from your flagship" };
     return { ok: true, rec: l };
   }
@@ -1098,7 +1101,7 @@
     }
     if (o) {
       f.kind = "fleet"; f.officer = o.id; o.aboard = f.id;
-      if (o.quartermaster) { o.quartermaster = false; PC.officers.vacate(state); }
+      if (o.quartermaster) { o.quartermaster = false; PC.officers.vacate(state, o); }
     } else { f.kind = "prize"; f.officer = null; }
     state.fleet = (state.fleet || []).concat([f]);
     PC.state.addLog(state, "Took the " + (f.name || f.cls) + " back from the anchorage" + (l.owed ? ", paying " + l.owed + " gold for her anchorage" : "") + ".");
@@ -1305,6 +1308,29 @@
     PC.crew.addHands(state, tier, n);
     PC.state.addLog(state, "Signed " + n + " " + tier + " hand" + (n > 1 ? "s" : "") + " for " + cost + " crew gold.");
     return { n: n, cost: cost, line: PC.crew.band(state.crew.morale) === "Mutinous" ? L.doublePrice : L.signed };
+  }
+
+  // Hands for a share (ruled December 27, Playtest Pins 0.13, 1-49): the last
+  // way off a dock. In port, short of the hands to sail, with no other ship
+  // to sell and not the gold to sign enough: a few Green hands come for a share
+  // of what's next. One action. Null whenever there's another way.
+  function shareOffer(state) {
+    if (state.shipless || isOcean(here(state)) || (state.fleet || []).some(function (f) { return !f.out && !f.ally; })) return null;
+    var need = PC.crew.sailMin(state) - state.crew.count, left = need, cost = 0;
+    if (need <= 0) return null;
+    var pool = poolAvailable(state), gold = state.money.crew + state.money.purse + (PC.stash && PC.stash.isHere(state) && PC.stash.access(state).ok ? PC.stash.gold(state) : 0);
+    E().TIER_ORDER.forEach(function (t) { var k = Math.min(left, pool[t] || 0); left -= k; cost += k * signingCost(state, t); });
+    if (left <= 0 && cost <= gold) return null;
+    return { n: need, ok: state.ap.left >= 1, why: state.ap.left >= 1 ? null : "No actions left this season" };
+  }
+  function signForShare(state) {
+    var o = shareOffer(state);
+    if (!o) throw new Error("You don't need to beg for hands.");
+    if (!o.ok) throw new Error(o.why);
+    PC.crew.spendAP(state, 1);
+    PC.crew.addHands(state, "Green", o.n);
+    PC.state.addLog(state, o.n + " Green hand" + (o.n === 1 ? "" : "s") + " signed on for a share alone.");
+    return { n: o.n, line: PC.data.shortPrize.forShare.replace(/^PLACEHOLDER: /, "") };
   }
 
   function payOff(state, tier, n) {
@@ -1553,7 +1579,7 @@
     docksRollCheck: docksRollCheck,
     docksCheck: docksCheck,
     docksRoll: docksRoll,
-    recruitBatch: recruitBatch,
+    recruitBatch: recruitBatch, shareOffer: shareOffer, signForShare: signForShare,
     trimPlan: trimPlan,
     initNode: initNode,
     isOcean: isOcean,
