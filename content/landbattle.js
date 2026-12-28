@@ -31,9 +31,10 @@
   D.MAPS = {
     beach: {
       name: 'The Beach',
-      rows: ['FFFFFFFF','FGGFFFFF','......FF','XRXXRXFF','R..R....','........','........','SSSSSSSS','WWWWWWWW','WWWWWWWW','WKWWKWWK','WWWWWWWW'],
-      line: [[0,3],[2,3],[3,3],[5,3]],
-      zigzag: [[2,3],[3,3]],
+      // Seen from the sea, so the pirates' left (Twopenny's guns) is on the right (Playtest Pins 0.13, L3-1).
+      rows: ['FFFFFFFF','FFFFFGGF','FF......','FFXRXXRX','....R..R','........','........','SSSSSSSS','WWWWWWWW','WWWWWWWW','KWWKWWKW','WWWWWWWW'],
+      line: [[7,3],[5,3],[4,3],[2,3]],
+      zigzag: [[5,3],[4,3]],
     },
     woods: {
       name: 'The Woods',

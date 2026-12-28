@@ -20,7 +20,7 @@
   PC.data.scenes = PC.data.scenes || {};
   PC.data.npcs = PC.data.npcs || {};
 
-  // Commodore Finch (Named; tall, blonde, beady-eyed, a crooked nose). He
+  // Commodore Finch (Named; tall, older, blonde, beady-eyed, a crooked nose). He
   // starts Wary of privateers. First name unwritten.
   PC.data.npcs.finch = { first: "Commodore", last: "Finch", gender: "m", role: "Colonial Officer", startRung: "Wary", traits: ["Suspicious", "Proud"], node: "norfolk", label: "the Commodore" };
 
@@ -78,13 +78,13 @@
     cast: ["key", "finch", "howe"],
     setup: P("The Admiral talks quickly as you join the group of officers on their way to the restricted military docks that sit separately from the bustling trading berths.",
       "“The plan is as simple as it gets,” he begins, with a quick glance at the Commodore. “Once the squadron is in position outside the shallows, the battle will commence with a shore bombardment to clear any structures or defenses along the beach. Any ships in the harbor shall be sunk to clear a path for the landing boats. We don’t expect the pirates to answer with any significant firepower of their own.”",
-      "“Once the beach is clear, the marines led by Captain Thompson will embark and row through the shallows, land on the beach, and clear the island of any pirates who remain.” He nods back at a grizzled, broad-shouldered officer behind you by way of introduction. Captain Thompson responds only with a curt nod.",
+      "“Once the beach is clear, Captain Thompson’s marines will embark and row through the shallows, land on the beach, and clear the island of any pirates who remain.” He nods back at a grizzled, broad-shouldered officer behind you by way of introduction. Captain Thompson responds only with a curt nod.",
       "“Quarter is to be given,” Admiral Key continues. “Any who surrender are to be arrested and brought back to Norfolk for trial. This is a direct order.”",
       "His voice grows quieter. “Additionally, we believe the pirates are being led by a man known as Arthur Twopenny. You are to take him alive and bring him directly to me. And be careful: Twopenny and the rest of Captain Shore’s boys are crafty and experienced. Don’t underestimate them.”",
       "“As for you,” the Admiral says, meeting your eyes, “your ship is to support the shore bombardment and pursue any pirates who attempt to escape by sea. But remember, Commodore Finch is in command, and you will follow his orders precisely.”",
       "“Any questions?”"),
     choices: [
-      ask("shore", "“Captain Shore’s boys?” What does that mean?", "A hint of sadness flickers across the Admiral’s face. He starts to speak, but Lieutenant Howe behind you cuts him off. “Shore is Amber Jack’s real name,” the Lieutenant says. “The Admiral doesn’t care for the nickname.” Admiral Key remains silent.", [{ flag: "heard_captain_shore" }]),
+      ask("shore", "“Captain Shore’s boys?” What does that mean?", "A hint of sadness flickers across the Admiral’s face. He starts to speak, but Lieutenant Howe behind you cuts him off. “Shore is Amber Jack’s real name,” the Lieutenant interjects. “The Admiral doesn’t care for the nickname.” Admiral Key remains silent.", [{ flag: "heard_captain_shore" }]),
       ask("twopenny", "Arthur Twopenny, the Beach Captain? We’ve met, actually.", "The Admiral smirks. “He’s a real character. But don’t let that fool you, he’s as cutthroat as the rest of them.” He seems to catch himself. “Or so I’ve heard.”"),
       ask("ship", "I won’t be joining the landings? I’m just supposed to stay on my ship?", "The Admiral purses his lips. “Commodore Finch requested that the marines lead the landings, and I’ve granted that request. He’s still…skeptical of your loyalties. But I know you’ll prove him wrong.” You hear the Commodore scoff, but the Admiral makes no mention of it."),
       ask("weather", "The weather is looking a bit sour. Are you concerned at all?", "“Not if the landings proceed as planned. It’s dreary, yes, but it will be a while yet before any storm rolls in. By then, the island will be secured and the ships anchored well away from the shallows.”"),
@@ -105,7 +105,7 @@
     choices: [
       { id: "expect", label: "I’m certain I will live up to your expectations, sir.",
         result: { text: "He smiles warmly. “You continue to surprise me, Captain. If only we had more like you.”" + SHAKE, effects: BOARD.concat([REGARD(1)]), exit: "sp1_key_bombard" } },
-      { id: "gold", label: "The “richest privateer” part is the only part that interests me. I’ll do whatever you need as long as the gold keeps coming.",
+      { id: "gold", label: "“Richest privateer” is the only part that interests me. I’ll do whatever you need as long as the gold keeps coming.",
         result: { text: "He laughs. “I’d expect nothing less. But a financial bond is as strong as any, and the Crown pays its debts.”" + SHAKE, effects: BOARD, exit: "sp1_key_bombard" } },
       { id: "fence", label: "In truth, I’m still on the fence myself. But I’ll back you for now.",
         result: { text: "If he’s concerned, he doesn’t show it. “You’re making the right choice,” he assures you. “I know we can prove it to you.”" + SHAKE, effects: BOARD, exit: "sp1_key_bombard" } },
@@ -125,7 +125,7 @@
         "The first shots are low, dropping harmlessly into the shallow water. The next volley sails high and crashes into the woods. But as the following ships in the column form up and pour in more fire, the smattering of inaccurate shots turns into a furious gale running up and down the length of the beach. In a matter of moments, the deafening broadsides obliterate every structure on the beach, creating a haze of sand and smoke. Your ears pop painfully as the Resolute opens up with a tremendous broadside that strikes the treeline like a bolt of lightning, shattering the large, leafy oak trees that run along the edge of the beach.",
         "As the [Ship Name], the last in the column, enters range and your crew prepare to fire, you scan the beach with your spyglass once again.") + "\n\n",
       W({ profession: "Sailor" }, "You know exactly where you’d hide guns on that beach. And looking through your spyglass, there they are. "),
-      W(KW_CLEAN, ["You spot movement behind a row of sandbags that runs between the rubble of the buildings. As you peer past the beach, you discern what appears to be two cannons peeking out of the treeline on the right flank.",
+      W(KW_CLEAN, ["As you peer past the beach, you discern what appears to be two cannons peeking out of the treeline on the right flank. You also spot movement behind a row of sandbags that runs between the rubble of the buildings.",
         W(fn("sp1_freddyPresent"), " And on the far left, a glint of steel in the woods.")]),
       W(KW_PARTIAL, "As you peer through the smoke, you see sandbags piled up between the rubble of the buildings. The defenders are presumably lying down behind them, making themselves a difficult target."),
       W(fl("sp1_kw_setback"), "You can’t discern much through the sand, smoke, and rubble. But what you can see of the beach appears to be completely devoid of any movement."),

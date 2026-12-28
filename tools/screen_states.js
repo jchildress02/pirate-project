@@ -154,6 +154,9 @@
     ["hunt-calm", function () { return weather("Calm"); }, [], "slack sails"],
     ["hunt-rough", function () { return weather("Rough"); }, [], "Heavy swells"],
     ["hunt-storm", function () { return weather("Storm"); }, [], "driving rain"],
+    // The fleet's orders before a battle (Playtest Pins 0.13, 3-7), and a choice that costs an action (3-21).
+    ["battle-orders", function () { var s = weather("Clear"); PC.hunt.devFleetShip(s, "Brig"); s.fleet.forEach(function (f) { f.kind = "fleet"; }); return s; }, ['[data-act="hengage"]'], "Support your flagship"],
+    ["scene-apprentices", function () { return scene(norfolk(base()), "nor_appr", "norfolk"); }, [], "(1 action)"],
     ["battle-storm", function () { return weather("Storm"); }, ['[data-act="hengage"]'], "Battle"],
     ["battle-fair", function () { return weather("Fair"); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], "Battle"],
     ["land-woods", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "feigned", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
@@ -245,7 +248,7 @@
     ["menu-officer", base, [menu("ship"), tab("crew"), '[data-act="openmenu"][data-menu^="officer:"]'], null],
     ["menu-ship-articles", base, [menu("ship"), tab("articles")], "Quarter"],
     ["menu-ship-crew", base, [menu("ship"), tab("crew")], "Morale"],
-    ["menu-ship-fleet", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); return s; }, [menu("ship"), tab("fleet")], "flagship"],
+    ["menu-ship-fleet", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); s.crew.count = 26; s.crew.tiers = { Green: 26 }; return s; }, [menu("ship"), tab("fleet")], "flagship"],
     ["menu-ship-cargo", base, [menu("ship"), tab("cargo")], "Hold"],
     ["menu-ship-cabin", base, [menu("ship"), tab("cabin")], "Cabin"],
   ];

@@ -71,11 +71,11 @@
     if (!e || !e.wanted) return null;
     var t = W().targets[e.wanted], D = W();
     return { kind: "wanted", person: e.wanted, name: t.name, setup: t.irons, options: [
-      { id: "bring", label: "Bring him in alive.", note: "He's a prisoner until Norfolk: " + D.ALIVE + " gold." },
-      { id: "release", label: "Let him go.", note: "Pirate Standing +" + D.RELEASE_STANDING + ". The Admiral will want an answer." },
-      { id: "kill", label: "Kill him.", note: "Dread +" + D.KILL_DREAD + (e.wanted === "freddy" ? ", Pirate Standing " + D.KILL_STANDING : "") + ". Dump the body over the side." },
-      { id: "killHead", label: "Kill him, and take his head.", note: "Dread +" + (D.KILL_DREAD + D.TROPHY_DREAD.head) + ". Proof for the Admiral." },
-      { id: "killHand", label: "Kill him, and take his hand.", note: "Dread +" + (D.KILL_DREAD + D.TROPHY_DREAD.hand) + ". Proof for the Admiral." },
+      { id: "bring", label: "Bring him in alive." },
+      { id: "release", label: "Let him go." },
+      { id: "kill", label: "Kill him." },
+      { id: "killHead", label: "Kill him, and take his head." },
+      { id: "killHand", label: "Kill him, and take his hand." },
     ] };
   }
 

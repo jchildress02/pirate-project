@@ -848,7 +848,7 @@
       if (k) { state.crew.tiers[t] = (state.crew.tiers[t] || 0) + k; state.crew.count += k; home += k; }
       if (n - k) { paid += n - k; }
     });
-    return { home: home, paid: paid, each: each, paidOff: paid ? PC.crew.payFrom(state, paid * each, true) : { crew: 0, purse: 0 } };
+    return { home: home, paid: paid, each: each, paidOff: paid ? payDue(state, here(state), paid * each) : { crew: 0, purse: 0 } };
   }
 
   function sellHull(state, fid) {
@@ -862,8 +862,6 @@
     state.records.hullsSold = (state.records.hullsSold || 0) + 1; // the end screen (R5)
     state.fleet = state.fleet.filter(function (x) { return x !== f; });
     var hands = handsComeHome(state, f), home = hands.home, paid = hands.paid, each = hands.each, paidOff = hands.paidOff;
-    // Short of gold for them: the hold pays the rest (pin 1-8).
-    if (paidOff.short) { var pk = crewTakeInKind(state, here(state), paidOff.short); paidOff.taken = pk.taken; }
     // What no longer fits in the smaller hold goes over the side (A9).
     var thrown = PC.crew.jettisonOverflow(state);
     PC.state.addLog(state, "Sold the " + f.cls + (f.name ? " " + f.name : "") + " to the yard for " + p.total + " crew gold.");
@@ -1405,8 +1403,8 @@
     return { fee: fee, paid: paid, fromCrew: pay.crew, fromPurse: pay.purse, taken: taken, stocks: short > 0, lines: lines };
   }
 
-  // The hold as the third payer (build 0.12 playtest pin 1-8): when crew
-  // gold and the purse together fall short of what the crew are owed (the
+  // The hold as the second payer (build 0.12 playtest pin 1-8; ahead of the
+  // purse since 3-11): when crew gold falls short of what the crew are owed (the
   // maimed's lump sums, hands paid off at a hull sale), the crew take goods
   // from the hold at half their local sale price, the most valuable units
   // first, before anyone calls it a breach. Provisions are never taken.
@@ -1429,6 +1427,17 @@
       it.take(n); short -= n * each; taken.push(n + " " + it.label);
     });
     return { taken: taken, short: Math.max(0, short) };
+  }
+
+  // What the crew are owed, in order: crew gold, goods from the hold, the
+  // captain's purse (3-11). Returns what each paid and what's still short.
+  function payDue(state, id, amount) {
+    var fromCrew = Math.min(state.money.crew, amount), left = amount - fromCrew;
+    state.money.crew -= fromCrew;
+    var kind = left > 0 ? crewTakeInKind(state, id, left) : { taken: [], short: 0 };
+    var fromPurse = Math.min(state.money.purse, kind.short);
+    state.money.purse -= fromPurse;
+    return { crew: fromCrew, purse: fromPurse, taken: kind.taken, short: kind.short - fromPurse };
   }
 
   // Every arrival (a hunt's return counts): the wounded, the maimed, the
@@ -1475,23 +1484,19 @@
         // A flat sum per maimed hand (2-16, §24.9).
         var each = PC.crew.articleOption(state, "compensation").amount;
         var cost = each * maimed;
-        // Crew gold first, then the purse (B45); only if both fall short
-        // is it a breach of the Articles.
-        if (PC.crew.canPay(state, cost)) {
-          var mp = PC.crew.payFrom(state, cost);
-          lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + paidFrom(mp) + ")");
-        } else {
-          var part = PC.crew.payFrom(state, cost, true);
-          var kind = crewTakeInKind(state, id, part.short);
-          var paidLine = part.crew + part.purse ? paidFrom(part) + " of " + cost : "nothing paid of " + cost;
-          var tookLine = kind.taken.length ? "; they take " + kind.taken.join(", ") + " from the hold for the rest" : "";
-          if (kind.short > 0) {
-            PC.crew.addMorale(state, -20);
-            c.pressure = Math.min(5, (c.pressure || 0) + 2); // §24.13: a breach of the Articles
-            lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + paidLine + tookLine + ")" + " There isn't enough gold or goods to pay them their due: the crew call it a breach of the Articles.");
-          } else lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + paidLine + tookLine + ").");
-          if (kind.taken.length) PC.state.addLog(state, "Short of gold for the maimed: the crew took " + kind.taken.join(", ") + " from the hold.");
+        // Crew gold first, then goods from the hold, then the purse (ruled
+        // December 28, 2026, Playtest Pins 0.13, 3-11; it was the purse second,
+        // B45); only if all three fall short is it a breach of the Articles.
+        var due = payDue(state, id, cost);
+        var goldPart = due.crew + due.purse ? paidFrom(due) + (due.taken.length || due.short ? " of " + cost : "") : due.taken.length ? "" : "nothing paid of " + cost;
+        var goodsPart = due.taken.length ? "they take " + due.taken.join(", ") + " from the hold" + (goldPart ? " for the rest" : "") : "";
+        lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + [goldPart, goodsPart].filter(Boolean).join("; ") + ")" +
+          (due.short > 0 ? " There isn't enough gold or goods to pay them their due: the crew call it a breach of the Articles." : ""));
+        if (due.short > 0) {
+          PC.crew.addMorale(state, -20);
+          c.pressure = Math.min(5, (c.pressure || 0) + 2); // §24.13: a breach of the Articles
         }
+        if (due.taken.length) PC.state.addLog(state, "Short of crew gold for the maimed: the crew took " + due.taken.join(", ") + " from the hold.");
       }
     }
     // The Quartermaster's mutiny warning (P7c), when Pressure has reached 3.

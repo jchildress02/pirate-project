@@ -281,10 +281,10 @@
     var talk = PC.checks.assess(state, PC.rumors.talkCheck(state), { conditions: ["Harbor"] });
     var html = '<div class="block">' + nameCard(keeper, "Tavern Keeper") + sayFor(keeper);
     var list = [opt({ act: "rumors", label: "“" + L.askRumors + "”", check: asked ? null : talk, done: asked,
-      meta: asked ? "You've heard this season's rumors." : "No action. A clean Tavern Talk gets one more." })];
+      meta: asked ? "You've heard this season's rumors." : "A clean Tavern Talk gets one more." })];
     // The keeper's other questions (§38.11, §41.5).
     N().keeperQuestions(state).forEach(function (q) {
-      list.push(opt({ act: "keeperq", attrs: 'data-q="' + esc(q.id) + '"', label: "“" + q.label + "”", meta: "No action", done: q.asked }));
+      list.push(opt({ act: "keeperq", attrs: 'data-q="' + esc(q.id) + '"', label: "“" + q.label + "”", done: q.asked }));
     });
     html += opts(list);
     // Lodging (§24.12): Shore Leave and Long Shore Leave.
@@ -331,19 +331,19 @@
     if (place === "tavern") {
       var fav = PC.norfolk.favorOffer(state);
       if (fav) list.push(opt({ act: "enter", attrs: 'data-scene="' + esc(fav.scene) + '"', label: "A favor for " + esc(PC.npcs.get(state, who("keeper")).first),
-        meta: PC.text.render("Once a season · no action. Clean: {keeper.he} thinks better of you. Partial: the same, at a cost.", state), lock: fav.ok ? null : fav.why }));
+        meta: PC.text.render("Once a season. Clean: {keeper.he} thinks better of you. Partial: a step toward it.", state), lock: fav.ok ? null : fav.why }));
       if (id === "norfolk" && f.horace_met) {
         var NL = N().nodeData(id).lines;
-        if (!f.nor_drunken_sailors) list.push(opt({ act: "dsask", label: f.asked_horace_help ? NL.drunkenSailors.askAgain : NL.drunkenSailors.ask, meta: "No action" }));
+        if (!f.nor_drunken_sailors) list.push(opt({ act: "dsask", label: f.asked_horace_help ? NL.drunkenSailors.askAgain : NL.drunkenSailors.ask }));
         var have = PC.norfolk.liquorAboard(state).reduce(function (a, x) { return a + x.n; }, 0);
         if (f.nor_drunken_sailors) list.push(opt({ act: "horacesell", label: PC.norfolk.dsOpen(state) ? "Bring Horace your good liquor" : "Sell Horace good liquor",
           meta: (PC.norfolk.dsOpen(state) ? "Drunken Sailors: " + PC.norfolk.delivered(state) + " of 30 delivered. He pays half again Norfolk's price for clean liquor, the plain price for dirty." :
-            "A quarter over Norfolk's price for clean liquor, the plain price for dirty.") + " No action · " + plural(have, "unit") + " aboard" + (PC.norfolk.pendragonOpen(state) ? " (no wine)" : "") + ".",
+            "A quarter over Norfolk's price for clean liquor, the plain price for dirty.") + " " + plural(have, "unit") + " aboard" + (PC.norfolk.pendragonOpen(state) ? " (no wine)" : "") + ".",
           lock: have ? null : "No good liquor aboard" }));
-        list.push(opt({ act: "horaceask", attrs: 'data-q="advert"', label: NL.horaceAsk.advert, meta: "No action", done: !!f.asked_horace_advert })); // greyed once asked (2-17)
-        if (PC.norfolk.variantCActive(state) && !f.gregoire_bill_lead) list.push(opt({ act: "horaceask", attrs: 'data-q="bill"', label: NL.horaceAsk.bill, meta: "No action" }));
+        list.push(opt({ act: "horaceask", attrs: 'data-q="advert"', label: NL.horaceAsk.advert, done: !!f.asked_horace_advert })); // greyed once asked (2-17)
+        if (PC.norfolk.variantCActive(state) && !f.gregoire_bill_lead) list.push(opt({ act: "horaceask", attrs: 'data-q="bill"', label: NL.horaceAsk.bill }));
         if (!f.godfrey_hired && !PC.officers.aboard(state).some(function (o) { return o.id === "godfrey"; })) {
-          list.push(opt({ act: "enter", attrs: 'data-scene="' + (f.godfrey_met ? "nor_godfrey_pay" : "nor_godfrey_talk") + '"', label: f.godfrey_met ? NL.horaceAsk.godfreyAgain : NL.horaceAsk.godfrey, meta: "No action" }));
+          list.push(opt({ act: "enter", attrs: 'data-scene="' + (f.godfrey_met ? "nor_godfrey_pay" : "nor_godfrey_talk") + '"', label: f.godfrey_met ? NL.horaceAsk.godfreyAgain : NL.horaceAsk.godfrey }));
         }
       }
     }
@@ -358,7 +358,7 @@
     if (id !== "norfolk" || !(state.npcs.christoph || {}).met || f.nor_appr_done) return "";
     var failed = f.nor_appr_failed === PC.scenes.seasonStamp(state);
     return opts([opt({ act: "enter", attrs: 'data-scene="nor_appr"', label: "“" + N().nodeData(id).lines.apprentices.opening + "”",
-      meta: "The Apprentices · talking him round costs no action; fixing it yourself, 1", lock: failed ? "Christoph wants you away from his ship until next season" : null })]);
+      meta: "The Apprentices", lock: failed ? "Christoph wants you away from his ship until next season" : null })]);
   }
 
   // The Admiralty House (§17.4.3; js/admiralty.js): Lieutenant Howe's menu.
@@ -371,10 +371,10 @@
     // The board is by the door; reading it takes nothing.
     if (f.admiralty_board_open) {
       var up = (f.a_wanted_man_done ? 0 : 1) + (PC.bounties && PC.bounties.posting(state) ? PC.bounties.board(state).cards.length : 0);
-      list.push(opt({ act: "boardopen", label: "Read the Notice Board", meta: "No action" + (up ? " · " + plural(up, "notice") + " pinned up" : "") }));
+      list.push(opt({ act: "boardopen", label: "Read the Notice Board" + (up ? " · " + plural(up, "notice") + " pinned up" : "") }));
     }
     // An audience with the Admiral.
-    list.push(opt({ act: "keyaudience", label: "“" + LA.askAudience + "”", meta: PC.letters.band(state, "key") === "Respected" || PC.letters.band(state, "key") === "Trusted" ? "No action. He'll see you." : "No action. Through the Lieutenant." }));
+    list.push(opt({ act: "keyaudience", label: "“" + LA.askAudience + "”", meta: PC.letters.band(state, "key") === "Respected" || PC.letters.band(state, "key") === "Trusted" ? "He'll see you." : "Through the Lieutenant." }));
     // Key's letter: Howe's standing offer.
     var lo = A.letterOffer(state);
     if (lo) list.push(opt({ act: "keyletter", label: "“Yes, I'd like my letter.”", meta: "Admiral Key's letter of marque (see the captain sheet for what it does). " + (lo.price ? gold(lo.price) + " gold from your purse. " : "") + "Clears your Avalon Heat and lifts Avalon Standing to at least 0. " + (lo.ok ? "Binding once taken." : ""), lock: lo.ok ? null : lo.why }));
@@ -386,7 +386,7 @@
     if (state.pardon) list.push(opt({ act: "nop", label: "You hold the Admiral's pardon.", meta: "Any new offense against Avalon breaks it: a betrayal, and Key will hunt you for a year.", done: true }));
     // Report a bounty (§17.4.3; M9 PR 3).
     var rep = PC.bounties ? PC.bounties.reportable(state) : [];
-    if (!rep.length) list.push(opt({ act: "bountynone", label: "Report a bounty", meta: "No action. Nothing to report yet." }));
+    if (!rep.length) list.push(opt({ act: "bountynone", label: "Report a bounty", meta: "Nothing to report yet." }));
     html += opts(list);
     if (rep.length) {
       html += '<p class="note" style="margin:14px 0 6px">Report a bounty</p>' + rep.map(function (x) {
@@ -399,7 +399,7 @@
     }
     // Ask Lieutenant Howe...
     html += '<p class="note" style="margin:14px 0 6px">Ask Lieutenant Howe…</p>' + opts(A.questions(state).map(function (q) {
-      return opt({ act: "howeask", attrs: 'data-q="' + esc(q.id) + '"', label: "“" + q.label + "”", meta: "No action", done: q.asked });
+      return opt({ act: "howeask", attrs: 'data-q="' + esc(q.id) + '"', label: "“" + q.label + "”", done: q.asked });
     })) + "</div>";
     return html;
   }
@@ -444,7 +444,6 @@
     var html = '<div class="block"><div class="h4">Officers for hire</div>' + sayFor("officers");
     var chk = N().tavernServiceCheck(state, 0);
     if (!chk.ok) return html + '<p class="note">' + esc(chk.why) + ".</p></div>";
-    html += '<p class="note">Hiring takes no action.</p>';
     PC.officers.candidates(state).forEach(function (c) {
       var held = PC.officers.holding(state, c.type);
       var hc = PC.officers.hireCheck(state, c);
@@ -552,7 +551,7 @@
             " The hold goes from " + hh.capBefore + " to " + hh.capAfter + " (" + hh.used + " used)" + (hh.over ? '; <b style="color:var(--bad)">' + hh.over + " slots won't fit and go over the side</b>" : "") + ".</p>" : "");
       }).join("") + "</div>";
     }
-    // Impounded here (§43.10): buy one back, from the purse.
+    // Impounded here (§43.10): buy one back, from crew gold, then the purse.
     var held = PC.stash ? PC.stash.buyBacks(state) : [];
     if (held.length) {
       html += '<div class="svc"><h4>Held by the Admiralty</h4><p class="small">Your impounded ships. A ship you buy back joins you as a prize ship, with hands from your flagship.</p>' +
@@ -728,7 +727,7 @@
     html += '</div><div class="svc">';
     var sk = S.skimInfo(state);
     if (sk) {
-      html += '<h4>Skim the crew\'s chest</h4><p class="small">A little off the top of crew gold (' + gold(state.money.crew) + "), straight into the stash. Once a season, no action. If you're caught, the gold stays put and the crew won't forget it.</p>";
+      html += '<h4>Skim the crew\'s chest</h4><p class="small">A little off the top of crew gold (' + gold(state.money.crew) + "), straight into the stash. Once a season. If you're caught, the gold stays put and the crew won't forget it.</p>";
       html += sk.ok ? opts(sk.tiers.map(function (t) {
         return opt({ act: "stashskim", attrs: 'data-pct="' + t.pct + '"', label: t.pct + "% · " + gold(t.gold) + " gold", check: PC.checks.assess(state, t.check, { conditions: ["Ship"] }),
           meta: "Caught: morale " + t.morale + ", Pressure +" + t.pressure + "." });
@@ -752,7 +751,7 @@
     if (!c.ok) return "";
     return opts([opt({ act: "haggle", attrs: 'data-npc="' + esc(npc) + '"', label: "Haggle (optional)",
       check: PC.checks.assess(state, N().haggleRoll(state, npc), { conditions: N().haggleConditions(state, npc) }),
-      meta: "No action · once a season, before your first trade here. Clean: prices 10% in your favor. Partial: 5% in your favor. Setback: 10% against you." })]);
+      meta: "Once a season, before your first trade here. Clean: prices 10% in your favor. Partial: 5% in your favor. Setback: 10% against you." })]);
   }
 
   // The Docks roll (§11.4, §41.8): once a visit, before signing.
@@ -767,7 +766,7 @@
     if (!c.ok) return "";
     return opts([opt({ act: "docksroll", label: "Size up the hands (optional)",
       check: PC.checks.assess(state, N().docksCheck(state), { conditions: N().docksConditions(state) }),
-      meta: "No action · once a visit, before you sign. Clean: a third of the hands you sign come a tier better. Setback: a third of the pool's Seasoned and Veteran hands are gone." })]);
+      meta: "Once a visit, before you sign. Clean: a third of the hands you sign come a tier better. Setback: a third of the pool's Seasoned and Veteran hands are gone." })]);
   }
 
   // ---- Merchant (§41.9) ----
@@ -875,7 +874,7 @@
         }).join("") + "</table></div>";
       html += sellTable("provisioner", "Sell to " + PC.npcs.get(state, prov).first, N().provisionerCapLeft(state), N().provisionerCap(state), "clean");
       // Dialogue options are buttons, never links (G5).
-      if (hasCargo("dirty") && !said.offerdirty) html += opts([opt({ act: "offerdirty", label: "Offer dirty goods", meta: "No action" })]);
+      if (hasCargo("dirty") && !said.offerdirty) html += opts([opt({ act: "offerdirty", label: "Offer dirty goods" })]);
     }
     var list = [{ key: "m:prov", npc: prov, role: "Provisioner", body: html }, itemShopCard(), tradeMasterCard()];
     if (N().fenceOpen(state)) {
@@ -887,8 +886,8 @@
       if (!fg.refuse) {
         html += haggleBlock(f.npc) + sellTable("fence", "Sell dirty goods", N().fenceCapLeft(state), f.cap, "dirty");
         var talk = [];
-        if (!state.flags.bobby_french_heard) talk.push(opt({ act: "askfrench", label: "Ask about the French", meta: "No action" }));
-        if (hasCargo("clean") && !said.offerclean) talk.push(opt({ act: "offerclean", label: "Offer him clean goods", meta: "No action" }));
+        if (!state.flags.bobby_french_heard) talk.push(opt({ act: "askfrench", label: "Ask about the French" }));
+        if (hasCargo("clean") && !said.offerclean) talk.push(opt({ act: "offerclean", label: "Offer him clean goods" }));
         if (talk.length) html += opts(talk);
       }
       list.push({ key: "m:fence", npc: f.npc, role: "Fence", body: html });

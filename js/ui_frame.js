@@ -207,7 +207,7 @@
 
   function officerRole(o) {
     var f = o.aboard && o.aboard !== "flagship" ? (state.fleet || []).filter(function (x) { return x.id === o.aboard; })[0] : null;
-    return [o.mentor ? "Mentor" : null, o.quartermaster ? "Quartermaster" : null, f ? "captains the " + (f.name || f.cls) : null].filter(Boolean).join(" · ");
+    return [o.mentor ? "Mentor" : null, o.quartermaster ? "Quartermaster" : null, f ? "Captain of the " + (f.name || f.cls) : null].filter(Boolean).join(" · ");
   }
 
   function relWord(n) { return '<span class="rel rel-' + esc(n) + '">' + esc(n) + "</span>"; }

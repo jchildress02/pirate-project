@@ -198,7 +198,7 @@
       '<p class="small">' + gold(state.money.crew + state.money.purse) + " gold on hand · " + plural(state.crew.count, "hand") + (waiting ? " waiting for you on the docks" : " with you") + ".</p>" +
       opts(O.map(function (o) {
         if (o.id === "buyback") return opt({ act: "jship", attrs: 'data-id="buyback" data-index="' + o.index + '"', label: o.label, lock: o.ok ? null : o.why,
-          meta: inline(PC.data.stash.lines.buyback.offer.replace("[Ship]", o.buyback.name)) + " " + gold(o.buyback.price) + " gold from your purse" + (PC.stash.isHere(state) ? " and stash" : "") + "." + (waiting ? " " : " Her old crew are gone. ") + plural(o.buyback.seasonsLeft, "season") + " left before she's sold off." });
+          meta: inline(PC.data.stash.lines.buyback.offer.replace("[Ship]", o.buyback.name)) + " " + gold(o.buyback.price) + " gold, crew gold first" + (PC.stash.isHere(state) ? " (your stash can help pay)" : "") + "." + (waiting ? " " : " Her old crew are gone. ") + plural(o.buyback.seasonsLeft, "season") + " left before she's sold off." });
         return opt({ act: "jship", attrs: 'data-id="' + o.id + '"', label: o.label, check: o.check ? PC.checks.assess(state, o.check, { conditions: ["Town"] }) : null, meta: meta[o.id], lock: o.ok ? null : o.why });
       }));
   }
@@ -238,7 +238,8 @@
       if (v.auto && state.current.again == null) body += '<p class="note autochk">' + esc(v.auto.type) + " (automatic): " + badge(v.auto.outcome) + "</p>";
       body += opts(v.choices.map(function (c) {
         return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: c.label, check: c.check, lock: c.status === "locked" ? c.reason : null, done: !!c.asked,
-          meta: c.cost && c.cost.gold ? "Costs " + gold(c.cost.gold) + " gold from " + (c.cost.pot === "purse" ? "your purse" : "crew gold") : null, opener: c.opener });
+          ap: c.ap || null,
+          meta: [c.ap ? apText(c.ap) : null, c.cost && c.cost.gold ? "Costs " + gold(c.cost.gold) + " gold from " + (c.cost.pot === "purse" ? "your purse" : "crew gold") : null].filter(Boolean).join(" ") || null, opener: c.opener });
       }));
       if (page) body += '<p class="pageno">' + page.n + " of " + page.of + "</p>";
     } else {

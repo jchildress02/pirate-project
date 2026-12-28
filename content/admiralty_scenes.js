@@ -133,7 +133,7 @@
     setup: [
       { when: { flag: "took_coffee" }, text: "He motions to the armchairs, and the two of you sit as Lieutenant Howe pours you each a cup of aromatic, piping hot coffee.\n\n" },
       { when: { notFlag: "took_coffee" }, text: "He motions to the armchairs, and the two of you sit as Lieutenant Howe pours the Admiral a cup of aromatic, piping hot coffee.\n\n" },
-      "\"Thank you, Lieutenant,\" the Admiral says to his subordinate, before he leans towards you and whispers in a conspiratorial tone, \"The lieutenant thinks I drink too much coffee. I say a man's allowed to have his small pleasures.\" He smiles slyly at the Lieutenant, who smirks, bows his head, and exits the room.\n\n" +
+      "\"Thank you,\" the Admiral says, before he leans towards you and whispers in a conspiratorial tone, \"The lieutenant thinks I drink too much coffee. I say a man's allowed to have his small pleasures.\" He smiles slyly at Howe, who smirks, bows his head, and exits the room.\n\n" +
       "The Admiral takes a careful sip from his cup. \"Mm, perfect.\" He stares at you silently for a long moment, the easy smile still on his lips.",
     ],
     choices: [
@@ -147,13 +147,16 @@
 
   // Page breaks after "In Avalon." and "It's an offer, and a threat." (Playtest Pins 0.12, 2-23, 2-25).
   KS("sp1_key_4a", {
-    setup: "\"You know,\" he finally says, breaking your gaze, \"we've had that notice up in the tavern since we got here. In all that time, you're the first captain to pay us a visit.\"\n\n" +
+    setup: [
+      { when: { flag: "saw_howe_advert" }, text: "\"You know,\" he finally says, breaking your gaze, \"we've had that notice up in the tavern since we got here. In all that time, you're the first captain to pay us a visit.\"\n\n" },
+      { when: { notFlag: "saw_howe_advert" }, text: "\"You know,\" he finally says, breaking your gaze, \"we've had notices up all over town since we got here. In all that time, you're the first captain to pay us a visit.\"\n\n" },
       "\"In truth, I can hardly blame them. Who would want us here, after Deadman sent the last fleet to the bottom of the sea? After Scotland abandoned Avalon, and let the French rampage up and down the coast for the better part of two years? What does Scotland have left to give them?\"\n\n" +
       "He casts his eyes out the window to the harbor beyond.\n\n" +
       "\"Scotland's an old goat,\" he continues, \"but she's still got some fight left in her. That big one out there is the *Griffon*, my flagship. The largest and finest warship ever to sail the seas, with a hundred guns and over two hundred experienced and battle-hardened men aboard. She's accompanied by two ships of the line, half a dozen frigates, and dozens of sloops, brigs, barques, and supply ships. It is, without a doubt, the greatest fleet this side of the ocean.\"\n\n" +
-      "\"But.\" He lowers his voice.\n\n\"The fleet is all we have,\" he says. \"It's no secret that Scotland's seen better days, that her aging king sits on the throne of a crumbling empire.\"\n\n" +
+      "\"But.\" He lowers his voice.\n\n\"The fleet is all we have. It's no secret that Scotland's seen better days, that her aging king sits on the throne of a crumbling empire.\"\n\n" +
       "\"There are those here in Avalon who would take advantage of that fact. The French already have. Even our own subjects appear to be discussing certain ideas about self-government.\"\n\n" +
-      "\"We could use that grand fleet to defend Scotland's shores against invasion. Or to join the war raging in Europe. Or conquer new lands far afield. But instead, she's here. In Avalon.\"",
+      "\"We could use that grand fleet to defend Scotland's shores against invasion. Or to join the war raging in Europe. Or to conquer new lands far afield. But instead, she's here. In Avalon.\"",
+    ],
     choices: [C("Continue.", [], R("", [], "sp1_key_4b", ON()))],
   });
   KS("sp1_key_4b", {

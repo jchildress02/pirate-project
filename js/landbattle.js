@@ -707,7 +707,7 @@
     // Scots
     const me = T.edge[F.marineTier] || 1, dread = Math.max(0, Math.min(3, sc.dread || 0)); // the 0-3 band (§45.3), never the raw meter
     if (S.mapId === 'beach') {
-      const w1 = [[1, 8], [3, 8], [6, 8]], w2 = [[1, 11], [3, 11], [6, 11]];
+      const w1 = [[6, 8], [4, 8], [1, 8]], w2 = [[6, 11], [4, 11], [1, 11]];
       for (let i = 0; i < Math.min(3, F.marineCompanies); i++) {
         const cmd = i === 1;
         const u = mkUnit(S, { side: 'S', name: cmd ? "Lieutenant's company" : 'Marine company ' + (i + 1), short: cmd ? 'Lt.' : 'M' + (i + 1), type: 'marines', men: F.marineMen, edge: me, morale: (cmd ? T.morale.command : T.morale.marines) - dread, command: cmd, inBoat: true, leaders: cmd ? ['the lieutenant'] : [] });
@@ -737,12 +737,12 @@
     for (let i = 0; i < n; i++) bands.push(mkUnit(S, { side: 'P', name: 'Pirate band ' + (i + 1), short: 'Band ' + (i + 1), type: bandTypes[i], men: F.bandMen, edge: T.edge[F.bandTier] || 0, morale: T.morale.band, rallyEdge: T.leaders.bandCaptain, leaders: ['band captain'] }));
     if (sc.brother) (bands.find(b => b.type === 'marksmen') || bands[0]).brother = true;
     const place = (u, x, y) => { u.x = x; u.y = y; };
-    place(tp, 3, 3); place(tg, 1, 1); if (fr) place(fr, 6, 2);
-    const spots = [[2, 3], [5, 3], [0, 3], [4, 2]];
+    place(tp, 4, 3); place(tg, 6, 1); if (fr) place(fr, 1, 2);
+    const spots = [[5, 3], [2, 3], [7, 3], [3, 2]];
     bands.forEach((b, i) => place(b, ...spots[i]));
     // marines (Key's, player-commanded)
     const me = T.edge[F.marineTier] || 1;
-    const pos = [[1, 5], [3, 4], [5, 5], [2, 6], [4, 7], [6, 6]];
+    const pos = [[6, 5], [4, 4], [2, 5], [5, 6], [3, 7], [1, 6]];
     for (let i = 0; i < N.marineCompanies; i++) {
       const thompson = i === 1;
       const u = mkUnit(S, { side: 'S', ally: true, name: thompson ? "Thompson's company" : 'Marine company ' + (i + 1), short: thompson ? 'Thomp.' : 'M' + (i + 1), type: 'marines', men: F.marineMen, edge: me, morale: 1 + Math.floor(rnd(S) * N.marineMoraleMax) });
@@ -754,7 +754,7 @@
     marines.slice().sort((a, b) => b.y - a.y).slice(0, N.routingAtStart).forEach(u => { u.routing = true; u.morale = 1; });
     // player's own crew in boats
     const { comps } = ownUnits(S, 'S');
-    const boats = [[1, 11], [3, 11], [6, 11]];
+    const boats = [[6, 11], [4, 11], [1, 11]];
     comps.forEach((c, i) => { c.inBoat = true; place(c, ...boats[i]); });
     S.captain.unitId = (comps[S.muster.captainCompany] || comps[0]).id;
     S.rain = true;
@@ -777,10 +777,10 @@
     const take = (u, prefs) => { for (const [x, y] of prefs) if (deployOk(S, u, x, y) && !unitAt(S, x, y)) { u.x = x; u.y = y; return true; } return false; };
     const all = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) all.push([x, y]);
     if (S.mapId === 'beach') {
-      const line = [[2, 3], [3, 3], [0, 3], [5, 3], [1, 3], [4, 3]], behind = [[3, 2], [1, 2], [4, 2], [2, 2], [5, 2], [0, 2]];
+      const line = [[5, 3], [4, 3], [7, 3], [2, 3], [6, 3], [3, 3]], behind = [[4, 2], [6, 2], [3, 2], [5, 2], [2, 2], [7, 2]];
       for (const u of P) {
-        if (u.type === 'battery') { take(u, u.own ? [[2, 1], [1, 1]] : [[1, 1], [2, 1]]) || take(u, all); continue; }
-        if (u.freddy) { take(u, [[6, 2], [7, 2], [6, 3], [7, 1]]) || take(u, all); u.hidden = true; continue; }
+        if (u.type === 'battery') { take(u, u.own ? [[5, 1], [6, 1]] : [[6, 1], [5, 1]]) || take(u, all); continue; }
+        if (u.freddy) { take(u, [[1, 2], [0, 2], [1, 3], [0, 1]]) || take(u, all); u.hidden = true; continue; }
         if (u.type === 'marksmen') take(u, line) || take(u, behind) || take(u, all);
         else take(u, behind) || take(u, line) || take(u, all);
       }

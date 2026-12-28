@@ -31,7 +31,7 @@
     if (!hasLine && !rs.length && !lr && !wb) return "";
     var tag = function (r) {
       var o = OUTCOME[r.outcome];
-      return ' <span class="rtag ' + (o ? o[1] : "t-mid") + '">· ' + shape(o ? o[1] : "t-mid") + esc(OUT_WORD[r.outcome] || r.outcome) + " " + esc(tagName(r)) + "</span>";
+      return ' <span class="rtag ' + (o ? o[1] : "t-mid") + '">' + shape(o ? o[1] : "t-mid") + esc(OUT_WORD[r.outcome] || r.outcome) + " " + esc(tagName(r)) + "</span>";
     };
     // A strike roll that ends the fight closes the list with its own short
     // line under the clash (3-21), whatever came before it (a refused demand).
@@ -61,7 +61,8 @@
     for (var i = from; i <= lines.length; i++) {
       var here = byAt[i] || [], line = i < lines.length ? lines[i] : null;
       if (wb && i === wb.at) { line = null; } // the banner says it
-      if (line) out += "<p>" + (/^Fear deed: /.test(line) ? med("dfear", "bad") + " " : "") + inline(noPh(line)) + here.map(tag).join("") + "</p>";
+      if (line) out += "<p>" + (/^Fear deed: /.test(line) ? med("dfear", "bad") + " " : "") + inline(noPh(line)) + here.map(tag).join("") + "</p>" +
+        (state.minigame && state.minigame.lineChips || []).filter(function (c) { return c.at === i; }).map(function (c) { return chips(c.chips); }).join("");
       else here.forEach(function (r) {
         if (strikeEnd(r)) { out += "<p>She strikes her colors." + tag(r) + "</p>"; return; }
         // Pin 1-10: a convoy's strike roll names the ship that rolled it.
@@ -496,7 +497,8 @@
       if (inp.disabled && inp.checked) { inp.checked = false; lost = true; }
       d.querySelector("label").classList.toggle("locked", !!lock);
       if (note) note.textContent = " · " + (lock || d.dataset.note);
-      if (more) more.hidden = !!lock;
+      // What a hull choice needs (which prize to replace, who captains her) shows once it's picked (3-22).
+      if (more) more.hidden = !!lock || !inp.checked;
       var olds = d.querySelector(".hreplace");
       if (olds) {
         [].forEach.call(olds.options, function (o) { o.disabled = !!JSON.parse(o.dataset.locks)[key]; });
