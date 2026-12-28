@@ -202,6 +202,7 @@
       s.crew.count = 2; s.crew.tiers = { Green: 2 }; return s;
     }, [], "New Hands"],
     ["land-muster", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); return s; }, [], null],
+    ["land-fight", function () { var s = base(); s.crew.count = 28; s.crew.tiers = { Green: 28 }; PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, ['[data-a="start"]'], null],
     ["land-battle", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
 
     ["dive", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[1].id, false); return s; }, [], "Breath"],

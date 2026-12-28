@@ -6734,5 +6734,14 @@ test("L3-1: the Beach is seen from the sea: Twopenny's guns on the right", funct
   var rows = PC.data.landbattle.MAPS.beach.rows; eq(rows[1], "FFFFFGGF"); eq(rows[2], "FF......");
 });
 
+test("3-35: the battle log says who fired on whom and how many went down", function () {
+  var s = huntReady("p13e-1"); s.crew.count = 40; s.crew.tiers = { Green: 40 };
+  PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s);
+  var S = s.landBattle.battle, LB = PC.landbattle; LB.startBattle(S);
+  var a = S.units.filter(function (u) { return u.own; })[0], d = S.units.filter(function (u) { return u.side === "S"; })[0]; LB.doVolley(S, a, d);
+  var l = S.log.filter(function (x) { return / (fired on|fired grapeshot at) /.test(x.msg); })[0];
+  ok(l && /: (\d+ m[ae]n down|no hits)/.test(l.msg), l && l.msg);
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

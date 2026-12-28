@@ -318,8 +318,12 @@
     // pistols: preview the charge only
     return { mod: m, odds: odds(S, m.total), clean: meleeDamage(S, a, d, 'clean'), partial: meleeDamage(S, a, d, 'partial'), setback: meleeDamage(S, a, d, 'setback'), flank: m.flank };
   }
-  const VOLLEY_WORDS = { clean: 'A crashing volley', partial: 'A ragged volley', setback: 'The shots go wide' };
-  const MELEE_WORDS = { clean: 'drives them back with steel', partial: 'trades blow for blow', setback: 'is thrown back' };
+  // One plain line an action (Playtest Pins 0.13, 3-35): who, whom, and the men it cost.
+  const down = n => n ? `${n} ${n === 1 ? 'man' : 'men'} down` : 'no hits';
+  const called = (u, start) => u.own && / company$/.test(u.name) ? `${start ? 'Your' : 'your'} ${u.name.toLowerCase()}` : !start && u.own ? u.name.replace(/^Your/, 'your') : u.name;
+  // Green is good for the player: their clean hit reads red, and their miss green.
+  const tone = (S, a, res) => a.side === S.ps ? res : { clean: 'setback', setback: 'clean' }[res] || res;
+  const MELEE_WORDS = { clean: 'drove them back', partial: 'traded blows', setback: 'was thrown back' };
 
   function doVolley(S, a, d, opts) {
     opts = opts || {};
@@ -335,8 +339,8 @@
     if (dmg && S.scn.plan === 'feigned' && d.side === 'S' && d.firstHit) extra += T.woods.feignedMoraleExtra;
     if (dmg && m.flank) extra += m.flank.morale;
     const dev = T.dev.showNumbers ? ` [${c.roll}${m.total >= 0 ? '+' : ''}${m.total}=${c.total}]` : '';
-    const how = (grape ? 'Grapeshot! ' : '') + (m.flank && dmg ? m.flank.label + '! ' : '');
-    log(S, `${a.name} → ${d.name}: ${how}${VOLLEY_WORDS[c.res]}${dmg ? ` (−${dmg})` : ''}.${dev}`, c.res);
+    const fired = opts.pistol ? 'fired pistols at' : grape ? 'fired grapeshot at' : 'fired on';
+    log(S, `${called(a, true)} ${fired} ${called(d)}: ${down(Math.min(dmg, d.hp))}${m.flank && dmg ? `, ${m.flank.label.toLowerCase()}` : ''}.${dev}`, tone(S, a, c.res));
     fx(S, { t: 'smoke', x: a.x, y: a.y, big: a.type === 'battery' });
     a.firstVolley = false;
     if (a.side === 'P' && S.flags.silent) S.flags.silentUsed = true;
@@ -364,7 +368,7 @@
     const c = check(S, m.total);
     const [toD, toA] = meleeDamage(S, a, d, c.res);
     const dev = S.T.dev.showNumbers ? ` [${c.roll}${m.total >= 0 ? '+' : ''}${m.total}=${c.total}]` : '';
-    log(S, `${a.name} charges ${d.name} and ${MELEE_WORDS[c.res]}${m.flank && toD ? ` (${m.flank.label.toLowerCase()})` : ''}: them −${toD}, us −${toA}.${dev}`, c.res);
+    log(S, `${called(a, true)} charged ${called(d)}${m.flank && toD ? ` (${m.flank.label.toLowerCase()})` : ''} and ${MELEE_WORDS[c.res]}: ${Math.min(toD, d.hp)} of theirs down, ${Math.min(toA, a.hp)} of ${a.side === S.ps ? 'yours' : 'its own'}.${dev}`, tone(S, a, c.res));
     fx(S, { t: 'clash', x: d.x, y: d.y });
     a.firstClash = false; a.acted = true;
     if (a.side === 'P' && a.hidden) reveal(S, a);
