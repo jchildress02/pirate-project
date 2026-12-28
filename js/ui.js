@@ -34,6 +34,7 @@
   // Every draw goes through here. A screen that can't be drawn gives way to
   // the recovery screen, never to dead buttons (Playtest Pins 0.13, 1-52).
   function draw() {
+    notePlaying();
     try { drawScreen(); }
     catch (e) {
       console.error(e);
@@ -344,8 +345,15 @@
     UI.root = rootEl;
     startRunLog();
     watchPictures(document);
+    // A refresh in the middle of a game goes straight back to it (Playtest
+    // Pins 0.13, 2-2); a new visit still opens on the title.
+    if (playing()) { var back = PC.state.loadFromBrowser(); if (back) UI.setState(back); }
     draw();
   }
+  // This tab's own note that a game is on: it lasts through a refresh and goes with the tab.
+  var PLAYING = "pirate-playing";
+  function playing() { try { return globalThis.sessionStorage.getItem(PLAYING) === "1"; } catch (e) { return false; } }
+  function notePlaying() { try { if (state) globalThis.sessionStorage.setItem(PLAYING, "1"); else globalThis.sessionStorage.removeItem(PLAYING); } catch (e) { /* storage blocked */ } }
 
   // The run log (Playtest Pins 0.9, PR A): it records from the moment the
   // game opens. Errors, failed pictures and console errors go in too, so a

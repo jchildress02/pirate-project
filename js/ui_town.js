@@ -552,6 +552,15 @@
             " The hold goes from " + hh.capBefore + " to " + hh.capAfter + " (" + hh.used + " used)" + (hh.over ? '; <b style="color:var(--bad)">' + hh.over + " slots won't fit and go over the side</b>" : "") + ".</p>" : "");
       }).join("") + "</div>";
     }
+    // Impounded here (§43.10): buy one back, from the purse.
+    var held = PC.stash ? PC.stash.buyBacks(state) : [];
+    if (held.length) {
+      html += '<div class="svc"><h4>Held by the Admiralty</h4><p class="small">Your impounded ships. A ship you buy back joins you as a prize ship, with hands from your flagship.</p>' +
+        held.map(function (b) {
+          return '<div class="buyrow" style="flex-wrap:wrap"><span><b><i>' + esc(b.name) + '</i></b> <span class="note">' + esc(b.type + " · " + plural(b.seasonsLeft, "season") + " left before she's sold off") + "</span></span> " +
+            (b.ok ? '<button class="secondary" data-act="buyback" data-index="' + b.index + '">Buy her back · ' + gold(b.price) + " gold</button>" : '<span class="note">' + gold(b.price) + " gold. " + esc(b.why) + "</span>") + "</div>";
+        }).join("") + "</div>";
+    }
     // At anchor here (§22.7): take a laid-up ship back, 0 AP.
     var lu = N().laidUpHere(state);
     if (lu.length || fl.length) {

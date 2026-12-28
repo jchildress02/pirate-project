@@ -84,6 +84,8 @@
       blackout: "Your vision grows black. You wake on the beach, coughing up seawater, with only half of what you grabbed.",
       // P11: with nothing grabbed there's no half to keep.
       blackoutEmpty: "Your vision grows black. You wake on the beach, coughing up seawater.",
+      // Fill-In Sheet 5, 8A (PLACEHOLDER).
+      blackoutMiranda: "Your vision grows black. You clutch the mermaid to your chest as you drift up toward the light.",
       snag: "Your shirt catches on a splintered plank, and it takes precious seconds to tear yourself free.",
       current: "A fast current rolls through the wreck and pushes you out. Getting back in there won't be easy.",
       shark: { draw: "A grey shadow glides past the wreck.", clean: "You press yourself flat against the hull until it swims lazily away.",

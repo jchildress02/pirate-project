@@ -50,7 +50,7 @@ class Walk:
 
     def put(self, save=None, draft=None):
         """Start from a clean browser holding only this save (or creator draft)."""
-        self.page.evaluate("""([save, draft, settings]) => { localStorage.clear(); localStorage.setItem('pirate-chronicle-settings', settings);
+        self.page.evaluate("""([save, draft, settings]) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('pirate-chronicle-settings', settings);
           if (save) localStorage.setItem('pirate-chronicle-save', save); if (draft) localStorage.setItem('pirate-chronicle-draft', draft); }""",
                            [save, draft, SETTINGS])
         self.load()

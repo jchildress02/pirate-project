@@ -14,6 +14,8 @@
     HELD_AP: 3,                  // Held: three actions lost (§43.4)
     TRIAL_AP: 3,                 // held three actions, then tried (§43.6)
     FINE_FEES: 4,                // a fine of 4× the port fee
+    UNPAID_SENTENCE: 1,          // seasons, for a captain who's in for a fine he can't pay (ruled December 28, 2026: light)
+    IMPOUND_AP: 6,               // cell actions before the Admiralty impounds his ship; never while Held (ruled December 28, 2026; the number is a DEFAULT)
     TRIAL_DR: { Imprisoned: 3, Condemned: 4 },
     SENTENCE: { Imprisoned: { partial: [1, 3], setback: [2, 5] }, Condemned: { partial: [4, 8] } },
     ACQUIT_STANDING: -5,         // Imprisoned, clean: freed with a fine and a Standing drop (DEFAULT: -5)
@@ -143,11 +145,17 @@
       outsideMorale: "Your crew wait for you in port. Morale −5.",
       crewScattered: "Your crew have given up on you and scattered along the waterfront.",
       crewSailed: "Your crew gave up waiting. The [Ship] has sailed without you.",
-      impounded: "Your ship has been impounded.",
+      // Fill-In Sheet 5, 8D (PLACEHOLDER).
+      impounded: "The Admiralty has impounded the *[Ship]*, along with her cargo and provisions. Your crew kept their gold.",
+      impoundedFleet: "The Admiralty has impounded your ships, along with their cargo and provisions: [Ships]. Your crew kept their gold.",
       // Release
       released: "The door swings open. You're free.",
       servedHeat: "Your debt to [Faction] is paid: Heat with them falls to 0.",
       fined: "Fined [gold] gold.",
+      // A fine he can't pay (2-15; Fill-In Sheet 5, 8C and 8E, PLACEHOLDER).
+      cantPay: "You can't pay the fine. The door swings shut again, and this time there's talk of a trial.",
+      acquittedCantPay: "The court lets you off with a fine, but you can't pay it. They'll take it out of you in time instead.",
+      forgiven: "The court lets you go. There's no sense in fining an empty purse.",
       hanged: "The trapdoor opens.",
       // The stranded-rescue loop (§21.8)
       drift: "The days drag on. You watch the horizon for a sail.",
@@ -166,6 +174,9 @@
       },
       // The shipless popup (§43.13)
       shipless: "You're free, but you've got no ship and very little else.",
+      // The crew who waited for him ashore (2-16; Fill-In Sheet 5, 8B, PLACEHOLDER).
+      crewWaiting: "Your crew never left. They're waiting for you on the docks.",
+      crewBack: "Your crew come aboard, glad to have a deck under them again.",
       boughtCutter: "You count out the gold, and a battered little cutter is yours.",
       steal: { clean: "Four grubby urchins lead you down to the docks after dark. Before long, you're sailing off aboard a small cutter.", partial: "You get the cutter out, but the harbor watch sees you go.", setback: "The watch catches you halfway up the gangplank." },
       stocks: "You spend a night in the stocks.",

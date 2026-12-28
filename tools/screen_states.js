@@ -80,6 +80,8 @@
     }
     throw new Error("no fight won");
   }
+  // Jailed at Norfolk long enough for the Admiralty to impound his ships.
+  function impounded() { var s = norfolk(base()); PC.hunt.devFleetShip(s, "Sloop"); PC.devtools.jail(s, "Imprisoned"); s.jail.stage = "serving"; s.jail.sentence = 2; s.jail.inside = 6; PC.prison.finishStep(s, { lines: [], chips: [] }); return s; }
   function weather(w) { var s = hunt(base()); s.minigame.batch.condition = w; if (s.minigame.battle) s.minigame.battle.condition = w; return s; }
 
   var L = [
@@ -213,6 +215,12 @@
 
     ["winter-split", function () { var s = base(); s.time.season = 2; s.ap.left = 0; s.flags.sp1_done = true; PC.world.endSeason(s); return s; }, [], null],
     ["jail", function () { var s = norfolk(base()); PC.devtools.jail(s, "Imprisoned"); return s; }, [], null],
+    ["jail-held", function () { var s = norfolk(base()); s.money.crew = 5000; PC.devtools.jail(s, "Held"); return s; }, [], "and you're out"],
+    ["jail-held-broke", function () { var s = norfolk(base()); s.money.crew = 0; s.money.purse = 0; PC.devtools.jail(s, "Held"); return s; }, ['[data-act="jwait"]', '[data-act="jwait"]', '[data-act="jwait"]'], "rises to Imprisoned"],
+    ["jail-impounded", function () { return impounded(); }, [], "waiting for you ashore"],
+    ["shipless-waiting", function () { var s = impounded(); PC.prison.release(s, { lines: [], chips: [] }); return s; }, [], "impounded"],
+    ["shipless-waiting-choices", function () { var s = impounded(); PC.prison.release(s, { lines: [], chips: [] }); s.location.popup = null; return s; }, [], "waiting for you on the docks"],
+    ["norfolk-impounded", function () { var s = impounded(); PC.prison.release(s, { lines: [], chips: [] }); s.money.purse = 9000; PC.prison.shiplessChoose(s, "buy"); s.location.popup = null; return s; }, [go("docks"), counter("ships")], "Held by the Admiralty"],
     ["mutiny", function () { var s = base(); PC.mutiny.devFire(s); return s; }, [], "Mutiny"],
     ["end", function () { var s = base(); PC.summary.end(s, "stopped"); return s; }, [], null],
 

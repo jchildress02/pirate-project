@@ -128,6 +128,10 @@
     if (!ex.inZone) {
       out.lines.push(fill(D().lines.elsewhere));
       out.hurricane.push({ zone: zone, outlook: o, hit: false, elsewhere: true });
+    } else if (state.shipless) {
+      // No ship to strike (Playtest Pins 0.13, L2-3): an impounded one is the Admiralty's to look after.
+      out.lines.push(fill(D().lines.elsewhere));
+      out.hurricane.push({ zone: zone, outlook: o, hit: false });
     } else if (ex.safe) {
       out.lines.push(fill(opts.battle ? D().lines.battleSpared : D().lines.spared));
       out.hurricane.push({ zone: zone, outlook: o, hit: false });

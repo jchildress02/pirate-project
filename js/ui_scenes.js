@@ -82,7 +82,8 @@
     html = storyHead(PC.state.seasonName(state) + " " + state.time.year, v.name) +
       (v.standIn ? '<p class="note">St. Augustine isn\'t built yet: this cell stands in for its castle dungeon, and you\'ll be let go at Ocracoke.</p>' : "") +
       '<table class="ledger" style="max-width:520px">' + lrow("The charge", esc(v.charge || "")) + lrow("Cell actions left this season", String(v.ap)) +
-      lrow("Your ship", { port: "waiting in port with your Quartermaster", lost: "lost", impounded: "impounded", sailed: "gone: your crew sailed without you" }[v.ship] || "") + "</table>" +
+      lrow("Your ship", { port: "waiting in port with your Quartermaster" + (v.impoundIn != null ? ". The Admiralty impounds her in " + plural(v.impoundIn, "more cell action") : ""), lost: "lost", impounded: "impounded", sailed: "gone: your crew sailed without you" }[v.ship] || "") +
+      (v.ashore ? lrow("Your crew", plural(v.ashore, "hand") + " waiting for you ashore") : "") + "</table>" +
       (UI.jailSay ? jailResult() : '<div class="prose">' + prose(v.log.slice(-3).join("\n\n")) + "</div>");
     var turn = opt({ act: "jseason", label: "Let the season turn", meta: "The world goes on without you." });
     if (v.stage === "interrogate") {
@@ -103,16 +104,16 @@
     if (beats) return html + beats;
     var escapeHtml = ev && ev.inCell ? escapeBlock(ev) : "";
     if (v.stage === "held" || v.stage === "awaitTrial") {
-      var what = v.stage === "held" ? plural(v.left, "more action") + " here, then a fine of " + J.FINE_FEES + "× the port fee and you're out." : plural(v.left, "more action") + " until your trial.";
+      var what = v.stage === "held" ? plural(v.left, "more action") + " here, then a fine of " + gold(v.fine) + " gold and you're out." + (v.canPay ? "" : " You can't pay it: they'd put you on trial instead.") : plural(v.left, "more action") + " until your trial.";
       // 3-29: Held's line counts down every cell action; at 0, pay the fine and go.
-      if (v.stage === "held" && v.left <= 0) return html + opts([opt({ act: "jwait", label: "Pay the fine and go", meta: J.FINE_FEES + "× the port fee." })]);
+      if (v.stage === "held" && v.left <= 0) return html + opts([v.canPay ? opt({ act: "jwait", label: "Pay the fine and go", meta: gold(v.fine) + " gold." }) : opt({ act: "jwait", label: "Tell them you can't pay", meta: "The fine is " + gold(v.fine) + " gold. You'll stand trial instead." })]);
       return html + '<p class="small">' + esc(what) + "</p>" + opts([v.ap > 0 ? opt({ act: "jwait", label: "Wait", meta: "One cell action." }) : turn]) + escapeHtml;
     }
     if (v.stage === "trial") {
       return html + (v.confidant ? '<p class="small">' + esc(v.confidant) + " will speak for you: +1.</p>" : "") +
         (v.judgeShift ? '<p class="small">The judge is known to be ' + (v.judgeShift > 0 ? "harsh: a sentence runs a season longer." : "merciful: a sentence runs a season shorter.") + "</p>" : "") +
         opts([opt({ act: "jtrial", label: "Petition the court", check: PC.checks.assess(state, v.trialCheck, { conditions: ["Official"] }),
-          meta: v.charge === "Condemned" ? "Clean: free. Partial: 4-8 seasons in prison. Setback: the gallows at the end of next season." :
+          meta: v.unpaid ? "Clean: free, and the fine forgiven. Partial or setback: " + plural(J.UNPAID_SENTENCE, "season") + " in prison." : v.charge === "Condemned" ? "Clean: free. Partial: 4-8 seasons in prison. Setback: the gallows at the end of next season." :
             "Clean: free, with a fine and a drop in " + esc(v.faction) + " Standing. Partial: 1-3 seasons. Setback: 2-5 seasons." })]);
     }
     if (v.stage === "serving") {
@@ -188,13 +189,16 @@
     var meta = { buy: "A used cutter with her minimum crew, today. " + gold(PC.data.prison.CUTTER_PRICE) + " gold from crew gold, then your purse.",
       steal: "Four little cutthroat urchins know a cutter nobody's watching. Clean: she's yours. Partial: yours, and Heat +" + PC.data.prison.STEAL_HEAT + ". Setback: caught.",
       work: "A season of hard work for a shabby cutter with a bare crew.", stash: "A friend here fetches your stash: a season. He buys a used cutter out of it and brings you the rest, if he's honest.", retire: "Your story ends here." };
+    var waiting = state.flags.crewWaiting && state.crew.count > 0;
+    if (waiting) meta.work = "A season of hard work for a shabby cutter.";
+    if (waiting && state.crew.count > PC.data.hunt.CLASSES.Cutter.crewMax) meta.buy += " She has berths for " + PC.data.hunt.CLASSES.Cutter.crewMax + " of your crew.";
     if (PC.stash && PC.stash.isHere(state) && PC.stash.gold(state)) meta.buy += " Your stash here makes up the rest.";
     return storyHead(nd.name + " · " + PC.state.seasonName(state) + " " + state.time.year, "Without a Ship") +
-      '<div class="prose dropcap">' + prose(L.shipless) + "</div>" + jailResult() +
-      '<p class="small">' + gold(state.money.crew + state.money.purse) + " gold on hand · " + plural(state.crew.count, "hand") + " with you.</p>" +
+      '<div class="prose dropcap">' + prose(L.shipless + (waiting ? "\n\n" + L.crewWaiting : "")) + "</div>" + jailResult() +
+      '<p class="small">' + gold(state.money.crew + state.money.purse) + " gold on hand · " + plural(state.crew.count, "hand") + (waiting ? " waiting for you on the docks" : " with you") + ".</p>" +
       opts(O.map(function (o) {
         if (o.id === "buyback") return opt({ act: "jship", attrs: 'data-id="buyback" data-index="' + o.index + '"', label: o.label, lock: o.ok ? null : o.why,
-          meta: inline(PC.data.stash.lines.buyback.offer.replace("[Ship]", o.buyback.name)) + " " + gold(o.buyback.value) + " for her, " + gold(o.buyback.owed) + " anchorage: " + gold(o.buyback.price) + " gold from your purse" + (PC.stash.isHere(state) ? " and stash" : "") + ". Her old crew are gone. " + plural(o.buyback.seasonsLeft, "season") + " left before she's sold off." });
+          meta: inline(PC.data.stash.lines.buyback.offer.replace("[Ship]", o.buyback.name)) + " " + gold(o.buyback.price) + " gold from your purse" + (PC.stash.isHere(state) ? " and stash" : "") + "." + (waiting ? " " : " Her old crew are gone. ") + plural(o.buyback.seasonsLeft, "season") + " left before she's sold off." });
         return opt({ act: "jship", attrs: 'data-id="' + o.id + '"', label: o.label, check: o.check ? PC.checks.assess(state, o.check, { conditions: ["Town"] }) : null, meta: meta[o.id], lock: o.ok ? null : o.why });
       }));
   }
@@ -251,7 +255,10 @@
   // Officer approval (§38.6): one chip an officer, his face with a single
   // up or down mark beside it, saying which trait or drive moved him
   // (B4, B5 of the M5 playtest). The chip's own icon stays plain ink.
-  function approvalChips(tags) {
+  // A fear or drive he hasn't told you of is named as such only the first
+  // time it shows (Playtest Pins 0.13, 2-7); after that you know what he
+  // likes, so it's just the like or dislike. `key` is the result it showed on.
+  function approvalChips(tags, key) {
     if (!tags || !tags.length) return [];
     return aboard().map(function (o) {
       var rx = PC.officers.reactions(o, tags);
@@ -264,6 +271,11 @@
       var known = shown.filter(function (r) { return !r.hidden; }).map(function (r) { return r.tag + "|" + r.dir; });
       shown = shown.filter(function (r) { return !r.hidden || known.indexOf(r.tag + "|" + r.dir) < 0; });
       var why = shown.map(function (r) {
+        if (r.hidden) {
+          var told = o.hinted = o.hinted || {};
+          if (!told[r.hidden]) told[r.hidden] = key;
+          if (told[r.hidden] !== key) return (r.dir > 0 ? "likes " : "dislikes ") + r.tag;
+        }
         var src = r.source || (r.hidden === "fear" ? "A fear " + (o.gender === "f" ? "she" : "he") + " hasn't told you" : r.hidden === "drive" ? "A drive " + (o.gender === "f" ? "she" : "he") + " hasn't told you" : "Their nature");
         return src + ": " + (r.dir > 0 ? "likes " : "dislikes ") + r.tag;
       }).join("; ");
@@ -292,7 +304,7 @@
     var inner = badge(r.outcome) + diceLine(r.roll);
     if (r.text) inner += '<div class="prose">' + prose(r.text) + "</div>";
     var list = (r.chips || []).slice();
-    approvalChips(r.approval).forEach(function (c) { list.push(c); });
+    approvalChips(r.approval, r.choiceLabel || r.label || "").forEach(function (c) { list.push(c); });
     // #9 of the build 0.9 pins: on a wide screen, what came of it (effects,
     // officers' approval) sits beside the text instead of under it.
     if (list.length) inner = '<div class="rcols"><div class="rmain">' + inner + '</div><div class="rside">' + (compact ? "" : '<div class="h4" style="max-width:680px">What came of it</div>') + chips(list) + "</div></div>";

@@ -1638,6 +1638,8 @@ test("the Miranda: a blackout never loses the mermaid", function () {
   play(s, ["spit", "natural", "paying", "who", "full", "no_promises", "like_him", "dive"], 8);
   forced("partial", function () { PC.salvage.act(s, "grab", "hull"); PC.salvage.act(s, "grab", "hold"); PC.salvage.act(s, "grab", "hold"); });
   ok(s.minigame.blackout);
+  // The shark scene finds him surfacing, so he doesn't wake on the beach (Playtest Pins 0.13, 2-6).
+  ok(s.minigame.log.some(function (l) { return /drift up toward the light/.test(l); })); ok(!s.minigame.log.some(function (l) { return /wake on the beach/.test(l); }));
   ok(s.minigame.kept.some(function (i) { return i.tier === "quest"; }));
 });
 
@@ -3911,12 +3913,61 @@ test("Condemned, a setback: the gallows at the end of next season (the end scree
   PC.prison.seasonTurn(s); eq(s.current.screen, "end"); eq(s.gameOver.line, "hanged");
 });
 
-test("the outside: a ship waiting at an Admiralty port is impounded after a season; morale -5", function () {
+test("the outside: a ship waiting at an Admiralty port is impounded after six cell actions, never on a Held stay; the crew keep their gold", function () {
   var s = atNorfolk("pj12"); s.meters.heat.avalon = 50; s.crew.morale = 60; s.time.season = 0;
   PC.prison.enter(s, { node: "norfolk", faction: "avalon", how: "port" });
   PC.prison.interrogate(s, "resist");
+  s.ap.left = 1; s.money.crew = 900; s.provisions = 0; s.cargo.goods = {};
+  s.fleet = [{ id: "fx", kind: "fleet", cls: "Sloop", name: "Tern", size: 1, hull: 20, hullMax: 30, guns: 6, gunsMax: 8, crew: 9, crewMin: 8, crewMax: 60, crewTiers: { Green: 9 }, wounded: 1 }];
+  s.officers = [Object.assign({}, s.officers[0] || { id: "o1", first: "Hugh", type: "Gunner" }, { gone: false, aboard: "fx" })];
+  var hands = s.crew.count;
   PC.prison.seasonTurn(s);
-  eq(s.jail.ship, "impounded"); ok(s.shipless); ok(s.crew.count > 0, "the crew wait ashore"); eq(s.money.crew, 0, "the crew's chest is held with her");
+  eq(s.jail.ship, "port", "one short season doesn't cost him the ship"); eq(s.crew.morale, 55); eq(PC.prison.impoundIn(s), 5);
+  PC.prison.wait(s); PC.prison.wait(s); PC.prison.wait(s); eq(s.jail.stage, "trial"); eq(s.jail.ship, "port"); eq(PC.prison.impoundIn(s), 2);
+  s.jail.stage = "serving"; s.jail.sentence = 3; PC.prison.seasonTurn(s); eq(s.jail.ship, "port"); eq(PC.prison.impoundIn(s), 2, "actions already spent don't count twice");
+  var t = PC.prison.seasonTurn(s);
+  eq(s.jail.ship, "impounded"); ok(s.shipless); eq(s.crew.count, hands + 9, "both crews wait ashore"); eq(s.money.crew, 900, "the crew keep their gold");
+  eq(PC.stash.impounded(s).length, 2, "both ships on the books"); eq(PC.stash.impounded(s)[1].ship.type, "Sloop"); eq(s.officers[0].aboard, "flagship", "her captain comes ashore");
+  ok(t.lines.some(function (l) { return /Tern/.test(l) && /kept their gold/.test(l); })); eq(PC.prison.view(s).ashore, hands + 9);
+  // Held, with a season crossed and no food aboard: she's still there.
+  var h = atNorfolk("pj12h"); h.meters.heat.avalon = 5; h.ap.left = 1; h.money.crew = 5000; h.provisions = 0;
+  PC.prison.enter(h, { node: "norfolk", faction: "avalon", how: "port" }); eq(PC.prison.impoundIn(h), null);
+  PC.prison.wait(h); PC.prison.seasonTurn(h); PC.prison.wait(h); PC.prison.wait(h);
+  ok(!h.jail); ok(!h.shipless); eq(h.current.screen, "node");
+});
+
+test("2-15: a fine he can't pay puts him on trial, with a season at most; the ship stays his, and he can break out", function () {
+  var go = function (seed) {
+    var s = atNorfolk(seed); s.meters.heat.avalon = 5; s.money.crew = 10; s.money.purse = 5; s.ap.left = 4; s.time.season = 0;
+    PC.prison.enter(s, { node: "norfolk", faction: "avalon", how: "port" }); eq(s.jail.charge, "Held");
+    PC.prison.wait(s); PC.prison.wait(s); ok(!PC.escape.noTime(s), "his plans aren't wasted"); PC.prison.wait(s);
+    eq(s.jail.charge, "Imprisoned"); eq(s.jail.stage, "interrogate"); eq(s.money.crew + s.money.purse, 15, "nothing taken"); eq(PC.prison.impoundIn(s), 6);
+    PC.prison.interrogate(s, "resist"); ok(PC.escape.view(s).inCell);
+    while (s.jail.stage === "awaitTrial") { if (s.ap.left) PC.prison.wait(s); else PC.prison.seasonTurn(s); }
+    return s;
+  };
+  var a = go("fine1"); withDice([6, 6], function () { PC.prison.trial(a); }); ok(!a.jail, "acquitted, the fine forgiven"); ok(!a.shipless); eq(a.money.crew, 10);
+  var b = go("fine2"); withDice([1, 1], function () { PC.prison.trial(b); }); eq(b.jail.stage, "serving"); eq(b.jail.sentence, 1);
+  PC.prison.serve(b); ok(!b.jail); ok(!b.shipless, "the ship is waiting"); eq(b.meters.heat.avalon, 0);
+  // Acquitted of a real charge, but broke: a season instead of the fine.
+  var c = jailedAt("fine3", 50); c.money.crew = 0; c.money.purse = 0; c.jail.stage = "trial";
+  withDice([6, 6], function () { PC.prison.trial(c); }); eq(c.jail.stage, "serving"); eq(c.jail.sentence, 1);
+});
+
+test("2-16: the crew who waited come aboard the next ship, as many as she has berths for; a shipless fine is a cutter's", function () {
+  var s = atNorfolk("cw1"); s.meters.heat.avalon = 50; s.money.crew = 1500; s.ship.size = 4; s.crew.tiers = { Green: 25, Able: 0, Seasoned: 0, Veteran: 5 }; s.crew.count = 30;
+  PC.prison.enter(s, { node: "norfolk", faction: "avalon", how: "port" }); PC.prison.interrogate(s, "resist"); s.jail.inside = 6; PC.prison.finishStep(s, { lines: [], chips: [] });
+  ok(s.flags.crewWaiting); eq(PC.prison.fineFor(s, s.jail), Math.round(PC.node.portFee(s, "norfolk") * 4));
+  s.jail.unpaid = true; s.jail.stage = "trial"; withDice([6, 6], function () { PC.prison.trial(s); }); eq(s.current.screen, "shipless");
+  var r = PC.prison.shiplessChoose(s, "buy"); eq(s.crew.count, 20); eq(s.crew.tiers.Veteran, 5, "the best stay"); ok(!s.flags.crewWaiting);
+  ok(r.chips.some(function (c) { return /20 hands come aboard/.test(c.text); })); ok(r.chips.some(function (c) { return /10 hands leave/.test(c.text); }));
+});
+
+test("L2-1, L2-3: a save with an officer on a lost ship mends itself; no hurricane strikes a ship he doesn't have", function () {
+  var s = atNorfolk("lm1"); s.officers = [Object.assign({}, s.officers[0] || { id: "o1", first: "Hugh", type: "Gunner" }, { gone: false, aboard: "old-2" })]; s.fleet = [];
+  eq(PC.state.deserialize(PC.state.serialize(s)).officers[0].aboard, "flagship");
+  var t = huntReady("lm2"); t.shipless = true; var hull = t.ship.hull, out = { lines: [], chips: [] };
+  PC.weather.strike(t, "north", out, { fixed: true }); eq(t.ship.hull, hull); eq(out.chips.length, 0);
 });
 
 test("the shipless popup: buy a cutter at 1,000; steal one (a setback at Norfolk is jail); retire ends the story", function () {
@@ -5823,16 +5874,15 @@ test("the split buries from the purse for free, at the stash node", function () 
   eq(r.gold, 400); eq(s.ap.left, 0); eq(s.money.purse, 500);
 });
 
-test("S3: an impounded ship goes on the books; bought back at her port for hull value plus anchorage, purse and the stash there; sold off after a year", function () {
+test("S3: an impounded ship goes on the books; bought back at her port for a fifth of her hull value, purse and the stash there; sold off after a year", function () {
   var s = huntReady("st5");
   var ship = JSON.parse(JSON.stringify(s.ship));
   PC.stash.recordImpound(s, ship, "norfolk");
   PC.stash.season(s); s.time.season = (s.time.season + 1) % 4;
-  var v = PC.data.hunt.HULL_VALUE[ship.type], owed = Math.round(v * PC.data.economy.LAYUP.SEASON);
-  eq(PC.stash.impounded(s)[0].owed, owed);
+  var v = PC.data.hunt.HULL_VALUE[ship.type], price = Math.round(v * 0.2);
   s.location.node = "norfolk"; s.shipless = true; s.crew.tiers = { Green: 0, Seasoned: 0, Veteran: 0 }; s.crew.count = 0;
-  s.money.purse = v; PC.devtools.setStash(s, "norfolk", owed + 10);
-  var o = PC.stash.buyBacks(s)[0]; eq(o.price, v + owed); ok(o.ok, o.why);
+  s.money.purse = price - 40; PC.devtools.setStash(s, "norfolk", 50);
+  var o = PC.stash.buyBacks(s)[0]; eq(o.price, price); ok(o.ok, o.why);
   ok(PC.prison.shiplessOptions(s).some(function (x) { return x.id === "buyback" && x.ok; }), "offered on the shipless popup");
   var r = PC.prison.shiplessChoose(s, "buyback", o.index);
   ok(!s.shipless); eq(s.ship.name, ship.name); eq(s.money.purse, 0); eq(PC.stash.gold(s), 10);
