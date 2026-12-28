@@ -187,18 +187,18 @@
       var n = noticeOf(state, e.bounty);
       if (!n) return null;
       return { kind: "bounty", name: n.name, setup: render(state, L().captureSetup, n), options: [
-        { id: "bring", label: L().bring, note: "Held aboard for Lieutenant Howe: " + reward(state, n, "alive") + " gold." },
-        { id: "release", label: L().release, note: "Pirate Standing +" + D().RELEASE_STANDING + ". Howe will want an answer." },
-        { id: "kill", label: "Kill " + (n.gender === "f" ? "her" : "him") + ".", note: "The dead rate (" + reward(state, n, "dead") + "). Dread +" + D().KILL_DREAD + "." },
-        { id: "killHead", label: "Kill " + (n.gender === "f" ? "her" : "him") + ", and take the head.", note: "Dread +" + (D().KILL_DREAD + D().TROPHY_DREAD.head) + ". Proof for Howe." },
-        { id: "killHand", label: "Kill " + (n.gender === "f" ? "her" : "him") + ", and take a hand.", note: "Dread +" + (D().KILL_DREAD + D().TROPHY_DREAD.hand) + ". Proof for Howe." },
+        { id: "bring", label: L().bring },
+        { id: "release", label: L().release },
+        { id: "kill", label: "Kill " + (n.gender === "f" ? "her" : "him") + "." },
+        { id: "killHead", label: "Kill " + (n.gender === "f" ? "her" : "him") + ", and take the head." },
+        { id: "killHand", label: "Kill " + (n.gender === "f" ? "her" : "him") + ", and take a hand." },
       ] };
     }
     if (e.french) {
       return { kind: "straggler", name: e.captain, setup: L().stragglerCaptured, options: [
-        { id: "prisoner", label: "Take him prisoner.", note: "Lieutenant Howe pays " + D().STRAGGLER_REWARD + " for him at Norfolk." },
-        { id: "release", label: "Let him go.", note: null },
-        { id: "kill", label: "Kill him.", note: "Dread +" + D().STRAGGLER_KILL_DREAD + "." },
+        { id: "prisoner", label: "Take him prisoner." },
+        { id: "release", label: "Let him go." },
+        { id: "kill", label: "Kill him." },
       ] };
     }
     return null;

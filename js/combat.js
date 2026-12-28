@@ -672,6 +672,15 @@
     return [{ icon: "hull", text: parts.join(" · "), ink: ink }];
   }
 
+  // A hit outside the Exchange (a grapple's parting volley, repelling
+  // boarders), with what it did as chips under its line (Playtest Pins 0.13, 3-3).
+  function hitShown(state, game, b, attId, tgtId, heavy, shot) {
+    var mine = tgtId === "flagship", before = sideSnap(state, b, tgtId);
+    hit(state, game, b, attId, tgtId, heavy, shot);
+    var c = exchangeChips(before, sideSnap(state, b, tgtId), mine ? "Your" : "Her", mine ? "bad" : "good");
+    if (c.length) (game.lineChips = game.lineChips || []).push({ at: game.log.length - 1, chips: c });
+  }
+
   function enemyShot(state, game, b, e) {
     var w = e.willBoard ? H().SHOT_WEIGHTS.boarding : e.flag === "Pirate" ? H().SHOT_WEIGHTS.Pirate :
       H().SHOT_WEIGHTS[e.hunter || e.role === "War" ? "War" : e.role] || H().SHOT_WEIGHTS.War;
@@ -891,7 +900,7 @@
     var b = game.battle, en = lead(b);
     say(state, game, L().fled[outcome]);
     if (outcome === "setback") { b.posBonus = -1; startRound(state, game); return; }
-    if (outcome === "partial" && en) hit(state, game, b, en.id, "flagship", false, "round");
+    if (outcome === "partial" && en) hitShown(state, game, b, en.id, "flagship", false, "round");
     // Fleet ships flee by the speed table; those that fail are taken (DEFAULT).
     fleet(state).forEach(function (f) {
       if (f.kind !== "fleet" || f.out || f.ally) return; // a scripted ally leaves on her own (S3)
@@ -935,8 +944,8 @@
     var b = game.battle, en = lead(b);
     b.closeBonus = 0;
     say(state, game, L().grapple[p.outcome]);
-    if (p.outcome === "setback") { hit(state, game, b, en.id, "flagship", false, "grape"); afterBeat(state, game); if (!b.over && b.step !== "retarget") startRound(state, game); return; }
-    if (p.outcome === "partial") hit(state, game, b, en.id, "flagship", false, "grape");
+    if (p.outcome === "setback") { hitShown(state, game, b, en.id, "flagship", false, "grape"); afterBeat(state, game); if (!b.over && b.step !== "retarget") startRound(state, game); return; }
+    if (p.outcome === "partial") hitShown(state, game, b, en.id, "flagship", false, "grape");
     b.board = newBoard(state, b, true);
     namedBark(state, game, b, "grapple");
     afterBeat(state, game, true);
@@ -954,8 +963,8 @@
   function settleRepel(state, game, p) {
     var b = game.battle, en = lead(b);
     say(state, game, L().repel[p.outcome]);
-    if (p.outcome === "clean") { hit(state, game, b, "flagship", en.id, false, "grape"); afterBeat(state, game); if (!b.over && b.step !== "retarget") startRound(state, game); return; }
-    if (p.outcome === "partial") hit(state, game, b, "flagship", en.id, false, "grape");
+    if (p.outcome === "clean") { hitShown(state, game, b, "flagship", en.id, false, "grape"); afterBeat(state, game); if (!b.over && b.step !== "retarget") startRound(state, game); return; }
+    if (p.outcome === "partial") hitShown(state, game, b, "flagship", en.id, false, "grape");
     b.board = newBoard(state, b, false);
     namedBark(state, game, b, "repel");
     afterBeat(state, game, true);
@@ -1400,7 +1409,7 @@
     rollEffect: rollEffect, prizeRung: prizeRung,
     _woundCaptain: woundCaptain, // for the tests (Bug Log B5)
     _knockOut: knockOut, // for the tests (#31)
-    _loseGuns: loseGuns, _chaseCheck: chaseCheck, // for the tests (pin 1-12)
+    _loseGuns: loseGuns, _hitShown: hitShown, _chaseCheck: chaseCheck, // for the tests (pin 1-12)
     weatherParts: weatherParts,
     caBand: caBand, caName: caName, br: br, manned: manned, ship: ship, dreadBonus: dreadBonus, playerGunnery: playerGunnery,
     fleetSpeed: fleetSpeed, fleetCA: fleetCA, pairCA: pairCA, fleeChance: fleeChance, effResolve: effResolve,

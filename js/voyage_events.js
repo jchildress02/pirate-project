@@ -122,6 +122,10 @@
   // flag's ×3 still stacks.
   function grumbleWeight(state, e) {
     var b = band(state), w = e.weight;
+    // Not in a season he's taken a prize, unless one got away or the crew are
+    // Sullen or worse (Playtest Pins 0.13, 3-13).
+    var pm = state.crew.prizeMorale;
+    if (pm && pm.stamp === stamp(state) && pm.n > 0 && !state.flags.soreFlag && !grumbleLow(state)) return 0;
     if (b === "Steady") w *= 0.5;
     if (b === "Sullen") w *= 3;
     if (b === "Mutinous") w *= 5;
@@ -798,6 +802,6 @@
     afterEscape: afterEscape,
     byId: byId, all: all, isWritten: isWritten, voyage: voyage, huntLeg: huntLeg, run: run, view: view, choose: choose, next: next,
     vote: vote, voteReact: voteReact, meet: meet, resume: resume, portLeave: portLeave,
-    stormChance: stormChance, generalPool: generalPool, triggered: triggered, passage: passage, points: points, finish: finish,
+    stormChance: stormChance, generalPool: generalPool, _grumbleWeight: grumbleWeight, triggered: triggered, passage: passage, points: points, finish: finish,
   };
 })();

@@ -129,7 +129,7 @@
     setup: [
       { when: ALIVE, text: "You haul Freddy Fearless into the Admiralty House and find the lounge is as bright and spacious as you remembered.\n\n" },
       { when: { not: ALIVE }, text: "You enter the Admiralty House and find the lounge is as bright and spacious as you remembered.\n\n" },
-      "You notice three gold-uniformed men sitting in the center of the room on those plush armchairs. You immediately recognize Admiral Key among them, wearing his coat and appearing slightly more distinguished this time, although his short brown ponytail is still tied somewhat haphazardly. Across from him is a burly man with broad shoulders and thick black mutton chops, and to the Admiral's left, a tall blonde officer with beady eyes that seem too close together. Lieutenant Howe is standing at attention behind the Admiral.\n\n" +
+      "You notice three gold-uniformed men sitting in the center of the room on those plush armchairs. You immediately recognize Admiral Key among them, wearing his coat and appearing slightly more distinguished this time, although his short brown ponytail is still tied somewhat haphazardly. Across from him is a burly man with broad shoulders and thick black mutton chops, and to the Admiral's left, a tall, older blonde officer with beady eyes that seem too close together. Lieutenant Howe is standing at attention behind the Admiral.\n\n" +
       "\"Ah, what a pleasant surprise!\" Key exclaims, setting down his coffee as the three men rise to their feet. \"Gentlemen, this is the captain I was telling you about.\"",
       { when: ALIVE, text: "\n\n\"And you must be Freddy Fearless,\" he says, peering at the prisoner, seemingly bemused. \"I've been looking forward to meeting you.\"\n\n" +
         "\"I'm not scared of you,\" Freddy spits, meeting the Admiral's gaze.\n\n" +
@@ -140,9 +140,9 @@
     choices: [
       C("Continue", [], R("", [{ hook: "wm_hand_over" }], "nor_wm_shared", ON), { hiddenUnless: ALIVE }),
     ].concat(claim("He's dead."), claim("He went down with his ship."), [
-      C("Throw the head onto the table.", ["Cruelty"], R("Admiral Key and the burly officer don't seem to react. The younger blonde officer appears to startle. Lieutenant Howe looks positively horrified.\n\n" +
+      C("Throw the head onto the table.", ["Cruelty"], R("Admiral Key and the burly officer don't seem to react. The tall blonde officer appears to startle. Lieutenant Howe looks positively horrified.\n\n" +
         "\"Well then,\" says the Admiral, seemingly amused. \"I suppose that settles it. Lieutenant Howe, would you be so kind as to dispose of this?\" The Lieutenant wastes no time in delicately whisking the head away to a back room.", [], "nor_wm_shared", ON), { hiddenUnless: { flag: "trophy_head" } }),
-      C("Throw the hand onto the table.", ["Cruelty"], R("Admiral Key and the burly officer don't seem to react. The younger blonde officer appears to startle. Lieutenant Howe looks positively horrified.\n\n" +
+      C("Throw the hand onto the table.", ["Cruelty"], R("Admiral Key and the burly officer don't seem to react. The tall blonde officer appears to startle. Lieutenant Howe looks positively horrified.\n\n" +
         "\"Well then,\" says the Admiral, seemingly amused. \"I suppose that settles it. Lieutenant Howe, would you be so kind as to dispose of this?\" The Lieutenant wastes no time in delicately whisking the hand away to a back room.", [], "nor_wm_shared", ON), { hiddenUnless: { flag: "trophy_hand" } }),
       C("He's dead. I have proof, if you require it.", [], R("\"That won't be necessary,\" responds the Admiral, peering deeply into your eyes. \"I trust you.\"", [], "nor_wm_shared", ON), { hiddenUnless: TROPHY }),
     ]),
@@ -172,7 +172,7 @@
   }
   S("nor_wm_shared", {
     setup: "\"Captain, this is Vice-Admiral Brady, my second in command,\" Admiral Key says, as the whiskered, burly officer bows his head.\n\n" +
-      "\"And this,\" he gestures to the younger, blonde-haired man, \"is Commodore Finch.\" The Commodore nods curtly.\n\n" +
+      "\"And this,\" he gestures to the tall, blonde-haired man, \"is Commodore Finch.\" The Commodore nods curtly.\n\n" +
       "\"The Vice-Admiral was just leaving, unfortunately.\" As his subordinate turns to leave, Key grabs him by the arm and whispers something in his ear. You only make out a few words: \"...if you find him, don't engage yet...\" before the Vice-Admiral nods dutifully and departs.\n\n" +
       "The Admiral turns back to you and the Commodore.\n\n\"Please, sit,\" he encourages you. \"Coffee?\"\n\nThe Commodore shakes his head.",
     choices: coffee(true),

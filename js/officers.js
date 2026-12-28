@@ -154,7 +154,8 @@
   // The hiring scene (§25.7): the stem, the secondary trait's hint, then the
   // voice trait's intro. Davey has his own intro.
   function hiringText(state, c) {
-    if (c.named && PC.data.namedOfficers[c.id]) return PC.data.namedOfficers[c.id].hiringIntro;
+    var d = c.named && PC.data.namedOfficers[c.id];
+    if (d) return d.againFlag && state.flags[d.againFlag] ? d.hiringIntroAgain : d.hiringIntro;
     var stemAndHint = L().stem.replace("[Name]", c.first) + ", " + L().hints[c.secondary];
     if (c.gender === "f") stemAndHint = forWoman(stemAndHint);
     return stemAndHint + "\n\n" + PC.text.render(L().intros[c.voice] || "", state);
@@ -216,9 +217,10 @@
 
   // The post falls vacant (a fleet command, a dismissal): the Acting
   // Quartermaster steps in until the vote.
-  // was: the officer who gave it up for a ship of his own. If he's back
-  // aboard before the crew votes, the post is his again, with no vote (ruled
-  // December 27, Playtest Pins 0.13, 1-34).
+  // was: the officer who gave it up for a ship of his own. Whenever he's back
+  // aboard the flagship the post is his again, with no vote, even from an
+  // officer the crew elected meanwhile (ruled December 27 and 28,
+  // Playtest Pins 0.13, 1-34 and 3-24).
   function vacate(state, was) {
     var aq = actingRecord(state);
     aq.pending = true;
@@ -228,15 +230,16 @@
 
   function takesPostBack(state) {
     var aq = state.actingQM;
-    if (!aq || !aq.pending || !aq.was) return null;
-    var ab = onFlagship(state);
-    return ab.some(function (o) { return o.quartermaster; }) ? null : ab.filter(function (o) { return o.id === aq.was; })[0] || null;
+    if (!aq || !aq.was) return null;
+    return onFlagship(state).filter(function (o) { return o.id === aq.was; })[0] || null;
   }
   function restoreQuartermaster(state) {
     var o = takesPostBack(state), aq = state.actingQM;
     if (!o) return null;
+    var other = onFlagship(state).filter(function (x) { return x.quartermaster && x !== o; })[0];
+    if (other) other.quartermaster = false;
     o.quartermaster = true; aq.active = false; aq.pending = false; aq.was = null;
-    PC.state.addLog(state, (o.first + " " + (o.last || "")).trim() + " is back aboard, and Quartermaster again.");
+    PC.state.addLog(state, (o.first + " " + (o.last || "")).trim() + " is back aboard, and Quartermaster again" + (other ? ". " + other.first + " steps down" : "") + ".");
     return o;
   }
 
@@ -321,16 +324,16 @@
     onFlagship(state).forEach(function (o) { o.quartermaster = false; });
     w.quartermaster = true;
     var aq = state.actingQM;
-    if (aq) { aq.active = false; aq.pending = false; aq.was = null; }
+    if (aq) { aq.active = false; aq.pending = false; if (aq.was === w.id) aq.was = null; }
     PC.state.addLog(state, "The crew vote: " + scores[0].name + " is your Quartermaster" + (aq ? ", and " + aq.full + " goes back to the crew" : "") + ".");
     return { winner: w, scores: scores };
   }
 
   // Who speaks as Quartermaster: the officer, or the Acting Quartermaster.
   function quartermaster(state) {
+    if (takesPostBack(state)) return takesPostBack(state);
     var o = onFlagship(state).filter(function (x) { return x.quartermaster; })[0];
     if (o) return o;
-    if (takesPostBack(state)) return takesPostBack(state);
     if (!state.crew.count && !state.crew.wounded) return null; // no crew to elect one
     return state.actingQM && state.actingQM.active ? state.actingQM : null;
   }
@@ -415,7 +418,7 @@
   function qmWarning(o, ship) {
     if (!o || !o.quartermaster) return null;
     var he = o.gender === "f" ? "she" : "he";
-    return o.first + " is your Quartermaster. A ship's captain can't hold the post, so if " + he + " takes " + ship + " the crew will vote for someone new. If " + he + " comes back before they do, it's " + (he === "she" ? "hers" : "his") + " again.";
+    return o.first + " is your Quartermaster. A ship's captain can't hold the post, so if " + he + " takes " + ship + " the crew will vote for someone new. When " + he + " comes back aboard, it's " + (he === "she" ? "hers" : "his") + " again.";
   }
   function commissionLine(o, f) {
     var name = (o.first + " " + (o.last || "")).trim(), ship = f.name || f.cls;

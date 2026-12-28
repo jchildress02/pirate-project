@@ -253,15 +253,19 @@
   // easier for a Gossipy or Jovial keeper, harder for Discreet or Taciturn
   // (within ±2), and one step harder this season if he's annoyed (§17.2).
   // P3: the base stays DR 2, and each cause shows as its own line in the
-  // odds ("Keeper: Taciturn −1", "Keeper annoyed −1") instead of hiding in
+  // odds ("Tight-lipped keeper −1", "Keeper annoyed −1") instead of hiding in
   // the Difficulty line.
+  function keeperWord(list) {
+    var w = list.map(function (t) { return t === "Taciturn" ? "tight-lipped" : t.toLowerCase(); }).join(", ");
+    return w.charAt(0).toUpperCase() + w.slice(1) + " keeper";
+  }
   function talkCheck(state) {
     var k = PC.npcs.get(state, keeperId(state));
     var t = k.traits || [], extra = [];
     var easy = t.filter(function (x) { return x === "Gossipy" || x === "Jovial"; });
     var hard = t.filter(function (x) { return x === "Discreet" || x === "Taciturn"; });
     var shift = Math.max(-2, Math.min(2, hard.length - easy.length));
-    if (shift) extra.push({ label: "Keeper: " + (shift > 0 ? hard : easy).join(", "), value: -shift });
+    if (shift) extra.push({ label: keeperWord(shift > 0 ? hard : easy), value: -shift });
     if (PC.scenes.test(state, { seasonFlag: "keeper_annoyed" })) extra.push({ label: "Keeper annoyed", value: -1 });
     return { type: "Tavern Talk", dr: 2, extra: extra };
   }

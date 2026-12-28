@@ -3162,7 +3162,8 @@ test("walking away from Horace: the re-entry plays next time; a declined Godfrey
   eq(PC.node.enter(s, "tavern"), "nor_ht_reentry");
   s.flags.godfrey_met = true; s.money.crew = 500;
   ok(PC.officers.candidates(s).some(function (c) { return c.id === "godfrey"; }), "his seat");
-  ok(/You payin' this time\?/.test(PC.officers.hiringText(s, PC.officers.candidates(s).filter(function (c) { return c.id === "godfrey"; })[0])));
+  var gint = function () { return PC.officers.hiringText(s, PC.officers.candidates(s).filter(function (c) { return c.id === "godfrey"; })[0]); };
+  ok(/You payin'\?/.test(gint())); s.flags.godfrey_no_coin = true; ok(/You payin' this time\?/.test(gint()), "only once he's been turned down (3-27)");
 });
 
 test("Drunken Sailors: 30 units, ×1.5 for clean during the errand; done: Horace +1, Avalon +5, then he buys at ×1.25", function () {
@@ -5881,11 +5882,11 @@ test("S3: an impounded ship goes on the books; bought back at her port for a fif
   PC.stash.season(s); s.time.season = (s.time.season + 1) % 4;
   var v = PC.data.hunt.HULL_VALUE[ship.type], price = Math.round(v * 0.2);
   s.location.node = "norfolk"; s.shipless = true; s.crew.tiers = { Green: 0, Seasoned: 0, Veteran: 0 }; s.crew.count = 0;
-  s.money.purse = price - 40; PC.devtools.setStash(s, "norfolk", 50);
+  s.money.crew = 100; s.money.purse = price - 140; PC.devtools.setStash(s, "norfolk", 50);
   var o = PC.stash.buyBacks(s)[0]; eq(o.price, price); ok(o.ok, o.why);
   ok(PC.prison.shiplessOptions(s).some(function (x) { return x.id === "buyback" && x.ok; }), "offered on the shipless popup");
   var r = PC.prison.shiplessChoose(s, "buyback", o.index);
-  ok(!s.shipless); eq(s.ship.name, ship.name); eq(s.money.purse, 0); eq(PC.stash.gold(s), 10);
+  ok(!s.shipless); eq(s.ship.name, ship.name); eq(s.money.crew, 0, "crew gold first (2-14)"); eq(s.money.purse, 0); eq(PC.stash.gold(s), 10);
   eq(s.crew.count, s.ship.crewMin, "her minimum, in new hands");
   eq(PC.stash.impounded(s).length, 0);
   var t = huntReady("st5b"); PC.stash.recordImpound(t, JSON.parse(JSON.stringify(t.ship)), "norfolk");
@@ -6691,7 +6692,46 @@ test("1-34: the Quartermaster is warned of, picked last, and back in his post wi
   PC.officers.makeFleetShip(s, f.id, q.id); ok(!q.quartermaster); ok(PC.officers.votePending(s), "a vote is due while he's away");
   PC.node.sellHull(s, f.id); ok(q.quartermaster, "his again"); ok(!PC.officers.votePending(s), "and no vote"); eq(PC.officers.quartermaster(s).id, q.id);
   PC.hunt.devFleetShip(s, "Brig"); f = s.fleet[0]; s.officers = s.officers.filter(function (o) { return o === q || o === d; }); f.kind = "prize"; f.officer = null; q.aboard = d.aboard = "flagship";
-  PC.officers.makeFleetShip(s, f.id, q.id); PC.officers.runVote(s); ok(d.quartermaster); PC.node.sellHull(s, f.id); ok(d.quartermaster && !q.quartermaster, "once they've voted, the vote stands");
+  PC.officers.makeFleetShip(s, f.id, q.id); PC.officers.runVote(s); ok(d.quartermaster); PC.node.sellHull(s, f.id); ok(q.quartermaster && !d.quartermaster, "his again, even after a vote (3-24)"); eq(PC.officers.quartermaster(s).id, q.id);
+});
+
+// ---- Playtest 13d (Playtest Pins (Build 0.13), playthrough 3) ----
+console.log("Build 0.13 playtest, PR 13d: playthrough 3");
+test("3-11: the maimed are paid from crew gold, then goods, then the captain's purse", function () {
+  var s = huntReady("p13d-1"); s.money.crew = 100; s.money.purse = 5000; s.crew.wounded = 6; s.crew.woundedTiers = { Green: 6 }; s.cargo.treasure.clean = 400;
+  var r; forcedDraw(0.99, function () { r = PC.node.arrive(s, "ocracoke", { fromHunt: true }); });
+  eq(s.money.crew, 0); ok(s.cargo.treasure.clean < 400, "goods next"); ok(s.money.purse >= 4950, "the purse pays only the port fee, got " + s.money.purse); ok(r.lines.some(function (l) { return /from the hold/.test(l); }), JSON.stringify(r.lines));
+  var t = huntReady("p13d-2"); t.money.crew = 0; t.money.purse = 5000; t.crew.wounded = 6; t.crew.woundedTiers = { Green: 6 }; t.cargo.treasure = { clean: 0, dirty: 0 }; t.cargo.goods = [];
+  var b0 = t.crew.pressure || 0; forcedDraw(0.99, function () { PC.node.arrive(t, "ocracoke", { fromHunt: true }); });
+  ok(t.money.purse < 5000, "then the purse"); eq(t.crew.pressure || 0, b0, "no breach");
+});
+test("3-13: no grumbling about empty holds in a season he's taken a prize, unless one got away or the crew are Sullen", function () {
+  var s = huntReady("p13d-3"), e = { weight: 2, id: "ve_c01_grumbling" }, w = PC.voyageEvents._grumbleWeight; s.crew.morale = 60; s.flags.soreFlag = false;
+  ok(w(s, e) > 0); s.crew.prizeMorale = { stamp: PC.state.stamp(s), n: 5 }; eq(w(s, e), 0);
+  s.flags.soreFlag = true; ok(w(s, e) > 0); s.flags.soreFlag = false; s.crew.morale = 25; ok(w(s, e) > 0);
+});
+test("3-42: the storm's chips show what it takes, and that's what it takes", function () {
+  var s = huntReady("p13d-4"), e = { hook: "sp1_hull", lo: 0.15, hi: 0.25 }, n = Number(PC.scenes.effectChip(s, e).text.replace(/\D/g, "")), h = s.ship.hull;
+  PC.sceneFns.apply(s, e); eq(h - s.ship.hull, n);
+  var c = { hook: "sp1_hands", min: 2, max: 5 }, k = parseInt(PC.scenes.effectChip(s, c).text, 10), m = s.crew.count; PC.sceneFns.apply(s, c); eq(m - s.crew.count, k);
+  ok(/^1 hand lost$/.test(PC.scenes.effectChip(s, { hook: "sp1_hands", min: 1, max: 1 }).text));
+});
+test("3-2, 3-21: a favor's partial is a tick; Christoph's partial costs no gold, and fixing it shows its action", function () {
+  var s = m7("p13d-5"); PC.world.sail(s, "norfolk"); s.location.popup = null; s.location.place = "tavern"; s.flags.horace_met = true;
+  var g = [s.money.crew, s.money.purse], r = PC.npcs.rung(s, "horace"), k = (s.npcs.horace || {}).ticks || 0;
+  PC.sceneFns.apply(s, { hook: "keeper_tick" }); eq(PC.npcs.rung(s, "horace"), r); eq(s.npcs.horace.ticks, k + 1); eq([s.money.crew, s.money.purse], g);
+  PC.scenes.enterScene(s, "nor_appr"); var v = PC.scenes.viewScene(s).choices, look = v.filter(function (c) { return /take a look/.test(c.label); })[0];
+  eq(look.ap, 1); eq(v.filter(function (c) { return /Go easy/.test(c.label); })[0].ap, 0);
+  withDice([3, 3], function () { PC.scenes.choose(s, look.index); }); if (s.current.phase === "result") PC.scenes.commit(s); eq([s.money.crew, s.money.purse], g);
+});
+test("3-3: a boarding shows what the grape did, both ways", function () {
+  var s = crewOf(huntReady("p13d-6"), 60), e = aShip(s, "Sloop", "Trade", "Avalon"), g = huntWith(s, { ships: [e], shape: "single", hunter: false });
+  PC.hunt.engage(s, g); var b = g.battle; g.log = g.log || []; var n = g.log.length;
+  PC.combat._hitShown(s, g, b, g.battle.enemies[0].id, "flagship", false, "grape");
+  ok(g.lineChips && g.lineChips.length && g.lineChips[0].at === n - 1 && g.lineChips[0].chips.length, JSON.stringify(g.lineChips));
+});
+test("L3-1: the Beach is seen from the sea: Twopenny's guns on the right", function () {
+  var rows = PC.data.landbattle.MAPS.beach.rows; eq(rows[1], "FFFFFGGF"); eq(rows[2], "FF......");
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

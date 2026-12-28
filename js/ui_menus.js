@@ -22,7 +22,7 @@
   // ---- The Ship (§41.11) ----
 
   // The overhaul's five pages. "officers" (an old save's tab) opens the crew's page; "cargo" is The Ship.
-  var SHIP_TABS = [["crew", "Crew & Officers"], ["articles", "Articles"], ["cargo", "The Ship"], ["cabin", "Your Cabin ›"], ["fleet", "Fleet ›"]];
+  var SHIP_TABS = [["crew", "Crew & Officers"], ["cargo", "The Ship"], ["fleet", "Fleet ›"], ["articles", "Articles"], ["cabin", "Your Cabin ›"]];
   function tabRow(tabs, on, act) {
     return '<nav class="mtabs">' + tabs.map(function (t) { return '<button class="mtab' + (t[0] === on ? " on" : "") + '" data-act="' + act + '" data-tab="' + t[0] + '">' + esc(t[1]) + "</button>"; }).join("") + "</nav>";
   }
@@ -160,7 +160,7 @@
       opt({ act: "drill", label: "Drill the guns " + apText(1), ap: 1, meta: C.skill(state) >= 2 ? "Your hands are already drilled." : "The crew count as drilled (+1 Gunnery) for the rest of the season. Once a season.",
         lock: shipLock(true) || (drillUsed ? "Done this season" : C.skill(state) >= 2 ? "Already drilled" : !state.ap.left ? "No actions left this season" : null) }),
       opt({ act: "example", label: "Make an example of a troublemaker", check: ex.ok ? PC.checks.assess(state, { type: "Discipline", dr: 2 }) : null,
-        meta: "No action · once a season, only when the crew is Sullen or Mutinous. Clean: Pressure −2, Discipline +1 for the season, Dread up. Partial: Pressure −1, morale −5. Setback: morale −5.", lock: shipLock(false) || (ex.ok ? null : ex.why) }),
+        meta: "Once a season, only when the crew is Sullen or Mutinous. Clean: Pressure −2, Discipline +1 for the season, Dread up. Partial: Pressure −1, morale −5. Setback: morale −5.", lock: shipLock(false) || (ex.ok ? null : ex.why) }),
     ]);
     var right = html, giveMax = state.money.purse;
     html = acts;
@@ -207,11 +207,14 @@
       html += '<div class="buyrow" style="margin:6px 0 0">' + (fg.ok && !fgl ? '<button class="secondary" data-act="makeflag" data-ship="' + esc(f.id) + '">Make her your flagship</button>' : '<span class="note">Make her your flagship: ' + esc(fgl || fg.why) + "</span>") + "</div>";
       if (f.kind === "fleet") {
         var to = PC.crew.canMoveHands(state, "flagship", f.id), back = PC.crew.canMoveHands(state, f.id, "flagship");
-        html += '<div class="buyrow" style="margin:4px 0">' +
-          (to.ok ? qstep("q-mv-to-" + f.id, Math.min(to.max, 1), to.max, 1, true) + '<button class="secondary" data-act="movehands" data-from="flagship" data-to="' + esc(f.id) + '" data-for="q-mv-to-' + esc(f.id) + '">Send hands to her</button>' : '<span class="note">Send hands to her: ' + esc(to.why) + "</span>") + "</div>" +
-          '<div class="buyrow" style="margin:4px 0">' +
-          (back.ok ? qstep("q-mv-back-" + f.id, Math.min(back.max, 1), back.max, 1, true) + '<button class="secondary" data-act="movehands" data-from="' + esc(f.id) + '" data-to="flagship" data-for="q-mv-back-' + esc(f.id) + '">Bring hands to the flagship</button>' : '<span class="note">Bring hands to the flagship: ' + esc(back.why) + "</span>") +
-          "</div>" + '<p class="note" style="margin:4px 0 0">Free, outside a battle. The greenest hands move first.</p>';
+        // One row both ways (3-45): the box is the hands aboard her, and the flagship's count follows it.
+        var mid = "q-mv-" + f.id;
+        if (to.ok || back.ok) {
+          html += '<div class="buyrow handrow" style="margin:4px 0"><span>Flagship ' + UI.totalSlot(function () { return "<b>" + (state.crew.count + f.crew - val(mid)) + "</b>"; }, "") + "</span><span>" + dirtyName(f.name || f.cls, false, false, true) + "</span>" +
+            qstep(mid, f.crew, f.crew + (to.ok ? to.max : 0), f.crew - (back.ok ? back.max : 0)) +
+            '<button class="secondary" data-act="movehands" data-ship="' + esc(f.id) + '" data-for="' + esc(mid) + '">Move hands</button></div>' +
+            '<p class="note" style="margin:4px 0 0">Free, outside a battle. The greenest hands move first.</p>';
+        } else html += '<p class="note" style="margin:4px 0">No hands can move: ' + esc(to.why === back.why ? to.why : "from the flagship, " + to.why.toLowerCase() + "; from her, " + back.why.toLowerCase()) + ".</p>";
       } else {
         html += '<p class="note" style="margin:2px 0 0">A prize ship keeps exactly her minimum crew until she\'s sold.</p>';
         // Make her a fleet ship (3-15): an officer from the flagship captains her.
@@ -270,7 +273,7 @@
     var used = PC.crew.usedThisSeason(state, "stores");
     var choices = PC.crew.storeChoices(state);
     var need = PC.crew.storesNeeded(state);
-    html += '<div class="svc"><h4>' + STORES + " Open the stores</h4>" + sayFor("ship:stores") + "<p class=\"small\">Once a season, no action: " + plural(need, "unit") + " of drink or tobacco for your " + state.crew.count + " hands.</p>" +
+    html += '<div class="svc"><h4>' + STORES + " Open the stores</h4>" + sayFor("ship:stores") + "<p class=\"small\">Once a season: " + plural(need, "unit") + " of drink or tobacco for your " + state.crew.count + " hands.</p>" +
       (used ? '<p class="note">Opened this season.</p>' : !choices.length ? '<p class="note">Not enough drink or tobacco aboard.</p>' :
         '<div class="actions">' + choices.map(function (c) { return '<button class="secondary" data-act="stores" data-good="' + esc(c.good) + '"' + lockAttr(shipLock(false)) + '>Open the ' + esc(c.good.toLowerCase()) + " (+" + c.morale + " morale)</button>"; }).join("") + "</div>") + "</div>";
     return html + "</div></div>";
@@ -685,9 +688,11 @@
         r.passed.length ? textChip("officer", r.passed.join(", ") + " −1 rung: passed over", "bad") : null] });
     },
     "movehands": function (el) {
-      var r = PC.crew.moveHands(state, el.dataset.from, el.dataset.to, qty(el));
-      var f = (state.fleet || []).filter(function (x) { return x.id === (el.dataset.to === "flagship" ? el.dataset.from : el.dataset.to); })[0];
-      say("ship:fleet", null, plural(r.n, "hand") + (el.dataset.to === "flagship" ? " come back aboard the flagship from the " : " go across to the ") + (f ? f.name || f.cls : "ship") + ".", null, null,
+      var f = (state.fleet || []).filter(function (x) { return x.id === el.dataset.ship; })[0];
+      var d = val(el.dataset.for) - f.crew;
+      if (!d) throw new Error("Set how many hands you want aboard her first.");
+      var toFlag = d < 0, r = PC.crew.moveHands(state, toFlag ? f.id : "flagship", toFlag ? "flagship" : f.id, Math.abs(d));
+      say("ship:fleet", null, plural(r.n, "hand") + (toFlag ? " come back aboard the flagship from the " : " go across to the ") + (f ? f.name || f.cls : "ship") + ".", null, null,
         { chips: [textChip("officer", Object.keys(r.tiers).map(function (t) { return r.tiers[t] + " " + t; }).join(", "))] });
     },
     "forge": function () { var f = PC.forgery.roll(state); toast(f.outcome === "setback" ? "The papers won't pass" : "Papers for " + f.budget + " units"); },

@@ -8,7 +8,7 @@
  *   Never stolen, reachable only at its node.
  * state.impounded: [{ ship, node, since }]
  *   Ships the Admiralty impounded (§43.10). Bought back at that port for
- *   a fifth of her hull value, from the purse (and the stash
+ *   a fifth of her hull value, from crew gold, then the purse (and the stash
  *   if it's buried there), for four seasons; then she's sold off (S3).
  *
  * Engine file: no DOM.
@@ -209,12 +209,12 @@
     id = id || here(state);
     return impounded(state).map(function (rec, i) {
       if (rec.node !== id) return null;
-      var price = buyBackPrice(rec), have = state.money.purse + stashPays(state, id);
+      var price = buyBackPrice(rec), have = state.money.crew + state.money.purse + stashPays(state, id);
       var o = { index: i, name: rec.ship.name, type: rec.ship.type, price: price,
         seasonsLeft: Math.max(0, D().BUYBACK_SEASONS - (PC.prison.seasonIndex(state) - rec.since)), ok: true, why: null };
       var prizes = (state.fleet || []).filter(function (f) { return f.kind === "prize" && !f.ally; }).length, cap = PC.data.hunt.PRIZE_SHIP_CAP;
       if (!state.shipless && prizes >= cap) { o.ok = false; o.why = "At most " + cap + " prize ships"; }
-      else if (have < price) { o.ok = false; o.why = "Needs " + price + " gold in your purse" + (stashPays(state, id) ? " and stash" : ""); }
+      else if (have < price) { o.ok = false; o.why = "Needs " + price + " gold"; }
       else if (!state.shipless && state.crew.count - PC.crew.sailMin(state) < (rec.ship.crewMin || 0)) { o.ok = false; o.why = "Needs " + rec.ship.crewMin + " hands to spare from your flagship"; }
       return o;
     }).filter(Boolean);
@@ -227,8 +227,8 @@
     if (!o) throw new Error("She isn't on the books here.");
     if (!o.ok) throw new Error(o.why);
     var rec = impounded(state)[o.index];
-    var fromPurse = Math.min(state.money.purse, o.price), fromStash = o.price - fromPurse;
-    state.money.purse -= fromPurse;
+    // Crew gold first, then the purse, then a stash buried here (ruled December 28, 2026).
+    var paid = PC.crew.payFrom(state, o.price, true), fromPurse = paid.purse, fromStash = paid.short;
     if (fromStash) { var s = get(state); s.gold -= fromStash; if (s.gold <= 0) { s.gold = 0; s.node = null; } }
     state.impounded = impounded(state).filter(function (r) { return r !== rec; });
     var ship = rec.ship, asFlag = !!state.shipless, waiting = asFlag && !!state.flags.crewWaiting;
@@ -247,7 +247,7 @@
         crewMax: ship.crewMax, cargo: ship.cargo, speed: ship.speed, handling: c.handling, dirty: !!ship.dirty, mine: true, crewTiers: PC.hunt.takeHands(state, ship.crewMin), wounded: 0, upgrades: ship.upgrades });
     }
     PC.state.addLog(state, "Bought back the " + ship.name + " for " + o.price + " gold.");
-    return { price: o.price, fromPurse: fromPurse, fromStash: fromStash, asFlagship: asFlag, line: D().lines.buyback[waiting ? "boughtCrew" : "bought"].replace("[Ship]", ship.name) };
+    return { price: o.price, fromCrew: paid.crew, fromPurse: fromPurse, fromStash: fromStash, asFlagship: asFlag, line: D().lines.buyback[waiting ? "boughtCrew" : "bought"].replace("[Ship]", ship.name) };
   }
   // Each season's end: after a year she's sold off (S3).
   function season(state) {

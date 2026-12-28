@@ -68,7 +68,7 @@
     return { id: "ride", label: "Ride out the storm.", check: { type: "Ride Out Storm", dr: 3, bonusWhen: [{ when: fl("freddy_aboard"), label: "Freddy Fearless", value: 1 }] },
       outcomes: {
         clean: { text: STORM_PARA1, effects: [{ hook: "sp1_hull", pct: 0.05 }], exit: AFTER_STORM },
-        partial: { text: STORM_PARA1.concat(["\n\n" + STORM_PARTIAL]), effects: [{ hook: "sp1_hull", pct: 0.10 }, { hook: "sp1_hands", min: 1, max: 3 }], exit: AFTER_STORM },
+        partial: { text: STORM_PARA1.concat(["\n\n" + STORM_PARTIAL]), effects: [{ hook: "sp1_hull", pct: 0.10 }, { hook: "sp1_hands", min: 2, max: 2 }], exit: AFTER_STORM },
         setback: { text: "", exit: "sp1_pir_storm_breaking" },
       } };
   }

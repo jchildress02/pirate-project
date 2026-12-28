@@ -42,7 +42,6 @@
     DS_STANDING: 5,         // Avalon Standing on completion
     PENDRAGON_OPENS: { year: 1755, season: 1 }, // Summer 1755: wine stops counting
     TIMBER_BILL: 100,       // The Apprentices, fix it, partial (ruled placeholder)
-    FAVOR_COST: 25,         // DEFAULT: a barkeep favor's partial "at a cost" (§16.6 names none)
     FAVOR_TYPES: ["fight", "tab", "bar"],
     FAVOR_CHANCE: 0.5,              // on offer in half the seasons, by seed (Playtest Pins 0.8, #22; placeholder)
     FAVORS: { norfolk: ["a", "b"], ocracoke: ["o"] },
@@ -56,7 +55,9 @@
     voice: "Curmudgeon", warmth: "cold", likes: ["Honor"], dislikes: ["Revelry"],
     secondary: "Lonesome", third: "Grudge-Keeper", unique: "Curmudgeon",
     drive: "Revenge", fear: "Disgrace", startRung: "leaning",
-    hiringIntro: "He doesn't look up from his bottle. \"You payin' this time?\"",
+    hiringIntro: "He doesn't look up from his bottle. \"You payin'?\"",
+    // Only once he's been told there's no coin (3-27).
+    hiringIntroAgain: "He doesn't look up from his bottle. \"You payin' this time?\"", againFlag: "godfrey_no_coin",
     dismissal: "\"Hrmph. Figures.\"",
     barks: ["\"Hrmph.\"", "\"Guns are clean. Don't touch 'em.\"", "\"Too much singing on this ship.\"", "\"Powder's damp. Somebody's getting a kick.\"",
       "\"Quiet. Finally.\"", "\"Port. Hate port.\"", "\"Seen faster gun crews. Not many.\"", "\"Hrmph. Fine.\""],
@@ -351,7 +352,7 @@
     choices: [
       C("Sure am. (Hire Nicholas Godfrey as a gunner: 1,000 crew gold)", [], HIRED, { hiddenUnless: { not: { fn: "gunnerAboard" } }, lockedUnless: CAN_PAY, lockedReason: "Needs 1,000 crew gold" }),
       C("Sure am. (Hire Nicholas Godfrey as a gunner: 1,000 crew gold)", [], R("", [], "nor_godfrey_replace"), { hiddenUnless: { fn: "gunnerAboard" }, lockedUnless: CAN_PAY, lockedReason: "Needs 1,000 crew gold" }),
-      C("Don't have the coin today, I'm afraid.", [], R("\"Hrmph.\" He turns away and takes a big swig from his bottle.")),
+      C("Don't have the coin today, I'm afraid.", [], R("\"Hrmph.\" He turns away and takes a big swig from his bottle.", [{ flag: "godfrey_no_coin" }])),
     ],
   });
 
@@ -379,7 +380,7 @@
     choices: [
       K("Let me take a look.", [], { type: "Repair & Refit", dr: 2 },
         R("By sundown the planks sit flush. Christoph runs his hand along the seams. \"Not bad. Not bad at all.\"", [{ ladder: { npc: "christoph", delta: 1 } }, DONE, { ap: -1 }]),
-        R("The planks sit flush at last, but only after you've split half a stack of good timber. Christoph sighs and hands you the bill.", [{ ladder: { npc: "christoph", delta: 1 } }, { hook: "pay_gold", amount: 100 }, DONE, { ap: -1 }]),
+        R("The planks sit flush at last, but only after you've split half a stack of good timber. Christoph sighs. \"Well. They're flush.\"", [{ ladder: { npc: "christoph", delta: 1 } }, DONE, { ap: -1 }]),
         APP_SET.setback, NEED_AP),
       C("Would a more experienced assistant help? I've got a hand who knows his way around a hull.", ["Generosity"],
         R("Within the hour, the boys are following your man's lead. \"Now this is more like it,\" Christoph says. \"I owe you, Captain.\"", [{ hook: "lose_hand" }, { ladder: { npc: "christoph", delta: 2 } }, DONE]),
@@ -398,7 +399,8 @@
   // ---- Barkeep favors (§16.6; Part 4 §10) --------------------------------------------------
   // fav_<node>_<set>_<type>: on offer in a season on a seeded 50% roll, once
   // a season, and it costs no action (Playtest Pins 0.8, #22; was PH22's
-  // 1 AP). Clean: the keeper +1 rung; partial: +1 at a cost; setback: nothing.
+  // 1 AP). Clean: the keeper +1 rung; partial: a tick toward the next (three make a
+  // rung; ruled December 28, 2026, was +1 rung for 25 gold); setback: nothing.
 
   var HORACE_DONE = "\n\n\"Well, that could have gone worse.\"";
   function favor(node, set, type, setup, approaches, outs) {
@@ -410,7 +412,7 @@
       choices: approaches.map(function (a) {
         return K(a.label, a.approval, a.check,
           R(outs[0] + done, [{ hook: "keeper_rung", delta: 1 }]),
-          R(outs[1], [{ hook: "keeper_rung", delta: 1 }, { hook: "pay_gold", amount: 25 }]),
+          R(outs[1], [{ hook: "keeper_tick" }]),
           R(outs[2], []),
           a.more || {});
       }).concat([C("Not tonight.", [], R(""))]),

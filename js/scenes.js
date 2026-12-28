@@ -218,6 +218,11 @@
 
   function choiceView(state, s, ch, index) {
     var v = { index: index, label: PC.text.render(textOf(state, ch.label), state), status: "open", reason: null, check: null, cost: ch.cost || null };
+    // What it takes in actions, however it goes (Playtest Pins 0.13, 3-21).
+    v.ap = 0;
+    (ch.outcomes ? [ch.outcomes.clean, ch.outcomes.partial, ch.outcomes.setback] : [ch.result]).forEach(function (o) {
+      (o && Array.isArray(o.effects) ? o.effects : []).forEach(function (e) { if (e && e.ap < 0) v.ap = Math.max(v.ap, -e.ap); });
+    });
     if (ch.hiddenUnless && !test(state, ch.hiddenUnless)) v.status = "hidden";
     else if (ch.lockedUnless && !test(state, ch.lockedUnless)) { v.status = "locked"; v.reason = ch.lockedReason || "Locked"; }
     else {

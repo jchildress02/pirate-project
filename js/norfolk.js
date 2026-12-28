@@ -291,6 +291,13 @@
       return { icon: "rel", text: (n ? n.full || n.first : "The keeper") + " · now " + PC.npcs.rungName(to), ink: e.delta > 0 ? "good" : "bad" };
     },
   });
+  F.addHook("keeper_tick", {
+    apply: function (state) { PC.node.ladderTick(state, PC.node.slotNpc(here(state), "keeper"), "favor"); return null; },
+    chip: function (state) {
+      var n = PC.npcs.get(state, PC.node.slotNpc(here(state), "keeper"));
+      return { icon: "rel", text: (n ? n.first : "The keeper") + " warms to you a little", ink: "good" };
+    },
+  });
   F.addHook("keeper_line", {
     apply: function () { return null; },
     chip: function () { return null; },

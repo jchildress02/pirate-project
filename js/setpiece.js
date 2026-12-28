@@ -21,6 +21,14 @@
   function D() { return PC.data.setpiece; }
   function stamp(state) { return PC.state.stamp(state); }
   function rnd(state, what) { return PC.rng.fromKey([state.world.seed, stamp(state), "sp1", what, state.rolls.sp1 = (state.rolls.sp1 || 0) + 1].join("|")); }
+  // One roll a season for each: the chip can show what the storm will take before it's taken (3-42).
+  function fixed(state, what) { return PC.rng.fromKey([state.world.seed, stamp(state), "sp1", what].join("|")); }
+  function stormHull(state, e) {
+    var pct = e.pct != null ? e.pct : e.lo + fixed(state, "hull")() * (e.hi - e.lo);
+    return Math.max(1, Math.round(state.ship.hullMax * pct));
+  }
+  function stormHands(state, e) { return Math.min(state.crew.count, between(fixed(state, "hands"), e.min, e.max)); }
+  function handsLost(n) { return n + (n === 1 ? " hand lost" : " hands lost"); }
   function between(r, lo, hi) { return lo + Math.floor(r() * (hi - lo + 1)); }
 
   // ---- What the scenes read -----------------------------------------------------
@@ -146,22 +154,21 @@
     // Hull lost as a share of max: { pct } or { lo, hi }.
     F_.addHook("sp1_hull", {
       apply: function (state, e) {
-        var pct = e.pct != null ? e.pct : e.lo + rnd(state, "hull")() * (e.hi - e.lo);
-        var n = Math.max(1, Math.round(state.ship.hullMax * pct));
+        var n = stormHull(state, e);
         state.ship.hull = Math.max(1, state.ship.hull - n);
         state.world.sp1Hull = n;
         return "Hull −" + n;
       },
-      chip: function (state, e) { return { icon: "hull", text: e.pct != null ? "Hull −" + Math.round(e.pct * 100) + "%" : "Hull −" + Math.round(e.lo * 100) + "-" + Math.round(e.hi * 100) + "%", ink: "bad" }; },
+      chip: function (state, e) { return { icon: "hull", text: "Hull −" + stormHull(state, e), ink: "bad" }; },
     });
     // Hands lost overboard: { min, max }.
     F_.addHook("sp1_hands", {
       apply: function (state, e) {
-        var n = Math.min(state.crew.count, between(rnd(state, "hands"), e.min, e.max));
+        var n = stormHands(state, e);
         if (n) PC.hunt.takeHands(state, n);
-        return n + " hands lost";
+        return handsLost(n);
       },
-      chip: function (state, e) { return { icon: "cond", text: e.min + "-" + e.max + " hands lost", ink: "bad" }; },
+      chip: function (state, e) { return { icon: "cond", text: handsLost(stormHands(state, e)), ink: "bad" }; },
     });
     // Twopenny's rung, with a floor ("at least Friendly").
     F_.addHook("sp1_twopenny", {

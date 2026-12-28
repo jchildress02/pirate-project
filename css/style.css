@@ -713,6 +713,12 @@ details.stats > summary { cursor: pointer; color: var(--faded); font-style: ital
 .bstrike .choice .pick span { font-size: 15.5px; color: var(--faded); }
 .bstrike .choice .meta { font-size: 13.5px; }
 /* #30: each line's check beside it. */
+/* Quiet toggles (fleet orders before a battle): outlined, the chosen one filled (§41.16; 3-7). */
+button.toggle { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: 3px; padding: 5px 12px; min-height: 40px; margin: 3px 2px; cursor: pointer; }
+button.toggle.on { background: var(--card2); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+button.toggle.on::before { content: "✓ "; }
+.choice .meta .lock { font-size: inherit; }
+.handrow > span:first-child { padding-right: 12px; margin-right: 4px; border-right: 1px solid var(--rule); }
 .rtag { font-family: var(--text); font-variant-caps: small-caps; font-size: 14px; letter-spacing: .02em; white-space: nowrap; margin-left: 4px; }
 .rtag.t-good { color: var(--good); } .rtag.t-mid { color: var(--mid); } .rtag.t-bad { color: var(--bad); }
 /* #31: the win, unmistakable. */

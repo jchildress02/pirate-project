@@ -45,8 +45,9 @@
     return best;
   }
   function aboardOfficers(state) {
-    // On the flagship (an officer captaining a fleet ship stays with her).
-    return PC.officers.aboard(state).filter(function (o) { return !o.aboard || o.aboard === "flagship"; });
+    // Every officer musters, the fleet's captains with their crews (ruled
+    // December 28, 2026, Playtest Pins 0.13, 3-33).
+    return PC.officers.aboard(state);
   }
   // The other ships' crews (prize and fleet ships; laid-up ships aren't in
   // the fleet). Build 0.12 playtest pin 1-17: in a battle at a node, every
