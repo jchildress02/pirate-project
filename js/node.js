@@ -1353,7 +1353,8 @@
     id = id || here(state);
     var nd = nodeData(id);
     // Halved at the letter issuer's ports (§20.4).
-    return Math.round(nd.portFeeBase * state.ship.size * standingBand(state, nd.faction).fee * (PC.letters ? PC.letters.feeMult(state, nd.faction) : 1));
+    // With no ship he's charged as a cutter's captain: a fine isn't set by a ship he's lost.
+    return Math.round(nd.portFeeBase * (state.shipless ? 1 : state.ship.size) * standingBand(state, nd.faction).fee * (PC.letters ? PC.letters.feeMult(state, nd.faction) : 1));
   }
 
   // The harbor due and its shortfall (§17.2). Crew gold pays first and

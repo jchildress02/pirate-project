@@ -345,7 +345,9 @@
       var hauler = (state.captain.tags || []).indexOf("Hauler") >= 0;
       kept = quest.concat(hauler ? rest : rest.slice(0, Math.floor(rest.length / 2)));
       // P11: drop "only half of what you grabbed" when nothing was grabbed.
-      M().say(state, game, game.haul.length && !nothing ? D().lines.blackout : D().lines.blackoutEmpty);
+      // The Miranda's shark scene finds him surfacing, so he never wakes on
+      // the beach there with the mermaid in hand (Playtest Pins 0.13, 2-6).
+      M().say(state, game, game.miranda && quest.length ? D().lines.blackoutMiranda : game.haul.length && !nothing ? D().lines.blackout : D().lines.blackoutEmpty);
       PC.scenes.applyEffect(state, { tag: "Waterlogged", untilSeasonEnd: true });
     } else {
       M().say(state, game, D().lines.surface);

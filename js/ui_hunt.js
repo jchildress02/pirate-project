@@ -598,6 +598,11 @@
       say(id, firstName(id), r.line, null, null, { chips: [goldChip(-r.up), textChip("ship", "Plus " + gold(r.season) + " gold a season, paid when you take her back"), r.home ? textChip("officer", plural(r.home, "hand") + " back aboard your flagship") : null,
         r.paidOff ? textChip("officer", plural(r.paidOff, "hand") + " paid off: no berths") : null].concat((r.jettisoned || []).map(function (x) { return textChip("cond", x.n + " " + x.what + " over the side", "bad"); })) });
     },
+    // An impounded ship, bought back at the Docks (§43.10).
+    "buyback": function (el) {
+      var id = who("shipwright"), r = PC.stash.buyBack(state, el.dataset.index);
+      say(id, firstName(id), r.line, null, null, { chips: [textChip("ship", "She sails with you again as a prize ship"), goldChip(-r.price)] });
+    },
     "recover": function (el) {
       var id = who("shipwright"), r = N().recover(state, el.dataset.ship);
       say(id, firstName(id), r.line, null, null, { chips: [textChip("ship", "She sails with you again as a " + r.kind + " ship" + (r.officer ? " under " + r.officer : "")), r.owed ? textChip("gold", "−" + gold(r.owed) + " gold for her anchorage", "mid") : null] });

@@ -81,13 +81,15 @@
         '<div class="actions">' + b("runlogexport", "Export the run log") + b("runlogcopy", "Copy it") + b("runlogclear", "Clear it") + "</div>") +
       grp("Start", '<div class="actions">' + b("quickask", "Quick start with the test captain") + "</div>") +
       grp("Info", '<p class="small">World seed ' + esc(state.world.seed) + " · save version " + state.saveVersion + "</p>" +
-        (here ? '<p class="small">' + esc(here.name || here.title || "") + "'s people this world: " + (here.slots || []).map(function (sl) {
+        (here ? '<details data-keep="dev-people"><summary class="small">' + esc(here.name || here.title || "") + "'s people this world</summary><p class=\"small\">" + (here.slots || []).map(function (sl) {
           // Fixed Named NPCs (Horace, Christoph) live in PC.data.npcs, not state.generated (Bug Log B2).
           var g = state.generated[sl.id] || (PC.data.npcs || {})[sl.id];
           if (!g) return esc(sl.label + ": (none)");
           var full = g.full || [g.first, g.last].filter(Boolean).join(" ");
-          return esc(sl.label + ": " + full + " (" + (g.gender === "f" ? "woman" : "man") + (g.age ? ", " + g.age : "") + "; " + (g.traits || []).join(", ") + ")" + (sl.fixed ? " · Named" : "")); }).join(" · ") + "</p>" : "") +
-        "<p><b>Content check: errors</b></p>" + list(v.errors) + "<p><b>Warnings</b></p>" + list(v.warnings)) + "</div>";
+          return esc(sl.label + ": " + full + " (" + (g.gender === "f" ? "woman" : "man") + (g.age ? ", " + g.age : "") + "; " + (g.traits || []).join(", ") + ")" + (sl.fixed ? " · Named" : "")); }).join(" · ") + "</p></details>" : "") +
+        "<p><b>Content check: errors</b></p>" + list(v.errors) +
+        // The warnings are notes for Claude, about a hundred of them: folded away (Playtest Pins 0.13, 2-22).
+        (v.warnings.length ? '<details data-keep="dev-warnings"><summary class="small">' + v.warnings.length + " warnings (notes for Claude)</summary>" + list(v.warnings) + "</details>" : "")) + "</div>";
   }
 
   // ---- What the buttons do ----

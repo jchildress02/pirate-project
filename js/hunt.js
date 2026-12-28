@@ -348,7 +348,7 @@
     if (mloss) { PC.crew.addMorale(state, -mloss); battleChips.push({ icon: "morale", text: "Morale −" + mloss + " for the dead", ink: "bad" }); chips.push(Object.assign(mchip("morale", "morale", -mloss, "Crew morale {+n}"), { why: "for the dead" })); }
     if (killed) battleChips.push({ icon: "cond", text: plural(killed, "hand") + " killed", ink: "bad" });
     var w = Object.keys(b.woundedTiers).reduce(function (a, k) { return a + b.woundedTiers[k]; }, 0);
-    if (w) battleChips.push({ icon: "cond", text: plural(w, "hand") + " wounded (aboard until the next port)" });
+    if (w) battleChips.push({ icon: "cond", text: plural(w, "hand") + " wounded" });
     // The captain's own wound in this battle shows in the summary too (Playtest Pins 0.12, 2-9).
     (game.captainWounds || []).forEach(function (t) { battleChips.push({ icon: "wound", text: t, ink: "bad" }); chips.push({ icon: "wound", text: t, ink: "bad" }); });
     game.captainWounds = [];
@@ -1251,19 +1251,23 @@
   // ship becomes the flagship and the survivors cross to her. DEFAULT: the
   // cargo was the fleet's and stays, down to what her hold can carry.
   function promoteFleetShip(state, rec) {
-    var c = H().CLASSES[rec.cls] || {};
     state.fleet = fleet(state).filter(function (f) { return f !== rec; });
-    state.ship = {
-      name: rec.name || rec.cls, type: rec.cls, hull: Math.max(1, Math.round(rec.hull)), hullMax: rec.hullMax || c.hull, baseHull: c.hull || rec.hullMax,
-      guns: rec.guns, gunsMax: rec.gunsMax || c.guns, cargo: rec.cargo != null ? c.cargo : c.cargo, size: rec.size || c.size, crewMin: rec.crewMin || c.crewMin,
-      crewMax: rec.crewMax || c.crewMax, speed: rec.speed || c.speed, speedMax: c.speed || rec.speed, handling: rec.handling != null ? rec.handling : c.handling,
-      rigging: "sound", upgrades: rec.upgrades || { hull: 1, rigging: 1, guns: 1 }, dirty: !!rec.dirty, prizeOf: rec.flag,
-    };
+    state.ship = asFlagship(rec);
     var t = rec.crewTiers || { Green: rec.crew || 0 };
     Object.keys(t).forEach(function (k) { state.crew.tiers[k] = (state.crew.tiers[k] || 0) + t[k]; state.crew.count += t[k]; });
     (state.officers || []).forEach(function (o) { if (!o.gone && o.aboard === rec.id) o.aboard = "flagship"; });
     PC.crew.jettisonOverflow(state);
     return state.ship;
+  }
+  // A fleet ship's record as a flagship's.
+  function asFlagship(rec) {
+    var c = H().CLASSES[rec.cls] || {};
+    return {
+      name: rec.name || rec.cls, type: rec.cls, hull: Math.max(1, Math.round(rec.hull)), hullMax: rec.hullMax || c.hull, baseHull: c.hull || rec.hullMax,
+      guns: rec.guns, gunsMax: rec.gunsMax || c.guns, cargo: rec.cargo != null ? c.cargo : c.cargo, size: rec.size || c.size, crewMin: rec.crewMin || c.crewMin,
+      crewMax: rec.crewMax || c.crewMax, speed: rec.speed || c.speed, speedMax: c.speed || rec.speed, handling: rec.handling != null ? rec.handling : c.handling,
+      rigging: "sound", upgrades: rec.upgrades || { hull: 1, rigging: 1, guns: 1 }, dirty: !!rec.dirty, prizeOf: rec.flag,
+    };
   }
 
   PC.hunt = {
@@ -1275,6 +1279,6 @@
     canReadAhead: canReadAhead, readAhead: readAhead, stormCheck: stormCheck, repairShares: repairShares,
     hullOptions: hullOptions, fleetCap: fleetCap, devFleetShip: devFleetShip, checkBattleOver: checkBattleOver,
     loadCargo: loadCargo, loadPicked: loadPicked, currentPrize: currentPrize, mergeChips: mergeChips,
-    afterLeg: afterLeg, provisionsLine: provisionsLine, startEncounter: startEncounter, promoteFleetShip: promoteFleetShip, canMakeFlagship: canMakeFlagship, makeFlagship: makeFlagship,
+    afterLeg: afterLeg, provisionsLine: provisionsLine, startEncounter: startEncounter, promoteFleetShip: promoteFleetShip, asFlagship: asFlagship, canMakeFlagship: canMakeFlagship, makeFlagship: makeFlagship,
   };
 })();

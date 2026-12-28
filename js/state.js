@@ -388,6 +388,10 @@
   // was going on even if it looks whole. Returns true if it changed anything.
   var NEEDS = { minigame: "minigame", event: "voyage", jail: "jail", split: "split", mutiny: "mutiny", landbattle: "landBattle" };
   function repair(st, force) {
+    // An officer on the books of a ship that's gone comes back to the
+    // captain (Playtest Pins 0.13, L2-1: a mentor lost with an impounded fleet).
+    var afloat = (st.fleet || []).map(function (f) { return f.id; });
+    (st.officers || []).forEach(function (o) { if (!o.gone && o.aboard && o.aboard !== "flagship" && afloat.indexOf(o.aboard) < 0) o.aboard = "flagship"; });
     var c = st.current, k = c && NEEDS[c.screen];
     if (!st.location || !st.location.node) return false;
     if (!force && c && !(k && !st[k])) return false;

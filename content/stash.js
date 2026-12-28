@@ -24,6 +24,7 @@
     ACCESS_HEAT_STEP: 25,
     ACCESS_SETBACK_HEAT: 5,
     // S3: the impounded ship's buy-back.
+    BUYBACK_SHARE: 0.2,           // of her hull value (ruled December 28, 2026)
     BUYBACK_SEASONS: 4,           // one year, then she's sold off
     // §43.13: a friend sent for the stash. Traits that make him run off with it (DEFAULT list).
     UNTRUSTWORTHY: ["Greedy", "Corrupt", "Fickle", "Treacherous", "Disloyal"],
@@ -61,8 +62,9 @@
       hint: "[Quartermaster] eyes your purse. \"That's a lot of gold to carry around, Captain. Ever think of burying some of it somewhere safe?\"",
       variantB: "[Quartermaster] leans in close. \"That's a lot of gold, Captain. Might be worth burying it somewhere safe. Greed makes a man do terrible things.\"",
       buyback: {
-        offer: "\"The [Ship]? We've still got her. Pay what she's worth and what it's cost us to keep her here, and she's yours again.\"",
+        offer: "\"The [Ship]? We've still got her. Pay what it's cost us to keep her here, and she's yours again.\"",
         bought: "The clerk stamps the papers, and the [Ship] is yours again. Her old crew are long gone.",
+        boughtCrew: "The clerk stamps the papers, and the [Ship] is yours again.",
         soldOff: "Word comes from [Place]: the impounded [Ship] has been sold off. She's gone for good.",
       },
       fetch: {

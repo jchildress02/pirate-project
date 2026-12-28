@@ -111,7 +111,7 @@
       stage: charge === "Held" ? "held" : "interrogate", served: 0, sentence: 0, gallows: null,
       ship: o.how === "port" ? "port" : "lost", cell: o.cell || { officers: [], tiers: {} },
       items: takeItems(state), outside: [], log: (o.lines || []).slice(), since: stamp(state),
-      releaseAt: (P().CAPTORS[FACTION_NAME[o.faction]] || {}).releaseAt || null, inPortSeasons: 0,
+      releaseAt: (P().CAPTORS[FACTION_NAME[o.faction]] || {}).releaseAt || null, inside: 0,
     };
     j.log.push(o.how === "port" ? L().capturedPort : L().capturedSea);
     j.log.push(L().charge[charge]);
@@ -166,6 +166,7 @@
     state.fleet = [];
     var c = state.crew;
     PC.data.economy.TIER_ORDER.forEach(function (t) { c.tiers[t] = 0; });
+    state.flags.crewWaiting = false;
     c.count = 0; c.wounded = 0; c.woundedTiers = {}; c.raw = 0;
     state.captives = 0;
     state.shipless = true;
@@ -229,8 +230,46 @@
     return finishStep(state, out);
   }
 
+  // ---- The impound (§43.10) ----------------------------------------------------------
+  // Ruled December 28, 2026: a Held stay never costs him the ship; a longer
+  // one does, once he's spent enough actions inside. Every cell action counts,
+  // and a season that turns counts whatever he hadn't used of it.
+  function impoundIn(state) {
+    var j = state.jail;
+    if (!j || j.kind !== "cell" || j.ship !== "port" || j.charge === "Held" || !jailInfo(j.node).admiralty) return null;
+    return Math.max(0, P().IMPOUND_AP - (j.inside || 0));
+  }
+  // The flagship and every ship with her go on the books for a buy-back; their
+  // crews and officers come ashore to wait, and the crew keep their gold.
+  function impound(state, out) {
+    var j = state.jail, fleet = (state.fleet || []).filter(function (f) { return !f.ally; });
+    j.ship = "impounded";
+    j.impounded = JSON.parse(JSON.stringify(state.ship));
+    if (PC.stash) PC.stash.recordImpound(state, j.impounded, j.node);
+    fleet.forEach(function (f) {
+      if (PC.stash) PC.stash.recordImpound(state, PC.hunt.asFlagship(f), j.node);
+      var t = f.crewTiers || { Green: f.crew || 0 };
+      Object.keys(t).forEach(function (k) { state.crew.tiers[k] = (state.crew.tiers[k] || 0) + t[k]; state.crew.count += t[k]; });
+      if (f.wounded) {
+        state.crew.wounded = (state.crew.wounded || 0) + f.wounded;
+        state.crew.woundedTiers = state.crew.woundedTiers || {}; state.crew.woundedTiers.Green = (state.crew.woundedTiers.Green || 0) + f.wounded;
+      }
+    });
+    (state.officers || []).forEach(function (o) { if (!o.gone) o.aboard = "flagship"; });
+    state.fleet = [];
+    state.cargo = { goods: {}, treasure: { clean: 0, dirty: 0 } }; state.provisions = 0;
+    state.shipless = true;
+    if (state.crew.count > 0) state.flags.crewWaiting = true;
+    var names = [state.ship.name].concat(fleet.map(function (f) { return f.name || f.cls; }));
+    var line = fleet.length ? L().impoundedFleet.replace("[Ships]", names.map(function (n) { return "the *" + n + "*"; }).join(", ")) : L().impounded.replace("[Ship]", state.ship.name);
+    j.outside.push(line);
+    out.lines.push(line);
+    PC.state.addLog(state, "Impounded at " + PC.world.placeName(j.node) + ": " + names.join(", ") + ".");
+  }
+
   function finishStep(state, out) {
     var j = state.jail;
+    if (j && !j.breakout && impoundIn(state) === 0) impound(state, out);
     if (j) { (out.lines || []).forEach(function (l) { j.log.push(l); }); (out.chips || []).forEach(function (c) { j.log.push(c.text); }); }
     return out;
   }
@@ -245,6 +284,7 @@
     if (state.ap.left < 1) throw new Error("No actions left this season: let the season turn.");
     state.ap.left -= 1;
     j.served += 1;
+    j.inside = (j.inside || 0) + 1;
     var out = { lines: [L().cellWait], chips: [] };
     if (j.stage === "held" && j.served >= P().HELD_AP) return heldDone(state, out);
     if (j.stage === "awaitTrial" && j.served >= P().TRIAL_AP) { j.stage = "trial"; out.lines.push(L().trialOpen); }
@@ -256,6 +296,7 @@
   function cellAction(state) {
     var j = state.jail;
     state.ap.left -= 1;
+    if (j) j.inside = (j.inside || 0) + 1;
     if (j && j.stage === "held") j.served += 1;
   }
   // After a cell action: Held's three spent with no break-out under way,
@@ -266,10 +307,26 @@
     return finishStep(state, out);
   }
 
-  // Held: three actions lost, then out with a fine of 4× the port fee.
+  function canPayFine(state) { return !!state.jail && PC.crew.canPay(state, fineFor(state, state.jail)); }
+
+  // Held: three actions lost, then out with a fine of 4× the port fee. If he
+  // can't pay it (ruled December 28, 2026) the charge goes up a tier: he
+  // stands trial as Imprisoned, though the sentence is light (j.unpaid).
+  // Nothing is taken from him, and he can still break out.
   function heldDone(state, out) {
-    var j = state.jail, fine = fineFor(state, j), paid = PC.crew.payFrom(state, fine, true);
-    out.chips.push({ icon: "gold", text: L().fined.replace("[gold]", String(paid.crew + paid.purse)) + (paid.short ? " (" + paid.short + " they couldn't take)" : ""), ink: "bad" });
+    var j = state.jail, fine = fineFor(state, j);
+    if (!canPayFine(state)) {
+      j.charge = "Imprisoned"; j.unpaid = true; j.served = 0; j.inside = 0;
+      state.ap.left = Math.min(state.ap.left, P().CELL_AP);
+      out.lines.push(L().cantPay);
+      out.chips.push({ icon: "gold", text: "You can't pay the fine of " + fine + " gold", ink: "bad" });
+      out.chips.push({ icon: "person", text: "The charge rises to Imprisoned", ink: "bad" });
+      if (j.interrogated) return toTrialWait(state, out);
+      j.stage = "interrogate";
+      return finishStep(state, out);
+    }
+    var paid = PC.crew.payFrom(state, fine);
+    out.chips.push({ icon: "gold", text: L().fined.replace("[gold]", String(paid.crew + paid.purse)), ink: "bad" });
     return release(state, { lines: out.lines, chips: out.chips });
   }
 
@@ -277,6 +334,7 @@
   function seasonTurn(state) {
     var j = state.jail;
     if (!j) throw new Error("You're not in a cell.");
+    if (j.kind === "cell") j.inside = (j.inside || 0) + Math.max(0, Math.min(P().CELL_AP, state.ap.left));
     var turn = PC.world.endSeason(state);
     var out = { lines: [], chips: [], turn: turn };
     if (state.ended) return out; // past Winter 1754: the end-of-year screen (D4a)
@@ -303,9 +361,9 @@
 
   // The outside (§43.10): a ship in port waits with the Quartermaster at
   // -5 morale a season; the crew sail without you when morale falls to
-  // Mutinous or the food runs out; an Admiralty port impounds her after one
-  // season. She can be bought back there for a year (S3, js/stash.js); officers at
-  // Friend or better wait ashore for him, the rest sail with the crew.
+  // Mutinous or the food runs out, but never on a Held stay, nor from an
+  // Admiralty port, which holds her until it impounds her (impound, above).
+  // Officers at Friend or better wait ashore for him, the rest sail with the crew.
   function outsideSeason(state, out) {
     var j = state.jail;
     if (j.ship === "impounded" && state.crew.count > 0) {
@@ -315,23 +373,10 @@
       return;
     }
     if (j.ship !== "port") return;
-    j.inPortSeasons += 1;
     PC.crew.addMorale(state, P().OUTSIDE_MORALE);
     j.outside.push(L().outsideMorale);
     var fill = function (l) { return l.replace("[Ship]", state.ship.name); };
-    if (jailInfo(j.node).admiralty && j.inPortSeasons >= 1) {
-      // Impounded: the ship, her cargo and the crew's chest are held; the
-      // crew wait ashore (a crew rescue at the gallows retakes her, §43.12).
-      j.ship = "impounded";
-      j.impounded = JSON.parse(JSON.stringify(state.ship));
-      // On the books for a buy-back at this port (S3; M10 PR 1).
-      if (PC.stash) PC.stash.recordImpound(state, j.impounded, j.node);
-      j.outside.push(fill(L().impounded));
-      out.chips.push({ icon: "hull", text: "The " + state.ship.name + " is impounded", ink: "bad" });
-      state.money.crew = 0; state.cargo = { goods: {}, treasure: { clean: 0, dirty: 0 } }; state.provisions = 0; state.fleet = [];
-      state.shipless = true;
-      return;
-    }
+    if (j.charge === "Held" || jailInfo(j.node).admiralty) return;
     if (state.crew.morale < P().CREW_LEAVE_MORALE || PC.crew.food(state) <= 0) {
       j.ship = "sailed";
       j.outside.push(fill(L().crewSailed));
@@ -394,13 +439,21 @@
     var r = PC.checks.resolve(state, trialCheck(state), key(state, "trial"), { conditions: ["Official"] });
     out.outcome = r.outcome;
     var V = L().verdict[j.charge][r.outcome], S = P().SENTENCE[j.charge], rnd = PC.rng.fromKey(key(state, "sentence"));
+    if (r.outcome === "clean" && j.unpaid) {
+      // He's in for the fine alone: the court forgives it.
+      out.lines.push(L().forgiven);
+      return release(state, { lines: out.lines, chips: out.chips, acquitted: true });
+    }
     if (r.outcome === "clean") {
-      out.lines.push(V);
+      var broke = j.charge === "Imprisoned" && !canPayFine(state);
+      out.lines.push(broke ? L().acquittedCantPay : V);
       if (j.charge === "Imprisoned") {
-        var fine = fineFor(state, j), paid = PC.crew.payFrom(state, fine, true);
-        out.chips.push({ icon: "gold", text: L().fined.replace("[gold]", String(paid.crew + paid.purse)), ink: "bad" });
         PC.meters.addStanding(state, j.faction, P().ACQUIT_STANDING);
         out.chips.push({ icon: "standing", text: FACTION_NAME[j.faction] + " Standing " + P().ACQUIT_STANDING, ink: "bad" });
+        // A fine he can't pay becomes a short stay (DEFAULT, from the same ruling).
+        if (broke) return sentence(state, P().UNPAID_SENTENCE, out);
+        var paid = PC.crew.payFrom(state, fineFor(state, j));
+        out.chips.push({ icon: "gold", text: L().fined.replace("[gold]", String(paid.crew + paid.purse)), ink: "bad" });
       }
       return release(state, { lines: out.lines, chips: out.chips, acquitted: true });
     }
@@ -413,9 +466,14 @@
       return out;
     }
     var range = S[r.outcome], n = between(rnd, range[0], range[1]) + judgeShift(state, j.node);
-    n = Math.max(1, n);
+    n = j.unpaid ? P().UNPAID_SENTENCE : Math.max(1, n);
+    out.lines.push(V.replace("[n] seasons", n === 1 ? "1 season" : n + " seasons"));
+    return sentence(state, n, out);
+  }
+
+  function sentence(state, n, out) {
+    var j = state.jail;
     j.stage = "serving"; j.sentence = n; j.sentenced = n;
-    out.lines.push(V.replace("[n]", String(n)));
     out.chips.push({ icon: "person", text: "Sentenced to " + n + " season" + (n === 1 ? "" : "s"), ink: "bad" });
     return finishStep(state, out);
   }
@@ -614,9 +672,7 @@
     var nm = names[Math.floor(PC.rng.fromKey(key(state, "cutter-name"))() * names.length)];
     state.ship = { name: nm, type: "Cutter", hull: hull, hullMax: c.hull, baseHull: c.hull, guns: Math.round(c.guns / 2), gunsMax: c.guns, cargo: c.cargo, size: c.size,
       crewMin: c.crewMin, crewMax: c.crewMax, speed: c.speed, speedMax: c.speed, handling: c.handling, rigging: "sound", upgrades: { hull: 1, rigging: 1, guns: 1 }, dirty: !!opts.dirty };
-    // Hands beyond her berths are lost (DEFAULT).
-    var over = state.crew.count - c.crewMax;
-    PC.data.economy.TIER_ORDER.forEach(function (t) { if (over > 0) { var k = Math.min(over, state.crew.tiers[t] || 0); if (k) { PC.crew.removeHands(state, t, k); over -= k; } } });
+    fitCrew(state);
     if (state.crew.count < c.crewMin) PC.crew.addHands(state, "Green", c.crewMin - state.crew.count);
     state.provisions = Math.max(state.provisions, P().CUTTER_PROVISIONS);
     state.shipless = false;
@@ -626,12 +682,32 @@
     return state.ship;
   }
 
+  // A ship again: the crew who waited ashore come aboard, as many as she
+  // has berths for (2-16 of the build 0.13 pins).
+  function crewBack(state, before, out) {
+    if (!state.flags.crewWaiting || state.shipless || state.jail) return;
+    state.flags.crewWaiting = false;
+    var lost = Math.max(0, before - state.crew.count), n = before - lost;
+    if (n <= 0) return;
+    out.lines.push(L().crewBack);
+    out.chips.push({ icon: "person", text: n + (n === 1 ? " hand comes" : " hands come") + " aboard", ink: "good" });
+    if (lost) out.chips.push({ icon: "person", text: lost + (lost === 1 ? " hand leaves" : " hands leave") + ": no berth for " + (lost === 1 ? "him" : "them"), ink: "bad" });
+  }
+  // Hands beyond her berths are lost (DEFAULT), the greenest first.
+  function fitCrew(state) {
+    var over = state.crew.count - state.ship.crewMax;
+    PC.data.economy.TIER_ORDER.forEach(function (t) { if (over > 0) { var k = Math.min(over, state.crew.tiers[t] || 0); if (k) { PC.crew.removeHands(state, t, k); over -= k; } } });
+  }
+
   function shiplessChoose(state, id, index) {
+    var before = state.crew.count;
     if (!state.shipless) throw new Error("You have a ship.");
     var opt = shiplessOptions(state).filter(function (o) { return o.id === id; })[0];
     if (id === "buyback") {
       var bb = PC.stash.buyBack(state, index);
       var o2 = { lines: [bb.line], chips: [{ icon: "gold", text: "−" + bb.price + " gold" + (bb.fromStash ? " (" + bb.fromStash + " from your stash)" : ""), ink: "mid" }] };
+      fitCrew(state);
+      crewBack(state, before, o2);
       if (state.location) state.location.popup = { title: "A ship of your own", text: o2.lines.join("\n\n"), lines: o2.lines, chips: o2.chips };
       return o2;
     }
@@ -707,6 +783,7 @@
       PC.summary.end(state, "retired");
       return out;
     }
+    crewBack(state, before, out);
     if (state.location && !state.ended) state.location.popup = { title: state.shipless ? "Still ashore" : "A ship of your own", text: out.lines.join("\n\n"), lines: out.lines, chips: out.chips };
     return out;
   }
@@ -720,7 +797,8 @@
       faction: FACTION_NAME[j.faction], ship: j.ship, standIn: !!(P().JAILS[j.node] || {}).standIn };
     if (j.stage === "interrogate") { v.secrets = liveSecrets(state); v.points = secretPoints(state); v.offer = talkOffer(state); v.resist = { type: "Resist Interrogation", dr: P().INTERROGATION_DR }; }
     if (j.stage === "givePick") v.pick = (j.pick || []).map(function (id) { return { id: id, name: P().SECRETS[id].name, penalty: P().SECRETS[id].penalty }; });
-    if (j.stage === "held") v.left = Math.max(0, P().HELD_AP - j.served);
+    if (j.stage === "held") { v.left = Math.max(0, P().HELD_AP - j.served); v.canPay = canPayFine(state); v.fine = fineFor(state, j); }
+    if (j.kind === "cell") { v.impoundIn = impoundIn(state); v.ashore = state.flags.crewWaiting ? state.crew.count : 0; v.unpaid = !!j.unpaid; }
     if (j.stage === "awaitTrial") v.left = P().TRIAL_AP - j.served;
     if (j.stage === "trial") { v.trialCheck = trialCheck(state); var c = confidant(state, j.node); v.confidant = c ? npcName(state, c) : null; v.judgeShift = judgeShift(state, j.node); }
     if (j.stage === "gallows") v.gallowsIn = j.gallows - seasonIndex(state);
@@ -735,6 +813,7 @@
     chargeFor: chargeFor, captorFor: captorFor, enter: enter, fromScene: fromScene, captureAtSea: captureAtSea,
     talkOffer: talkOffer, interrogate: interrogate, giveUp: giveUp, wait: wait, seasonTurn: seasonTurn,
     confidant: confidant, judgeShift: judgeShift, trialCheck: trialCheck, trial: trial, serve: serve, release: release,
+    fineFor: fineFor, canPayFine: canPayFine, impound: impound, impoundIn: impoundIn,
     maroon: maroon, isStranded: isStranded, strand: strand, drift: drift, rescue: rescue, rescueCheck: rescueCheck,
     shiplessOptions: shiplessOptions, shiplessChoose: shiplessChoose, newCutter: newCutter, view: view,
     jailInfo: jailInfo, finishStep: finishStep, hang: hang, npcName: npcName, takeItems: takeItems, FACTION_NAME: FACTION_NAME,

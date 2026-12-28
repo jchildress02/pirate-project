@@ -51,7 +51,7 @@
   var NO_TIME = "You'll be free before you could use it";
   function noTime(state) {
     var j = state.jail;
-    return !!(j && j.stage === "held" && !j.breakout && j.served >= PC.data.prison.HELD_AP - 1);
+    return !!(j && j.stage === "held" && !j.breakout && j.served >= PC.data.prison.HELD_AP - 1 && PC.prison.canPayFine(state)); // who can't pay isn't going anywhere
   }
 
   // A plan fills the clock: +2 clean, +1 partial, -1 setback; a full clock
@@ -287,6 +287,7 @@
     out.lines.push(E().lines.escaped);
     PC.state.addLog(state, "Escaped from " + j.name + ".");
     var shipThere = j.ship === "port";
+    state.flags.crewWaiting = false; // whoever waited ashore gets away with him
     state.jail = null;
     if (shipThere) {
       // Back aboard and away: the nearest open sea (DEFAULT).
@@ -413,6 +414,9 @@
     (cell.officers || []).forEach(function (id) { var o = off(state, id); if (o) { o.gone = false; o.aboard = "flagship"; } });
     Object.keys(cell.tiers || {}).forEach(function (k) { if (cell.tiers[k]) PC.crew.addHands(state, k, cell.tiers[k]); });
     PC.state.addLog(state, "Twopenny got you out of " + j.name + ".");
+    // A ship left behind in port is the Admiralty's now, on the books for a buy-back.
+    if (j.ship === "port" && PC.prison.jailInfo(j.node).admiralty) PC.prison.impound(state, out);
+    state.flags.crewWaiting = false; // they come away with him
     state.jail = null;
     // He drops the captain at the stash node by §43.9's rule (§43.11).
     // After a Rearguard capture he drops the captain at Ocracoke (D4); a brother
@@ -441,6 +445,7 @@
     if (j.how === "port" && state.crew.count > 0 && state.crew.morale >= E().RESCUE_MORALE && (j.ship === "port" || j.ship === "impounded")) {
       out.lines.push(E().lines.crewRescue);
       gallowsTag(state, out);
+      state.flags.crewWaiting = false;
       if (j.ship === "impounded" && j.impounded) { state.ship = j.impounded; if (PC.stash) PC.stash.clearImpound(state, j.impounded); }
       j.ship = "port"; j.stage = "gallowsEscape";
       return escapedAtGallows(state, out);

@@ -146,7 +146,7 @@
       // Anything the shares couldn't place comes off the flagship.
       if (kLeft > 0) PC.hunt.takeHands(state, Math.min(kLeft, state.crew.count));
       if (killed) out.chips.push({ icon: "cond", text: killed + " killed", ink: "bad" });
-      if (wounded) out.chips.push({ icon: "cond", text: wounded + " wounded (aboard until the next port)", ink: "mid" });
+      if (wounded) out.chips.push({ icon: "cond", text: wounded + " wounded", ink: "mid" });
       if (A.morale) { PC.crew.addMorale(state, A.morale); out.chips.push({ icon: "morale", text: "Morale " + (A.morale > 0 ? "+" : "") + A.morale, ink: A.morale > 0 ? "good" : "bad" }); }
       var hurt = [];
       (A.officerWounds || []).forEach(function (type) {
