@@ -23,8 +23,8 @@
   // under it; a big banner when she strikes.
   function huntLatest(lines, v) {
     var from = Math.min(UI.mgMark, lines.length);
-    var rs = (v.rollList || []).filter(function (r) { return r.logAt >= from && r.logAt <= lines.length; });
-    var lr = v.lastRoll && v.lastRoll.logAt >= from && v.lastRoll.logAt <= lines.length ? v.lastRoll : null;
+    var rs = UI.freshRolls(v.rollList, lines);
+    var lr = UI.freshRolls([v.lastRoll], lines)[0] || null;
     var wb = v.winBanner && v.winBanner.at >= from && v.winBanner.at < lines.length ? v.winBanner : null;
     var hasLine = false;
     for (var k = from; k < lines.length; k++) if (lines[k]) hasLine = true;

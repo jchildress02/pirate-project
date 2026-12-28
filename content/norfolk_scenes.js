@@ -250,7 +250,7 @@
   // ---- Beat 2: Horace's tavern (records §7) ---------------------------------------------
 
   var warm = [{ ladder: { npc: "horace", delta: 1 }, when: { notFlag: "horace_warmed" } }, { flag: "horace_warmed" }];
-  var left = R("\"Hm, suit yourself.\" He heads back into the bar.", [{ flag: "horace_left" }]);
+  var left = R("\"Hm, suit yourself.\" He heads back into the bar.", [{ flag: "horace_left" }], "town"); // he doesn't follow him in (1-40)
 
   S("nor_ht_1", {
     title: "Horace's Tavern", where: "Norfolk, outside Horace's tavern",
@@ -259,7 +259,7 @@
       C("Uh, sure. *hand the man your tinderbox*", ["Generosity"], R("\"Thanks,\" he says out of the corner of his mouth as he finally manages to light his carved wooden pipe. He takes a long drag and sighs deeply as he exhales the smooth tobacco smoke.", [], "nor_ht_2")),
       C("What's the matter with you?", [], R("\"Lend me a light and I'll tell you every secret I know,\" he replies sardonically.", [{ flag: "nor_ht_matter" }], "nor_ht_1"),
         { info: true, lockedUnless: { notFlag: "nor_ht_matter" }, lockedReason: "Asked" }),
-      C("I don't have time for this.", [], R("", [{ flag: "horace_left" }])),
+      C("I don't have time for this.", [], R("", [{ flag: "horace_left" }], "town")),
     ],
   });
 

@@ -509,8 +509,14 @@
       // The run log (Playtest Pins 0.9, PR A): the choice, then what changed.
       var RL = PC.runlog;
       if (RL && el && el.dataset) RL.choice(el.dataset.act || "?", el.dataset, before, (el.textContent || el.value || "").replace(/\s+/g, " ").trim().slice(0, 90));
+      // A button that fails halfway puts the game back as it was before the
+      // press, so a half-done change is never drawn or saved (Playtest Pins 0.13, 1-50).
+      var kept = state ? PC.state.serialize(state) : null;
       try { fn.apply(null, arguments); }
-      catch (e) { console.error(e); toast("Something went wrong: " + e.message); }
+      catch (e) {
+        console.error(e); toast("Something went wrong: " + e.message);
+        if (kept && state) UI.setState(PC.state.deserialize(kept));
+      }
       // P-1: spare hands go where they're needed; at sea, a ship nobody can sail brings the warning.
       if (state) { var pc = PC.node.checkPrizeCrews(state); if (pc && pc.moved && !pc.lines.length) toast("Moved " + plural(pc.moved, "hand") + " so every ship can sail"); }
       if (state) PC.state.saveToBrowser(state);
@@ -735,8 +741,20 @@
   // The log: what the last move did stands out in a box at the top; the
   // lines before it sit faded below (the author's phone notes). mgMark is
   // where the log stood when the player last acted.
+  // rollMark is the last roll he had seen: a roll that wrote no line sits
+  // exactly on mgMark, so the line alone can't tell it from a new one (1-28).
   UI.mgMark = 0;
-  function markLog() { UI.mgMark = state && state.minigame && state.minigame.log ? state.minigame.log.length : 0; }
+  var rollMark = null;
+  function markLog() {
+    var g = state && state.minigame;
+    UI.mgMark = g && g.log ? g.log.length : 0;
+    rollMark = g ? { game: g.kind + "|" + (g.key || ""), seq: g.rollSeq || 0 } : null;
+  }
+  // The rolls made since then: PC.minigames.rollsSince.
+  function freshRolls(list, lines) {
+    var g = state && state.minigame;
+    return PC.minigames.rollsSince(list, UI.mgMark, lines.length, UI.mgMark && g && rollMark && rollMark.game === g.kind + "|" + (g.key || "") ? rollMark.seq : 0);
+  }
 
   // ---- Node actions ----------------------------------------------------------
 
@@ -855,7 +873,7 @@
     nodeHead: nodeHead, sayFor: sayFor, qstep: qstep, totalSlot: totalSlot, val: val, joinQuotes: joinQuotes,
     dirtyName: dirtyName, nameCard: nameCard, who: who, castFrame: castFrame, afford: afford, rollBadge: rollBadge,
     CARET: CARET, tierWord: tierWord, titleCase: titleCase, shape: shape, med: med, aOrAn: aOrAn,
-    alliesBlock: alliesBlock, scrollTop: scrollTop, markLog: markLog, qty: qty, confirmFirst: confirmFirst, leaveAsks: leaveAsks, say: say,
+    alliesBlock: alliesBlock, scrollTop: scrollTop, markLog: markLog, freshRolls: freshRolls, qty: qty, confirmFirst: confirmFirst, leaveAsks: leaveAsks, say: say,
     firstName: firstName, goldChip: goldChip, textChip: textChip, enterPlace: enterPlace, bought: bought,
     moraleChip: moraleChip, seasonTurn: seasonTurn, holdAct: holdAct, saveSettings: saveSettings, act: act,
     refreshTotals: refreshTotals, syncBidFaces: syncBidFaces, watchPictures: watchPictures });

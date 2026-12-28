@@ -627,6 +627,14 @@
       var nd = PC.node.nodeData(PC.node.here(state));
       if (r.outcome !== "setback") {
         newCutter(state, { dirty: true });
+        // She puts straight to sea (Playtest Pins 0.13, 1-48): the nearest
+        // open water, as an escape on his own ship does (§43.9). The town
+        // stays open to him. PIN: with more nodes live, a stolen ship locks
+        // the town for the rest of the season.
+        var at = PC.node.here(state), sea = PC.world.zoneOf(at) === "south" ? "bahama" : "hatteras";
+        state.location = { node: sea, place: null, queue: [] };
+        PC.node.initNode(state, sea);
+        PC.state.addLog(state, "Slipped out of " + PC.world.placeName(at) + " in a stolen cutter.");
         if (r.outcome === "partial" && (nd.faction === "avalon" || nd.faction === "frisia")) { PC.meters.addHeat(state, nd.faction, P().STEAL_HEAT); out.chips.push({ icon: "heat", text: FACTION_NAME[nd.faction] + " Heat +" + P().STEAL_HEAT, ink: "bad" }); }
       } else if (nd.faction === "avalon" || nd.faction === "frisia") {
         enter(state, { node: PC.node.here(state), faction: nd.faction, how: "tow", lines: out.lines });

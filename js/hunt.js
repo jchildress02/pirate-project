@@ -907,8 +907,11 @@
   function sailOnOptions(state, game) {
     var from = OCEAN_OF[game.waters] || "hatteras";
     return PC.data.world.live.filter(function (id) { return id !== game.home && id !== from; }).map(function (id) {
-      var cost = PC.world.apCost(from, id);
-      return { id: id, name: PC.world.placeName(id), cost: cost, ok: state.ap.left >= cost, why: state.ap.left >= cost ? null : "Needs " + plural(cost, "action") };
+      // The voyage's own rules, asked before the hunt ends: too few hands, a
+      // closed port or too few actions locks the button (Playtest Pins 0.13,
+      // 1-50; a refusal after the hunt was over left no screen to draw).
+      var c = PC.world.canSail(state, id, { from: from });
+      return { id: id, name: PC.world.placeName(id), cost: PC.world.apCost(from, id), ok: c.ok, why: c.ok ? null : c.why };
     });
   }
   function sailOn(state, game, dest) {

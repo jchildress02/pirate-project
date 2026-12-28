@@ -611,6 +611,7 @@
       '<button class="primary" data-act="' + (p.ok || "closepopup") + '">' + esc(p.okLabel || "Continue") + "</button></div></div></div>";
   }
   var jettisonOk = null;
+  var signThen = null; // where he was going when the Articles stopped him
 
   // ---- What the buttons do ----
 
@@ -632,6 +633,12 @@
       say("ship:articles", null, text, null, null, { outcome: OUTCOME[r.outcome] ? r.outcome : null, rollType: "Pirate Code", chips: r.effects.map(function (e) { return textChip(/morale/i.test(e) ? "morale" : "pressure", e, /−|-/.test(e) || /pressure/i.test(e) ? "bad" : "good"); }) });
       if (mt && !state.flags.mentor_first_articles) { state.flags.mentor_first_articles = true; state.location.bark = { id: mt.id, line: PC.data.officerLines.mentorFirstArticles }; }
       state.location.tab = "articles";
+      if (signThen) {
+        var sd = state.location.say || {}, bk = state.location.bark;
+        state.location.popup = { title: "The Articles are signed", text: text + (bk ? "\n\n" + (mt.first || "") + ": " + (/^["“]/.test(bk.line) ? bk.line : "“" + bk.line + "”") : ""), lines: [], chips: sd.chips || [],
+          ok: "signedgo", okLabel: signThen === "sail" ? "Set sail" : "Begin the hunt" };
+        state.location.say = null; state.location.bark = null;
+      }
       // Re-signed at the split (§26.9): back to the split screen.
       if (state.split && state.split.step === "resign") { UI.menu = null; state.location.say = null; }
     },
@@ -682,13 +689,23 @@
     },
     "hang": function (el) { PC.items.hang(state, el.dataset.item); },
     "takedown": function (el) { PC.items.takeDown(state, el.dataset.item); },
-    "firstsigning": function () {
+    // Set Sail or Hunt, pressed before the Articles: he signs, then goes on
+    // to whichever it was (Playtest Pins 0.13, 1-25).
+    "signedgo": function (el) {
+      var then = signThen;
+      signThen = null; state.location.popup = null; UI.menu = null;
+      if (then === "sail") UI.handlers.openmap(el);
+      else if (then === "hunt") { var h = PC.hunt.canHunt(state); if (h.ok) { var hb = document.createElement("button"); hb.dataset.act = "hunt"; hb.textContent = "Hunt for Prizes"; UI.handlers.hunt(hb); } else toast(h.why); }
+    },
+    "firstsigning": function (el) {
+      signThen = el.dataset.then || null;
       UI.menu = "ship";
       state.location.tab = "articles";
       state.location.say = null; state.location.bark = null;
     },
     "captab": function (el) { capTab = el.dataset.tab; },
     "openmenu": function (el) {
+      signThen = null;
       // The lit object puts its menu away again.
       if (el.classList && el.classList.contains("tobj") && el.classList.contains("on")) { UI.menu = null; UI.menuReturn = null; return; }
       if (/^officer:/.test(el.dataset.menu || "") && UI.menu === "captain") { UI.menuReturn = "captain"; UI.menu = el.dataset.menu; return; }
@@ -699,7 +716,7 @@
       if (UI.menu === "ship" && el.dataset.tab && state.location) state.location.tab = el.dataset.tab;
       if (UI.menu === "ship" && state.location) { if (state.location.say && /^ship/.test(state.location.say.to || "")) state.location.say = null; state.location.bark = null; }
     },
-    "closemenu": function () { UI.menu = UI.menuReturn && /^officer:/.test(UI.menu || "") ? UI.menuReturn : null; UI.menuReturn = null; },
+    "closemenu": function () { signThen = null; UI.menu = UI.menuReturn && /^officer:/.test(UI.menu || "") ? UI.menuReturn : null; UI.menuReturn = null; },
     "questsel": function (el) { questSel = el.dataset.id; },
     "logsel": function (el) { logSel = el.dataset.id; },
     "allskills": function () { showAllSkills = !showAllSkills; },

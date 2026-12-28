@@ -194,6 +194,7 @@
     ["land-battle", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "hold", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
 
     ["dive", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[1].id, false); return s; }, [], "Breath"],
+    ["recovery", function () { var s = base(); s.current = { screen: "minigame" }; s.minigame = null; return s; }, [], "The Tavern"],
     ["dive-working", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[0].id, false); return s; }, ['[data-act="divezone"][data-zone="hold"]', '[data-act="mgdive"][data-op="scout"]'], "You make out"],
     ["dive-brig", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[1].id, false); s.minigame.wreck.type = "brig"; s.minigame.breath = 2; return s; }, ['[data-act="divezone"]'], "Grab"],
     ["dive-frigate", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[1].id, false); s.minigame.wreck.type = "frigate"; return s; }, [], "Breath"],

@@ -33,7 +33,7 @@
   function mgLatest(lines, v) {
     if (v && v.kind === "hunt") return UI.huntLatest(lines, v);
     var fresh = lines.slice(Math.min(UI.mgMark, lines.length)).filter(function (l) { return l; });
-    var lr = v && v.lastRoll && v.lastRoll.logAt >= UI.mgMark && v.lastRoll.logAt <= lines.length ? v.lastRoll : null;
+    var lr = v ? UI.freshRolls([v.lastRoll], lines)[0] || null : null;
     if (!fresh.length && !lr) return "";
     var key = "mg:" + (v ? v.kind : "") + ":" + lines.length + ":" + (lr ? lr.seq : 0);
     var inner = (lr ? rollBadge(lr.outcome, OP_NAME[lr.op] || lr.type) : "") + fresh.map(function (l) { return prose(l); }).join("") + (lr && lr.chips && lr.chips.length ? chips(lr.chips) : "") +
@@ -45,7 +45,7 @@
   var OUT_WORD = { clean: "Clean", partial: "Partial", setback: "Setback" };
   function rollList(v, lines) {
     if (!v || v.kind !== "hunt") return "";
-    var rs = (v.rollList || []).filter(function (r) { return r.logAt >= UI.mgMark && r.logAt <= lines.length; });
+    var rs = UI.freshRolls(v.rollList, lines);
     if (!rs.length) return "";
     return '<ul class="rolllist">' + rs.map(function (r) {
       var o = OUTCOME[r.outcome];
@@ -95,19 +95,20 @@
     var sel = UI.diveZone && v.zones.filter(function (z) { return z.id === UI.diveZone && z.left > 0; })[0];
     // P6: after a dive action the breath gauge lands at the top.
     var know = '<div class="gauges" data-anchor="dive"><div class="gauge"><span class="lbl">Breath · ' + v.breath + " of " + v.breathMax + "</span>" + gpips(v.breath, v.breathMax, "breath") + "</div></div>";
+    // Grab, Scout and Surface sit right under the breath they cost, in view
+    // whatever was picked (Playtest Pins 0.13, 1-19).
+    if (!v.over && !v.pending) {
+      know += '<div class="divedo">' + (sel ? '<div class="hotmenu"><p class="sc" style="margin:0 0 6px">The ' + esc(sel.name) + "</p>" + opts([
+          opt({ act: "mgdive", attrs: 'data-op="grab" data-zone="' + sel.id + '" data-cost-breath="1"', label: "Grab", check: sel.assess, meta: "Clean costs 1 breath, partial 2, setback 2 and a hazard" }),
+          opt({ act: "mgdive", attrs: 'data-op="scout" data-zone="' + sel.id + '" data-cost-breath="1"', label: "Scout", meta: "1 breath: see the next find, and the next grab here is one step easier" }),
+        ]) + "</div>" : '<p class="note">Pick a part of the wreck to work.</p>') +
+        '<div class="actions"><button class="primary" data-act="mgdive" data-op="surface">Surface</button>' + (v.canQuick ? '<button class="secondary" data-act="mgquick">Quick Dive instead</button>' : "") + "</div></div>";
+    }
     if (!v.over) know += '<p class="arms"><span class="lbl">In your arms</span>' + (v.haul && v.haul.length ? (v.haulSum || v.haul).map(esc).join(", ") : '<i class="faded">Nothing yet</i>') + "</p>";
     know += mgLatest(v.log, v);
     var scene = UI.wreckScene(v, sel ? sel.id : null), act = "";
     if (v.pending) act = mgPending(v.pending);
-    else if (!v.over) {
-      if (sel) {
-        act = '<div class="hotmenu"><p class="sc" style="margin:0 0 6px">The ' + esc(sel.name) + "</p>" + opts([
-          opt({ act: "mgdive", attrs: 'data-op="grab" data-zone="' + sel.id + '" data-cost-breath="1"', label: "Grab", check: sel.assess, meta: "Clean costs 1 breath, partial 2, setback 2 and a hazard" }),
-          opt({ act: "mgdive", attrs: 'data-op="scout" data-zone="' + sel.id + '" data-cost-breath="1"', label: "Scout", meta: "1 breath: see the next find, and the next grab here is one step easier" }),
-        ]) + "</div>";
-      } else act = '<p class="note">Pick a part of the wreck to work.</p>';
-      act += '<div class="actions"><button class="primary" data-act="mgdive" data-op="surface">Surface</button>' + (v.canQuick ? '<button class="secondary" data-act="mgquick">Quick Dive instead</button>' : "") + "</div>";
-    } else {
+    else if (v.over) {
       act = '<div class="h4">' + (v.blackout ? "What you kept" : "Your haul") + "</div>";
       // Summed like a reward (2-8): "8 treasure and 196 gold", items by name.
       var kept = ((v.blackout ? v.keptSum : v.haulSum) || v.kept || v.haul || []).map(function (k) { return { icon: /treasure|gold|coin/i.test(k) ? "treasure" : "item", text: k, ink: "mid" }; });

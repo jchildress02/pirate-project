@@ -31,7 +31,25 @@
   function stageKind(screen, art) {
     return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && !art ? " game" : screen === "minigame" ? " picture hunt" : art ? " story " + art.kind : "";
   }
+  // Every draw goes through here. A screen that can't be drawn gives way to
+  // the recovery screen, never to dead buttons (Playtest Pins 0.13, 1-52).
   function draw() {
+    try { drawScreen(); }
+    catch (e) {
+      console.error(e);
+      if (!state) throw e;
+      drawRecovery(e);
+    }
+  }
+  function drawRecovery(e) {
+    UI.menu = null;
+    UI.root.innerHTML = frame('<main class="stage st-recovery"><h2 class="title">Something Broke</h2><div class="prose"><p>The game couldn\'t draw this screen. Your captain is safe.</p>' +
+      "<p>Export the run log first and attach it in the playtest chat. Then get back to safety: whatever was happening here is dropped, and you carry on from where you last stood.</p></div>" +
+      '<div class="actions"><button class="primary" data-act="recover-go">Get back to safety</button><button class="secondary" data-act="runlogexport">Export the run log</button><button class="secondary" data-act="runlogcopy">Copy the run log</button><button class="secondary" data-act="export">Save file</button></div>' +
+      '<p class="note">' + esc(e && e.message || String(e)) + "</p></main>", { mood: "revelry", ornament: "rope" }) + dialogHtml();
+    wire();
+  }
+  function drawScreen() {
     if (UI.prologue) return drawPrologue();
     if (!state && UI.creating) return drawCreator();
     if (!state) return drawTitle();
@@ -391,6 +409,13 @@
       UI.setState(PC.state.newGame(Object.assign({}, PC.data.testCaptain, { officers: [PC.data.testMentor] })));
       if (PC.runlog) PC.runlog.newRun(state);
       PC.state.addLog(state, "— Spring 1754 begins. —");
+    },
+    // The recovery screen's way out.
+    "recover-go": function () {
+      PC.state.repair(state, true);
+      if (PC.runlog) PC.runlog.note("Recovered: back to " + (state.location ? state.location.node : "the title") + ".");
+      if (!state.location) { UI.setState(null); return; }
+      toast("Back on your feet, Captain.");
     },
     "quit": function () { UI.setState(null); UI.creating = false; UI.menu = null; },
     // The end of the prototype (R5).
