@@ -139,6 +139,7 @@
     return "hub";
   }
 
+  // "town" means out of the place he's in, to the town's menu.
   // "hub" means back to where the captain is: the node's menus (and any
   // scene queued to fire there next, §17.2), or the engine's test harbor.
   function goTo(state, exit) {
@@ -146,7 +147,14 @@
       if (PC.prison && PC.prison.fromScene(state)) return; // jail (§43, Milestone 8 PR 6)
       return PC.summary.end(state);
     }
-    if (!exit || exit === "hub") {
+    // "town": he walks away from the place he was in (Playtest Pins 0.13, 1-40).
+    if (exit === "town" && PC.node && state.location && state.location.place) {
+      state.current = { screen: "node" };
+      var waiting = PC.node.leave(state);
+      if (waiting) enterScene(state, waiting);
+      return;
+    }
+    if (!exit || exit === "hub" || exit === "town") {
       // Shipless at a node (foundered in the Battle of Ocracoke's storm,
       // M10 PR 5): the shipless popup (§43.13).
       if (state.shipless && state.location && state.location.node && !state.jail) { state.current = { screen: "shipless" }; return; }

@@ -252,12 +252,6 @@
     }).join("") + "</div>";
   }
 
-  // The officer-lean line (§12.7): which officers warm to this pick.
-  function leanLine(id) {
-    var tag = (PC.data.officerLeaning || {})[id];
-    return tag ? '<span class="small" style="color:var(--sea)"><i>Officers who value ' + esc(tag) + " warm to this</i></span>" : "";
-  }
-
   function stepCharacter() {
     var C = PC.creator, Dc = PC.data.creator;
     var html = head("Traits and flaw", "Pick two traits and one flaw. Traits give +1 to their skills; your flaw costs −1 and tempts you at the worst moments. Your officers will judge you by them.") +
@@ -265,12 +259,12 @@
     Dc.TRAIT_GROUPS.forEach(function (g) {
       html += "<h4>" + esc(g.group) + '</h4><div class="cards small-cards">' + g.traits.map(function (t) {
         var full = draft.traits.length >= Dc.START.traitCount && draft.traits.indexOf(t.id) < 0;
-        return card("toggle", "traits", t.id, t.id, t.text, { max: Dc.START.traitCount, blocked: C.blockedBy(draft, t.id), full: full, extra: leanLine(t.id) });
+        return card("toggle", "traits", t.id, t.id, t.text, { max: Dc.START.traitCount, blocked: C.blockedBy(draft, t.id), full: full });
       }).join("") + "</div>";
     });
     html += "<h3>Flaw</h3>" + '<div class="cards small-cards">' + Dc.FLAWS.map(function (f) {
       // Once a flaw is picked the others grey out, as the traits do (#4); tap yours again to change it.
-      return card("pick", "flaw", f.id, f.id, f.text, { blocked: C.blockedBy(draft, f.id), full: !!draft.flaw && draft.flaw !== f.id, unpick: true, extra: leanLine(f.id) });
+      return card("pick", "flaw", f.id, f.id, f.text, { blocked: C.blockedBy(draft, f.id), full: !!draft.flaw && draft.flaw !== f.id, unpick: true });
     }).join("") + "</div>";
     return html;
   }
@@ -364,9 +358,8 @@
     html += '<div class="reviewgrid"><div class="reviewfaces">' + fig(cap, (String(draft.first || "") + " " + String(draft.last || "")).trim(), "You") + fig(men, (String(m.first || "") + " " + String(m.last || "")).trim(), "Your mentor") + '</div><div class="reviewsecs">';
     html += sec("Your captain", "portrait", "<p>Age " + esc(draft.age) + "</p>") +
       sec("Name", "name", "<p>" + esc((String(draft.first) + " " + String(draft.last)).trim() || "?") + "</p>") +
-      sec("Origin", "origin", "<p>Ash-Born of " + esc(draft.homeCity || "?") + (city ? ' <span class="note">(' + esc(city.effect) + ")</span>" : "") +
-        "<br>Once " + esc(aOrAn((draft.profession || "?").toLowerCase())) + (draft.freePoint ? ", free point in " + esc(draft.freePoint) : "") +
-        "<br>" + (loss ? esc(loss.name) + ": " + esc(loss.tag) + ' <span class="note">(' + esc(loss.penalty) + ")</span>" : "Nothing lost yet") + "</p>") +
+      sec("Origin", "origin", "<p>Ash-Born of " + esc(draft.homeCity || "?") + "<br>Once " + esc(aOrAn((draft.profession || "?").toLowerCase())) +
+        "<br>" + (loss ? esc(loss.name) + ": " + esc(loss.tag) : "Nothing lost yet") + "</p>") +
       sec("Stats", "stats", "<p>" + PC.checks.STATS.map(function (s) { return esc(s) + " " + draft.stats[s]; }).join(" · ") + "</p>") +
       sec("Skills", "training", "<p>" + (training || "None") + "</p>") +
       sec("Traits and flaw", "character", "<p>" + esc(draft.traits.join(", ") || "None") + (draft.flaw ? "; flaw: " + esc(draft.flaw) : "") + "</p>") +

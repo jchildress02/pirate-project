@@ -61,7 +61,7 @@
         R("You walk toward the desk to take a peek at the book the man was writing in.\n\nYou make out a detailed ledger, summarizing ships, provisions, crew sizes, and guns for a specific station. The station appears to be well-armed and well-supplied.", [], "nor_lounge_ledger", ON()),
         R("You walk toward the desk to take a peek at the book the man was writing in.\n\nIt's a ledger, summarizing provisions, crew sizes, and other important information. The numbers in the book are quite large.", [], "nor_lounge_ledger", ON()),
         R("You walk toward the desk to take a peek at the book the man was writing in.\n\nIt's a ledger, filled with numbers and charts. You can't make heads or tails of it.", [], "nor_lounge_ledger", ON())),
-      C("Leave the Admiralty House.", [], R("As you walk towards the door, the Lieutenant reappears. \"Oh, leaving already?\" he calls from behind you. \"No problem. Our door is always open!\"", [{ flag: "lounge_seen" }])),
+      C("Leave the Admiralty House.", [], R("As you walk towards the door, the Lieutenant reappears. \"Oh, leaving already?\" he calls from behind you. \"No problem. Our door is always open!\"", [{ flag: "lounge_seen" }], "town")),
     ],
   });
 

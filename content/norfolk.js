@@ -244,7 +244,7 @@
       arrival: { heading: "Hampton Roads", banner: "Hampton Roads and the fleet at anchor",
         blurb: "Merchant ships weave between the anchored warships, careful to keep out of the *Griffon*'s shadow.",
         winter: "The harbor is quiet, the warships' decks white with frost." },
-      admiralty: { heading: "The Admiralty House", banner: "the Admiralty House", hint: "Lieutenant Howe: letters, pardons and bounties" },
+      admiralty: { heading: "The Admiralty House", banner: "the Admiralty House", hint: "Letters of marque, pardons and bounties" },
       lounge: { heading: "The Lounge", banner: "the Admiralty House lounge", blurb: "A spacious, comfortable, and well-appointed lounge for guests of Admiral Key." },
       tavern: { heading: "Horace's Tavern", banner: "Horace's tavern", hint: "Rumors, lodging, drinking and dice" },
       docks: { heading: "The Dockyard", banner: "the Norfolk Dockyard", hint: "Repairs, upgrades and crew" },

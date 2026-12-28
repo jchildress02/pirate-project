@@ -5588,11 +5588,11 @@ test("2-2 and 3-4: the one-armed pirate's token and the naming line's 'the'", fu
   ok(/experienced officer the colonists call/.test(pro), "3-3");
 });
 
-test("the opening prologue (§40.2, rewritten December 27): twelve screens, eleven fades on 2-6, the pin 2-1a cuts kept", function () {
+test("the opening prologue (§40.2, rewritten December 27): twelve screens, ten fades on 2-6, the pin 2-1a cuts kept", function () {
   if (!PC.data.prologue) (0, eval)(require("fs").readFileSync(__dirname + "/../content/prologue.js", "utf8"));
   var O = PC.data.prologue.OPENING;
   eq(O.length, 12);
-  eq(O.map(function (s) { return s.paras.length; }).join(), "2,3,2,2,2,2,1,1,1,1,1,2");
+  eq(O.map(function (s) { return s.paras.length; }).join(), "2,2,2,2,2,2,1,1,1,1,1,2");
   eq(O.map(function (s) { return s.bg === "page" ? "p" : "n"; }).join(""), "nnnnnnnppppp");
   eq(O[5].paras[1].html, "The New World is next.");
   eq(O[6].paras[0].html, "1754");
@@ -6488,6 +6488,50 @@ test("L-2: the storm that comes with the battle says so; L-3: a second flagship 
   var s = spReady("p8-9"); s.flags.sp1_storm_struck = false;
   var out = { lines: [], chips: [] }; PC.weather.strike(s, "north", out, { fixed: true, battle: true });
   ok(out.lines.length && !/season's end/.test(out.lines[0]), out.lines[0]);
+});
+
+// ---- Playtest 13a: the build 0.13 playtest's quick fixes (Playtest Pins (Build 0.13)) ----
+console.log("Build 0.13 playtest, PR 13a: quick fixes");
+function stuckAtSea(seed) {
+  var s = huntReady(seed), g = huntWith(s, { ships: [aShip(s, "Schooner", "Trade", "Avalon")], shape: "single", hunter: false });
+  s.crew.tiers = { Green: 2, Able: 0, Seasoned: 0, Veteran: 0 }; s.crew.count = 2; // a sloop needs five
+  return { s: s, g: g };
+}
+test("1-50: with too few hands, sailing on is refused before the hunt ends", function () {
+  var x = stuckAtSea("p13-1"), s = x.s, o = PC.hunt.sailOnOptions(s, x.g);
+  ok(o.length && o.every(function (v) { return !v.ok && /hands/.test(v.why); }), JSON.stringify(o));
+  var threw = false; try { PC.hunt.sailOn(s, x.g, o[0].id); } catch (e) { threw = true; } ok(threw);
+  ok(s.minigame === x.g && x.g.phase === "scout" && !x.g.over, "the hunt goes on");
+  PC.hunt.sailHome(s, x.g); PC.minigames.leave(s); // home is always open
+  ok(s.current.screen !== "minigame");
+});
+test("1-50: a save stuck on a hunt that's gone loads back at the port", function () {
+  var s = huntReady("p13-2"); s.current = { screen: "minigame" }; s.minigame = null;
+  var t = PC.state.deserialize(PC.state.serialize(s));
+  eq(t.current.screen, "node"); eq(t.location.node, s.location.node); eq(t.crew.count, s.crew.count);
+  var u = huntReady("p13-3"); huntWith(u, { ships: [aShip(u, "Sloop", "Trade", "Avalon")], shape: "single", hunter: false });
+  eq(PC.state.deserialize(PC.state.serialize(u)).current.screen, "minigame", "a live hunt is left alone");
+  ok(PC.state.repair(u, true)); eq(u.current.screen, "node"); ok(!u.minigame, "the recovery screen's way out drops it");
+});
+test("1-28: a roll from the last step doesn't show again beside the next one", function () {
+  var g = { log: ["a", "b"], rollSeq: 4 };
+  PC.minigames.noteRoll(g, { label: "Strike roll", outcome: "setback" }); // writes no line
+  var line = g.log.length, seq = g.rollSeq;                                 // the player acts
+  PC.minigames.noteRoll(g, { label: "Intimidate", outcome: "clean" }); g.log.push("They do.");
+  eq(PC.minigames.rollsSince(g.rollList, line, g.log.length, seq).map(function (r) { return r.label; }), ["Intimidate"]);
+});
+test("1-40: walking away from Horace, or out of the lounge, ends in the street", function () {
+  var s = atNorfolk("p13-4"); s.location.place = "tavern"; PC.scenes.enterScene(s, "nor_ht_4");
+  var c = PC.scenes.viewScene(s).choices.filter(function (x) { return /have to be going/.test(x.label); })[0];
+  PC.scenes.choose(s, c.index); if (s.current.phase === "result") PC.scenes.commit(s);
+  eq(s.location.place, null); eq(s.current.screen, "node"); eq(s.location.node, "norfolk"); ok(s.flags.horace_left);
+});
+test("1-48: a stolen ship puts to sea, and the town stays open", function () {
+  var s = m7("p13-5"); PC.prison.captureAtSea(s, seaGame("Pirate")); PC.prison.drift(s); withDice([6, 6], function () { PC.prison.rescue(s); });
+  var from = s.location.node; withDice([6, 6], function () { PC.prison.shiplessChoose(s, "steal"); });
+  eq(s.location.node, "hatteras"); eq(s.current.screen, "node"); eq(s.ship.type, "Cutter"); ok(!s.shipless); ok(s.location.popup);
+  s.articles = s.articles || { terms: PC.articles.defaults(), greed: 0, signed: { year: 1754, season: 0 } };
+  ok(PC.world.canSail(s, from).ok, PC.world.canSail(s, from).why);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

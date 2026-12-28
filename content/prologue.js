@@ -20,19 +20,18 @@
       { cls: "attr", html: "— Ancient Greek proverb", with: true }] },
     { bg: "night", paras: [
       { html: "For two hundred years, pirates have ruled the seas." },
-      { html: "There have always been desperate men with nothing to lose and a lust for gold." },
-      { html: "But when the first ships from the New World began returning to Europe laden with treasure, everything changed." }] },
+      { html: "There have always been desperate men with nothing to lose and a lust for gold. But when the first ships from the New World began returning to Europe laden with treasure, everything changed." }] },
     { bg: "night", paras: [
       { html: "A few pirates got rich. For every one that did, ten more crews put out to sea seeking their own fortunes. Then those pirates got rich." },
       { html: "As the pirates multiplied across the seas, they began forming into fleets to take more lucrative prizes. Those pirates got richer, so the fleets got bigger. Soon, no navy on earth could stop them, and the great kingdoms of the old world were brought to their knees." }] },
     { bg: "night", paras: [
-      { html: "The cleverest kings, however, realized they could use the pirates to their advantage. They began spending mountains of gold to hire privateers—pirates with a government license." },
+      { html: "The cleverest kings realized they could use the pirates to their advantage. They began spending mountains of gold to hire privateers—pirates with a government license." },
       { html: "Scotland turned its privateers on England and soon united Britain under the Scottish Crown. Frisia, a kingdom of unscrupulous merchants, sent privateers to seize Spain’s New World colonies and became the richest power in the world. The icy privateers of the North Sea helped Sweden build an empire spanning from the shores of the Baltic to the vast colonies of Vinland." }] },
     { bg: "night", paras: [
       { html: "But after two centuries, the winds are shifting. The same powers that once hired the pirates now hunt them, pouring their fortunes into powerful navies that rival even the mightiest pirate fleets." },
       { html: "The legendary pirates of the Mediterranean, the North Sea, and the Indian Ocean have been hunted to near-extinction. The noose tightens around those that remain, driving them to more dangerous and remote waters." }] },
     { bg: "night", paras: [
-      { html: "In the courts of Europe and Asia, many proudly claim that the Golden Age of Piracy is coming to an end." },
+      { html: "In the courts of Europe and Asia, many proudly proclaim that the Golden Age of Piracy is coming to an end." },
       { html: "The New World is next." }] },
     { bg: "night", paras: [{ cls: "year", html: "1754", rule: true }] },
     { bg: "page", paras: [

@@ -100,6 +100,11 @@
     if (list.length > 40) list.splice(0, list.length - 40);
     return entry;
   }
+  // The rolls that belong to the step on screen: written from log line `line`
+  // on, and made after roll number `seq` (Playtest Pins 0.13, 1-28).
+  function rollsSince(list, line, end, seq) {
+    return (list || []).filter(function (r) { return r && r.logAt >= line && r.logAt <= end && !(seq && r.seq <= seq); });
+  }
   function setRollEffect(game, effect) {
     var list = game.rollList || [];
     if (list.length && !list[list.length - 1].effect) list[list.length - 1].effect = effect;
@@ -170,6 +175,7 @@
     between: between,
     roll: roll,
     noteRoll: noteRoll,
+    rollsSince: rollsSince,
     setRollEffect: setRollEffect,
     settle: settle,
     reroll: reroll,

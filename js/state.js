@@ -380,7 +380,25 @@
     return data;
   }
 
-  function deserialize(text) { var st = migrate(JSON.parse(text)); if (PC.ocrAfter) PC.ocrAfter.sync(st); return st; }
+  function deserialize(text) { var st = migrate(JSON.parse(text)); repair(st); if (PC.ocrAfter) PC.ocrAfter.sync(st); return st; }
+
+  // A save whose screen has lost what it draws (a hunt that ended halfway, a
+  // voyage with no voyage) goes back to where the captain is (Playtest Pins
+  // 0.13, 1-50). force: the recovery screen's way out, which drops whatever
+  // was going on even if it looks whole. Returns true if it changed anything.
+  var NEEDS = { minigame: "minigame", event: "voyage", jail: "jail", split: "split", mutiny: "mutiny", landbattle: "landBattle" };
+  function repair(st, force) {
+    var c = st.current, k = c && NEEDS[c.screen];
+    if (!st.location || !st.location.node) return false;
+    if (!force && c && !(k && !st[k])) return false;
+    if (force) {
+      ["minigame", "voyage", "split", "mutiny", "landBattle"].forEach(function (x) { if (st[x]) st[x] = null; });
+      st.location.place = null; st.location.popup = null;
+    }
+    st.current = { screen: st.jail && !(c && c.screen === "jail" && force) ? "jail" : st.shipless ? "shipless" : "node" };
+    if (force && c && c.screen === "jail") st.jail = null;
+    return true;
+  }
 
   // Browser storage can be missing or blocked; never let that crash the game.
   function saveToBrowser(state) {
@@ -410,6 +428,7 @@
     advanceSeason: advanceSeason,
     addLog: addLog,
     serialize: serialize,
+    repair: repair,
     deserialize: deserialize,
     saveToBrowser: saveToBrowser,
     loadFromBrowser: loadFromBrowser,

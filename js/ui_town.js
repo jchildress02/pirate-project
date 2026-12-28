@@ -120,14 +120,14 @@
     var pres = nd.present || {};
     var waters = PC.data.hunt.WATERS[PC.data.hunt.HOME_WATERS[nd.id] || nd.waters || "north"].name;
     var hunt;
-    if (!state.articles) hunt = opt({ act: "firstsigning", label: "Hunt for Prizes", meta: "Sign the Articles before you sail" });
+    if (!state.articles) hunt = opt({ act: "firstsigning", attrs: 'data-then="hunt"', label: "Hunt for Prizes", meta: "Sign the Articles before you sail" });
     else {
       var c = PC.hunt.canHunt(state);
       var tail = nd.kind === "ocean" ? "you stay out at sea when it's done" : "back to " + nd.name + " for free (the port fee again)";
       hunt = opt({ act: "hunt", label: "Hunt for Prizes", ap: 1, meta: esc((isWinter() && pres.huntWinter ? pres.huntWinter + " " : "") + "1 action a batch of sightings, up to 3 · " + waters + " · " + tail), lock: c.ok ? null : c.why });
     }
     var split = state.articles && PC.world.splitWinter(state);
-    return '<div class="locs sea">' + opts([hunt]) + '</div><div class="setsail"><button class="primary" data-act="' + (state.articles ? "openmap" : "firstsigning") + '"' + (split ? " disabled" : "") + '>Set Sail</button><span class="' + (split ? "bad" : "faded") + '">' +
+    return '<div class="locs sea">' + opts([hunt]) + '</div><div class="setsail"><button class="primary" data-act="' + (state.articles ? "openmap" : 'firstsigning" data-then="sail') + '"' + (split ? " disabled" : "") + '>Set Sail</button><span class="' + (split ? "bad" : "faded") + '">' +
       (split ? "The split takes the whole Winter" : state.articles ? "The chart: Ocracoke, Norfolk and the open sea" : "The chart · sign the Articles before you sail") + "</span></div>";
   }
 

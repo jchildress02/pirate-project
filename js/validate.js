@@ -25,7 +25,7 @@
       (Array.isArray(exit) ? exit : [exit]).forEach(function (x) {
         var to = typeof x === "string" ? x : x.to;
         if (typeof x !== "string") checkCond(where + " exit", x.when);
-        if (to !== "hub" && to !== "end" && !d.scenes[to]) err(where, "exit goes to unknown scene '" + to + "'");
+        if (to !== "hub" && to !== "town" && to !== "end" && !d.scenes[to]) err(where, "exit goes to unknown scene '" + to + "'");
       });
     }
 
