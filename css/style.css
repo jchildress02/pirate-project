@@ -889,15 +889,16 @@ html, body { overflow-anchor: none; }
 .lb .t.inr { box-shadow: inset 0 0 0 2px rgba(190,30,20,.75); }
 .lb .t.reach::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: rgba(255,248,225,.75); box-shadow: 0 0 0 2px rgba(60,40,20,.4); }
 .lb .t.depl::after { content: ""; position: absolute; inset: 3px; border: 2px dashed rgba(255,248,225,.7); border-radius: 4px; }
-.lb .t.tgt { box-shadow: inset 0 0 0 3px #e0321f; } .lb .t.pick { box-shadow: inset 0 0 0 3px #fff3c4; }
+.lb .t.tgt { box-shadow: inset 0 0 0 3px #e0321f; } .lb .t.pick { box-shadow: inset 0 0 0 5px #e0321f; }
+.lb .u.aim .b { outline: 3px solid #e0321f; outline-offset: 1px; }
 .lb .trap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #2d1a0c; font-weight: 700; pointer-events: none; }
 .lb .trap.spent { color: #c0331f; }
 .lb-layer { position: absolute; inset: 7px; pointer-events: none; }
 .lb .u { position: absolute; width: 12.5%; height: 8.3333%; padding: 3px; transition: left .38s ease, top .38s ease, opacity .3s; }
 .lb .u .b { position: relative; width: 100%; height: 100%; border-radius: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; border: 3px solid; box-shadow: 0 1px 3px rgba(0,0,0,.45); font-family: Georgia, serif; color: #fbefd6; }
-.lb .u svg { width: 42%; height: 30%; }
-.lb .u .h { font-size: clamp(11px, 3.4vw, 15px); font-weight: 700; }
-.lb .u .s { font-size: clamp(8.5px, 2.4vw, 10px); opacity: .9; white-space: nowrap; overflow: hidden; max-width: 100%; }
+.lb .u .s svg { width: 15px; height: 15px; flex: none; } .lb .u .gun .s svg { width: 24px; height: 22px; }
+.lb .u .h { font-size: clamp(11px, 3.2vw, 14px); font-weight: 700; }
+.lb .u .s { display: flex; align-items: center; gap: 1px; } .lb .u .s b { font-size: clamp(16px, 4.8vw, 20px); }
 .lb .u.Op .b { background: #7a2318; } .lb .u.Ap .b { background: #9a5a1c; } .lb .u.Ep .b { background: #22406a; }
 .lb .u.On .b { background: #183a5e; } .lb .u.An .b { background: #4a6f9e; } .lb .u.En .b { background: #7a2318; }
 .lb .u.hid .b { opacity: .55; border-style: dashed; } .lb .u.done .b { filter: saturate(.35) brightness(.85); } .lb .u.rout .b { transform: rotate(-14deg); }
@@ -918,7 +919,7 @@ html, body { overflow-anchor: none; }
 @keyframes lbflash { 0% { opacity: 1; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.8); } }
 .lb .clash { position: absolute; width: 12.5%; height: 8.3333%; display: flex; align-items: center; justify-content: center; }
 .lb .clash::after { content: ""; width: 60%; height: 60%; background: radial-gradient(#fff, #ffd27a 40%, transparent 70%); border-radius: 50%; animation: lbflash .45s ease-out forwards; }
-.lb-last { font-size: 16px; padding: 8px 10px; background: var(--lbcard); border: 1px solid var(--lbline); border-radius: 8px; display: grid; gap: 3px; }
+.lb-last { font-size: 16px; min-height: 40px; padding: 8px 10px; background: var(--lbcard); border: 1px solid var(--lbline); border-radius: 8px; display: grid; gap: 3px; }
 .lb-panel { background: var(--lbcard); border: 1px solid var(--lbline); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
 .lb-panel h4 { margin: 0; font-size: 20px; }
 .lb .lb-ico { width: 20px; height: 20px; vertical-align: -3px; }
@@ -937,6 +938,11 @@ html, body { overflow-anchor: none; }
 .lb-card h2 { font-size: 28px; line-height: 1.1; margin: 0; } .lb-card h3 { margin: 4px 0 0; } .lb-card p { margin: 0; }
 .lb-table { border-collapse: collapse; width: 100%; font-size: 14px; }
 .lb-table td, .lb-table th { padding: 4px 6px; border-bottom: 1px solid var(--lbline); text-align: left; }
+.lb-round { font-size: 15px; display: grid; gap: 3px; padding: 0 4px; } .lb-round:empty { display: none; } .lb-round .h4 { margin: 4px 0 0; }
+.lb-left2 { margin: 0; }
+/* On a phone what happened and what you can do come straight after the map; the key to the colors goes last. */
+@media (max-width: 640px) { .lb .u { padding: 2px; } .lb .u .b { border-width: 2px; } .lb .u .s svg { width: 11px; height: 11px; } .lb .u .gun .s svg { width: 18px; height: 15px; } .lb .u .s b { font-size: 15px; } .lb .u .h { font-size: 11px; } }
+@media (max-width: 899px) { .lb-left { display: contents; } .lb-wrap > .lb-right, .lb-left > .lb-legend { order: 1; } .lb-left > .lb-legend { order: 2; } }
 @media (prefers-reduced-motion: reduce) { .lb .u { transition: none; } }
 /* Long choice buttons on the board and its cards read in plain text, not small caps. */
 .lb-acts button.act, .lb-card .lb-acts button[data-c] { font-variant: normal; text-transform: none; letter-spacing: normal; font-family: inherit; }

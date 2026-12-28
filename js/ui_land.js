@@ -21,6 +21,7 @@
   var LB = function () { return PC.landbattle; };
 
   var S = null, ctx = null, root = null, game = null, hooks = {};
+  var lastFrom = null; // where in the log the last action's lines start
   var sel = null, target = null, mode = null, tileInfo = null, busy = false, skipAi = false, usePistols = true, actingId = null;
 
   var TYPE_NAME = { boarders: "Boarders", marksmen: "Marksmen", battery: "Cannon battery", marines: "Marines" };
@@ -61,13 +62,15 @@
       return;
     }
     if (!lb.battle) { S = null; return renderMuster(lb); }
-    if (S !== lb.battle) { S = lb.battle; sel = target = mode = tileInfo = null; busy = false; actingId = null; }
+    if (S !== lb.battle) { S = lb.battle; lastFrom = null; sel = target = mode = tileInfo = null; busy = false; actingId = null; }
     root.onclick = null;
     root.innerHTML = ICONS +
       '<div class="lb-wrap"><div class="lb-left"><div class="lb-top" id="lb-top"></div>' +
       '<div class="lb-boardwrap"><div class="lb-board" id="lb-board" role="grid" aria-label="Battle map"></div><div class="lb-layer" id="lb-units"></div><div class="lb-layer" id="lb-fx"></div></div>' +
       '<div class="lb-legend" id="lb-legend"></div></div>' +
-      '<div class="lb-right"><div class="lb-last" id="lb-last"></div><div class="lb-panel" id="lb-panel"></div>' +
+      // The last action's result, then what you can do, then the round in order (Playtest Pins 0.13, 3-35 to 3-37).
+      '<div class="lb-right"><div class="lb-last" id="lb-last" aria-live="polite"></div><div class="lb-panel" id="lb-panel"></div>' +
+      '<div class="lb-round" id="lb-round"></div>' +
       '<details class="lb-log"><summary>The full battle log</summary><div class="lb-loglist" id="lb-loglist"></div></details></div></div>' +
       '<div class="lb-modal" id="lb-modal" role="dialog" aria-modal="true"><div class="lb-card mood-paper" id="lb-card"></div></div>';
     $("board").addEventListener("click", boardClick);
@@ -241,10 +244,10 @@
       var cl = ["u", side];
       if (u.hidden) cl.push("hid");
       if (u.side === S.ps && u.acted && S.phase === "player") cl.push("done");
-      if (u.routing) cl.push("rout"); if (u.inBoat) cl.push("boat"); if (u.id === sel) cl.push("sel"); if (u.id === actingId) cl.push("acting");
+      if (u.routing) cl.push("rout"); if (u.inBoat) cl.push("boat"); if (u.id === sel) cl.push("sel"); if (u.id === target) cl.push("aim"); if (u.id === actingId) cl.push("acting");
       e.className = cl.join(" ");
-      e.firstChild.className = "b " + m;
-      e.firstChild.innerHTML = icon(u.type) + '<span class="h">' + u.hp + '</span><span class="s">' + esc(u.short) + "</span>" + (LB().isCaptain(S, u) ? '<span class="cap">★</span>' : "");
+      e.firstChild.className = "b " + m + (u.type === "battery" ? " gun" : "");
+      e.firstChild.innerHTML = '<span class="s">' + icon(u.type) + (mark(u) ? "<b>" + esc(mark(u)) + "</b>" : "") + '</span><span class="h">' + u.hp + "</span>" + (LB().isCaptain(S, u) ? '<span class="cap">★</span>' : "");
     });
   }
   function drainFx() {
@@ -275,6 +278,14 @@
     var line = S.lineTiles.some(function (p) { return p[0] === x && p[1] === y; }) ? " Part of the line." : "";
     return "<b>" + esc(t.name) + ".</b> " + esc(t.note) + z + line;
   }
+  // A unit's mark on the map: its number, by side and color; T and F for
+  // Twopenny and Freddy; guns show the cannon alone (3-34). Its card has the full name.
+  function mark(u) {
+    if (u.type === "battery") return "";
+    if (u.twopenny) return "T"; if (u.freddy) return "F";
+    var n = /\d+/.exec(u.short || "");
+    return n ? n[0] : (u.short || u.name).replace(/\W/g, "").slice(0, 2);
+  }
   function unitCard(u) {
     var lead = [LB().isCaptain(S, u) ? "You" + (S.captain.wounded ? " (wounded)" : "") : ""].concat(u.officers || [], u.leaders || []).filter(Boolean);
     var bits = [];
@@ -292,7 +303,9 @@
       '<div class="kv">' + bits.map(esc).join(" · ") + "</div>" +
       '<div class="kv">' + terrainLine(u.x, u.y) + "</div>";
   }
-  function oddsText(o) { return o.word + " · hits " + o.hit + ", clean " + o.clean; }
+  // A shot's odds in a shot's words (3-38); charges and rallies keep the game's own.
+  var SHOT = { Strong: "Sure shot", Fair: "Good shot", Risky: "Poor shot", Desperate: "Long shot" };
+  function oddsText(o, shot) { return (shot ? SHOT[o.word] || o.word : o.word) + " · hits " + o.hit + ", clean " + o.clean; }
   function modsText(parts) { return parts.length ? parts.map(function (p) { return p[0] + " " + sign(p[1]); }).join(", ") : "No modifiers"; }
   function flankNote(f) { return f ? " · <b>" + f.label + ": ×" + (f.kind === "rear" ? S.T.flank.rearDamage : S.T.flank.flankDamage) + " damage" + (f.morale ? ", +" + f.morale + " morale lost" : "") + "</b>" : ""; }
   function btn(a, cls, inner, dis) { return '<button data-a="' + a + '" class="' + cls + (cls.indexOf("act") < 0 ? "" : "") + '"' + (dis ? " disabled" : "") + ">" + inner + "</button>"; }
@@ -322,8 +335,7 @@
     if (S.phase !== "player") { P.innerHTML = '<p class="small">…</p>'; return; }
     u = sel ? unit(sel) : null;
     if (!u) {
-      var left = LB().live(S, S.ps).filter(function (x) { return !x.acted && !x.routing && !x.gone; }).length;
-      h += '<p class="small">Tap one of your units. ' + left + " still to act.</p>";
+      h += '<p class="small">Tap one of your units.</p>';
       if (tileInfo) { var o = LB().unitAt(S, tileInfo[0], tileInfo[1]); h += o && LB().isVisibleTo(S, S.ps, o) ? unitCard(o) : '<div class="kv">' + terrainLine(tileInfo[0], tileInfo[1]) + "</div>"; }
     } else if (u.side !== S.ps) {
       h += unitCard(u);
@@ -335,12 +347,12 @@
         h += '<div class="kv">Target: <b>' + esc(t.name) + "</b>, HP " + t.hp + ", " + mspan(t) + ", on " + esc(LB().TERRAIN[S.grid[t.y][t.x]].name.toLowerCase()) + "</div>";
         if (LB().fireTargets(S, u).indexOf(t) >= 0) {
           var pv = LB().previewVolley(S, u, t);
-          acts.push(btn("fire", "primary act", '<span class="l">' + (pv.grape ? "Fire grapeshot (×" + S.T.damage.grapeMult + ")" : "Fire") + " · " + oddsText(pv.odds) + '</span><span class="d">Clean −' + pv.clean + " · partial −" + pv.partial + " · setback nothing" + flankNote(pv.flank) + '</span><span class="mods">' + modsText(pv.mod.parts) + "</span>"));
+          acts.push(btn("fire", "primary act", '<span class="l">' + (pv.grape ? "Fire grapeshot (×" + S.T.damage.grapeMult + ")" : "Fire") + " · " + oddsText(pv.odds, true) + '</span><span class="d">Clean −' + pv.clean + " · partial −" + pv.partial + " · setback nothing" + flankNote(pv.flank) + '</span><span class="mods">' + modsText(pv.mod.parts) + "</span>"));
         }
         if (LB().meleeTargets(S, u).indexOf(t) >= 0) {
           var pist = u.type === "boarders" && !u.pistolUsed && usePistols;
           var pm = LB().previewMelee(S, u, t, { pistols: pist }), pvs = "";
-          if (pist) { var v = LB().previewVolley(S, u, t); pvs = '<span class="d">Pistols first: ' + oddsText(v.odds) + ", clean −" + v.clean + " · partial −" + v.partial + "</span>"; }
+          if (pist) { var v = LB().previewVolley(S, u, t); pvs = '<span class="d">Pistols first: ' + oddsText(v.odds, true) + ", clean −" + v.clean + " · partial −" + v.partial + "</span>"; }
           acts.push(btn("charge", "primary act", '<span class="l">Charge' + (pist ? " with pistols" : "") + " · " + oddsText(pm.odds) + "</span>" + pvs +
             '<span class="d">Clean: them −' + pm.clean[0] + ", you −" + pm.clean[1] + " · partial: them −" + pm.partial[0] + ", you −" + pm.partial[1] + " · setback: you −" + pm.setback[1] + flankNote(pm.flank) + '</span><span class="mods">' + modsText(pm.mod.parts) + "</span>"));
           if (u.type === "boarders" && !u.pistolUsed) acts.push('<label class="lb-tog"><input type="checkbox" id="lb-pistols"' + (usePistols ? " checked" : "") + "> Fire pistols as we charge (+1, one use per battle)</label>");
@@ -358,12 +370,17 @@
       }
       h += '<div class="lb-acts">' + acts.join("") + "</div>";
     }
-    h += '<div class="lb-acts">' + btn("end", "primary", "End turn") + "</div>";
+    var left = LB().live(S, S.ps).filter(function (x) { return !x.acted && !x.routing && !x.gone; }).length;
+    h += '<div class="lb-acts"><p class="small lb-left2">' + (left ? "<b>" + left + "</b> still to act" : "Everyone has acted") + "</p>" + btn("end", "primary", "End turn") + "</div>";
     P.innerHTML = h;
   }
   function renderLog() {
-    var L = S.log;
-    $("last").innerHTML = L.slice(-6).reverse().map(function (l) { return '<div class="' + l.cls + '">' + esc(tokens(l.msg)) + "</div>"; }).join("") || '<span class="small">The log shows here.</span>';
+    var L = S.log, line = function (l) { return '<div class="' + l.cls + '">' + esc(tokens(l.msg)) + "</div>"; };
+    var from = lastFrom != null && lastFrom < L.length ? lastFrom : Math.max(0, L.length - 1);
+    $("last").innerHTML = L.slice(from).map(line).join("") || '<span class="small">What happens shows here.</span>';
+    // Everything since you last ended your turn, oldest first (their turn, then yours so far).
+    var turn = L.slice(S.turnFrom || 0);
+    $("round").innerHTML = turn.length > 1 && S.phase !== "deploy" ? '<div class="h4">' + (S.turnFrom ? "Since your last turn" : "So far") + "</div>" + turn.map(line).join("") : "";
     $("loglist").innerHTML = L.slice().reverse().map(function (l) { return '<div class="' + l.cls + '">R' + l.r + " · " + esc(tokens(l.msg)) + "</div>"; }).join("");
   }
 
@@ -388,7 +405,8 @@
       else { sel = u.id; target = null; }
       render(); return;
     }
-    if (sel && unit(sel).side === S.ps && LB().playerMove(S, unit(sel), x, y)) { target = null; after(); return; }
+    var logAt = S.log.length;
+    if (sel && unit(sel).side === S.ps && LB().playerMove(S, unit(sel), x, y)) { target = null; if (S.log.length > logAt) lastFrom = logAt; after(); return; }
     tileInfo = [x, y]; sel = null; target = null;
     render();
   }
@@ -402,8 +420,9 @@
     if (a === "trap") { mode = mode === "trap" ? null : "trap"; render(); return; }
     if (a === "barr") { mode = mode === "barr" ? null : "barr"; render(); return; }
     if (a === "after") { showAftermath(); return; }
-    if (a === "end") { sel = target = null; LB().endPlayerTurn(S); after(); return; }
+    if (a === "end") { sel = target = null; S.turnFrom = lastFrom = S.log.length; LB().endPlayerTurn(S); after(); return; }
     if (!u) return;
+    lastFrom = a === "wait" || a === "unwait" ? lastFrom : S.log.length;
     if (a === "fire") { LB().doVolley(S, u, t); target = null; }
     if (a === "charge") { LB().doMelee(S, u, t, { pistols: u.type === "boarders" && !u.pistolUsed && usePistols }); target = null; }
     if (a === "rally") LB().doRally(S, u);
@@ -442,7 +461,8 @@
     skipAi = false;
     function step() {
       if (!S || S.phase !== "ai") return Promise.resolve();
-      var u = LB().aiStep(S);
+      var at = S.log.length, u = LB().aiStep(S);
+      if (S.log.length > at) lastFrom = at;
       if (!u) { LB().aiEnd(S); return Promise.resolve(); }
       actingId = u.id;
       render(); drainFx();
