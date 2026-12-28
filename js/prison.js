@@ -495,17 +495,36 @@
     return j;
   }
 
+  // Stranded (§21.8, ruled December 27): out on the open sea without the hands
+  // to sail, and no other ship to give up for hers. The marooned loop, aboard
+  // his own ship: she's towed in with him, and he keeps all he has.
+  function isStranded(state) {
+    if (!state.location || !state.ship || state.jail || state.shipless || state.gameOver || state.minigame || !PC.node.isOcean(PC.node.here(state))) return false;
+    return state.crew.count < PC.crew.sailMin(state) && !(state.fleet || []).some(function (f) { return !f.out && !f.ally; });
+  }
+  function strand(state) {
+    if (!isStranded(state)) throw new Error("You can still sail her.");
+    var j = { kind: "marooned", tow: true, stage: "drift", node: null, faction: "avalon", name: "Adrift", charge: null, served: 0,
+      cell: { officers: (state.officers || []).filter(function (o) { return !o.gone; }).map(function (o) { return o.id; }), tiers: {} },
+      items: [], outside: [], log: [], tries: 0, since: stamp(state), ship: "tow" };
+    state.jail = j;
+    state.location.popup = null;
+    state.current = { screen: "jail" };
+    PC.state.addLog(state, "Adrift: too few hands to sail the " + state.ship.name + ".");
+    return drift(state);
+  }
+
   // Two actions pass, then a sail (D4c: an Avalon ship, towing to Norfolk).
   function drift(state) {
     var j = state.jail;
     if (!j || j.kind !== "marooned" || j.stage !== "drift") throw new Error("Not the moment for that.");
-    var need = P().MAROON_AP, out = { lines: [L().drift], chips: [] };
+    var need = P().MAROON_AP, out = { lines: [j.tow ? (j.tries ? L().tow.again : L().stranded.replace("[Ship]", "*" + state.ship.name + "*")) : L().drift], chips: [] };
     while (need > 0) {
       if (state.ap.left < 1) { var t = seasonTurn(state); if (state.ended) return out; out.lines = out.lines.concat(t.lines); continue; }
       state.ap.left -= 1; need -= 1;
     }
     j.stage = "rescue";
-    out.lines.push(L().rescueSail);
+    if (!j.tow || j.tries) out.lines.push(L().rescueSail);
     return finishStep(state, out);
   }
 
@@ -520,7 +539,7 @@
     var j = state.jail;
     if (!j || j.kind !== "marooned" || j.stage !== "rescue") throw new Error("Not the moment for that.");
     var r = PC.checks.resolve(state, rescueCheck(state), key(state, "rescue"), { conditions: [] });
-    var out = { lines: [L().rescue[r.outcome]], chips: [], outcome: r.outcome };
+    var out = { lines: [(j.tow ? L().tow : L()).rescue[r.outcome]], chips: [], outcome: r.outcome };
     j.tries += 1;
     if (r.outcome === "setback") { j.stage = "drift"; return finishStep(state, out); }
     var to = "norfolk";
@@ -532,16 +551,23 @@
     }
     var officers = j.cell.officers || [];
     state.jail = null;
-    out.lines.push(L().towed.replace("[Place]", PC.world.placeName(to)));
+    out.lines.push((j.tow ? L().tow : L()).towed.replace("[Place]", PC.world.placeName(to)));
     // A node his Standing bars means jail (§21.8, §43.1).
     var nd = PC.data.nodes[to];
     if (nd.closedAt && PC.node.standingBand(state, nd.faction).name === nd.closedAt) {
       out.lines.push(L().barred);
-      enter(state, { node: to, faction: nd.faction, how: "tow", cell: { officers: officers, tiers: {} }, lines: out.lines });
+      enter(state, { node: to, faction: nd.faction, how: j.tow ? "port" : "tow", cell: { officers: officers, tiers: {} }, lines: out.lines });
       return out;
     }
     state.location = { node: to, place: null, queue: [] };
     PC.node.initNode(state, to);
+    if (j.tow) {
+      // Her own ship under her: an ordinary arrival, with the port fee (§21.8).
+      state.current = { screen: "node" };
+      PC.state.addLog(state, "Towed in to " + PC.world.placeName(to) + ".");
+      PC.node.arrive(state, to, { voyage: { lines: out.lines, chips: out.chips } });
+      return out;
+    }
     state.location.popup = { title: PC.world.placeName(to), text: out.lines.join("\n\n"), lines: out.lines, chips: out.chips };
     state.shipless = true;
     state.current = { screen: "shipless" };
@@ -698,6 +724,7 @@
     if (j.stage === "awaitTrial") v.left = P().TRIAL_AP - j.served;
     if (j.stage === "trial") { v.trialCheck = trialCheck(state); var c = confidant(state, j.node); v.confidant = c ? npcName(state, c) : null; v.judgeShift = judgeShift(state, j.node); }
     if (j.stage === "gallows") v.gallowsIn = j.gallows - seasonIndex(state);
+    v.tow = !!j.tow;
     if (j.kind === "marooned" && j.stage === "rescue") v.rescueCheck = rescueCheck(state);
     return v;
   }
@@ -708,7 +735,7 @@
     chargeFor: chargeFor, captorFor: captorFor, enter: enter, fromScene: fromScene, captureAtSea: captureAtSea,
     talkOffer: talkOffer, interrogate: interrogate, giveUp: giveUp, wait: wait, seasonTurn: seasonTurn,
     confidant: confidant, judgeShift: judgeShift, trialCheck: trialCheck, trial: trial, serve: serve, release: release,
-    maroon: maroon, drift: drift, rescue: rescue, rescueCheck: rescueCheck,
+    maroon: maroon, isStranded: isStranded, strand: strand, drift: drift, rescue: rescue, rescueCheck: rescueCheck,
     shiplessOptions: shiplessOptions, shiplessChoose: shiplessChoose, newCutter: newCutter, view: view,
     jailInfo: jailInfo, finishStep: finishStep, hang: hang, npcName: npcName, takeItems: takeItems, FACTION_NAME: FACTION_NAME,
   };

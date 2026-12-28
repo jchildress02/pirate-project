@@ -149,7 +149,7 @@
     return '<span class="barstats">' +
       item("b-purse", "Purse", "Purse", gold(state.money.purse), "Your own gold") +
       item("b-crewgold", "Crew gold", "Crew gold", gold(state.money.crew), "The crew's shared gold: wages, food, repairs") +
-      (state.shipless ? "" : item("b-crew", "Crew", "Hands", crew + " / " + sh.crewMax, "Hands aboard your flagship" + (c.wounded ? " (" + c.wounded + " wounded)" : "") + " / room for " + sh.crewMax + " (at least " + (sh.crewMin || 0) + " to sail)")) +
+      (state.shipless ? "" : item("b-crew", "Crew", "Hands", crew + " / " + sh.crewMax, "Hands aboard your flagship" + (c.wounded ? " (" + c.wounded + " wounded)" : "") + " / room for " + sh.crewMax + " (" + UI.sailWords("at least ", " to sail") + ")")) +
       // Whole actions, no tilde (2-5); red at 1 action at sea or less (2-29).
       item("b-prov" + (feeds != null && feeds < 2 ? " low" : ""), "Provisions", "Food", food + (feeds != null ? ' <span class="bfeeds">(' + UI.wholeActions(feeds) + ")</span>" : ""), "Lots of provisions aboard, and how many whole actions at sea they feed" + (feeds != null && feeds < 2 ? ". Running low." : "")) +
       "</span>";

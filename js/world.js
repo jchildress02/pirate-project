@@ -159,7 +159,7 @@
     if (to === from) return { ok: false, why: "You're already here" };
     if (!state.articles) return { ok: false, why: "Sign the Articles before you sail", articles: true };
     if (splitWinter(state)) return { ok: false, why: "The split takes the whole Winter" };
-    if (state.crew.count < (state.ship.crewMin || 5)) return { ok: false, why: "Not enough hands to sail her" };
+    if (state.crew.count < PC.crew.sailMin(state)) return { ok: false, why: "Not enough hands to sail her" };
     var n = PC.data.nodes[to];
     if (n && n.closedAt && PC.node.standingBand(state, n.faction).name === n.closedAt) return { ok: false, why: (n.lines.arrival || {}).turnedAway || "They won't let you in", closed: true };
     var cost = opts.free ? 0 : apCost(from, to);
@@ -604,7 +604,7 @@
       var gate = PC.meters.officialGate(state, id); // Wary +20%, barred at Hostile (§28.2)
       fee = Math.round(fee * gate.mult); cost = b + fee; due = swap ? Math.max(0, cost - paidBefore) : cost;
       var lock = !gate.ok ? gate.why : refuse ? "He won't deal with you" : ts && ts.node !== id ? "Your trade ship is enrolled at " + placeName(ts.node) + "; swap her there" : state.money.purse < due ? "Needs " + due + " gold in your purse" : null;
-      if (!lock && swap && !(state.crew.count - (state.ship.crewMin || 5) >= (ts.ship.crewMin || 0))) lock = "Not enough hands to bring your old trade ship back";
+      if (!lock && swap && !(state.crew.count - PC.crew.sailMin(state) >= (ts.ship.crewMin || 0))) lock = "Not enough hands to bring your old trade ship back";
       return { id: f.id, name: f.name || f.cls, cls: f.cls, cargo: f.cargo, dirty: !!f.dirty, buyout: b, fee: fee, cost: cost, due: due, swap: swap, income: tradeIncome(f, id), lock: lock };
     });
   }

@@ -27,7 +27,7 @@
     if (!state.location) return { ok: false, why: "Only from a port" };
     if (!state.articles) return { ok: false, why: "Sign the Articles before you sail" };
     if (state.ap.left < 1) return { ok: false, why: "No actions left this season" };
-    if (state.crew.count < (state.ship.crewMin || 5)) return { ok: false, why: "Not enough hands to sail her" };
+    if (state.crew.count < PC.crew.sailMin(state)) return { ok: false, why: "Not enough hands to sail her" };
     return { ok: true };
   }
 
@@ -481,23 +481,35 @@
   function capturedShip(game, id) { return game.battle.enemies.filter(function (x) { return x.id === id; })[0]; }
 
   // What may be done with her hull now (§22.7).
-  function hullOptions(state, game) {
+  // ch: the crew and captives choices, since hands who join count toward a
+  // ship's minimum (Playtest Pins 0.13, 1-49).
+  function joining(state, game, ch) {
+    var cur = currentPrize(state, game);
+    return !cur || !ch ? 0 : (ch.crew === "recruit" ? cur.volunteers || 0 : 0) + (ch.captives === "recruit" ? cur.loot.captives || 0 : 0);
+  }
+  function hullOptions(state, game, ch) {
     var cur = currentPrize(state, game);
     if (!cur) return [];
-    var e = capturedShip(game, cur.id);
+    var e = capturedShip(game, cur.id), extra = joining(state, game, ch);
     var prizes = fleet(state).filter(function (f) { return f.kind === "prize"; }).length;
     var fleets = fleet(state).filter(function (f) { return f.kind === "fleet"; }).length;
-    var spare = state.crew.count - (state.ship.crewMin || 5);
+    var spare = state.crew.count + extra - PC.crew.sailMin(state);
     // The mentor can captain a fleet ship too (3-21, §25.11).
-    var freeOfficers = (state.officers || []).filter(function (o) { return !o.gone && (o.aboard || "flagship") === "flagship"; });
+    var freeOfficers = PC.officers.freeCaptains(state);
     var out = [];
     var lockPrize = e.hull <= 0 ? "She's sinking" : prizes >= H().PRIZE_SHIP_CAP ? "At most " + H().PRIZE_SHIP_CAP + " prize ships" : spare < e.crewMin ? "Not enough hands for a prize crew (" + e.crewMin + ")" : null;
     out.push({ id: "prize", label: "Keep her as a prize ship", note: "Moves " + e.crewMin + " hands across. She never fights, but her hold joins yours and her Speed (" + e.speed + ") counts for the fleet.", lock: lockPrize });
     var cap = fleetCap(state);
     var lockFleet = e.hull <= 0 ? "She's sinking" : fleets >= cap ? "Your fleet is at its cap (" + cap + " ship" + (cap === 1 ? "" : "s") + ")" : !freeOfficers.length ? "Needs an officer to captain her" : spare < e.crewMin ? "Not enough hands (" + e.crewMin + ")" : null;
-    out.push({ id: "fleet", label: "Make her a fleet ship", note: "An officer captains her and she fights beside you.", lock: lockFleet, officers: freeOfficers.map(function (o) { return { id: o.id, name: o.first + " " + (o.last || ""), type: o.type }; }) });
-    var lockFlag = e.hull <= 0 ? "She's sinking" : state.crew.count < e.crewMin + (state.ship.crewMin || 5) ? "Not enough hands to crew both" : null;
+    out.push({ id: "fleet", label: "Make her a fleet ship", note: "An officer captains her and she fights beside you.", lock: lockFleet, officers: freeOfficers.map(function (o) { return { id: o.id, name: o.first + " " + (o.last || ""), type: o.type, qm: PC.officers.qmWarning(o, "her") }; }) });
+    var lockFlag = e.hull <= 0 ? "She's sinking" : state.crew.count + extra < PC.crew.minAsFlagship(e.cls, e.crewMin) + (state.ship.crewMin || 5) ? "Not enough hands to crew both" : null;
     out.push({ id: "flagship", label: "Make her your new flagship", note: "Your " + state.ship.type + " becomes a prize ship.", lock: lockFlag });
+    // Take her and leave yours (1-49): only when he can't crew both.
+    if (lockFlag === "Not enough hands to crew both") {
+      var needs = PC.crew.minAsFlagship(e.cls, e.crewMin), souls = state.crew.count + (state.crew.wounded || 0);
+      out.push({ id: "swap", label: "Move aboard her and leave yours", note: "Everyone crosses to her, and the " + (state.ship.name || state.ship.type) + " is left behind for good.",
+        lock: state.crew.count + extra < needs ? "Not enough hands to sail her (" + needs + ")" : souls > e.crewMax ? "She has berths for only " + e.crewMax : null });
+    }
     // #46 of the build 0.9 pins: swap one of your prize ships for this better capture.
     var olds = fleet(state).filter(function (f) { return f.kind === "prize" && !f.out; });
     if (olds.length) {
@@ -558,7 +570,7 @@
     var cur = currentPrize(state, game);
     if (!cur) throw new Error("No prize to settle.");
     var e = capturedShip(game, cur.id), loot = cur.loot, chips = [];
-    var opt = hullOptions(state, game).filter(function (o) { return o.id === ch.hull; })[0];
+    var opt = hullOptions(state, game, ch).filter(function (o) { return o.id === ch.hull; })[0];
     if (!opt) throw new Error("Choose what to do with her.");
     if (opt.lock) throw new Error(opt.lock);
     var name = e.name ? "the " + e.name : "the " + e.cls;
@@ -593,8 +605,16 @@
       shipRec = toFleet(state, e, ch.hull, ch.officer);
       chips.push({ icon: "ship", text: (ch.hull === "prize" ? "Prize ship: " : "Fleet ship: ") + (e.name || e.cls) });
       if (shipRec.commission) { M().say(state, game, shipRec.commission); delete shipRec.commission; }
+    } else if (ch.hull === "swap") {
+      var left = state.ship.name || state.ship.type;
+      var over = swapFlagship(state, e, true);
+      M().say(state, game, PC.data.shortPrize.leaveYours.replace(/^PLACEHOLDER: /, "").replace(/\[Ship\]/g, "*" + left + "*"));
+      chips.push({ icon: "ship", text: "New flagship: " + e.cls + (e.name ? " " + e.name : "") });
+      chips.push({ icon: "hull", text: "Left behind: " + left, ink: "bad" });
+      if (over.length) chips.push({ icon: "cond", text: "Over the side, for want of room: " + over.map(function (x) { return x.n + " " + x.what; }).join(", "), ink: "bad" });
+      PC.state.addLog(state, "Moved aboard the " + e.cls + (e.name ? " " + e.name : "") + " and left the " + left + " behind.");
     } else if (ch.hull === "flagship") {
-      swapFlagship(state, e);
+      shipRec = swapFlagship(state, e);
       // Pin L-3: a second swap in the same battle leaves only the flagship you
       // end with in the summary; the one you moved off becomes a prize ship.
       game.after.chips = game.after.chips.map(function (c) {
@@ -756,10 +776,13 @@
     return moved;
   }
 
+  // What the flagship can spare her now; hands who join make up the rest (placeRecruits).
+  function spareHands(state, n) { return Math.max(0, Math.min(n, state.crew.count - PC.crew.sailMin(state))); }
+
   function toFleet(state, e, kind, officerId) {
-    var tiers = takeHands(state, e.crewMin);
+    var given = spareHands(state, e.crewMin), tiers = takeHands(state, given);
     var rec = { id: e.id, kind: kind, cls: e.cls, name: e.name, flag: e.flag, role: e.role, size: e.size, hull: Math.max(1, e.hull), hullMax: e.hullMax,
-      guns: e.guns, gunsMax: e.gunsMax, crew: e.crewMin, crewMin: e.crewMin, crewMax: e.crewMax, cargo: e.cargo, speed: e.speed,
+      guns: e.guns, gunsMax: e.gunsMax, crew: given, crewMin: e.crewMin, crewMax: e.crewMax, cargo: e.cargo, speed: e.speed,
       handling: e.handling, rating: 3, dirty: !PC.letters.legitimate(state, e.flag), crewTiers: tiers, wounded: 0 };
     var o = null;
     if (kind === "fleet") {
@@ -786,7 +809,7 @@
     Object.keys(old.crewTiers || { Green: old.crew }).forEach(function (t) { var k = (old.crewTiers || { Green: old.crew })[t] || 0; if (k) { tiers[t] = k; n += k; } });
     state.fleet = fleet(state).filter(function (f) { return f !== old; });
     if (n < e.crewMin) {
-      var more = takeHands(state, e.crewMin - n);
+      var more = takeHands(state, spareHands(state, e.crewMin - n));
       Object.keys(more).forEach(function (t) { tiers[t] = (tiers[t] || 0) + more[t]; n += more[t]; });
     }
     var extra = Math.max(0, n - (e.crewMax || n));
@@ -806,12 +829,18 @@
 
   // Make a captured ship the flagship (0 AP, §22.7). The old flagship
   // becomes a prize ship with her minimum crew aboard.
-  function swapFlagship(state, e) {
-    var old = state.ship, oc = H().CLASSES[old.type] || {};
-    var oldRec = { id: "old-" + (state.world.shipSeq = (state.world.shipSeq || 0) + 1), kind: "prize", cls: old.type, name: old.name, flag: "Pirate", role: oc.role || "Raider",
-      size: old.size, hull: old.hull, hullMax: old.hullMax, guns: old.guns, gunsMax: old.gunsMax, crew: old.crewMin, crewMin: old.crewMin,
-      crewMax: old.crewMax, cargo: old.cargo, speed: old.speed, handling: oc.handling, dirty: false, mine: true, crewTiers: takeHands(state, old.crewMin), wounded: 0, upgrades: old.upgrades };
-    fleet(state).push(oldRec);
+  // leave: the old flagship is left behind instead (1-49); returns what went over the side.
+  function oldFlagship(state, hands) {
+    var old = state.ship, oc = H().CLASSES[old.type] || {}, own = JSON.parse(JSON.stringify(old)), min = old.crewMin || 5;
+    delete own.cabin;
+    // asFlagship: her upgrades and rigging, for when she's the flagship again (1-30).
+    return { asFlagship: own, id: "old-" + (state.world.shipSeq = (state.world.shipSeq || 0) + 1), kind: "prize", cls: old.type, name: old.name, flag: "Pirate", role: oc.role || "Raider",
+      size: old.size, hull: old.hull, hullMax: old.hullMax, guns: old.guns, gunsMax: old.gunsMax, crew: hands, crewMin: min,
+      crewMax: old.crewMax, cargo: old.cargo, speed: old.speed, handling: oc.handling, dirty: !!old.dirty, mine: true, crewTiers: takeHands(state, hands), wounded: 0, upgrades: old.upgrades };
+  }
+  function swapFlagship(state, e, leave) {
+    var old = state.ship, oldRec = null;
+    if (!leave) { oldRec = oldFlagship(state, Math.min(old.crewMin || 5, state.crew.count)); fleet(state).push(oldRec); }
     var c = H().CLASSES[e.cls];
     state.ship = {
       name: e.name || e.cls, type: e.cls, hull: Math.max(1, Math.round(e.hull)), hullMax: c.hull, baseHull: c.hull, guns: e.guns, gunsMax: c.guns,
@@ -819,6 +848,57 @@
       rigging: "sound", upgrades: { hull: 1, rigging: 1, guns: 1 }, dirty: !PC.letters.legitimate(state, e.flag), prizeOf: e.flag,
     };
     if (PC.items) PC.items.moveCabin(state, old); // the displays move with him (§32.6)
+    return leave ? PC.crew.jettisonOverflow(state) : oldRec;
+  }
+
+  // Any prize or fleet ship can be made the flagship from the Fleet tab,
+  // except during a battle (ruled December 27, Playtest Pins 0.13, 1-30). Free.
+  // From a prize ship: the old flagship becomes the prize ship, with her
+  // minimum crew, and everyone else crosses. From a fleet ship: her captain and
+  // he trade places, each crew stays with its own ship, and the old flagship is
+  // a fleet ship under the same captain (DEFAULT).
+  function canMakeFlagship(state, fid) {
+    var g = state.minigame, f = fleet(state).filter(function (x) { return x.id === fid && !x.out && !x.ally; })[0];
+    if (!f) return { ok: false, why: "No such ship" };
+    if (g && g.kind === "hunt") {
+      if (g.script || g.phase === "battle" || g.phase === "hunter") return { ok: false, why: "Not during a battle" };
+      if (g.phase === "after" && currentPrize(state, g)) return { ok: false, why: "Settle the prize first" };
+    }
+    if (state.jail || state.shipless) return { ok: false, why: "Not from here" };
+    var keep = state.ship.crewMin || 5, all = state.crew.count + (f.crew || 0), need = keep + PC.crew.minAsFlagship(f.cls, f.crewMin);
+    if (all < need) return { ok: false, why: "Not enough hands to crew both (" + need + ")" };
+    // Trading places, her own crew stays aboard (evened out if either is short).
+    var trade = f.kind === "fleet" && !!f.officer, bring = trade ? Math.max(need - keep, Math.min(f.crew || 0, all - keep)) : all - keep;
+    var souls = bring + (state.crew.wounded || 0) + (f.wounded || 0);
+    if (souls > f.crewMax) return { ok: false, why: "She has berths for " + f.crewMax + ", and you'd bring " + souls };
+    return { ok: true, ship: f, keep: all - bring, trade: trade };
+  }
+  function makeFlagship(state, fid) {
+    var c = canMakeFlagship(state, fid);
+    if (!c.ok) throw new Error(c.why);
+    var f = c.ship, old = state.ship, rec = oldFlagship(state, 0);
+    fleet(state).push(rec); // before she changes places, so the hold is never short
+    if (f.wounded) {
+      state.crew.wounded = (state.crew.wounded || 0) + f.wounded;
+      state.crew.woundedTiers = state.crew.woundedTiers || {}; state.crew.woundedTiers.Green = (state.crew.woundedTiers.Green || 0) + f.wounded; f.wounded = 0;
+    }
+    var officer = c.trade ? (state.officers || []).filter(function (o) { return o.id === f.officer && !o.gone; })[0] : null, mine = JSON.parse(JSON.stringify(state.crew.tiers));
+    promoteFleetShip(state, f);
+    if (f.asFlagship) Object.assign(state.ship, f.asFlagship, { name: f.name || f.cls, hull: state.ship.hull, guns: state.ship.guns, dirty: !!f.dirty });
+    if (officer) {
+      // The old crew stay where they were, as far as the numbers go.
+      officer.aboard = rec.id; rec.kind = "fleet"; rec.officer = officer.id;
+      var left = c.keep, stay = {};
+      PC.data.economy.TIER_ORDER.slice().reverse().forEach(function (t) { var k = Math.min(left, mine[t] || 0); if (k) { PC.crew.removeHands(state, t, k); stay[t] = k; left -= k; } });
+      var rest = left ? takeHands(state, left) : {};
+      Object.keys(rest).forEach(function (t) { stay[t] = (stay[t] || 0) + rest[t]; });
+      rec.crewTiers = stay;
+    } else rec.crewTiers = takeHands(state, c.keep);
+    rec.crew = c.keep;
+    if (PC.items) PC.items.moveCabin(state, old);
+    PC.officers.restoreQuartermaster(state);
+    PC.state.addLog(state, "Moved your flag to the " + state.ship.type + " " + state.ship.name + ". The " + rec.name + (officer ? " is " + officer.first + "'s now." : " is a prize ship now."));
+    return { ship: state.ship, old: rec, captain: officer ? officer.first : null };
   }
 
   // ---- Ending the hunt -----------------------------------------------------------
@@ -1060,18 +1140,38 @@
     return out.filter(function (t) { return t.n; });
   }
 
+  // Every hull option, with what locks it under each choice for her crew and
+  // captives ("release|free", "recruit|free"...), so the screen can answer as
+  // he picks. lock: under the choices the screen opens on.
+  function prizeHullOptions(state, game, e) {
+    var by = {}, order = [];
+    ["release", "recruit"].forEach(function (c) { ["free", "recruit"].forEach(function (k) {
+      hullOptions(state, game, { crew: c, captives: k }).forEach(function (o) {
+        if (!by[o.id]) { by[o.id] = Object.assign({}, o, { locks: {}, hidden: {} }); order.push(o.id); }
+        by[o.id].locks[c + "|" + k] = o.lock || null;
+        (o.olds || []).forEach(function (x, i) { var y = by[o.id].olds[i]; (y.locks = y.locks || {})[c + "|" + k] = x.lock || null; });
+      });
+    }); });
+    order.sort(function (a, b) { return HULL_ORDER.indexOf(a) - HULL_ORDER.indexOf(b); });
+    return order.map(function (id) {
+      var o = by[id];
+      ["release|free", "release|recruit", "recruit|free", "recruit|recruit"].forEach(function (k) { if (!(k in o.locks)) o.hidden[k] = true; });
+      if (o.hidden["release|free"]) o.lock = "Not needed";
+      // Keeping her hull adds her hold to the pool before her cargo comes across (A7).
+      o.addsHold = id === "prize" || id === "fleet" || id === "flagship" ? e.cargo || 0 : id === "swap" ? (e.cargo || 0) - (state.ship.cargo || 0) : 0;
+      if (id === "replace" && o.olds && o.olds[0]) o.addsHold = (e.cargo || 0) - o.olds[0].cargo; // with the first old prize picked
+      return o;
+    });
+  }
+  var HULL_ORDER = ["prize", "fleet", "flagship", "swap", "replace", "release", "scuttle"];
+
   function prizeView(state, game, cur) {
     var e = capturedShip(game, cur.id), l = cur.loot;
     return {
       id: e.id, cls: e.cls, name: e.name, flag: e.flag, role: e.role, captain: e.captain, title: e.title, level: H().LEVELS[l.level],
       hull: Math.round(e.hull), hullMax: e.hullMax, guns: e.guns, crew: e.crew, crewMin: e.crewMin, cargo: e.cargo,
       treasure: l.treasure, goods: l.goods, provisions: l.provisions, chest: l.chest, captives: l.captives,
-      volunteers: cur.volunteers, volTier: cur.volTier, execute: canExecute(state, e), captainFate: e.wanted && PC.wanted ? PC.wanted.captainOptions(state, e) : PC.bounties ? PC.bounties.captainOptions(state, e) : null, hullOptions: hullOptions(state, game).map(function (o) {
-        // Keeping her hull adds her hold to the pool before her cargo comes across (A7).
-        o.addsHold = o.lock ? 0 : (o.id === "prize" || o.id === "fleet" || o.id === "flagship") ? (e.cargo || 0) : 0;
-        if (o.id === "replace" && !o.lock && o.olds && o.olds[0]) o.addsHold = (e.cargo || 0) - o.olds[0].cargo; // with the first old prize picked
-        return o;
-      }),
+      volunteers: cur.volunteers, volTier: cur.volTier, execute: canExecute(state, e), captainFate: e.wanted && PC.wanted ? PC.wanted.captainOptions(state, e) : PC.bounties ? PC.bounties.captainOptions(state, e) : null, hullOptions: prizeHullOptions(state, game, e),
       dirty: !PC.letters.legitimate(state, e.flag),
       // The hold as it stands, for the cargo picker's stacked bar (A7, B42).
       hold: { cap: PC.crew.holdCapacity(state), provisions: state.provisions, goods: PC.crew.goodsUnits(state), treasure: PC.crew.treasureUnits(state), per: PC.data.economy.TREASURE_PER_SLOT },
@@ -1175,6 +1275,6 @@
     canReadAhead: canReadAhead, readAhead: readAhead, stormCheck: stormCheck, repairShares: repairShares,
     hullOptions: hullOptions, fleetCap: fleetCap, devFleetShip: devFleetShip, checkBattleOver: checkBattleOver,
     loadCargo: loadCargo, loadPicked: loadPicked, currentPrize: currentPrize, mergeChips: mergeChips,
-    afterLeg: afterLeg, provisionsLine: provisionsLine, startEncounter: startEncounter, promoteFleetShip: promoteFleetShip,
+    afterLeg: afterLeg, provisionsLine: provisionsLine, startEncounter: startEncounter, promoteFleetShip: promoteFleetShip, canMakeFlagship: canMakeFlagship, makeFlagship: makeFlagship,
   };
 })();

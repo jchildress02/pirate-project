@@ -212,7 +212,7 @@
       var o = { index: i, name: rec.ship.name, type: rec.ship.type, price: price, value: hullValue(rec.ship), owed: rec.owed || 0,
         seasonsLeft: Math.max(0, D().BUYBACK_SEASONS - (PC.prison.seasonIndex(state) - rec.since)), ok: true, why: null };
       if (have < price) { o.ok = false; o.why = "Needs " + price + " gold in your purse" + (stashPays(state, id) ? " and stash" : ""); }
-      else if (!state.shipless && state.crew.count - (state.ship.crewMin || 5) < (rec.ship.crewMin || 0)) { o.ok = false; o.why = "Needs " + rec.ship.crewMin + " hands to spare from your flagship"; }
+      else if (!state.shipless && state.crew.count - PC.crew.sailMin(state) < (rec.ship.crewMin || 0)) { o.ok = false; o.why = "Needs " + rec.ship.crewMin + " hands to spare from your flagship"; }
       return o;
     }).filter(Boolean);
   }

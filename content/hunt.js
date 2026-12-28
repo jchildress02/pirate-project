@@ -382,6 +382,9 @@
   // A prize or fleet ship without the hands to sail (P-1): the warning, and
   // the town's notice. [Ship] is her name, [N] the price or the hands short.
   PC.data.shortPrize = {
+    // The ways out of having too few hands (Playtest Pins 0.13, 1-49; Fill-In Sheet 5, 7E and 7F).
+    leaveYours: "PLACEHOLDER: You haven't the hands for both ships. Your crew carries what it can across, and you leave the [Ship] to the sea.",
+    forShare: "PLACEHOLDER: You can't pay them, but a few men at the docks have nowhere better to be. They'll sail for a share of the next prize.",
     title: "Not Enough Hands",
     notice: "PLACEHOLDER: The [Ship] needs [N] to put to sea. Hire them before you leave, or you'll have to give her up.",
     sold: "PLACEHOLDER: You don't have the hands to sail the [Ship]. Go back and hire more, or sell her to the yard for [N] gold.",

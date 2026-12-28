@@ -155,6 +155,15 @@
       rescue: { clean: "They take you aboard, no questions asked.", partial: "They'll take you, for a price.", setback: "They take one look at you and sail on." },
       towed: "They drop you off at [Place].",
       barred: "They hand you straight to the harbor guard.",
+      // Short of hands aboard his own ship (§21.8; Playtest Pins 0.13, 1-49).
+      // The first line is the author's, from the setpiece's storm; the rest are
+      // Fill-In Sheet 5, 7A to 7D.
+      stranded: "With too few hands left to work the sails, the [Ship] drifts helplessly for several days before spotting sails on the horizon.",
+      tow: {
+        again: "You drift on, watching the horizon for another sail.",
+        rescue: { clean: "They throw you a line and take you in tow, no questions asked.", partial: "They'll tow you in, for a price.", setback: "They take one look at you and sail on." },
+        towed: "They tow you as far as [Place] and cut you loose.",
+      },
       // The shipless popup (§43.13)
       shipless: "You're free, but you've got no ship and very little else.",
       boughtCutter: "You count out the gold, and a battered little cutter is yours.",

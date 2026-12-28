@@ -1235,7 +1235,9 @@
     if (r.outcome === "clean" && !e.hunter) {
       if (strikeRoll(state, game, b, e, crewAdvantage(state, b, "flagship", e.id), "clash")) return afterBoardingOut(state, game);
     }
-    if (state.crew.count < H().CREW_LINE * bd.startMe) {
+    // Alone from the start (a captain with no hands): one lost clash is enough
+    // to throw him back, or to take him on his own deck (Playtest Pins 0.13, 1-51).
+    if (state.crew.count < H().CREW_LINE * bd.startMe || (!bd.startMe && r.outcome === "setback")) {
       if (bd.meBoarding) { say(state, game, L().repelled); b.board = null; afterBeat(state, game, true); if (!b.over && b.step !== "retarget") startRound(state, game); return; }
       say(state, game, L().overrun);
       return flagshipLost(state, game, "overrun");

@@ -6534,5 +6534,115 @@ test("1-48: a stolen ship puts to sea, and the town stays open", function () {
   ok(PC.world.canSail(s, from).ok, PC.world.canSail(s, from).why);
 });
 
+// ---- Playtest 13b: ships and crew (Playtest Pins (Build 0.13), 1-30, 1-34, 1-49, 1-51) ----
+console.log("Build 0.13 playtest, PR 13b: ships and crew");
+function crewOf(s, n) { s.crew.tiers = { Green: n, Able: 0, Seasoned: 0, Veteran: 0 }; s.crew.count = n; s.crew.wounded = 0; return s; }
+function cutter(s) { var c = PC.data.hunt.CLASSES.Cutter; Object.assign(s.ship, { type: "Cutter", crewMin: c.crewMin, crewMax: c.crewMax, cargo: c.cargo, hull: c.hull, hullMax: c.hull, guns: 3, gunsMax: c.guns, name: "Last Laugh" }); return s; }
+function atSea(s) { s.location = { node: "hatteras", place: null, queue: [] }; PC.node.initNode(s, "hatteras"); s.current = { screen: "node" }; return s; }
+function afterTaking(s, cls, extra, vol, captives) {
+  var e = Object.assign(aShip(s, cls, "Trade", "Avalon"), { hull: 20, out: "struck" }, extra || {});
+  var had = s.crew.count; s.crew.count = 30; var g = huntWith(s, { ships: [e], shape: "single", hunter: false }); s.crew.count = had;
+  g.phase = "after"; g.battle = { enemies: [e] };
+  g.after = { chips: [], battleChips: [], taken: [], names: [], queue: [], repairDone: true, current: { id: e.id, loot: { treasure: 0, goods: {}, provisions: 0, chest: 0, captives: captives || 0, level: 1 }, volunteers: vol || 0, volTier: "Able" } };
+  return g;
+}
+function hullOpt(s, g, id, ch) { return PC.hunt.hullOptions(s, g, ch).filter(function (o) { return o.id === id; })[0]; }
+function joinedUp(s) { return s.crew.count + s.fleet.reduce(function (n, f) { return n + f.crew; }, 0); }
+function tierSum(t) { return Object.keys(t).reduce(function (n, k) { return n + t[k]; }, 0); }
+
+test("1-51: the captain can sail a cutter alone; anything bigger still needs her hands", function () {
+  var s = crewOf(cutter(huntReady("p13b-1")), 0);
+  ok(PC.hunt.canHunt(s).ok); ok(PC.world.canSail(s, "norfolk").ok, PC.world.canSail(s, "norfolk").why); eq(PC.crew.sailMin(s), 0);
+  s.crew.pressure = 5; eq(PC.mutiny.depart(s, { kind: "sail" }).mutiny, false, "nobody to mutiny");
+  var t = crewOf(huntReady("p13b-2"), 4); ok(!PC.hunt.canHunt(t).ok);
+  var u = huntReady("p13b-3"); PC.prison.newCutter(crewOf(u, 0), {}); eq(u.crew.count, 4, "a cutter still comes with four hands");
+});
+test("1-51: a prize or fleet cutter keeps her minimum: the captain isn't aboard her", function () {
+  var s = crewOf(huntReady("p13b-4"), 7), g = afterTaking(s, "Cutter"); // a sloop needs 5: 2 to spare
+  ok(hullOpt(s, g, "prize").lock); ok(PC.huntGen.makeShip(s, { cls: "Cutter", role: "Raider", flag: "Pirate" }, PC.rng.fromKey("c")).crew >= 4, "enemy cutters are still crewed");
+});
+test("1-51: alone, he's thrown back or taken on one lost clash, and the battle always ends", function () {
+  for (var k = 0; k < 40; k++) {
+    var s = crewOf(cutter(huntReady("lone" + k)), 0), g = huntWith(s, { ships: [aShip(s, "Schooner", k % 2 ? "Trade" : "Raider", k % 2 ? "Avalon" : "Pirate")], shape: "single", hunter: false });
+    PC.hunt.engage(s, g);
+    for (var i = 0; i < 400 && g.phase === "battle"; i++) {
+      if (g.pending) { PC.minigames.settle(s); PC.hunt.checkBattleOver(s, g); continue; }
+      var st = g.battle.step, B = function (f, a) { PC.hunt.battle(s, g, f, a); };
+      if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition"); else if (st === "posChoice") B("choosePosition", "close");
+      else if (st === "exchange") B("doExchange", "grape"); else if (st === "decision") B("decide", "board"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
+      else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "clash") B("doAction", "hold"); else if (st === "endure") B("doEndure"); else if (st === "retarget") B("retarget", g.battle.enemies[0].id); else break;
+    }
+    ok(g.phase !== "battle", "still fighting: " + (g.battle || {}).step); ok(s.crew.count === s.crew.count && s.crew.morale === s.crew.morale, "no NaN");
+  }
+});
+test("1-49 C: hands who join count toward a prize's minimum, and nobody is made up", function () {
+  var s = crewOf(huntReady("p13b-5"), 6), g = afterTaking(s, "Schooner", {}, 5); // 1 to spare, she needs 6
+  ok(hullOpt(s, g, "prize").lock); ok(hullOpt(s, g, "prize", { crew: "release" }).lock); eq(hullOpt(s, g, "prize", { crew: "recruit" }).lock, null);
+  PC.hunt.settlePrize(s, g, { hull: "prize", crew: "recruit" });
+  eq(s.fleet[0].crew, 6); eq(tierSum(s.fleet[0].crewTiers), 6); eq(s.crew.count, 5); eq(joinedUp(s), 11);
+  var t = crewOf(huntReady("p13b-6"), 2), g2 = afterTaking(t, "Schooner", {}, 0, 9); // freed captives count too
+  eq(hullOpt(t, g2, "flagship", { captives: "recruit" }).lock, null);
+  PC.hunt.settlePrize(t, g2, { hull: "flagship", crew: "release", captives: "recruit" });
+  eq(t.ship.type, "Schooner"); eq(t.fleet[0].crew, 5); eq(t.crew.count, 6); eq(joinedUp(t), 11); eq(tierSum(t.crew.tiers), 6);
+});
+test("1-49 B: he can move aboard her and leave his own ship when he can't crew both", function () {
+  var s = crewOf(huntReady("p13b-7"), 7), g = afterTaking(s, "Schooner", { name: "Heather Bell" });
+  eq(hullOpt(s, g, "swap").lock, null); s.cargo.treasure.clean = 0;
+  PC.hunt.settlePrize(s, g, { hull: "swap", crew: "release" });
+  eq(s.ship.type, "Schooner"); eq(s.ship.name, "Heather Bell"); eq(s.fleet.length, 0); eq(s.crew.count, 7);
+  var t = crewOf(huntReady("p13b-8"), 30), g2 = afterTaking(t, "Schooner"); ok(!hullOpt(t, g2, "swap"), "not offered when he can crew both");
+  var u = crewOf(huntReady("p13b-9"), 2), g3 = afterTaking(u, "Schooner"); ok(hullOpt(u, g3, "swap").lock, "two hands can't sail a schooner");
+});
+test("1-49 A: short of hands on the open sea, he drifts, is towed in, and keeps his ship and gold", function () {
+  var s = atSea(crewOf(huntReady("p13b-10"), 2)); s.money.purse = 500; s.money.crew = 40; s.seen.nor_fv1 = true;
+  ok(PC.prison.isStranded(s)); var ship = s.ship.name, ap = s.ap.left;
+  PC.prison.strand(s); eq(s.current.screen, "jail"); eq(s.ap.left, ap - 2); ok(PC.prison.view(s).tow);
+  eq(PC.state.deserialize(PC.state.serialize(s)).current.screen, "jail", "the save holds");
+  withDice([1, 1], function () { PC.prison.rescue(s); }); eq(s.jail.stage, "drift", "they sail on"); PC.prison.drift(s);
+  withDice([6, 6], function () { PC.prison.rescue(s); });
+  eq(s.location.node, "norfolk"); eq(s.current.screen, "node"); ok(!s.jail && !s.shipless); eq(s.ship.name, ship); ok(s.money.purse + s.money.crew > 300); ok(s.location.popup);
+  var t = atSea(crewOf(cutter(huntReady("p13b-11")), 0)); ok(!PC.prison.isStranded(t), "never in a cutter");
+  var u = atSea(crewOf(huntReady("p13b-12"), 2)); PC.hunt.devFleetShip(u, "Brig"); ok(!PC.prison.isStranded(u), "not while there's a ship to give up");
+});
+test("1-49 A: a port that bars him takes him to the cells, his ship in port", function () {
+  var s = atSea(crewOf(huntReady("p13b-13"), 2)); s.meters.standing.avalon = -90; PC.prison.strand(s);
+  withDice([6, 6], function () { PC.prison.rescue(s); }); ok(s.jail && s.jail.kind === "cell"); eq(s.jail.ship, "port");
+});
+test("1-49 E: hands for a share come only when there's no other way", function () {
+  var s = crewOf(huntReady("p13b-14"), 2); s.money.crew = 0; s.money.purse = 0; s.fleet = [];
+  var o = PC.node.shareOffer(s); ok(o && o.ok); eq(o.n, 3); var ap = s.ap.left;
+  PC.node.signForShare(s); eq(s.crew.count, 5); eq(s.ap.left, ap - 1); eq(PC.node.shareOffer(s), null);
+  crewOf(s, 2); s.money.purse = 5000; PC.node.season && PC.node.season(s); var pool = PC.node.poolAvailable(s), have = pool.Green + pool.Able + pool.Seasoned + pool.Veteran;
+  if (have >= 3) eq(PC.node.shareOffer(s), null, "he can pay");
+  s.money.purse = 0; PC.hunt.devFleetShip(s, "Brig"); eq(PC.node.shareOffer(s), null, "he has a ship to sell");
+  crewOf(cutter(s), 0); s.fleet = []; eq(PC.node.shareOffer(s), null, "a cutter needs nobody");
+});
+test("1-30: any prize or fleet ship can carry the flag, and changing back gives the old ship back as she was", function () {
+  var s = crewOf(huntReady("p13b-15"), 30); PC.hunt.devFleetShip(s, "Brigantine");
+  var f = s.fleet[0], o = s.officers.filter(function (x) { return x.aboard === f.id; })[0]; ok(o);
+  s.ship.upgrades = { hull: 1, rigging: 3, guns: 1 }; s.ship.speed = 4; s.ship.hull = 17; var was = JSON.parse(JSON.stringify(s.ship)), all = joinedUp(s), cap = PC.crew.holdCapacity(s);
+  ok(PC.hunt.canMakeFlagship(s, f.id).ok, PC.hunt.canMakeFlagship(s, f.id).why); var r = PC.hunt.makeFlagship(s, f.id);
+  eq(s.ship.type, "Brigantine"); eq(s.fleet.length, 1); eq(s.fleet[0].kind, "fleet"); eq(s.fleet[0].officer, o.id); eq(o.aboard, s.fleet[0].id, "her captain takes the old ship"); eq(s.fleet[0].crew, 30); eq(joinedUp(s), all); eq(tierSum(s.crew.tiers), s.crew.count); eq(tierSum(s.fleet[0].crewTiers), 30); eq(PC.crew.holdCapacity(s), cap);
+  PC.hunt.makeFlagship(s, r.old.id); eq(s.ship.type, was.type); eq(s.ship.name, was.name); eq(s.ship.upgrades, was.upgrades); eq(s.ship.speed, 4); eq(s.ship.hull, 17); eq(joinedUp(s), all);
+  var t = crewOf(huntReady("p13b-15b"), 24); PC.hunt.devFleetShip(t, "Brigantine"); var p = t.fleet[0]; t.officers.forEach(function (x) { x.aboard = "flagship"; }); p.kind = "prize"; p.officer = null; p.crew = p.crewMin; p.crewTiers = { Green: p.crewMin }; var sum = joinedUp(t);
+  PC.hunt.makeFlagship(t, p.id); eq(t.fleet[0].kind, "prize"); eq(t.fleet[0].crew, 5, "her minimum stays"); eq(joinedUp(t), sum); eq(t.crew.count, sum - 5);
+});
+test("1-30: not in a battle, not short of hands, not past her berths", function () {
+  var s = crewOf(huntReady("p13b-16"), 30); PC.hunt.devFleetShip(s, "Brigantine"); var id = s.fleet[0].id;
+  s.minigame = { kind: "hunt", phase: "battle" }; ok(!PC.hunt.canMakeFlagship(s, id).ok); s.minigame = null;
+  s.fleet[0].crewMax = 10; ok(/berths/.test(PC.hunt.canMakeFlagship(s, id).why));
+  s.fleet[0].crewMax = 90; crewOf(s, 1); s.fleet[0].crew = 2; s.fleet[0].crewTiers = { Green: 2 }; ok(/hands/.test(PC.hunt.canMakeFlagship(s, id).why));
+});
+test("1-34: the Quartermaster is warned of, picked last, and back in his post without a vote", function () {
+  var s = crewOf(huntReady("p13b-17"), 30), q = s.officers[0]; q.quartermaster = true;
+  var d = JSON.parse(JSON.stringify(q)); Object.assign(d, { id: "second", first: "Davey", last: "Dell", mentor: false, quartermaster: false, type: "Raider" }); s.officers.push(d);
+  eq(PC.officers.freeCaptains(s)[0].id, "second"); ok(/Quartermaster/.test(PC.officers.qmWarning(q, "her"))); eq(PC.officers.qmWarning(d, "her"), null);
+  PC.hunt.devFleetShip(s, "Brig"); var f = s.fleet[0]; s.officers.forEach(function (o) { o.aboard = "flagship"; }); s.officers = s.officers.filter(function (o) { return o === q || o === d; }); f.kind = "prize"; f.officer = null; q.quartermaster = true;
+  PC.officers.makeFleetShip(s, f.id, q.id); ok(!q.quartermaster); ok(PC.officers.votePending(s), "a vote is due while he's away");
+  PC.node.sellHull(s, f.id); ok(q.quartermaster, "his again"); ok(!PC.officers.votePending(s), "and no vote"); eq(PC.officers.quartermaster(s).id, q.id);
+  PC.hunt.devFleetShip(s, "Brig"); f = s.fleet[0]; s.officers = s.officers.filter(function (o) { return o === q || o === d; }); f.kind = "prize"; f.officer = null; q.aboard = d.aboard = "flagship";
+  PC.officers.makeFleetShip(s, f.id, q.id); PC.officers.runVote(s); ok(d.quartermaster); PC.node.sellHull(s, f.id); ok(d.quartermaster && !q.quartermaster, "once they've voted, the vote stands");
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

@@ -67,11 +67,16 @@
     if (!v) return "";
     var J = PC.data.prison, html;
     if (v.kind === "marooned") {
-      html = storyHead(PC.state.seasonName(state) + " " + state.time.year, "Marooned") +
-        '<div class="prose dropcap">' + prose(v.log.join("\n\n")) + "</div>" + jailResult();
+      html = storyHead(PC.state.seasonName(state) + " " + state.time.year, v.tow ? "Adrift" : "Marooned") +
+        // What just happened stands in its own box, not in the story above it too.
+        (function () {
+          var said = UI.jailSay ? (UI.jailSay.lines || []).concat((UI.jailSay.chips || []).map(function (c) { return c.text; })) : [];
+          var told = v.log.slice(0, Math.max(0, v.log.length - said.length));
+          return (told.length ? '<div class="prose dropcap">' + prose(told.join("\n\n")) + "</div>" : "") + jailResult();
+        })();
       if (v.stage === "drift") html += opts([opt({ act: "jdrift", label: "Wait for a sail", meta: J.MAROON_AP + " actions pass." })]);
-      else html += opts([opt({ act: "jrescue", label: "Hail her and ask to be taken aboard", check: PC.checks.assess(state, v.rescueCheck, { conditions: [] }),
-        meta: "Clean: taken aboard and landed at Norfolk. Partial: they want paying first. Setback: they sail on, and you wait again." })]);
+      else html += opts([opt({ act: "jrescue", label: v.tow ? "Hail her and ask for a tow" : "Hail her and ask to be taken aboard", check: PC.checks.assess(state, v.rescueCheck, { conditions: [] }),
+        meta: v.tow ? "Clean: towed in to Norfolk. Partial: they want paying first. Setback: they sail on, and you wait again." : "Clean: taken aboard and landed at Norfolk. Partial: they want paying first. Setback: they sail on, and you wait again." })]);
       return html;
     }
     html = storyHead(PC.state.seasonName(state) + " " + state.time.year, v.name) +
@@ -378,6 +383,7 @@
       state.location.say = null;
       if (next) PC.scenes.enterScene(state, next);
     },
+    "jstrand": function () { PC.prison.strand(state); UI.jailSay = null; },
     "jdrift": function () { UI.jailSay = PC.prison.drift(state); },
     "jrescue": function () { UI.jailSay = PC.prison.rescue(state); },
     "jresist": function () { UI.jailSay = PC.prison.interrogate(state, "resist"); },

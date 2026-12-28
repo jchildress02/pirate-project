@@ -131,12 +131,12 @@
     if (!state.location || !isPort(PC.node.here(state)) || state.shipless || state.jail) return out;
     var d = desertion(state);
     out.lines = d.lines; out.chips = d.chips;
-    if ((state.crew.pressure || 0) >= D().FIRE_AT_DEPARTURE) {
+    if ((state.crew.pressure || 0) >= D().FIRE_AT_DEPARTURE && state.crew.count > 0) { // nobody aboard, nobody to mutiny
       start(state, "departure", cont, d);
       out.mutiny = true;
       return out;
     }
-    if (state.crew.count < (state.ship.crewMin || 5)) {
+    if (state.crew.count < PC.crew.sailMin(state)) {
       out.blocked = true;
       out.lines.push(L().tooFew);
       state.location.popup = { title: "Short-handed", text: out.lines.join("\n\n"), lines: out.lines, chips: out.chips };
@@ -147,7 +147,7 @@
   // At the season's end, at Pressure 5 (§24.13). Not in a cell, not
   // shipless, not when the Winter's forced split comes first (DEFAULT).
   function seasonCheck(state) {
-    if ((state.crew.pressure || 0) < D().FIRE_AT_SEASON_END || state.jail || state.shipless || state.mutiny || state.ended) return false;
+    if ((state.crew.pressure || 0) < D().FIRE_AT_SEASON_END || !state.crew.count || state.jail || state.shipless || state.mutiny || state.ended) return false;
     if (state.split && state.split.forced) return false;
     start(state, "season", { kind: "season" });
     return true;

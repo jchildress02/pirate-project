@@ -333,6 +333,7 @@
     UI.root.querySelectorAll("[data-stop]").forEach(function (p) { p.addEventListener("click", function (ev) { ev.stopPropagation(); }); });
     // The prize screen's hull choice moves the hold bar (A7).
     UI.root.querySelectorAll('input[type="radio"]').forEach(function (r) { r.addEventListener("change", refreshTotals); });
+    UI.root.querySelectorAll(".hofficer").forEach(function (r) { r.addEventListener("change", refreshTotals); });
     // Collapsed cards remember being open across redraws (A12, B46).
     UI.root.querySelectorAll("details[data-keep]").forEach(function (d) { d.addEventListener("toggle", function () { keepOpen[d.dataset.keep] = d.open; }); });
     refreshTotals();
