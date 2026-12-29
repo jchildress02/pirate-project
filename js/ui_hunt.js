@@ -211,15 +211,15 @@
   // "End the hunt…": where he can sail from here, and what it costs.
   UI.huntSheetHtml = function () {
     var g = state && state.current && state.current.screen === "minigame" ? state.minigame : null;
-    if (!g || g.kind !== "hunt" || g.pending || g.encounter || (g.phase !== "scout" && g.phase !== "empty")) UI.huntSheet = false;
+    if (!g || g.kind !== "hunt" || g.pending || g.encounter || !/^(scout|empty|batchEnd)$/.test(g.phase)) UI.huntSheet = false;
     if (!UI.huntSheet) return "";
     var left = g.batch ? Math.max(0, g.batch.n - g.batch.next) : 0, home = N().nodeData(g.home || N().here(state));
     var row = function (attrs, name, cost, why) { return '<li class="choice' + (why ? " locked" : "") + '"><div class="row"><button class="pick" ' + attrs + (why ? " disabled" : "") + "><span>" + esc(name) + "</span>" + (why ? "" : '<span class="cost">' + esc(cost) + "</span>") + "</button></div>" + (why ? '<div class="meta lock">' + esc(why) + "</div>" : "") + "</li>"; };
-    var fee = home.kind === "ocean" ? 0 : N().portFee(state, home.id);
-    return '<div class="modal popup sheet mood-' + PC.mood.of(state).mood + '" data-act="huntsheet"><div class="sheetbox" role="dialog" aria-label="End the hunt?" data-stop="1"><h2>End the hunt?</h2>' + (left ? "<p>You give up the " + (left === 1 ? "1 sighting" : left + " sightings") + " left in this action.</p>" : "") +
-      '<ol class="choices">' + row('data-act="hhome"', home.kind === "ocean" ? "Stop hunting" : "Sail home to " + home.name, home.kind === "ocean" ? "you stay at sea" : fee ? "port fee " + gold(fee) : "") +
+    var fee = home.kind === "ocean" ? 0 : N().portFee(state, home.id), between = g.phase === "batchEnd", ask = between ? "Sail somewhere else" : "End the hunt?";
+    return '<div class="modal popup sheet mood-' + PC.mood.of(state).mood + '" data-act="huntsheet"><div class="sheetbox" role="dialog" aria-label="' + ask + '" data-stop="1"><h2>' + ask + "</h2>" + (left && !between ? "<p>You give up the " + (left === 1 ? "1 sighting" : left + " sightings") + " left in this action.</p>" : "") +
+      '<ol class="choices">' + (between ? "" : row('data-act="hhome"', home.kind === "ocean" ? "Stop hunting" : "Sail home to " + home.name, home.kind === "ocean" ? "you stay at sea" : fee ? "port fee " + gold(fee) : "")) +
       PC.hunt.sailOnOptions(state, g).map(function (o) { return row('data-act="hsailon" data-dest="' + esc(o.id) + '" data-cost-ap="' + o.cost + '"', "Sail to " + o.name, plural(o.cost, "action"), o.ok ? null : o.why || "Not now"); }).join("") +
-      '</ol><button class="primary" data-act="huntsheet">Stay on the hunt</button></div></div>';
+      '</ol><button class="primary" data-act="huntsheet">' + (between ? "Go back" : "Stay on the hunt") + '</button></div></div>';
   };
 
   // Looking for a prize, one in sight or none: the scouting layout (css .scouting).
@@ -372,16 +372,14 @@
 
   function huntPanel(v) {
     var homeNd = N().nodeData(state.minigame.home || N().here(state));
-    var homeLabel = homeNd.kind === "ocean" ? "Stop hunting" : "Sail home to " + homeNd.name;
     var H = v.hunt, sg = state.minigame.script;
     if (UI.scouting() && !v.pending) return scoutPanel(v, H);
     if (UI.fighting()) return fightPanel(v, H);
+    if (UI.prizing()) { return H.phase === "after" ? afterPanel(H.after, H, v) : betweenPanel(v, H); }
     // A scripted setpiece battle has its own heading (M10 PR 4).
     var html = sg ? huntHead("Off Ocracoke · " + (sg.rear ? "The Rearguard" : "Outrunning the fleet"), H.phase === "after" ? "After the Battle" : "The Battle of Ocracoke") : huntHead(H.encounter ? "At sea · " + H.waters : (homeNd.kind === "ocean" ? homeNd.title : homeNd.name) + " · Hunting " + H.waters, H.phase === "after" ? "After the Battle" : H.phase === "gameover" ? "Your Story Ends" : "Hunt for Prizes");
     if (H.phase === "gameover") return html + gameOverPanel(v);
     html += huntStatus(H);
-    // After the battle, each step lands on its report (#48).
-    if (H.phase === "after") html += '<div data-land="after"></div>';
     html += mgLatest(v.log, v);
     if (v.pending) return html + mgPending(v.pending) + mgLog(v.log, true);
     if (H.phase === "encounterEnd") {
@@ -390,35 +388,8 @@
       html += votePanel(H.vote);
     } else if (H.phase === "scripted") {
       html += scriptCard() || scriptEnd();
-    } else if (H.phase === "after") {
-      html += afterPanel(H.after, H);
-    } else if (H.phase === "batchEnd") {
-      // Read Weather rolls itself (#38): only the next batch's weather shows.
-      if (H.readAhead && H.readAhead.seen) html += '<p class="small">Next batch: ' + wxBadge(H.readAhead.seen) + (H.readAhead.rerolled ? ' <span class="note">(you wait out a storm)</span>' : "") + "</p>";
-      html += '<p>The horizon is empty for now.</p>' + foodAtSea() + '<div class="actions">' +
-        (H.apLeft >= 1 && H.apUsed < H.maxAp ? '<button class="primary" data-act="hmore" data-cost-ap="1">Keep hunting (1 action)</button>' : '<span class="note">' + esc(H.apLeft < 1 ? "No actions left this season." : "A hunt is at most three actions.") + "</span>") +
-        '<button class="secondary" data-act="hhome">' + esc(homeLabel) + "</button>" + sailOnButtons() + "</div>";
     }
     return html + mgLog(v.log, true);
-  }
-
-  // Sail on from the hunting grounds to another live place (§22.1).
-  // #41 of the build 0.9 pins: before Keep hunting or Head home, what's
-  // aboard to eat and what another action at sea will cost.
-  function foodAtSea() {
-    var heads = PC.world.headsAtSea(state), per = Math.ceil(heads / 5 * (PC.state.seasonName(state) === "Winter" ? 1.5 : 1));
-    var food = PC.crew.food(state), left = Math.floor(food / Math.max(1, per));
-    return '<div class="foodline' + (food < per ? " short" : left <= 1 ? " low" : "") + '"><b>Provisions ' + food + "</b> aboard · each action at sea eats about <b>" + per + "</b>" +
-      (PC.state.seasonName(state) === "Winter" ? " (Winter)" : "") + " · enough for <b>" + (left === 1 ? "1 more action" : left + " more actions") + "</b>" +
-      (food < per ? " · <b>not enough for another action: the crew go hungry</b>" : "") + "</div>";
-  }
-
-  function sailOnButtons() {
-    var g = state.minigame;
-    if (!g || g.kind !== "hunt") return "";
-    return PC.hunt.sailOnOptions(state, g).map(function (o) {
-      return '<button class="secondary" data-act="hsailon" data-dest="' + esc(o.id) + '"' + (o.ok ? ' data-cost-ap="' + o.cost + '"' : " disabled") + ' title="' + esc(o.ok ? "" : o.why) + '">Sail on to ' + esc(o.name) + " (" + plural(o.cost, "action") + ")</button>";
-    }).join("");
   }
 
   // The Quartermaster's vote (§25.9, §25.15; A4 of the M5 playtest).
@@ -587,76 +558,117 @@
   // After the battle (§21.15, §22.7; A7, A10, A11 of the M5 playtest).
   // The battle's own chips (the dead, the wounded, seasoning) show once, on
   // the first screen after it; repairs at sea show in their roll's box.
-  function afterPanel(a, H) {
-    var html = a.battleChips && a.battleChips.length ? '<div class="h4" style="max-width:680px">The battle</div>' + chips(a.battleChips) : "";
-    if (!a.repairDone) {
-      return html + opts([opt({ act: "hrepair", label: "Repairs at sea", check: chk(a.repairCheck), meta: (function () { var sh = PC.hunt.repairShares(state); return "Repair & Refit on the " + Math.round(a.hpLost) + " hull lost. Clean restores " + Math.round(sh.clean * 100) + "% of it, partial " + Math.round(sh.partial * 100) + "%."; })() })]);
-    }
-    if (a.prize) return html + prizeCard(a.prize, a);
-    // The summary: every ship taken, one line a good or effect.
-    html += '<div class="h4" style="max-width:680px">' + (a.names.length ? "What you took" : "After the fight") + "</div>";
-    if (a.names.length) html += '<p class="small" style="margin:0 0 6px">' + esc(a.names.map(function (n) { return n.charAt(0).toUpperCase() + n.slice(1); }).join(", ")) + ".</p>";
-    if (a.taken.length) html += '<p class="small" style="margin:0 0 6px"><b>Into the hold:</b> ' + a.taken.map(function (t) { return t.n + " " + dirtyName(t.what, t.dirty); }).join(", ") + "</p>";
-    html += chips(a.summary) + holdBarHtml(holdNow());
-    return html + '<div class="actions"><button class="primary" data-act="hcarry" data-top="1">Back to the hunt</button></div>';
+  function afterPanel(a, H, v) {
+    if (a.prize) return prizeCard(a.prize, a, H);
+    // What he took, or how the fight left him.
+    var html = '<div class="sctop" data-land="after"><span class="scwhere">' + esc(afterWhere(H)) + '</span><span class="scchip">After the battle</span></div><div class="scbody"><h2 class="sname1">' + (a.names.length || a.taken.length ? "What you took" : "After the fight") + "</h2>" +
+      mgLatest(v.log, v);
+    if (a.names.length) html += "<p>" + esc(a.names.map(function (n) { return n.charAt(0).toUpperCase() + n.slice(1); }).join(", ")) + ".</p>";
+    if (a.taken.length) html += "<p><b>Into the hold:</b> " + a.taken.map(function (t) { return t.n + " " + dirtyName(t.what, t.dirty); }).join(", ") + "</p>";
+    // The battle's own (the dead, the hurt) when there was no prize screen to say it.
+    html += chips((a.battleChips || []).filter(function (c) { return !/^(Morale|New tag)/.test(c.text); }).concat(a.summary || [])) + "</div>" + '<div class="scfoot">';
+    if (!a.repairDone) return html + opts([opt({ act: "hrepair", label: "Repairs at sea", check: chk(a.repairCheck), meta: (function () { var sh = PC.hunt.repairShares(state); return "Repair & Refit on the " + Math.round(a.hpLost) + " hull lost. Clean restores " + Math.round(sh.clean * 100) + "% of it, partial " + Math.round(sh.partial * 100) + "%."; })() })]) + "</div>";
+    return html + '<button class="primary" data-act="hcarry" data-top="1">' + (state.minigame.script || H.encounter ? "Go on" : "Back to the hunt") + "</button></div>";
   }
+  function afterWhere(H) { return state.minigame.script ? "Off Ocracoke" : titled(H.waters); }
 
-  // One struck ship, settled on one screen: her cargo (pick what to take,
-  // watching the hold fill), her hull, her crew, her captives (A7, A11).
+  // One struck ship, settled on one page (Prize hunting 3a-3c): her crew and
+  // her ship are rows that open, one at a time, each showing what's chosen;
+  // her cargo is always open. On a wide screen all three stand side by side.
+  // The rows open by themselves (js/ui.js, [data-prow]); css .prizing.
   var pickRows = [];
-  function prizeCard(p, a) {
+  UI.prow = null; // which row is open; never saved
+  function prizeCard(p, a, H) {
     pickRows = [];
-    var title = p.name ? "The " + p.name : "A " + p.cls;
-    var html = '<div class="svc prize"><h4 style="margin:0">' + dirtyName(title, p.dirty, false, true) + ' <span class="note">· ' + esc(p.flag + " " + p.cls + " · " + p.level) + "</span>" + (a.left ? ' <span class="note">· ' + a.left + " more to settle</span>" : "") + "</h4>" +
-      (p.captain ? '<p class="small" style="margin:2px 0 8px">' + esc((p.title ? p.title + " " : "") + p.captain) + " hands over her papers. Her ship's chest holds " + gold(p.chest) + " gold.</p>" : '<p class="small" style="margin:2px 0 8px">Her ship\'s chest holds ' + gold(p.chest) + " gold.</p>");
-    // Her cargo: what she carries, with steppers; defaults fill the free
-    // space densest first, as before.
-    var free = PC.crew.slotsFree(state), per = p.hold.per;
-    var tRoom = PC.crew.treasureRoom(state);
-    var rows = [];
+    if (UI.prow && UI.prow.id !== p.id) UI.prow = null;
+    var title = p.name ? "The " + p.name : cap1(anA(p.cls)), look = (PC.data.hunt.FLAG_LOOK || {})[p.flag] || {};
+    var html = '<div class="sctop" data-land="after"><span class="scwhere">' + esc(afterWhere(H)) + '</span><span class="scchip">' + (a.left ? a.left + " more to settle" : "The prize") + "</span></div>" +
+      '<div class="scbody"><h2 class="sname1">' + esc(title) + '</h2><p class="swho">' + flagTag(p.flag, null) + '&nbsp;<span>' + esc(p.cls.toLowerCase()) + "</span>" + (p.dirty ? "&ensp;" + dirtyName("dirty", true, false, true) : "") + "</p>" +
+      '<p class="pchips">' + (p.chest ? '<span class="good">+' + gold(p.chest) + " gold</span>" : "") + lossChip() + p.heat.map(function (c) { return '<span class="bad">' + esc(c.text) + "</span>"; }).join("") + moreChips(a.battleChips) + "</p>";
+
+    // Her cargo: defaults fill the free space densest first, as before.
+    var free = PC.crew.slotsFree(state), per = p.hold.per, tRoom = PC.crew.treasureRoom(state), rows = [];
     if (p.treasure) { var t0 = Math.min(p.treasure, tRoom); rows.push({ what: "treasure", label: "Treasure", have: p.treasure, def: t0 }); free -= Math.ceil((p.hold.treasure + t0) / per) - Math.ceil(p.hold.treasure / per); }
     Object.keys(p.goods).sort(function (x, y) { return PC.data.goods[y].base - PC.data.goods[x].base; }).forEach(function (g) {
       var d = Math.max(0, Math.min(p.goods[g], free)); free -= d; rows.push({ what: g, label: g, have: p.goods[g], def: d });
     });
     if (p.provisions) { var d = Math.max(0, Math.min(p.provisions, free)); free -= d; rows.push({ what: "provisions", label: "Provisions", have: p.provisions, def: d }); }
-    if (rows.length) {
-      html += '<div class="h4">Her cargo</div><table class="grid pickrow"><tr><th>Cargo</th><th>She carries</th><th>Take</th></tr>' + rows.map(function (r, i) {
+    var cargo = '<section class="pcargo"><div class="phead"><h3>Her cargo</h3>' +
+      // #35: everything she carries in one tap (what won't fit stays in her hold, and the bar says so).
+      (rows.length > 1 ? '<button type="button" class="secondary" data-takeall="' + rows.map(function (r, i) { return "pk-" + i; }).join(" ") + '">Take all</button>' : "") + "</div>" +
+      (rows.length ? rows.map(function (r, i) {
         var id = "pk-" + i;
         pickRows.push({ id: id, what: r.what });
-        return "<tr><td>" + dirtyName(r.label, p.dirty && r.what !== "provisions") + (r.what === "treasure" ? ' <span class="note">(five to a slot)</span>' : "") + "</td><td>" + r.have + "</td><td>" + qstep(id, r.def, r.have, 0, true) + "</td></tr>";
-      }).join("") + "</table>" +
-        // #35: everything she carries in one tap (what won't fit stays in her hold, and the bar says so).
-        (rows.length > 1 ? '<div class="actions" style="margin:4px 0 6px"><button type="button" class="secondary maxbtn" data-takeall="' + rows.map(function (r, i) { return "pk-" + i; }).join(" ") + '">Take all</button></div>' : "");
-      html += totalSlot(function () { return pickBar(p); }, "") + (p.dirty ? '<p class="note" style="margin:2px 0 6px">' + dirtyName("Dirty", true) + ": no letter covers her, so only a fence will buy her cargo.</p>" : "");
-    } else html += '<p class="small">Nothing in her hold worth taking.</p>';
+        return '<div class="pgood"><span>' + esc(r.label) + (r.what === "treasure" ? ' <span class="note">five to a slot</span>' : "") + "</span>" +
+          '<span class="stepper"><button type="button" data-step="' + id + '" data-d="-1" aria-label="Fewer">−</button><span class="ofn"><input id="' + id + '" type="number" inputmode="numeric" min="0" max="' + r.have + '" step="1" value="' + r.def + '" aria-label="' + esc(r.label) + ' to take"> of ' + r.have + '</span><button type="button" data-step="' + id + '" data-d="1" aria-label="More">+</button></span></div>';
+      }).join("") + totalSlot(function () { return pickBar(p); }, "pbar") : "<p>Nothing in her hold worth taking.</p>") + "</section>";
+
     var radio = function (name, val, label, note, lock, on) {
-      return '<label class="pick' + (lock ? " locked" : "") + '"><input type="radio" name="' + name + '" value="' + esc(val) + '"' + (on ? " checked" : "") + (lock ? " disabled" : "") + "> <b>" + esc(label) + "</b>" +
-        (note || lock ? '<span class="note"> · ' + esc(lock || note) + "</span>" : "") + "</label>";
+      return '<label class="pick' + (lock ? " locked" : "") + '"><input type="radio" name="' + name + '" value="' + esc(val) + '" data-said="' + esc(label) + '"' + (on ? " checked" : "") + (lock ? " disabled" : "") + "><span><b>" + esc(label) + "</b>" +
+        (note || lock ? '<span class="note">' + esc(lock || note) + "</span>" : "") + "</span></label>";
+    };
+    var row = function (key, head, group, body) {
+      return '<section class="prow' + (UI.prow && UI.prow.key === key ? " open" : "") + '" data-key="' + key + '" data-prize="' + esc(p.id) + '" data-group="' + group + '"><button type="button" class="prowh" data-prow="' + key + '" aria-expanded="' + !!(UI.prow && UI.prow.key === key) + '"><span class="ph">' + esc(head) + '</span><span class="pnow"></span>' + UI.CARET + '</button><h3>' + esc(head) + '</h3><div class="prowb">' + body + "</div></section>";
     };
     // Her people first: hands who join count toward what her hull needs (Playtest Pins 0.13, 1-49).
-    html += '<div class="h4">Her crew (' + p.crew + ")</div>" +
-      radio("h-crew", "release", "Release them", null, null, true) +
-      radio("h-crew", "recruit", "Recruit the willing", p.volunteers ? p.volunteers + " " + p.volTier + " hands want to sign on" : null, p.volunteers ? null : "Nobody wants to", false) +
-      radio("h-crew", "execute", "Execute them", "Half the Heat, Dread +3" + (p.execute.legal ? "" : ". " + p.execute.why), null, false);
-    if (p.captives) html += '<div class="h4">' + plural(p.captives, "captive") + " aboard her</div>" +
-      radio("h-cap", "free", "Take them aboard to free them", "Freed at a free port for a reward", null, true) +
-      radio("h-cap", "recruit", "Recruit them", "They all join as Green hands, as berths allow", null, false) +
-      radio("h-cap", "leave", "Leave them with her", null, null, false);
-    html += '<div class="h4">Her hull</div>' + p.hullOptions.map(function (o) {
-      var off = o.id === "fleet" && o.officers.length ? ' <select class="hofficer">' + o.officers.map(function (x) { return '<option value="' + esc(x.id) + '" data-qm="' + esc(x.qm || "") + '">' + esc(x.name + " (" + x.type + (x.qm ? ", Quartermaster" : "") + ")") + "</option>"; }).join("") + '</select><p class="notice warn qmwarn" hidden></p>' : "";
+    var people = row("crew", "Her crew (" + p.crew + ")", "h-crew",
+      radio("h-crew", "release", "Let them go", null, null, true) +
+      radio("h-crew", "recruit", "Sign on the willing", p.volunteers ? p.volunteers + " " + p.volTier + (p.volunteers === 1 ? " hand" : " hands") : null, p.volunteers ? null : "Nobody wants to", false) +
+      radio("h-crew", "execute", "Execute them", "Dread +3 and half the Heat" + (p.execute.legal ? "" : ". " + p.execute.why), null, false));
+    if (p.captives) people += row("captives", plural(p.captives, "captive") + " aboard", "h-cap",
+      radio("h-cap", "free", "Free them in port", "Freed at a free port, for a reward", null, true) +
+      radio("h-cap", "recruit", "Sign them on", "They all join as Green hands, as berths allow", null, false) +
+      radio("h-cap", "leave", "Leave them with her", null, null, false));
+    var hull = row("hull", "Her ship", "h-hull", p.hullOptions.map(function (o) {
+      var off = o.id === "fleet" && o.officers.length ? '<select class="hofficer" aria-label="Who captains her">' + o.officers.map(function (x) { return '<option value="' + esc(x.id) + '" data-qm="' + esc(x.qm || "") + '">' + esc(x.name + " (" + x.type + (x.qm ? ", Quartermaster" : "") + ")") + "</option>"; }).join("") + '</select><p class="notice warn qmwarn" hidden></p>' : "";
       // #46: which prize she replaces, and what becomes of the old one.
       if (o.id === "replace" && o.olds) off = '<div class="swaprow small">In place of <select class="hreplace">' + o.olds.map(function (x) {
           return '<option value="' + esc(x.id) + '" data-locks="' + esc(JSON.stringify(x.locks || {})) + '"' + (x.lock ? " disabled" : "") + ">" + esc(x.name + " · crew " + x.crew + " · hold " + x.cargo + (x.over ? " · " + x.over + " would go over the side" : "") + (x.lock ? " · " + x.lock : "")) + "</option>";
         }).join("") + '</select> · then <label><input type="radio" name="h-oldfate" value="release" checked> let her go</label> <label><input type="radio" name="h-oldfate" value="scuttle"> sink her</label>' +
         (o.olds.some(function (x) { return x.over; }) ? '<p class="notice warn" style="margin:4px 0">Her hold is smaller than the one she replaces: what no longer fits goes over the side.</p>' : "") + "</div>";
-      var note = o.addsHold && o.id !== "swap" ? "her hold adds " + o.addsHold + " · " + o.note : o.note;
+      var note = o.note + (o.addsHold && o.id !== "swap" ? ". " + (o.addsHold > 0 ? "+" : "−") + Math.abs(o.addsHold) + " hold" : "");
       return '<div class="hullopt" data-locks="' + esc(JSON.stringify(o.locks)) + '" data-note="' + esc(note) + '">' + radio("h-hull", o.id, o.label, note, o.lock, o.id === "release") + (off ? '<div class="hullmore">' + off + "</div>" : "") + "</div>";
-    }).join("");
-    // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler.
-    if (p.captainFate) html += '<div class="h4">Her captain, ' + esc(p.captainFate.name || "") + "</div>" + '<div class="person">' + (p.captainFate.person ? castFrame(p.captainFate.person, { w: 100, known: true }) : "") + '<p class="small pmain" style="margin:0 0 4px">' + inline(p.captainFate.setup) + "</p></div>" +
-      p.captainFate.options.map(function (o, i) { return radio("h-capt", o.id, o.label, o.note, null, i === 0); }).join("");
-    return html + '<div class="actions"><button class="primary" data-act="hprize">Settle her</button></div></div>';
+    }).join(""));
+    // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler. His words come first, so his part is always open.
+    var fate = !p.captainFate ? "" : '<section class="pfate"><h3>Her captain, ' + esc(p.captainFate.name || "") + '</h3><div class="person">' + (p.captainFate.person ? castFrame(p.captainFate.person, { w: 84, known: true }) : "") + '<p class="pmain">' + inline(p.captainFate.setup) + "</p></div>" + '<div class="pfopts">' +
+      p.captainFate.options.map(function (o, i) { return radio("h-capt", o.id, o.label, o.note, null, i === 0); }).join("") + "</div></section>";
+    return html + fate + '<div class="pcols"><div>' + people + "</div><div>" + hull + "</div>" + cargo + '</div></div><div class="scfoot"><button class="primary" data-act="hprize">Settle her</button></div>';
   }
+  // The dead and the hurt in one chip; anything else the battle left (a tag, a wound) after it.
+  function lossChip() {
+    if (state.minigame.after && state.minigame.after.battleSeen) return "";
+    var b = state.minigame.battle, dead = b && b.killed && b.killed.flagship || 0, hurt = b && b.woundedTiers ? Object.keys(b.woundedTiers).reduce(function (n, k) { return n + b.woundedTiers[k]; }, 0) : 0;
+    return dead || hurt ? '<span class="bad">' + [dead ? dead + " dead" : "", hurt ? hurt + " hurt" : ""].filter(Boolean).join(", ") + "</span>" : "";
+  }
+  function moreChips(list) {
+    return (list || []).filter(function (c) { return !/ (killed|wounded)$/.test(c.text); }).map(function (c) { return '<span class="' + (c.ink === "bad" ? "bad" : c.ink === "good" ? "good" : "") + '">' + esc(c.text.replace(/^(Morale −\d+) for the dead$/, "$1").replace(/^No repairs at sea.*$/, "No repairs")) + "</span>"; }).join("");
+  }
+
+  // ---- Between two actions (4a): this hunt so far, and hunt on or home ----
+  function betweenPanel(v, H) {
+    var g = state.minigame, home = N().nodeData(g.home || N().here(state)), t = g.tally || { ships: {}, crew: 0, purse: 0, treasure: 0, goods: 0, dead: 0, hurt: 0 }, w = UI.seaCondition(g);
+    var cap = PC.crew.holdCapacity(state), used = PC.crew.slotsUsed(state), can = H.apLeft >= 1 && H.apUsed < H.maxAp;
+    var line = function (k, val, cls) { return '<div class="sofar"><span>' + k + "</span><b" + (cls ? ' class="' + cls + '"' : "") + ">" + val + "</b></div>"; };
+    var ships = Object.keys(t.ships).map(function (c) { return t.ships[c] + " " + c.toLowerCase() + (t.ships[c] > 1 ? "s" : ""); }).join(", ");
+    var html = '<div class="sctop"><span class="scwhere">' + esc(titled(H.waters)) + '</span><span class="scchip">Action ' + H.apUsed + " of " + H.maxAp + '</span></div><div class="scbody"><h2 class="sname1">The horizon is empty</h2>';
+    if (newsWorthTelling(v.log)) html += mgLatest(v.log, v);
+    html += '<div class="sofarbox"><h3>This hunt so far</h3>' + line("Prizes", ships || "none") + (t.crew || !t.purse ? line("Crew gold", (t.crew ? "+" : "") + gold(t.crew), t.crew ? "good" : "") : "") + (t.purse ? line("Your purse", "+" + gold(t.purse), "good") : "") +
+      line("Treasure", t.treasure) + line("Goods", t.goods) + (t.dead || t.hurt ? line("Hands", [t.dead ? t.dead + " dead" : "", t.hurt ? t.hurt + " wounded" : ""].filter(Boolean).join(", "), "bad") : "") + "</div>" +
+      line("Your hold", used + " of " + cap + (used >= cap ? ", full" : ""), used >= cap ? "accent" : "");
+    if (H.readAhead && H.readAhead.seen) html += line("The weather ahead", wxBadge(H.readAhead.seen));
+    var per = Math.ceil(PC.world.headsAtSea(state) / 5 * (PC.state.seasonName(state) === "Winter" ? 1.5 : 1)), left = Math.floor(PC.crew.food(state) / Math.max(1, per));
+    if (left <= 1) html += '<p class="redbox">' + (left ? "<b>Provisions feed one more action.</b> After that the crew go hungry." : "<b>Provisions won't feed another action.</b> The crew will go hungry.") + "</p>";
+    html += '</div><div class="scfoot">' + (can ? '<button class="primary" data-act="hmore" data-cost-ap="1">Keep hunting<small>1 action</small></button>' : '<button class="second" disabled>Keep hunting<small>' + (H.apLeft < 1 ? "No actions left this season" : "A hunt is at most three actions") + "</small></button>") +
+      '<button class="' + (can ? "second" : "primary") + '" data-act="hhome">' + esc(home.kind === "ocean" ? "Stop hunting" : "Sail home to " + home.name) + "</button>";
+    return html + (PC.hunt.sailOnOptions(state, g).length ? '<button class="line" data-act="huntsheet">Sail somewhere else…</button>' : "") + "</div>";
+  }
+  // After a battle and between actions: the scouting layout too (css .prizing).
+  UI.prizing = function () {
+    var g = state && state.current && state.current.screen === "minigame" && state.minigame;
+    if (!g || g.kind !== "hunt" || g.pending || UI.fighting()) return "";
+    if (g.phase === "batchEnd") return " prizing";
+    return g.phase === "after" ? " prizing" + (g.after.repairDone && (g.after.current || g.after.queue.length) ? " settling" : "") : "";
+  };
 
   // Her hull's choices follow the choices for her people: what a pick locks or
   // opens, and the Quartermaster's warning (1-34, 1-49).
@@ -671,7 +683,7 @@
       inp.disabled = d.hidden || !!lock;
       if (inp.disabled && inp.checked) { inp.checked = false; lost = true; }
       d.querySelector("label").classList.toggle("locked", !!lock);
-      if (note) note.textContent = " · " + (lock || d.dataset.note);
+      if (note) note.textContent = lock || d.dataset.note;
       // What a hull choice needs (which prize to replace, who captains her) shows once it's picked (3-22).
       if (more) more.hidden = !!lock || !inp.checked;
       var olds = d.querySelector(".hreplace");
@@ -683,6 +695,11 @@
       if (sel && w) { var q = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].dataset.qm : ""; w.textContent = q; w.hidden = !q || !inp.checked; }
     });
     if (lost) { var r = document.querySelector('input[name="h-hull"][value="release"]'); if (r) r.checked = true; }
+    // Each row says what's chosen in it.
+    document.querySelectorAll(".prow").forEach(function (w) {
+      var x = w.querySelector('input[name="' + w.dataset.group + '"]:checked'), now = w.querySelector(".pnow");
+      if (now) now.textContent = x ? x.dataset.said : "";
+    });
   };
 
   // The stacked hold bar on the prize screen, live as the steppers and her
@@ -695,8 +712,9 @@
     var opt = hullSel ? p.hullOptions.filter(function (o) { return o.id === hullSel.value; })[0] : null;
     var cap = h.cap + (opt ? opt.addsHold || 0 : 0);
     var used = h.provisions + h.goods + Math.ceil(h.treasure / h.per) + add + tAdd;
-    return holdBarHtml({ cap: cap, prov: h.provisions, goods: h.goods, treasure: h.treasure, treasureDirty: state.cargo.treasure.dirty || 0, add: add + tAdd, addLabel: "Taking on" }) +
-      (used > cap ? '<p class="notice warn" style="margin:4px 0">That\'s ' + (used - cap) + " more than the hold takes: what doesn't fit stays in her hold." + (p.hullOptions.some(function (o) { return o.addsHold && !o.lock; }) ? " Keeping her hull adds her hold to yours." : "") + "</p>" : "");
+    var over = used - cap;
+    return '<div class="phead small"><span>Your hold after</span><b' + (over > 0 ? ' class="bad"' : "") + ">" + used + " of " + cap + (over > 0 ? "" : used === cap ? ", full" : "") + "</b></div>" + holdBarHtml({ cap: cap, prov: h.provisions, goods: h.goods, treasure: h.treasure, treasureDirty: state.cargo.treasure.dirty || 0, add: add + tAdd, addLabel: "Taking on" }) +
+      (over > 0 ? '<p class="redbox">' + over + " too many: what doesn't fit stays with her." + (p.hullOptions.some(function (o) { return o.addsHold > 0 && !o.lock; }) ? " Keep her, and her hold joins yours." : "") + "</p>" : "");
   }
 
   function gameOverPanel(v) {
@@ -776,7 +794,7 @@
         if (confirmFirst(el, "Sell her?", txt, hh && hh.over ? "Sell her anyway" : "Sell her")) return;
       }
       var r = N().sellHull(state, el.dataset.ship);
-      say(id, firstName(id), r.line, null, null, r.gold ? { chips: [goldChip(r.gold), r.home ? textChip("officer", plural(r.home, "hand") + " back aboard") : null, r.paid ? textChip("officer", plural(r.paid, "hand") + " paid off: no berths" + (r.paidFromPurse ? " (" + gold(r.paidFromPurse) + " from your purse)" : "")) : null]
+      say(id, firstName(id), r.line, null, null, r.gold ? { chips: [goldChip(r.gold), r.home ? textChip("officer", plural(r.home, "hand") + " back aboard") : null, r.paid ? textChip("officer", plural(r.paid, "hand") + " paid off: no berths" + (r.paidFromPurse ? " (" + gold(r.paidFromPurse) + " from your purse)" : "") + (r.paidInGoods.length ? " (they took " + r.paidInGoods.join(", ") + ")" : "")) : null]
           .concat((r.jettisoned || []).map(function (x) { return textChip("cond", x.n + " " + x.what + " over the side", "bad"); })) } : null);
       if (r.gold) toast("Sold her · +" + gold(r.gold) + " crew gold");
     },

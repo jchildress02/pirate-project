@@ -356,6 +356,7 @@
     if (killed) battleChips.push({ icon: "cond", text: plural(killed, "hand") + " killed", ink: "bad" });
     var w = Object.keys(b.woundedTiers).reduce(function (a, k) { return a + b.woundedTiers[k]; }, 0);
     if (w) battleChips.push({ icon: "cond", text: plural(w, "hand") + " wounded" });
+    var tl = tally(game); tl.dead += killed; tl.hurt += w;
     // The captain's own wound in this battle shows in the summary too (Playtest Pins 0.12, 2-9).
     (game.captainWounds || []).forEach(function (t) { battleChips.push({ icon: "wound", text: t, ink: "bad" }); chips.push({ icon: "wound", text: t, ink: "bad" }); });
     game.captainWounds = [];
@@ -513,16 +514,16 @@
     var freeOfficers = PC.officers.freeCaptains(state);
     var out = [];
     var lockPrize = e.hull <= 0 ? "She's sinking" : prizes >= H().PRIZE_SHIP_CAP ? "At most " + H().PRIZE_SHIP_CAP + " prize ships" : spare < e.crewMin ? "Not enough hands for a prize crew (" + e.crewMin + ")" : null;
-    out.push({ id: "prize", label: "Keep her as a prize ship", note: "Moves " + e.crewMin + " hands across. She never fights, but her hold joins yours and her Speed (" + e.speed + ") counts for the fleet.", lock: lockPrize });
+    out.push({ id: "prize", label: "Keep her as a prize", note: e.crewMin + " of your hands sail her. She never fights, and the fleet keeps to her Speed (" + e.speed + ")", lock: lockPrize });
     var cap = fleetCap(state);
     var lockFleet = e.hull <= 0 ? "She's sinking" : fleets >= cap ? "Your fleet is at its cap (" + cap + " ship" + (cap === 1 ? "" : "s") + ")" : !freeOfficers.length ? "Needs an officer to captain her" : spare < e.crewMin ? "Not enough hands (" + e.crewMin + ")" : null;
-    out.push({ id: "fleet", label: "Make her a fleet ship", note: "An officer captains her and she fights beside you.", lock: lockFleet, officers: freeOfficers.map(function (o) { return { id: o.id, name: o.first + " " + (o.last || ""), type: o.type, qm: PC.officers.qmWarning(o, "her") }; }) });
+    out.push({ id: "fleet", label: "Make her a fleet ship", note: "An officer captains her, and she fights beside you", lock: lockFleet, officers: freeOfficers.map(function (o) { return { id: o.id, name: o.first + " " + (o.last || ""), type: o.type, qm: PC.officers.qmWarning(o, "her") }; }) });
     var lockFlag = e.hull <= 0 ? "She's sinking" : state.crew.count + extra < PC.crew.minAsFlagship(e.cls, e.crewMin) + (state.ship.crewMin || 5) ? "Not enough hands to crew both" : null;
-    out.push({ id: "flagship", label: "Make her your new flagship", note: "Your " + state.ship.type + " becomes a prize ship.", lock: lockFlag });
+    out.push({ id: "flagship", label: "Make her your flagship", note: "Your " + state.ship.type.toLowerCase() + " becomes the prize", lock: lockFlag });
     // Take her and leave yours (1-49): only when he can't crew both.
     if (lockFlag === "Not enough hands to crew both") {
       var needs = PC.crew.minAsFlagship(e.cls, e.crewMin), souls = state.crew.count + (state.crew.wounded || 0);
-      out.push({ id: "swap", label: "Move aboard her and leave yours", note: "Everyone crosses to her, and the " + (state.ship.name || state.ship.type) + " is left behind for good.",
+      out.push({ id: "swap", label: "Move aboard her and leave yours", note: "Everyone crosses to her, and the " + (state.ship.name || state.ship.type) + " is left behind for good",
         lock: state.crew.count + extra < needs ? "Not enough hands to sail her (" + needs + ")" : souls > e.crewMax ? "She has berths for only " + e.crewMax : null });
     }
     // #46 of the build 0.9 pins: swap one of your prize ships for this better capture.
@@ -536,10 +537,10 @@
           lock: short > spare ? "Not enough hands: she needs " + e.crewMin + ", the " + (f.name || f.cls) + " has " + (f.crew || 0) : null };
       });
       if (!lockSwap && choices.every(function (c) { return c.lock; })) lockSwap = choices[0].lock;
-      out.push({ id: "replace", label: "Replace a prize ship", note: "Her prize crew move across to this one, and her cargo joins the hold. Then you let the old prize go, or sink her.", lock: lockSwap, olds: choices });
+      out.push({ id: "replace", label: "Replace a prize ship", note: "Her prize crew move across to this one, and her cargo joins the hold. Then you let the old one go, or sink her", lock: lockSwap, olds: choices });
     }
-    out.push({ id: "release", label: "Take what you can and let her go", note: "Her surviving crew sail her home." });
-    out.push({ id: "scuttle", label: "Sink her", note: "Dread +" + H().SINK_DREAD.after + ". Her crew take to the boats, and there's no hull to sell." });
+    out.push({ id: "release", label: "Let her go", note: "Her crew sail her home" });
+    out.push({ id: "scuttle", label: "Sink her", note: "Dread +" + H().SINK_DREAD.after + ". Her crew take to the boats" });
     return out;
   }
 
@@ -581,6 +582,10 @@
 
   // Settle one captured ship. ch: { hull, officer?, crew: release|recruit|
   // execute, captives: free|recruit|leave }.
+  // "This hunt so far" (4a, build 0.14 PR 6): what the page between two
+  // actions adds up. Kept on the hunt, so it's gone when the hunt is.
+  function tally(game) { return (game.tally = game.tally || { ships: {}, crew: 0, purse: 0, treasure: 0, goods: 0, dead: 0, hurt: 0 }); }
+
   function settlePrize(state, game, ch) {
     var cur = currentPrize(state, game);
     if (!cur) throw new Error("No prize to settle.");
@@ -662,6 +667,9 @@
     var taken = ch.cargo ? loadPicked(state, loot, dirty, ch.cargo) : loadCargo(state, loot, dirty);
     // Goods leave the chip list (they were picked on the screen); provisions stay (A10).
     taken.forEach(function (t) { if (t.prov) chips.push(mchip("prov", "prov", t.prov, "+{n} provisions")); });
+    var tl = tally(game);
+    tl.ships[e.cls] = (tl.ships[e.cls] || 0) + 1; tl[pot] += loot.chest;
+    taken.forEach(function (t) { if (!t.prov) tl[t.what === "treasure" ? "treasure" : "goods"] += t.n; });
     game.after.taken = (game.after.taken || []).concat(taken.filter(function (t) { return !t.prov && t.n; }));
     if (loot.item) chips.push(PC.items.chip(PC.items.gain(state, loot.item), "Found aboard"));
     // Captives (§22.7).
@@ -1213,6 +1221,8 @@
       treasure: l.treasure, goods: l.goods, provisions: l.provisions, chest: l.chest, captives: l.captives,
       volunteers: cur.volunteers, volTier: cur.volTier, execute: canExecute(state, e), captainFate: e.wanted && PC.wanted ? PC.wanted.captainOptions(state, e) : PC.bounties ? PC.bounties.captainOptions(state, e) : null, hullOptions: prizeHullOptions(state, game, e),
       dirty: !PC.letters.legitimate(state, e.flag),
+      // The Heat she'll cost, worked out on a copy, so it's what he'll get.
+      heat: meterChips(JSON.parse(JSON.stringify(state)), e, false).filter(function (c) { return c.icon === "heat" || /Heat/.test(c.text || ""); }),
       // The hold as it stands, for the cargo picker's stacked bar (A7, B42).
       hold: { cap: PC.crew.holdCapacity(state), provisions: state.provisions, goods: PC.crew.goodsUnits(state), treasure: PC.crew.treasureUnits(state), per: PC.data.economy.TREASURE_PER_SLOT },
     };

@@ -605,6 +605,34 @@
 
   // The popup's wax: a skull over crossed bones (the overhaul's popup mockup).
   var WAX = '<svg class="popwax" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="30" fill="#8a2a1f"/><circle cx="35" cy="35" r="22" fill="none" stroke="#5a1a12" stroke-width="2"/><path d="M35 20C27 20 24 26 24 31c0 4 3 6 4 9h14c1-3 4-5 4-9c0-5-3-11-11-11z" fill="#f0c8a8"/><ellipse cx="31" cy="31" rx="3" ry="3.500" fill="#5a1a12"/><ellipse cx="39" cy="31" rx="3" ry="3.500" fill="#5a1a12"/><path d="M26 48l18-6M26 42l18 6" stroke="#f0c8a8" stroke-width="2.500"/></svg>';
+  // Coming home, or in from a voyage (Prize hunting 4b-4e; captain page 4j):
+  // what's left to say, then the sums, as PC.node.arrive counted them. Where
+  // the money came from is only spelled out when crew gold didn't cover it.
+  function billHtml(p) {
+    var b = p.bill, f = b.from || {}, F = b.food, owed = b.owe || [];
+    var plain = !f.purse && !(f.taken || []).length && !b.breach && !b.stocks, maimed = owed.some(function (o) { return o.what === "maimed"; });
+    var row = function (k, n, note, cls) { return '<div class="brow' + (cls ? " " + cls : "") + '"><b>' + esc(k) + '</b><b class="bn">' + n + "</b>" + (note ? "<small>" + esc(note) + "</small>" : "") + "</div>"; };
+    var arrow = function (a, z) { return gold(a) + ' <span aria-label="to">→</span> ' + gold(z); };
+    var owe = owed.map(function (o) {
+      return o.what === "maimed" ? row(plural(o.hands, "hand") + " maimed", gold(o.n), "paid off and put ashore, " + gold(o.each) + (o.hands > 1 ? " each" : "")) :
+        row("Port fee", gold(o.n), o.waived ? (o.n ? "the rest is waived" : "waived") : o.forgiven ? "they let the last " + o.forgiven + " go" : plain && !maimed ? "from crew gold" : "");
+    }).join("");
+    var html = (p.tell || []).map(function (l) { return "<p>" + prose(l).replace(/^<p>|<\/p>$/g, "") + "</p>"; }).join("") + chips(p.extra);
+    if (F) html += "<h3>The voyage</h3>" + row("Provisions", arrow(F.before, F.after), F.ate ? "the crew ate " + F.ate : "");
+    if (owe) html += (F && plain && !maimed ? "" : "<h3>You owe</h3>") + owe;
+    if (owe && plain) { if (f.crew) html += row("Crew gold", arrow(b.crew0, b.crew1), "", "sum"); }
+    else if (owe) {
+      html += "<h3>It came from</h3>" + (b.crew0 ? row("Crew gold", gold(f.crew), b.crew1 ? "" : "all of it") : row("Crew gold", "0", "there was none")) +
+        (f.taken.length ? row(f.taken.map(function (t) { return t.n + " " + t.what; }).join(", "), gold(f.worth), "taken from your hold at half price", "red") : "") +
+        (f.purse ? row("Your purse", gold(f.purse), b.purse1 ? (f.taken.length ? "" : "nothing in the hold to take") : "all of it", "red") : "") +
+        (b.breach || b.stocks ? "" : row(f.purse ? "Left in your purse" : "Your purse, untouched", gold(b.purse1), "", "sum"));
+    }
+    if (b.breach) html += '<p class="redbox"><b>You broke the Articles.</b> The maimed are still owed ' + gold(b.breach) + ". Morale −20, and the crew are closer to mutiny.</p>";
+    if (b.stocks) html += '<p class="linebox"><b>You can\'t pay the port fee.</b> A night in ' + esc(b.stocks) + " costs you 1 action.</p>";
+    return '<div class="modal popup orn-rope"><div class="panel popcard mood-paper bill">' + WAX + "<h2>" + esc(p.head || p.title) + "</h2>" + html +
+      '<div class="actions"><button class="primary" data-act="' + (p.ok || "closepopup") + '">' + esc(p.okLabel || (p.ok || b.sea ? "Continue" : "Go ashore")) + "</button></div></div></div>";
+  }
+
   function popupHtml() {
     var p = state.location && state.location.popup;
     if (!p) return "";
@@ -612,6 +640,7 @@
     // 3-24: an earned rung is an achievement, shown big.
     if (p.achievement) return '<div class="modal popup orn-rope"><div class="panel popcard mood-paper achievement">' + WAX + '<div class="ach-kicker">Achievement</div><h2 class="ach-title">' + esc(p.title) + "</h2>" + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") +
       '<div class="actions"><button class="primary" data-act="closepopup">Continue</button></div></div></div>';
+    if (p.bill) return billHtml(p);
     return '<div class="modal popup orn-rope' + (p.storm ? " stormy" : "") + '">' + (p.storm ? UI.drawBackdrop("storm", true) : "") + '<div class="panel popcard mood-paper">' + WAX + "<h2>" + esc(p.title) + "</h2>" + DIVIDER + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") + chips(list) +
       '<div class="actions">' + (p.back ? '<button class="second" data-act="' + p.back + '">Go back</button>' : "") +
       '<button class="primary" data-act="' + (p.ok || "closepopup") + '">' + esc(p.okLabel || "Continue") + "</button></div></div></div>";

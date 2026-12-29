@@ -45,7 +45,7 @@
     tier: "Modest",
     prosperity: 55,
     freePort: false,
-    portFeeBase: 75,               // × Size × the Avalon band; halved with a letter (M8)
+    feeNight: "the cells", portFeeBase: 75,               // × Size × the Avalon band; halved with a letter (M8)
     feeTakerName: "Rupert Snodgrass",
     namePool: "avalon",            // generated NPCs here are Avalonian (Playtest Pins 0.10, 2-27)
     layUpSlots: 2,                 // two ships at anchor here (§22.7)

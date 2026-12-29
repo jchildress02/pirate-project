@@ -30,6 +30,21 @@
   }
   function met(s) { [].slice.call(arguments, 1).forEach(function (id) { (s.npcs[id] = s.npcs[id] || {}).met = true; }); return s; }
   function scene(s, id, node) { at(s, node || "ocracoke"); PC.scenes.enterScene(s, id); return s; }
+  // Home from a hunt with this much crew gold and purse, and all that's hurt maimed.
+  function bill(crew, purse, goods) {
+    for (var k = 0; k < 60; k++) {
+      var s = base(); s.world.seed = "bill" + k; s.money.crew = crew; s.money.purse = purse; s.cargo.treasure = { clean: 0, dirty: 0 }; s.cargo.goods = {}; Object.keys(goods).forEach(function (g) { PC.crew.addGood(s, g, goods[g], false); });
+      s.crew.wounded = 3; s.crew.woundedTiers = { Green: 3 };
+      var p = PC.node.arrive(s, "ocracoke", { fromHunt: true });
+      if (p.bill.owe[0].hands === 2) return s;
+    }
+    throw new Error("no bill");
+  }
+  function voyage(crew, purse) {
+    var s = base(); s.world.seed = "v4"; s.seen.nor_fv1 = true; s.money.crew = crew; s.money.purse = purse; s.cargo.goods = {}; s.cargo.treasure = { clean: 0, dirty: 0 }; s.provisions = 10; at(s, "ocracoke"); PC.world.sail(s, "norfolk");
+    for (var k = 0; s.voyage && k < 20; k++) { var v = PC.voyageEvents.view(s); if (v.phase === "choose") PC.voyageEvents.choose(s, v.choices.filter(function (c) { return !c.lock; })[0].index); else PC.voyageEvents.next(s); }
+    return s;
+  }
   function norfolk(s, place) {
     ["key_met", "a_wanted_man_assigned", "admiralty_board_open", "godfrey_met", "horace_met"].forEach(function (f) { s.flags[f] = true; });
     met(s, "howe", "key", "horace");
@@ -122,6 +137,13 @@
 
     ["ocracoke", base, [], "Hunt for Prizes"],
     ["ocracoke-arrival-popup", function () { var s = base(); s.crew.wounded = 2; PC.node.arrive(s, "ocracoke", { fromHunt: true }); return s; }, [], null],
+    // The bills (build 0.14, PR 6): crew gold covers it, the hold, the purse, not enough, a voyage's.
+    ["arrival-bill-paid", function () { return bill(760, 310, { "Scotch whisky": 5 }); }, [], "Go ashore"],
+    ["arrival-bill-cargo", function () { return bill(140, 310, { "Scotch whisky": 5, Indigo: 30 }); }, [], "taken from your hold"],
+    ["arrival-bill-purse", function () { return bill(140, 900, {}); }, [], "Left in your purse"],
+    ["arrival-bill-short", function () { return bill(20, 90, {}); }, [], "broke the Articles"],
+    ["arrival-voyage", function () { return voyage(640, 310); }, [], "The voyage"],
+    ["arrival-voyage-short", function () { return voyage(20, 0); }, [], "Port fee"],
     ["ocracoke-tavern", base, [go("tavern")], "Officers for hire"],
     ["ocracoke-docks", base, [go("docks")], "Repairs"],
     ["ocracoke-docks-hands", base, [go("docks"), counter("hands")], "Hands on the Docks"],
@@ -222,6 +244,13 @@
     ["rearguard", function () { var s = base(); s.time.season = 2; PC.seaScript.start(s, { mode: "1A", dev: true }); return s; }, [], "Rearguard"],
     // A wounded captain leads the charge: the warning, then "Do it anyway".
     ["battle-prize", function () { return afterBattle(0); }, ['[data-act="hwon"]'], null],
+    ["prize-crew", function () { return afterBattle(0); }, ['[data-act="hwon"]', '[data-prow="crew"]:visible, h3:has-text("Her crew")'], "Settle her"],
+    ["prize-ship", function () { return afterBattle(0); }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")'], "Make her your flagship"],
+    ["prize-busy", function () { var s = afterBattle(0), g = s.minigame; PC.hunt.devFleetShip(s, "Brig"); s.fleet[0].kind = "prize"; PC.minigames.view(s); g.after.current.loot.captives = 3; g.after.battleSeen = false; s.crew.tiers = { Green: 60 }; s.crew.count = 60; s.ship.crewMax = 90; return s; }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")'], "captives aboard"],
+    ["prize-freddy", function () { var s = afterBattle(0), b = s.minigame.battle; s.minigame.battle.captured.forEach(function (id) { b.enemies.filter(function (e) { return e.id === id; })[0].wanted = Object.keys(PC.data.wantedMan.targets)[0]; }); return s; }, ['[data-act="hwon"]'], "Her captain"],
+    ["hunt-between", function () { var s = hunt(base()), g = s.minigame; g.phase = "batchEnd"; g.battle = null; g.tally = { ships: { Barque: 1, Sloop: 2 }, crew: 120, purse: 0, treasure: 6, goods: 41, dead: 2, hurt: 2 }; s.provisions = 5; return s; }, [], "This hunt so far"],
+    ["hunt-between-last", function () { var s = hunt(base()), g = s.minigame; g.phase = "batchEnd"; g.battle = null; g.apUsed = 3; s.provisions = 0; s.cargo.goods = {}; return s; }, [], "at most three actions"],
+    ["hunt-between-sheet", function () { var s = hunt(base()), g = s.minigame; g.phase = "batchEnd"; g.battle = null; return s; }, ['[data-act="huntsheet"]'], "Go back"],
     ["battle-prize-settle", function () { return afterBattle(0); }, ['[data-act="hwon"]', '[data-act="hprize"]'], null],
     // Few hands: what joins opens her hull's choices, or he leaves his own ship (Playtest Pins 0.13).
     ["battle-prize-short", function () { var s = afterBattle(0); s.crew.tiers = { Green: 3 }; s.crew.count = 3; s.minigame.after.current && (s.minigame.after.current.volunteers = 8); return s; }, ['[data-act="hwon"]', '[data-act="hrepair"], [data-act="hprize"], input[value="recruit"]'], null],

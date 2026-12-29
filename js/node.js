@@ -865,7 +865,7 @@
     // What no longer fits in the smaller hold goes over the side (A9).
     var thrown = PC.crew.jettisonOverflow(state);
     PC.state.addLog(state, "Sold the " + f.cls + (f.name ? " " + f.name : "") + " to the yard for " + p.total + " crew gold.");
-    return { gold: p.total, cut: p.cut, home: home, paid: paid, payEach: each, paidFromPurse: paidOff.purse, jettisoned: thrown, line: nodeData(here(state)).lines.shipwright.hullSold || "PLACEHOLDER: \"I'll have my boys break her down for parts. Pleasure doing business.\"" };
+    return { gold: p.total, cut: p.cut, home: home, paid: paid, payEach: each, paidFromPurse: paidOff.purse, paidInGoods: paidOff.taken || [], jettisoned: thrown, line: nodeData(here(state)).lines.shipwright.hullSold || "PLACEHOLDER: \"I'll have my boys break her down for parts. Pleasure doing business.\"" };
   }
 
   // ---- Ships short of hands (P-1; the warnings ruled December 26) --------------
@@ -1355,93 +1355,110 @@
     return Math.round(nd.portFeeBase * (state.shipless ? 1 : state.ship.size) * standingBand(state, nd.faction).fee * (PC.letters ? PC.letters.feeMult(state, nd.faction) : 1));
   }
 
-  // The harbor due and its shortfall (§17.2). Crew gold pays first and
-  // the captain's purse covers any shortfall automatically (B45 of the M5
-  // playtest); only if both together fall short is the rest waived by a
-  // leader at Friend or better, or taken in kind at the provisioner's
-  // prices: clean treasure, dirty treasure, goods (clean before dirty),
-  // provisions. With nothing left: a night in the stocks, 1 AP lost
-  // (placeholder until jail exists).
+  // ---- What pays a debt when crew gold runs short (Menu Design Rulings, December 28-29) ----
+  // Goods from the hold, the most valuable first, then treasure, then the
+  // captain's purse. Goods and treasure count at half their local price, and
+  // the count is rounded down in his favor. Provisions are never taken.
+
+  // What's in the hold to pay with, in the order it goes.
+  function payableHold(state, id) {
+    var goods = [], treasure = [], tPrice = E().TREASURE_UNIT * tierOf(state, id).treasure;
+    var half = function (price) { return Math.max(1, Math.floor(price * E().DEBT_IN_KIND)); };
+    ["clean", "dirty"].forEach(function (k) {
+      var pre = k === "dirty" ? "dirty " : "";
+      if (state.cargo.treasure[k] > 0) treasure.push({ label: pre + "treasure", have: state.cargo.treasure[k], each: half(tPrice), take: function (n) { state.cargo.treasure[k] -= n; } });
+      Object.keys(state.cargo.goods).forEach(function (g) {
+        var have = (state.cargo.goods[g] || {})[k] || 0, pr = salePrice(state, id, g) || (PC.data.goods[g] ? PC.data.goods[g].base : 0);
+        if (have > 0 && pr > 0) goods.push({ label: pre + g, have: have, each: half(pr), take: function (n) { PC.crew.removeGood(state, g, n, k === "dirty"); } });
+      });
+    });
+    goods.sort(function (x, y) { return y.each - x.each; });
+    return goods.concat(treasure);
+  }
+
+  // Pay `short` from the hold. `inFull` is for the crew's own money: what the
+  // rounding leaves goes on to the next thing down the list. A port fee is
+  // settled as soon as the next unit would be too much, and the last few gold
+  // are forgiven (default); at least one unit is taken (default).
+  // Returns { taken: ["3 Indigo"], worth (what it counted for), short, forgiven }.
+  function takeFromHold(state, id, short, inFull) {
+    var out = { taken: [], worth: 0, short: short, forgiven: 0 };
+    payableHold(state, id).forEach(function (it) {
+      if (out.short <= 0) return;
+      var n = Math.min(it.have, Math.floor(out.short / it.each));
+      if (!inFull && !n && !out.taken.length) n = 1;
+      if (n) {
+        var w = Math.min(out.short, n * it.each);
+        it.take(n); out.worth += w; out.short -= w; out.taken.push(n + " " + it.label);
+      }
+      if (!inFull && n < it.have) { out.forgiven = out.short; out.short = 0; }
+    });
+    return out;
+  }
+
+  // The port fee (§17.2, §20.4). Crew gold pays first. Then a leader at Friend
+  // or better lets the rest go (Twopenny; ruled December 29: before anything
+  // else is touched). Then the hold, then the purse. Still short: a night in
+  // the stocks, 1 action.
   function payPortFee(state, id) {
     id = id || here(state);
     var nd = nodeData(id), L = nd.lines.arrival;
     var fee = portFee(state, id);
-    var pay = PC.crew.payFrom(state, fee, true);
-    if (!pay.short) {
-      return { fee: fee, paid: fee, fromCrew: pay.crew, fromPurse: pay.purse, lines: [L.duePaid + " (" + paidFrom(pay) + ")"] };
+    var out = { fee: fee, fromCrew: Math.min(state.money.crew, fee), fromPurse: 0 };
+    state.money.crew -= out.fromCrew;
+    var left = fee - out.fromCrew;
+    if (left > 0 && nd.dueWaivedBy && PC.npcs.rung(state, nd.dueWaivedBy) >= 2) {
+      out.paid = out.fromCrew; out.waived = left; out.lines = [L.dueWaived];
+      return out;
     }
-    var paid = pay.crew + pay.purse;
-    var short = pay.short;
-    if (nd.dueWaivedBy && PC.npcs.rung(state, nd.dueWaivedBy) >= 2) {
-      return { fee: fee, paid: paid, fromCrew: pay.crew, fromPurse: pay.purse, waived: short, lines: [L.dueWaived] };
+    if (left > 0) {
+      var kind = takeFromHold(state, id, left, false);
+      if (kind.taken.length) { out.taken = kind.taken; out.worth = kind.worth; out.forgiven = kind.forgiven; }
+      out.fromPurse = Math.min(state.money.purse, kind.short);
+      state.money.purse -= out.fromPurse;
+      left = kind.short - out.fromPurse;
     }
-    var taken = [];
-    function takeUnits(label, have, price, remove) {
-      if (short <= 0 || have <= 0 || price <= 0) return;
-      var n = Math.min(have, Math.ceil(short / price));
-      remove(n);
-      short -= n * price;
-      taken.push(n + " " + label);
-    }
-    var tPrice = E().TREASURE_UNIT * tierOf(state, id).treasure;
-    takeUnits("clean treasure", state.cargo.treasure.clean, tPrice, function (n) { state.cargo.treasure.clean -= n; });
-    takeUnits("dirty treasure", state.cargo.treasure.dirty, tPrice, function (n) { state.cargo.treasure.dirty -= n; });
-    ["clean", "dirty"].forEach(function (k) {
-      Object.keys(state.cargo.goods).forEach(function (g) {
-        var have = (state.cargo.goods[g] || {})[k] || 0;
-        takeUnits((k === "dirty" ? "dirty " : "") + g, have, salePrice(state, id, g), function (n) { PC.crew.removeGood(state, g, n, k === "dirty"); });
-      });
-    });
-    takeUnits("provisions lots", state.provisions, E().PROVISIONS_LOT * tierOf(state, id).goods, function (n) { state.provisions -= n; });
-    var lines = [];
-    if (taken.length) lines.push(L.dueShort.replace("[what they take]", taken.join(", ")));
-    if (short > 0) {
+    out.paid = out.fromCrew + out.fromPurse;
+    var gold = out.paid ? " (" + paidFrom({ crew: out.fromCrew, purse: out.fromPurse }) + ")" : "";
+    out.lines = [];
+    if (out.taken) out.lines.push(L.dueShort.replace("[what they take]", out.taken.join(", ")) + gold);
+    else if (left <= 0) out.lines.push(L.duePaid + (gold || " (0 gold)"));
+    if (left > 0) {
+      out.stocks = true; out.short = left;
       state.ap.left = Math.max(0, state.ap.left - 1);
-      lines.push(L.stocks);
+      out.lines.push(L.stocks);
     }
-    PC.state.addLog(state, "Couldn't pay the harbor due in full" + (taken.length ? "; they took " + taken.join(", ") : "") + (short > 0 ? "; a night in the stocks (1 action lost)" : "") + ".");
-    return { fee: fee, paid: paid, fromCrew: pay.crew, fromPurse: pay.purse, taken: taken, stocks: short > 0, lines: lines };
+    if (out.taken || out.stocks) PC.state.addLog(state, "Short of crew gold for the port fee" + (out.taken ? "; they took " + out.taken.join(", ") : "") + (out.stocks ? "; a night in the stocks (1 action lost)" : "") + ".");
+    return out;
   }
 
-  // The hold as the second payer (build 0.12 playtest pin 1-8; ahead of the
-  // purse since 3-11): when crew gold falls short of what the crew are owed (the
-  // maimed's lump sums, hands paid off at a hull sale), the crew take goods
-  // from the hold at half their local sale price, the most valuable units
-  // first, before anyone calls it a breach. Provisions are never taken.
-  // Returns { taken: ["3 Indigo", ...], short } (what's still unpaid).
-  function crewTakeInKind(state, id, short) {
-    var taken = [], items = [];
-    var tPrice = E().TREASURE_UNIT * tierOf(state, id).treasure;
-    ["clean", "dirty"].forEach(function (k) {
-      if (state.cargo.treasure[k] > 0) items.push({ label: (k === "dirty" ? "dirty " : "") + "treasure", have: state.cargo.treasure[k], price: tPrice, take: function (n) { state.cargo.treasure[k] -= n; } });
-      Object.keys(state.cargo.goods).forEach(function (g) {
-        var have = (state.cargo.goods[g] || {})[k] || 0, pr = salePrice(state, id, g) || (PC.data.goods[g] ? PC.data.goods[g].base : 0);
-        if (have > 0 && pr > 0) items.push({ label: (k === "dirty" ? "dirty " : "") + g, have: have, price: pr, take: function (n) { PC.crew.removeGood(state, g, n, k === "dirty"); } });
-      });
-    });
-    items.sort(function (a, b) { return b.price - a.price; });
-    items.forEach(function (it) {
-      var each = Math.max(1, Math.floor(it.price * E().CREW_IN_KIND));
-      if (short <= 0) return;
-      var n = Math.min(it.have, Math.ceil(short / each));
-      it.take(n); short -= n * each; taken.push(n + " " + it.label);
-    });
-    return { taken: taken, short: Math.max(0, short) };
-  }
-
-  // What the crew are owed, in order: crew gold, goods from the hold, the
-  // captain's purse (3-11). Returns what each paid and what's still short.
+  // What the crew are owed (the maimed's lump sums, hands paid off at a hull
+  // sale), in the same order, and in full. Only if rounding left a little owed,
+  // with the purse empty and something still in the hold, does one more unit go:
+  // a few gold are no breach of the Articles.
   function payDue(state, id, amount) {
     var fromCrew = Math.min(state.money.crew, amount), left = amount - fromCrew;
     state.money.crew -= fromCrew;
-    var kind = left > 0 ? crewTakeInKind(state, id, left) : { taken: [], short: 0 };
+    var kind = takeFromHold(state, id, left, true);
     var fromPurse = Math.min(state.money.purse, kind.short);
     state.money.purse -= fromPurse;
-    return { crew: fromCrew, purse: fromPurse, taken: kind.taken, short: kind.short - fromPurse };
+    var short = kind.short - fromPurse, last = short > 0 ? payableHold(state, id) : [];
+    if (last.length) {
+      last = last[last.length - 1];
+      last.take(1); kind.worth += short; short = 0;
+      var at = kind.taken.map(function (t) { return t.replace(/^\d+ /, ""); }).indexOf(last.label);
+      if (at >= 0) kind.taken[at] = parseInt(kind.taken[at], 10) + 1 + " " + last.label; else kind.taken.push("1 " + last.label);
+    }
+    return { crew: fromCrew, purse: fromPurse, taken: kind.taken, worth: kind.worth, short: short };
   }
 
+  // "1 wounded crewman returns to duty."
+  function oneOf(line, n) { return n === 1 ? line.replace("crewmen return ", "crewman returns ").replace("crewmen are", "crewman is") : line; }
+
   // Every arrival (a hunt's return counts): the wounded, the maimed, the
-  // captives, holdings, then the port fee (§24.9). Returns the popup.
+  // captives, holdings, then the port fee (§24.9). Returns the popup. Its
+  // `lines` say everything; `tell` is what's left to say beside the bill
+  // (`bill`, below), which holds every sum (PR 6 of build 0.14).
   function arrive(state, id, opts) {
     opts = opts || {};
     id = id || here(state);
@@ -1459,7 +1476,31 @@
     if (PC.ocrAfter && !opts.fromHunt) lines = lines.concat(PC.ocrAfter.arrivalLines(state, id));
     var fl = PC.ocrAfter && PC.ocrAfter.freddyLeaves(state);
     if (fl) lines.push(fl);
+    // What's waiting for him here comes in before anything is paid, so it can
+    // pay (DEFAULT, build 0.14 PR 6; it came in after).
+    var got = [];
+    // Captives are freed at a free port, for a reward (§20.9, §22.7).
+    if (state.captives && nd.freePort) {
+      var reward = state.captives * PC.data.hunt.CAPTIVE_REWARD;
+      state.money.crew += reward;
+      got.push("You free " + state.captives + " captive" + (state.captives === 1 ? "" : "s") + ". They thank you with " + reward + " gold.");
+      state.captives = 0;
+    }
+    // The trade ship's earnings (§27.7) and the holdings' ledger (§27.5) are collected here.
+    var ledger = PC.world ? PC.world.collectLedger(state, id) : null;
+    if (ledger) got.push("The Trade Master hands over your trade ship's earnings: " + ledger + " gold, into your purse.");
+    var hl = PC.holdings ? PC.holdings.collect(state, id) : null;
+    if (hl) got.push(hl);
     var c = state.crew;
+    var bill = { hunt: !!opts.fromHunt, owe: [], from: { crew: 0, purse: 0, worth: 0, taken: [] }, crew0: state.money.crew, purse0: state.money.purse };
+    var sums = []; // the lines the bill says in figures
+    var from = function (p) {
+      bill.from.crew += p.crew || 0; bill.from.purse += p.purse || 0; bill.from.worth += p.worth || 0;
+      (p.taken || []).forEach(function (t) {
+        var n = parseInt(t, 10), what = t.replace(/^\d+ /, ""), had = bill.from.taken.filter(function (x) { return x.what === what; })[0];
+        if (had) had.n += n; else bill.from.taken.push({ n: n, what: what });
+      });
+    };
     if (c.wounded > 0) {
       var surgeon = (state.officers || []).some(function (o) { return !o.gone && o.type === "Surgeon" && o.aboard === "flagship"; });
       var W = PC.data.economy.WOUNDED, rate = surgeon ? W.surgeon : W.recover; // half of them (ruled December 29)
@@ -1477,21 +1518,24 @@
           var k = Math.min(left, wt[t] || 0); if (k) { c.tiers[t] += k; left -= k; }
         });
         c.tiers.Green += left;
-        c.count += back; lines.push(L.recovered.replace(/\[number\]/i, back));
+        c.count += back; lines.push(oneOf(L.recovered.replace(/\[number\]/i, back), back));
       }
       c.wounded = 0; c.woundedTiers = {};
       if (maimed) {
         // A flat sum per maimed hand (2-16, §24.9).
         var each = PC.crew.articleOption(state, "compensation").amount;
         var cost = each * maimed;
-        // Crew gold first, then goods from the hold, then the purse (ruled
-        // December 28, 2026, Playtest Pins 0.13, 3-11; it was the purse second,
-        // B45); only if all three fall short is it a breach of the Articles.
+        // Only if crew gold, the hold and the purse all fall short is it a
+        // breach of the Articles.
         var due = payDue(state, id, cost);
         var goldPart = due.crew + due.purse ? paidFrom(due) + (due.taken.length || due.short ? " of " + cost : "") : due.taken.length ? "" : "nothing paid of " + cost;
         var goodsPart = due.taken.length ? "they take " + due.taken.join(", ") + " from the hold" + (goldPart ? " for the rest" : "") : "";
-        lines.push(L.maimed.replace(/\[number\]/i, maimed) + " (" + [goldPart, goodsPart].filter(Boolean).join("; ") + ")" +
+        from(due);
+        bill.owe.push({ what: "maimed", hands: maimed, each: each, n: cost });
+        if (due.short > 0) bill.breach = due.short;
+        lines.push(oneOf(L.maimed.replace(/\[number\]/i, maimed), maimed) + " (" + [goldPart, goodsPart].filter(Boolean).join("; ") + ")" +
           (due.short > 0 ? " There isn't enough gold or goods to pay them their due: the crew call it a breach of the Articles." : ""));
+        sums.push(lines[lines.length - 1]);
         if (due.short > 0) {
           PC.crew.addMorale(state, -20);
           c.pressure = Math.min(5, (c.pressure || 0) + 2); // §24.13: a breach of the Articles
@@ -1502,28 +1546,26 @@
     // The Quartermaster's mutiny warning (P7c), when Pressure has reached 3.
     var warn = PC.crew.mutinyWarning(state);
     if (warn) lines.push(warn.line);
-    // Captives are freed at a free port, for a reward (§20.9, §22.7).
-    if (state.captives && nd.freePort) {
-      var reward = state.captives * PC.data.hunt.CAPTIVE_REWARD;
-      state.money.crew += reward;
-      lines.push("You free " + state.captives + " captive" + (state.captives === 1 ? "" : "s") + ". They thank you with " + reward + " gold.");
-      state.captives = 0;
-    }
-    // The trade ship's earnings (§27.7) and the holdings' ledger (§27.5) are collected here.
-    var ledger = PC.world ? PC.world.collectLedger(state, id) : null;
-    if (ledger) lines.push("The Trade Master hands over your trade ship's earnings: " + ledger + " gold, into your purse.");
-    var hl = PC.holdings ? PC.holdings.collect(state, id) : null;
-    if (hl) lines.push(hl);
+    lines = lines.concat(got);
     // The Quartermaster's stash hint, once (the Stash Handoff's default).
     var sh = PC.stash ? PC.stash.arrivalHint(state, id) : null;
     if (sh) lines.push(sh);
+    // The popup: every line and chip, and what the screen shows of them.
+    var card = function (all, ok) {
+      var v = opts.voyage, quiet = sums.concat(v && v.quiet || [], opts.fromHunt ? [L.back] : []);
+      bill.crew1 = state.money.crew; bill.purse1 = state.money.purse;
+      if (v && v.eaten != null) bill.food = { before: v.food0 != null ? v.food0 : PC.crew.food(state) + v.eaten, after: PC.crew.food(state), ate: v.eaten };
+      var p = { title: "Arrival at " + nd.name, head: opts.fromHunt ? "Home to " + nd.name : nd.name, lines: all,
+        chips: PC.world.placeRead(all.map(function (l) { return { icon: "port", text: l }; }).concat(v ? v.chips : []), v),
+        tell: all.filter(function (l) { return quiet.indexOf(l) < 0; }), extra: PC.world.voyageExtra(v), bill: bill };
+      if (ok) p.ok = ok;
+      return (state.location.popup = p);
+    };
     if (firstScene) {
       state.location.queue = (state.location.queue || []).concat([firstScene]);
       var fall = pre.concat(lines);
       if (!fall.length && !(opts.voyage && opts.voyage.chips.length)) { state.location.popup = null; PC.scenes.enterScene(state, nextQueued(state)); return null; }
-      state.location.popup = { title: "Arrival at " + nd.name, lines: fall, chips: fall.map(function (l) { return { icon: "port", text: l }; }).concat(opts.voyage ? opts.voyage.chips : []), ok: "popupscene" };
-      PC.world.placeRead(state.location.popup.chips, opts.voyage);
-      return state.location.popup;
+      return card(fall, "popupscene");
     }
     // No harbor due on the arrival that opens the Battle of Ocracoke (§39.2, M10 PR 5).
     var fee = PC.setpiece && PC.setpiece.noDue(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [] }
@@ -1531,6 +1573,12 @@
       : PC.ocrAfter && PC.ocrAfter.feeWaived(state, id) ? { fee: 0, paid: 0, fromCrew: 0, fromPurse: 0, lines: [PC.data.ocracokeAfter.LINES.dueWaived] }
       : payPortFee(state, id);
     lines = lines.concat(fee.lines);
+    if (fee.fee) {
+      from({ crew: fee.fromCrew, purse: fee.fromPurse, taken: fee.taken, worth: fee.worth });
+      bill.owe.push({ what: "fee", n: fee.waived ? fee.paid : fee.fee, waived: fee.waived || 0, forgiven: fee.forgiven || 0 });
+      if (!fee.waived) sums = sums.concat(fee.lines);
+      if (fee.stocks) bill.stocks = nd.feeNight || "the stocks";
+    }
     // Under the Admiralty the stocks are gone: an unpaid due is an arrest,
     // and the cells are Norfolk's (1.4).
     if (fee.stocks && id === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state)) {
@@ -1543,17 +1591,9 @@
     if (insp && insp.line) lines.push(insp.line);
     if (insp && insp.scene) {
       state.location.queue = (state.location.queue || []).concat([insp.scene]);
-      var all0 = pre.concat(lines);
-      state.location.popup = { title: "Arrival at " + nd.name, lines: all0, chips: all0.map(function (l) { return { icon: "port", text: l }; }).concat(opts.voyage ? opts.voyage.chips : []), ok: "popupscene" };
-      PC.world.placeRead(state.location.popup.chips, opts.voyage);
-      return state.location.popup;
+      return card(pre.concat(lines), "popupscene");
     }
-    // P16: the lines carry which pot paid in brackets, so the old pay chips
-    // under them (which repeated the lines) are gone.
-    var all = pre.concat(lines);
-    var chips = PC.world.placeRead(all.map(function (l) { return { icon: "port", text: l }; }).concat(opts.voyage ? opts.voyage.chips : []), opts.voyage);
-    state.location.popup = { title: "Arrival at " + nd.name, lines: all, chips: chips };
-    return state.location.popup;
+    return card(pre.concat(lines));
   }
 
   // "40 crew gold", "30 crew gold, 10 purse gold" (P16).

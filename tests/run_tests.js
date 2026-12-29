@@ -938,12 +938,12 @@ test("shore leave: once a season, 15 a crewman an action, +10 / +15, +5 at a fre
   eq(PC.node.lodgingCheck(s, 1).ok, false);
 });
 
-test("the harbor due on a return: 25, then the shortfall taken in kind, then the stocks", function () {
+test("the port fee on a return: 25, then the shortfall taken in kind, then the stocks", function () {
   var s = opened();
   eq(PC.node.portFee(s), 25);
   s.money.crew = 10; s.cargo.treasure.clean = 1;
   var r = PC.node.payPortFee(s);
-  eq(r.paid, 10); eq(r.taken, ["1 clean treasure"]); eq(s.cargo.treasure.clean, 0);
+  eq(r.paid, 10); eq(r.taken, ["1 treasure"]); eq(s.cargo.treasure.clean, 0);
   s.money.crew = 0; s.provisions = 0; s.cargo.goods = {};
   var ap = s.ap.left;
   r = PC.node.payPortFee(s);
@@ -2347,8 +2347,8 @@ test("moving hands: flagship and fleet ships only, within berths and minimums, f
   ok(c.max <= f.crew - f.crewMin, "never below her minimum");
 });
 
-test("the harbor due and payouts: crew gold first, then the purse; only both short is a shortfall (B45)", function () {
-  var s = huntReady("due");
+test("the harbor due and payouts: with an empty hold, crew gold first, then the purse (B45)", function () {
+  var s = huntReady("due"); s.cargo.goods = {}; s.cargo.treasure = { clean: 0, dirty: 0 };
   var fee = PC.node.portFee(s);
   s.money.crew = 1; s.money.purse = 1000;
   var r = PC.node.payPortFee(s);
@@ -6837,6 +6837,67 @@ test("3-11: the maimed are paid from crew gold, then goods, then the captain's p
   var t = huntReady("p13d-2"); t.money.crew = 0; t.money.purse = 5000; t.crew.wounded = 6; t.crew.woundedTiers = { Green: 6 }; t.cargo.treasure = { clean: 0, dirty: 0 }; t.cargo.goods = [];
   var b0 = t.crew.pressure || 0; forcedDraw(0.99, function () { PC.node.arrive(t, "ocracoke", { fromHunt: true }); });
   ok(t.money.purse < 5000, "then the purse"); eq(t.crew.pressure || 0, b0, "no breach");
+});
+console.log("Build 0.14, PR 6: the prize and coming home");
+test("a port fee: goods first, at half price, rounded down in his favor; never one more, and never the purse for the last few gold", function () {
+  var s = huntReady("p6-1"), fee = PC.node.portFee(s, "ocracoke");
+  s.money.crew = 0; s.money.purse = 500; s.cargo.treasure = { clean: 9, dirty: 0 }; s.cargo.goods = {}; PC.crew.addGood(s, "Molasses", 40, false);
+  var each = Math.floor(PC.node.salePrice(s, "ocracoke", "Molasses") * 0.5), n = Math.max(1, Math.floor(fee / each)), f0 = s.provisions;
+  var r = PC.node.payPortFee(s, "ocracoke");
+  eq(r.taken, [n + " Molasses"]); eq(s.cargo.goods.Molasses.clean, 40 - n); eq(s.cargo.treasure.clean, 9, "treasure waits its turn"); eq(s.money.purse, 500, "the rest is forgiven");
+  eq(r.worth + r.forgiven, fee); ok(!r.stocks); eq(s.provisions, f0);
+});
+test("a port fee: goods, then treasure, then the purse, then the stocks; provisions never", function () {
+  var s = huntReady("p6-2"); s.ship.size = 4; var fee = PC.node.portFee(s, "ocracoke");
+  s.money.crew = 1; s.money.purse = 3; s.cargo.goods = {}; PC.crew.addGood(s, "Molasses", 1, false); s.cargo.treasure = { clean: 1, dirty: 0 }; s.provisions = 20; var ap = s.ap.left;
+  var r = PC.node.payPortFee(s, "ocracoke");
+  eq(r.taken, ["1 Molasses", "1 treasure"]); eq([r.fromCrew, r.fromPurse, s.money.crew, s.money.purse], [1, 3, 0, 0]);
+  ok(r.stocks); eq(r.short, fee - 4 - r.worth); eq(s.ap.left, ap - 1); eq(s.provisions, 20);
+});
+test("Twopenny's waiver comes right after crew gold: nothing else is touched", function () {
+  var s = huntReady("p6-3"), fee = PC.node.portFee(s, "ocracoke"); s.npcs.twopenny = { rung: 2, ticks: 0, met: true }; s.money.crew = 5; s.money.purse = 500; s.cargo.treasure.clean = 9;
+  var r = PC.node.payPortFee(s, "ocracoke"); eq(r.waived, fee - 5); eq([s.money.crew, s.money.purse, s.cargo.treasure.clean], [0, 500, 9]);
+});
+test("the maimed are paid in full: what rounding leaves comes from the purse, and a few gold are no breach", function () {
+  var bills = [500, 0].map(function (purse) {
+    var s = huntReady("p6-4"); s.money.crew = 0; s.money.purse = purse; s.crew.wounded = 3; s.crew.woundedTiers = { Green: 3 }; s.cargo.goods = {}; s.cargo.treasure = { clean: 100, dirty: 0 }; s.npcs.twopenny = { rung: 2, ticks: 0, met: true };
+    var p0 = s.crew.pressure || 0, r; forcedDraw(0.99, function () { r = PC.node.arrive(s, "ocracoke", { fromHunt: true }); });
+    var o = r.bill.owe.filter(function (x) { return x.what === "maimed"; })[0]; eq(o.hands, 3); eq(r.bill.from.worth + r.bill.from.purse, o.n, "paid to the coin"); eq(s.crew.pressure || 0, p0); ok(!r.bill.breach);
+    eq(100 - s.cargo.treasure.clean, r.bill.from.taken[0].n); eq(purse - s.money.purse, r.bill.from.purse);
+    return r.bill;
+  });
+  ok(bills[1].from.taken[0].n >= bills[0].from.taken[0].n);
+});
+test("the arrival's bill is what was really taken, and a breach and a night in the stocks both show", function () {
+  var s = huntReady("p6-5"); s.money.crew = 20; s.money.purse = 90; s.crew.wounded = 2; s.crew.woundedTiers = { Green: 2 }; s.cargo.goods = {}; s.cargo.treasure = { clean: 0, dirty: 0 };
+  var r; forcedDraw(0.99, function () { r = PC.node.arrive(s, "ocracoke", { fromHunt: true }); });
+  var b = r.bill; eq(b.from.crew, 20); eq(b.from.purse, 90); eq(b.breach, b.owe[0].n - 110); eq(b.stocks, "the stocks"); eq([b.crew1, b.purse1], [0, 0]);
+  eq(r.head, "Home to Ocracoke"); ok(r.lines.length > r.tell.length); ok(!r.tell.some(function (l) { return /crew gold|purse gold/.test(l); }), JSON.stringify(r.tell));
+});
+test("a voyage's arrival: the provisions and the fee are on the bill; the weather roll and the action aren't", function () {
+  var s = m7("p6-6"); s.seen.nor_fv1 = true; s.money.crew = 640; s.provisions = 10; PC.world.sail(s, "norfolk");
+  for (var k = 0; s.voyage && k < 20; k++) { var v = PC.voyageEvents.view(s); if (v.phase === "choose") PC.voyageEvents.choose(s, v.choices.filter(function (c) { return !c.lock; })[0].index); else PC.voyageEvents.next(s); }
+  var p = s.location.popup; eq(p.head, "Norfolk"); ok(p.bill.food.after <= p.bill.food.before); eq(p.bill.food.after, PC.crew.food(s));
+  ok(!p.tell.some(function (l) { return /weigh anchor|Provisions:|crew gold/.test(l); }), JSON.stringify(p.tell)); ok(!p.extra.some(function (c) { return /Read Weather|at sea/i.test(c.text); }), JSON.stringify(p.extra));
+});
+test("this hunt so far adds up what a prize brought, and the Heat shown before settling is what he gets", function () {
+  for (var k = 0; k < 60; k++) {
+    var s = crewOf(huntReady("p6-7" + k), 60), e = aShip(s, "Sloop", "Trade", "Avalon"), g = huntWith(s, { ships: [e], shape: "single", hunter: false });
+    PC.hunt.engage(s, g);
+    for (var i = 0; i < 90 && g.phase === "battle"; i++) {
+      if (g.pending) { PC.minigames.settle(s); continue; }
+      var st = g.battle.step, B = function (f, a) { PC.hunt.battle(s, g, f, a); };
+      if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition", "close"); else if (st === "exchange") B("doExchange", g.battle.range === "close" ? "grape" : "round");
+      else if (st === "decision") B("decide", g.battle.range === "close" ? "board" : "fire"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel"); else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "clash") B("doAction", "hold"); else break;
+    }
+    if (g.phase !== "after" || !g.after.queue.length || !g.after.repairDone) continue;
+    var p = PC.minigames.view(s).after.prize; if (!p) continue;
+    var h0 = s.meters.heat.avalon || 0, c0 = s.money.crew + s.money.purse; ok(p.heat.length, "Heat shown"); var said = Number(p.heat[0].text.replace(/[^0-9]/g, ""));
+    PC.hunt.settlePrize(s, g, { hull: "release", crew: "release" });
+    eq((s.meters.heat.avalon || 0) - h0, said); eq(g.tally.ships, { Sloop: 1 }); eq(g.tally.crew + g.tally.purse, s.money.crew + s.money.purse - c0);
+    var n = g.after.taken.reduce(function (a, t) { return a + t.n; }, 0); eq(g.tally.treasure + g.tally.goods, n); return;
+  }
+  throw new Error("no prize in 60 tries");
 });
 test("3-13: no grumbling about empty holds in a season he's taken a prize, unless one got away or the crew are Sullen", function () {
   var s = huntReady("p13d-3"), e = { weight: 2, id: "ve_c01_grumbling" }, w = PC.voyageEvents._grumbleWeight; s.crew.morale = 60; s.flags.soreFlag = false;
