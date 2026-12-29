@@ -2265,7 +2265,7 @@ test("fleet orders: with me, take that one, cut them off; one change a round; sh
   var b = g.battle; eq(b.step, "setup");
   eq(b.orders[f.id].kind, "take", "an enemy to spare: she takes her"); ok(b.pairs[f.id]);
   C.order(s, g, f.id, "cut"); C.order(s, g, f.id, "with"); eq(b.support[f.id], "flagship"); eq(b.enemySupport[grp.ships[1].id], b.pairs.flagship, "an enemy nobody fights turns on the flagship");
-  eq(C.boarders(s, b).total, s.crew.count + f.crew - f.crewMin, "her spare hands cross too");
+  
   C.order(s, g, f.id, "take", grp.ships[1].id);
   withDice([1, 1], function () { PC.hunt.battle(s, g, "engage"); }); if (b.step === "chase") C.startRound(s, g);
   C.order(s, g, f.id, "with"); var threw = false; try { C.order(s, g, f.id, "cut"); } catch (e) { threw = true; } ok(threw, "one new order a round");
@@ -2274,6 +2274,14 @@ test("fleet orders: with me, take that one, cut them off; one change a round; sh
   eq(acts(), n + 1, "once a round");
   b.orders[f.id] = { kind: "cut" }; b.chase = { mode: "chase", then: "round" }; b.step = "chase";
   ok(C.view(s, g).check.extra.some(function (x) { return x.value === 2 && /cuts her off/.test(x.label); }), "+2 to catch a runner");
+});
+
+test("a fleet ship fights beside him but doesn't board with him: only his own hands count, and only they fall", function () {
+  var s = huntReady("noboard"); s.captain.items = []; PC.hunt.devFleetShip(s, "Brig"); var f = s.fleet[0]; f.crew = 60;
+  var g = boardWith(s), b = g.battle; if (b.step === "grenade") PC.hunt.battle(s, g, "grenade", false);
+  eq(b.orders[f.id].kind, "with"); var en = b.enemies[0]; en.crew = en.startCrew = s.crew.count * 2; var fc = f.crew;
+  withDice([3, 3], function () { PC.combat._clash(s, g, 0, false); });
+  eq(b.lastClash.parts.filter(function (x) { return x.label === "Crew Advantage"; })[0].value, -1); eq(f.crew, fc);
 });
 
 test("boarding: Lead +3 / +2, Rally lasts if clean, Demand once, Fall back takes a light volley", function () {
