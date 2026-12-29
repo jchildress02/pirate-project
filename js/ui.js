@@ -338,8 +338,22 @@
   }
   var keepOpen = (UI.keepOpen = {});
 
+  // The height of what's painted behind the page on a phone (css --tall): the
+  // whole screen's, read again only when the phone is turned, so scrolling can
+  // never change it.
+  var heldWidth = 0;
+  function holdHeight() {
+    var w = document.documentElement.clientWidth, st = document.documentElement.style;
+    if (w === heldWidth) return;
+    heldWidth = w;
+    if (w <= 1080 && (w <= 760 || globalThis.matchMedia("(hover: none)").matches)) st.setProperty("--tall", Math.max(globalThis.screen.height || 0, globalThis.innerHeight) + "px");
+    else st.removeProperty("--tall");
+  }
+
   function start(rootEl) {
     UI.root = rootEl;
+    holdHeight();
+    globalThis.addEventListener("resize", holdHeight);
     startRunLog();
     watchPictures(document);
     // A refresh in the middle of a game goes straight back to it (Playtest
