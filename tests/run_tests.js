@@ -4901,6 +4901,7 @@ test("the tabs, tips and top bar: one of each (build 0.14, PR 1)", function () {
   ok(!/border-bottom:1px dotted/.test(ui), "no dotted word of its own making");
   var css = require("fs").readFileSync(require("path").join(__dirname, "..", "css", "style.css"), "utf8");
   ok(!/background-attachment: fixed|\blvh|[0-9]lvh/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "nothing painted to the phone's changing height");
+  (css.match(/[^{}]*\{[^{}]*height: var\(--tall[^{}]*\}/g) || []).forEach(function (r) { ok(/bottom: 0/.test(r) && !/[^-]top: 0/.test(r), "what's painted behind the page hangs from the bottom: " + r.slice(0, 60)); });
   ok(/viewport-fit=cover/.test(require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8")));
 });
 test("scenery: every port and place has a picture of its own, and a finished painting takes its spot", function () {
