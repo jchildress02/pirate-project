@@ -381,8 +381,8 @@
     b.enemies.forEach(function (e) {
       if (e.out !== "sunk") return;
       PC.scenes.applyEffect(state, { dread: H().SINK_DREAD.fight });
-      var cs = [mchip("dread", "dread", H().SINK_DREAD.fight, "Dread {+n}", "bad")].concat(meterChips(state, e, false));
-      cs.forEach(function (c) { chips.push(c); battleChips.push({ icon: c.icon, text: c.text + (c.icon === "dread" ? " for sinking " + (e.name ? "the " + e.name : "her") : ""), ink: c.ink }); });
+      chips.push(mchip("dread", "dread", H().SINK_DREAD.fight, "Dread {+n}", "bad"));
+      meterChips(state, e, false).forEach(function (c) { chips.push(c); });
     });
     // Records: Prize Taker's ladder (3-24), Duelist at 3 duels won (§14.4).
     var rec = (state.records = state.records || { prizes: 0, duels: 0 });
