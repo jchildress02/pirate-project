@@ -2251,25 +2251,43 @@ test("convoys: when one ship strikes, her consorts roll to strike (§21.13)", fu
   ok(b.enemies.every(function (e) { return e.out; }), "the consort struck too on a clean roll");
 });
 
-test("a Developer fleet ship fights beside the flagship: her pairing rolls in the background", function () {
+test("fleet orders: with me, take that one, cut them off; one change a round; she acts once a round (Sea Combat Rulings)", function () {
   var s = huntReady("fleet");
   var r = PC.hunt.devFleetShip(s, "Sloop");
   ok(r.officer);
-  var f = s.fleet[0];
+  var f = s.fleet[0], C = PC.combat;
   ok(PC.officers.aboard(s).some(function (o) { return o.aboard === f.id; }), "her captain aboard her");
   var g = PC.hunt.start(s);
   var grp = PC.huntGen.sighting(s, "north", PC.rng.fromKey("convoy-2"), { kind: "convoy", flag: "Avalon" });
-  g.sighting = grp; g.phase = "scout";
+  grp.ships.forEach(function (x) { x.role = "Hybrid"; });
+  g.sighting = grp; g.phase = "scout"; g.batch.condition = "Fair";
   withDice([1, 1], function () { PC.hunt.engage(s, g); });
-  eq(g.battle.step, "setup");
-  ok(g.battle.pairs[f.id], "the fleet ship has her own pairing");
-  withDice([1, 1], function () { PC.hunt.battle(s, g, "engage"); });
-  var hull = grp.ships[1].hull, before = g.log.length;
-  withDice([5, 5], function () {
-    if (g.battle.step === "chase") PC.hunt.battle(s, g, "doChase");
-    if (g.battle.step === "position") PC.hunt.battle(s, g, "doPosition", "close");
-  });
-  ok(g.log.slice(before).some(function (l) { return /^(Your .* (rakes|and)|The .* hammers)/.test(l); }), "a background line: " + g.battle.step + " " + JSON.stringify(g.log.slice(before)));
+  var b = g.battle; eq(b.step, "setup");
+  eq(b.orders[f.id].kind, "take", "an enemy to spare: she takes her"); ok(b.pairs[f.id]);
+  C.order(s, g, f.id, "cut"); C.order(s, g, f.id, "with"); eq(b.support[f.id], "flagship"); eq(b.enemySupport[grp.ships[1].id], b.pairs.flagship, "an enemy nobody fights turns on the flagship");
+  eq(C.boarders(s, b).total, s.crew.count + f.crew - f.crewMin, "her spare hands cross too");
+  C.order(s, g, f.id, "take", grp.ships[1].id);
+  withDice([1, 1], function () { PC.hunt.battle(s, g, "engage"); }); if (b.step === "chase") C.startRound(s, g);
+  C.order(s, g, f.id, "with"); var threw = false; try { C.order(s, g, f.id, "cut"); } catch (e) { threw = true; } ok(threw, "one new order a round");
+  var acts = function () { return g.log.filter(function (l) { return /alongside you|trades shots|circles wide/.test(l); }).length; }, n = acts();
+  forced("clean", function () { withDice([4, 4], function () { PC.hunt.battle(s, g, "doPosition", "far"); for (var i = 0; i < 4 && g.pending; i++) PC.minigames.settle(s); PC.hunt.battle(s, g, "doExchange", "round"); }); });
+  eq(acts(), n + 1, "once a round");
+  b.orders[f.id] = { kind: "cut" }; b.chase = { mode: "chase", then: "round" }; b.step = "chase";
+  ok(C.view(s, g).check.extra.some(function (x) { return x.value === 2 && /cuts her off/.test(x.label); }), "+2 to catch a runner");
+});
+
+test("boarding: Lead +3 / +2, Rally lasts if clean, Demand once, Fall back takes a light volley", function () {
+  var s = huntReady("pr4b"); s.captain.items = (s.captain.items || []).filter(function (x) { return x !== "Blackpowder Grenade"; });
+  var g = boardWith(s), b = g.battle; eq(b.step, "clash");
+  var C = PC.combat, en = b.enemies[0]; en.crew = en.startCrew = 60; s.crew.tiers = { Seasoned: 40 }; s.crew.count = 40; b.board.startMe = 40;
+  var go = function (id, out) { forced(out, function () { withDice([3, 3], function () { PC.hunt.battle(s, g, "doAction", id); for (var i = 0; i < 6 && g.pending; i++) PC.minigames.settle(s); }); }); };
+  var part = function (label) { var p = b.lastClash.parts.filter(function (x) { return x.label === label; })[0]; return p ? p.value : 0; };
+  var lock = function (id) { var a = C.actions(s, b).filter(function (x) { return x.id === id; })[0]; return a && a.lock; };
+  go("rally", "clean"); eq(part("Your action"), 1); ok(lock("rally"), "it doesn't stack");
+  go("demand", "setback"); eq([part("Rallied"), part("They're heartened")], [1, -1]); eq(lock("demand"), "they've refused your demand");
+  b.board.clash = 1; go("lead", "clean"); eq([part("Your action"), part("Rallied")], [3, 1]);
+  b.board = b.board || {}; b.step = "clash"; b.board = { meBoarding: true, clash: 1, sf: 0, enemyNext: 0, startMe: s.crew.count, startEn: 60, enemy: en.id }; var n = s.crew.count, r = b.round;
+  go("back", "clean"); eq(b.board, null); eq(b.step, "position"); eq(b.round, r + 1); ok(s.crew.count < n, "she gets a shot in");
 });
 
 test("selling a prize hull: 8% for a dirty hull at Ocracoke's no-control yard, her guns at 30%", function () {

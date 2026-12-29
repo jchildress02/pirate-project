@@ -68,7 +68,7 @@
     // A story screen has something behind it: a picture beside a setpiece, a backdrop behind the rest.
     var art = /^(scene|event|jail|shipless|mutiny|split|landbattle)$/.test(screen) || (screen === "minigame" && state.minigame && state.minigame.kind === "hunt") ? UI.sceneArt() : null;
     UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + stageKind(screen, art) + '">' + (screen === "node" ? UI.scenery(PC.node.here(state), state.location.place) : art ? art.html : screen === "minigame" ? UI.gameBack(state.minigame.kind, PC.minigames.view(state)) : "") + content + "</main>" + tabBar()) +
-      popupHtml() + UI.huntSheetHtml() + menuHtml();
+      popupHtml() + UI.huntSheetHtml() + UI.orderSheetHtml() + menuHtml();
     wire();
     if (screen === "map") UI.mapMounted();
     // The land battle draws its own box (js/ui_land.js; M10 PR 2-3).

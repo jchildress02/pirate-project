@@ -288,21 +288,37 @@
   }
 
   // The Exchange compares manned guns, not Battle Rating (ruled December 29).
-  // Supporters count at a quarter, as they do in Battle Rating.
+  // Her consorts count at a quarter; a fleet ship of his fires for herself.
   function gunsBand(state, b, myId, enId) {
     var me = manned(ship(state, b, myId)), them = manned(ship(state, b, enId));
-    supportersOf(b, "mine", myId).forEach(function (s) { var x = ship(state, b, s); if (x && !x.out) me += H().SUPPORT.brShare * manned(x); });
     supportersOf(b, "enemy", enId).forEach(function (s) { var x = ship(state, b, s); if (x && !x.out) them += H().SUPPORT.brShare * manned(x); });
     return caBand(me / Math.max(1, them));
   }
 
   function crewAdvantage(state, b, myId, enId) {
-    var me = ship(state, b, myId), them = ship(state, b, enId);
-    return caBand(me.crew / Math.max(1, them.crew));
+    var them = ship(state, b, enId);
+    return caBand((myId === "flagship" ? boarders(state, b).total : ship(state, b, myId).crew) / Math.max(1, them.crew));
+  }
+  // Who can cross with him: his own hands, and those a fleet ship fighting
+  // alongside can spare (above her minimum).
+  function boarders(state, b) {
+    var out = { total: state.crew.count, spare: {} };
+    supportersOf(b, "mine", "flagship").forEach(function (id) {
+      var f = fleetShip(state, id); if (!f || f.out) return;
+      var n = Math.max(0, f.crew - (f.crewMin || 0)); if (n) { out.spare[id] = n; out.total += n; }
+    });
+    return out;
+  }
+  // Losses in a boarding fall on every ship's hands in proportion.
+  function loseBoarders(state, game, b, n) {
+    var bo = boarders(state, b), left = Math.round(n);
+    Object.keys(bo.spare).forEach(function (id) { var k = Math.min(left, bo.spare[id], prnd(state, game, n * bo.spare[id] / Math.max(1, bo.total))); if (k) { loseCrew(state, game, b, id, k); left -= k; } });
+    loseCrew(state, game, b, "flagship", left);
   }
 
-  // Support perks for my flagship's duel (§21.9): Raider +1 Position, War
-  // +1 Exchange, +1 boarding for a ship alongside; each capped at +2.
+  // Perks for my flagship's duel from a ship told to fight with him (§21.9):
+  // Raider +1 Position, War +1 Exchange; each capped at +2. In a boarding her
+  // spare hands count instead (boarders()).
   function perk(state, b, kind) {
     var n = 0;
     supportersOf(b, "mine", "flagship").forEach(function (id) {
@@ -310,7 +326,6 @@
       var role = s.perk || s.role;
       if (kind === "position" && role === "Raider") n++;
       if (kind === "exchange" && role === "War") n++;
-      if (kind === "board") n++;
     });
     return Math.min(H().SUPPORT.perkCap, n);
   }
@@ -364,6 +379,7 @@
     if (!taken) return;
     var others = fightingEnemies(b);
     if (!others.length) return;
+    repair(state, b);
     // A convoy has no flagship: any ship struck or taken, the others roll.
     // An escort counts as the escorted pair's flagship (DEFAULT).
     var trigger = e.shape === "convoy" || e.escort || e.flagship;
@@ -406,6 +422,7 @@
       // Her officer-captain is lost with her (DEFAULT: the imprisonment chat).
       (state.officers || []).forEach(function (o) { if (o.aboard === id) { o.gone = true; o.goneWhy = how === "sunk" ? "lost with her ship" : "captured"; } });
       delete b.pairs[id]; delete b.support[id];
+      repair(state, b); // whoever she was fighting turns on the flagship
       return how;
     }
     return null;
@@ -442,7 +459,7 @@
     var b = {
       mode: mode, shape: grp.shape, round: 0, enemies: enemies, pairs: {}, support: {}, enemySupport: {},
       speedLoss: {}, rudder: {}, killed: {}, woundedTiers: {}, startCrew: { flagship: state.crew.count },
-      startHull: { flagship: state.ship.hull }, firstExchange: true, fleetOrder: "take", range: "far",
+      startHull: { flagship: state.ship.hull }, firstExchange: true, fleetOrder: "take", range: "far", orders: {},
       dueled: false, posBonus: 0, step: null, over: null, captured: [], log0: game.log.length,
       // The weather (§42.4): the batch's condition, or the voyage's.
       condition: (game.batch && game.batch.condition) || game.condition || "Fair",
@@ -464,28 +481,53 @@
     return b;
   }
 
-  // Pair every fighting ship. The flagship takes target (or keeps hers);
-  // fleet ships take the remaining enemies in order; surplus mine support
-  // the flagship, surplus theirs support the duel against my flagship.
+  // Who fights whom, from the flagship's target and each fleet ship's order
+  // (ruled December 29): "with" fights beside him, "take" fights one enemy
+  // alone, "cut" holds her fire and cuts off whoever runs. An enemy nobody is
+  // fighting backs the duel against the flagship.
   function autoPair(state, b, target) {
-    b.pairs = {}; b.support = {}; b.enemySupport = {};
+    b.pairs = {}; b.support = {}; b.enemySupport = {}; b.orders = b.orders || {};
     var foes = fightingEnemies(b).map(function (e) { return e.id; });
     if (!foes.length) return;
     if (foes.indexOf(target) < 0) target = foes[0];
     b.pairs.flagship = target;
     var left = foes.filter(function (id) { return id !== target; });
     myFighters(state).filter(function (id) { return id !== "flagship"; }).forEach(function (id) {
-      var want = b.assign && b.assign[id];
-      if (want === "support") { b.support[id] = "flagship"; return; }
-      var t = want && left.indexOf(want) >= 0 ? want : left[0];
-      if (t) { b.pairs[id] = t; left = left.filter(function (x) { return x !== t; }); }
-      else if (supportersOf(b, "mine", "flagship").length < H().SUPPORT.maxSupporters) b.support[id] = "flagship";
+      var o = b.orders[id];
+      // No order yet: she takes an enemy of her own if there's one to spare.
+      if (!o) o = b.orders[id] = left.length ? { kind: "take", foe: left[0] } : { kind: "with" };
+      if (o.kind === "take" && left.indexOf(o.foe) < 0) {
+        // Her enemy is beaten, or he's taken her for himself.
+        if (left.length) o.foe = left[0]; else { o.kind = "with"; delete o.foe; }
+      }
+      if (o.kind === "take") { b.pairs[id] = o.foe; left = left.filter(function (x) { return x !== o.foe; }); }
+      else if (o.kind === "with") b.support[id] = "flagship";
     });
     left.forEach(function (id) {
-      // Their surplus backs the duel against my flagship (DEFAULT for
-      // "where their side is losing worst").
       if (supportersOf(b, "enemy", target).length < H().SUPPORT.maxSupporters) b.enemySupport[id] = target;
     });
+  }
+  function repair(state, b) { var e = lead(b); if (e && !e.out) autoPair(state, b, e.id); }
+
+  // What a fleet ship can be told, and what she's doing now.
+  function orderChoices(state, b, id) {
+    var foes = fightingEnemies(b), t = lead(b), o = (b.orders || {})[id] || {}, f = fleetShip(state, id);
+    if (!f || f.ally || f.out || !t) return null;
+    var list = [{ kind: "with" }];
+    foes.forEach(function (e) { if (e.id !== t.id) list.push({ kind: "take", foe: e.id, name: e.name || e.cls }); });
+    list.push({ kind: "cut" });
+    return { id: id, kind: o.kind, foe: o.foe || null, target: t.name || t.cls, choices: list, changed: !!b.round && o.round === b.round, before: !b.round };
+  }
+  // Give one: freely before the battle, once a round in it.
+  function order(state, game, id, kind, foe) {
+    var b = game.battle, c = orderChoices(state, b, id);
+    if (!c) throw new Error("She doesn't take your orders.");
+    if (c.changed) throw new Error("One new order a round.");
+    if (kind === "take" && !foe) foe = (c.choices.filter(function (x) { return x.kind === "take"; })[0] || {}).foe;
+    if (!c.choices.some(function (x) { return x.kind === kind && (kind !== "take" || x.foe === foe); })) throw new Error("She can't do that now.");
+    b.orders[id] = { kind: kind, round: b.round || undefined };
+    if (kind === "take") b.orders[id].foe = foe;
+    autoPair(state, b, b.pairs.flagship);
   }
 
   function setTarget(state, game, enId) {
@@ -494,13 +536,6 @@
     if (enId !== b.pairs.flagship && b.round) b.range = "far"; // a new target starts Far again (ruled December 29)
     autoPair(state, b, enId);
   }
-  function assignFleetShip(state, game, myId, what) {
-    var b = game.battle;
-    b.assign = b.assign || {};
-    b.assign[myId] = what;
-    autoPair(state, b, b.pairs.flagship);
-  }
-
   function lead(b) { return enemyRec(b, b.pairs.flagship); }
 
   // The show of force (3-28): automatic once Prize Taker is earned, rolled
@@ -615,6 +650,8 @@
       // A Storm halves every gun hit instead (R2; D4, in hit()); the old
       // Exchange modifier and its Navigator exception are gone. Firearms
       // stay -1, the Navigator's level 4 taking it at 0.
+      if (kind === "grapple" && !nav4(state)) out.push({ label: "Storm", value: -1 });
+      if (kind === "repel") out.push({ label: "Storm (she boards)", value: 1 });
       if (kind === "firearms") out.push({ label: "Storm (firearms)", value: nav4(state) ? 0 : -1 });
     }
     return out.filter(function (x) { return x.value; });
@@ -768,8 +805,15 @@
     say(state, game, L().exchange[r.outcome] + " (" + L().theirShot[theirs] + ")");
     var before = { me: sideSnap(state, b, "flagship"), her: sideSnap(state, b, en.id) };
     if (r.outcome === "clean") hit(state, game, b, "flagship", en.id, true, shot, rg);
-    else if (r.outcome === "partial") { hit(state, game, b, "flagship", en.id, false, shot, rg); hit(state, game, b, en.id, "flagship", false, theirs, rg); }
-    else hit(state, game, b, en.id, "flagship", true, theirs, rg);
+    else {
+      // A fleet ship fighting beside him can draw her fire.
+      var at = "flagship", near = supportersOf(b, "mine", "flagship").filter(function (id) { var f = fleetShip(state, id); return f && !f.out && !f.ally; });
+      if (near.length && chance(state, game, "drawsfire", H().ORDERS.drawsFire)) at = near[0];
+      if (r.outcome === "partial") hit(state, game, b, "flagship", en.id, false, shot, rg);
+      hit(state, game, b, en.id, at, r.outcome === "setback", theirs, rg);
+      if (at !== "flagship") say(state, game, fill(L().drawsFire, { ship: shipSaid(fleetShip(state, at)) }));
+    }
+    fleetActs(state, game);
     if (b.wide) say(state, game, b.wide.flagship && b.wide[en.id] ? L().wide.both : b.wide.flagship ? L().wide.yours : L().wide.hers);
     // P14: what the Exchange did, both sides, as chips under the result.
     if (game.lastRoll) game.lastRoll.chips = exchangeChips(before.her, sideSnap(state, b, en.id), "Her", "good")
@@ -778,12 +822,11 @@
     if (!b.over && b.step !== "retarget") b.step = "decision";
   }
 
-  // After every beat: fate checks, the crew line, disarmed ships, then the
-  // background exchanges (§21.9). Ends the battle when one side is done.
-  function afterBeat(state, game, skipBackground) {
+  // After every beat: fate checks, the crew line, disarmed ships. Ends the
+  // battle when one side is done.
+  function afterBeat(state, game) {
     var b = game.battle;
     if (b.over) return;
-    if (!skipBackground) background(state, game);
     b.enemies.forEach(function (e) { if (!e.out) { fateCheck(state, game, b, e.id); checkHalfCrew(state, b, e); } });
     fleet(state).forEach(function (f) { if (f.kind === "fleet" && !f.out && !f.ally) fateCheck(state, game, b, f.id); });
     var mine = fateCheck(state, game, b, "flagship");
@@ -796,25 +839,32 @@
     if (lead(b) && lead(b).out) pickNextTarget(state, game);
   }
 
-  // Every pairing but the flagship's resolves with one hidden roll after
-  // each of the player's beats.
-  function background(state, game) {
+  // The fleet ships act once a round, after his shot (ruled December 29),
+  // with real shots from their manned guns. Her captain's level helps, and a
+  // Gunner in command one more.
+  function shipSaid(s) { return s.ally ? s.name : s.name ? "The *" + s.name + "*" : "Your " + s.cls.toLowerCase(); }
+  function fleetActs(state, game) {
     var b = game.battle;
-    Object.keys(b.pairs).forEach(function (myId) {
+    myFighters(state).forEach(function (myId) {
       if (myId === "flagship") return;
-      var enId = b.pairs[myId], e = enemyRec(b, enId), f = fleetShip(state, myId);
-      if (!e || e.out || !f || f.out) return;
-      var off = (state.officers || []).filter(function (o) { return o.aboard === myId && !o.gone; })[0];
-      // A scripted ally (S3) rolls once a round, with her own captain's bonus.
-      if (f.ally && b.script && b.script.allyOncePerRound) { if (b.allyRolled === b.round) return; b.allyRolled = b.round; }
-      var sc = f.captainBonus != null ? f.captainBonus : (H().SUPPORT.supportCaptain[(off && off.level) || 1] || 0);
+      var f = fleetShip(state, myId), o = (b.orders || {})[myId] || {}, beside = b.support[myId] === "flagship";
+      if (!f || f.out || f.acted === b.log0 + "|" + b.round) return;
+      f.acted = b.log0 + "|" + b.round;
+      if (o.kind === "cut") { say(state, game, fill(L().orders.cut, { ship: shipSaid(f) })); return; }
+      var e = beside ? lead(b) : enemyRec(b, b.pairs[myId]);
+      if (!e || e.out || e.hull <= 0) return;
+      var off = (state.officers || []).filter(function (x) { return x.aboard === myId && !x.gone; })[0];
+      var sc = f.captainBonus != null ? f.captainBonus : (H().SUPPORT.supportCaptain[(off && off.level) || 1] || 0) + (off && off.type === "Gunner" ? 1 : 0);
+      // Beside him she loads what he loaded, at his range. On her own she
+      // fights close, with grape once she has the men.
+      var rg = beside ? b.range : "close", mine = beside ? (b.lastExchange || {}).mine : f.crew >= 0.9 * e.crew && chance(state, game, "fleetshot", 0.5) ? "grape" : "round";
+      if (!/^(round|chain|grape)$/.test(mine)) mine = "round";
+      var r = rawRoll(state, game, "background", gunsBand(state, b, myId, e.id) + sc);
+      noteRaw(game, (f.name || f.cls) + " against the " + (e.name || e.cls), r, beside ? { clean: "a heavy hit on her", partial: "a light hit on her", setback: "she misses" }[r.outcome] : { clean: "a heavy hit on her", partial: "light hits both ways", setback: "a heavy hit on your ship" }[r.outcome]);
+      if (r.outcome !== "setback") hit(state, game, b, myId, e.id, r.outcome === "clean", mine, rg);
+      if (!beside && r.outcome !== "clean") hit(state, game, b, e.id, myId, r.outcome === "setback", "round", rg);
       var AL = (f.ally && b.script && b.script.allyLines) || {};
-      var r = rawRoll(state, game, "background", pairCA(state, b, myId, enId) + sc);
-      var map = { ship: f.name || f.cls, enemy: e.name || e.cls };
-      noteRaw(game, map.ship + " against the " + map.enemy, r, { clean: "a heavy hit on her", partial: "light hits both ways", setback: "a heavy hit on your ship" }[r.outcome]);
-      if (r.outcome === "clean") { hit(state, game, b, myId, enId, true, "round", "close"); say(state, game, AL.clean || fill(L().backgroundYou, map)); }
-      else if (r.outcome === "partial") { hit(state, game, b, myId, enId, false, "round", "close"); hit(state, game, b, enId, myId, false, "round", "close"); say(state, game, fill(L().backgroundBoth, map)); }
-      else { hit(state, game, b, enId, myId, true, "round", "close"); say(state, game, AL.setback || fill(L().backgroundThem, map)); }
+      say(state, game, AL[r.outcome] || fill(beside ? L().orders.with : L().orders.take, { ship: shipSaid(f), target: "the " + (e.name ? "*" + e.name + "*" : e.cls.toLowerCase()) }));
     });
   }
 
@@ -911,6 +961,10 @@
     // It's easier to run from Far, for either side (ruled December 29).
     var far = b.range !== "close", rm = (far ? 1 : -1) * (fleeing ? 1 : -1);
     extra.push({ label: far ? "From far off" : "From close by", value: rm });
+    if (!fleeing) {
+      var cutter = myFighters(state).filter(function (id) { return id !== "flagship" && ((b.orders || {})[id] || {}).kind === "cut"; })[0];
+      if (cutter) extra.push({ label: (fleetShip(state, cutter).name || "Your fleet ship") + " cuts her off", value: H().ORDERS.cutOff });
+    }
     if (fleeing) extra = extra.concat(weatherParts(state, b, "flee"));
     if (fleeing && b.script && b.script.fleeBonus) extra.push({ label: b.script.fleeBonusLabel || "The window", value: b.script.fleeBonus }); // S7
     // A fleeing ship may run into the storm (§42.4): Ride Out Storm in
@@ -1003,7 +1057,7 @@
 
   function newBoard(state, b, meBoarding) {
     var e = lead(b);
-    return { meBoarding: meBoarding, clash: 0, sf: 0, rallyNext: 0, enemyNext: 0, shotDone: false,
+    return { meBoarding: meBoarding, clash: 0, sf: 0, rallied: false, demanded: false, enemyNext: 0, shotDone: false,
       startMe: state.crew.count, startEn: e.crew, enemy: e.id };
   }
 
@@ -1027,7 +1081,7 @@
     if (p.outcome === "partial") hitShown(state, game, b, en.id, "flagship", false, "grape");
     b.board = newBoard(state, b, true);
     namedBark(state, game, b, "grapple");
-    afterBeat(state, game, true);
+    afterBeat(state, game);
     if (b.over) return;
     toStrikeFirst(state, game);
   }
@@ -1046,7 +1100,7 @@
     if (p.outcome === "partial") hitShown(state, game, b, "flagship", en.id, false, "grape");
     b.board = newBoard(state, b, false);
     namedBark(state, game, b, "repel");
-    afterBeat(state, game, true);
+    afterBeat(state, game);
     if (b.over) return;
     toStrikeFirst(state, game);
   }
@@ -1113,16 +1167,17 @@
     // A Named opponent forces a duel in the first clash (§21.12, §3).
     var forced = en.forceDuel && !b.dueled && !w && bd && bd.clash === 0;
     var fl = forced ? "He calls you out: the duel comes first" : null;
-    list.push({ id: "lead", label: "Lead the Charge", check: { type: meleeType(state), dr: dr, cond: ["Lead the Charge"] }, lock: fl, warn: w ? WOUND_WARN : null,
-      note: "Clean: +2 on this clash, partial +1. A setback means you're Wounded." });
-    list.push({ id: "rally", label: "Rally", check: { type: "Rally Crew", dr: dr, cond: ["Boarding Rally"] }, lock: fl, note: "+1 on the next clash on a partial or better." });
-    list.push({ id: "hold", label: "Hold the Deck", check: { type: "Hold Your Ground", dr: dr }, lock: fl, note: "Halves your losses this clash on a partial or better." });
+    list.push({ id: "lead", label: "Lead the charge", check: { type: meleeType(state), dr: dr, cond: ["Lead the Charge"] }, lock: fl, warn: w ? WOUND_WARN : null,
+      note: "big help now; you may be hurt" });
+    list.push({ id: "rally", label: "Rally the crew", check: { type: "Rally Crew", dr: dr, cond: ["Boarding Rally"] }, lock: fl || (bd && bd.rallied ? "they're already roaring" : null), note: "some help now; lasts if clean" });
+    list.push({ id: "hold", label: "Hold the deck", check: { type: "Hold Your Ground", dr: dr }, lock: fl, note: "halves your losses" });
     list.push({ id: "duel", label: "Seek their captain", check: { type: meleeType(state), dr: dr, cond: ["Duel"] },
-      lock: b.dueled ? "There's no second duel in a battle" : null, warn: w ? WOUND_WARN : null,
-      note: "A duel. Clean: she rolls to strike at once and her crew is leaderless for the battle. Setback: you're Wounded and they get +1 on the next clash." });
+      lock: b.dueled ? "there's no second duel" : null, warn: w ? WOUND_WARN : null, note: en.named ? "he may yield; you may be hurt" : "she may strike; you may be hurt" });
     // Dread joins Intimidate through the meter modifiers now (§11.8.5).
-    list.push({ id: "demand", label: "Demand Surrender", check: { type: "Intimidate", dr: clamp(effResolve(en), 0, 8), cond: ["Demand Surrender"] },
-      lock: fl, note: "Clean: they strike, no clash. Partial: they're shaken (−1 Resolve for the battle)." });
+    list.push({ id: "demand", label: "Demand surrender", check: { type: "Intimidate", dr: clamp(effResolve(en), 0, 8), cond: ["Demand Surrender"] },
+      lock: fl || (bd && bd.demanded ? "they've refused your demand" : null), note: "it could end here; they may laugh" });
+    // Cut the boarding short; she gets a shot in as he pulls away.
+    if (bd && bd.meBoarding) list.push({ id: "back", label: "Fall back", check: null, lock: fl, note: "cut loose; she gets a shot in" });
     return list;
   }
 
@@ -1133,6 +1188,14 @@
     if (!a) throw new Error("Unknown action.");
     if (a.lock) throw new Error(a.lock);
     b.board.action = id;
+    if (id === "back") {
+      say(state, game, L().cutLoose);
+      hitShown(state, game, b, lead(b).id, "flagship", false, "grape");
+      b.board = null;
+      afterBeat(state, game);
+      if (!b.over && b.step !== "retarget") startRound(state, game);
+      return;
+    }
     // The boarding shot: one Marksmanship shot a boarding, at the first
     // Lead the Charge or to open a duel (§21.12, §32.10).
     // With the Pistol Brace and a second pistol, the shot rolls twice.
@@ -1232,15 +1295,17 @@
       say(state, game, L().lead[p.outcome]);
       // The boarding shot's hits (a musket kills two, §32.10).
       if (bd.shotKills) { loseCrew(state, game, b, e.id, bd.shotKills); bd.shotKills = 0; bd.shotHits = 0; }
-      if (p.outcome === "clean") mod = 2; else if (p.outcome === "partial") mod = 1;
-      else if (woundCaptain(state, game)) return;
+      mod = H().LEAD[p.outcome] || 0;
+      if (p.outcome === "setback" && woundCaptain(state, game)) return;
       // The heavy weapons and Freddy's Cutlass: a clean Lead the Charge kills
       // one extra enemy (§32.8, §32.9; the Barnacle Buster with Brute, §32.13).
       var xk = PC.items.extraKill(state);
       if (p.outcome === "clean" && xk) loseCrew(state, game, b, e.id, xk);
     } else if (id === "rally") {
       say(state, game, L().rally[p.outcome]);
-      if (p.outcome !== "setback") bd.rallyNext = 1;
+      // Now, and for the rest of the boarding on a clean. It doesn't stack.
+      if (p.outcome !== "setback") mod = 1;
+      if (p.outcome === "clean") bd.rallied = true;
     } else if (id === "hold") {
       say(state, game, L().hold[p.outcome]);
       hold = p.outcome !== "setback";
@@ -1270,7 +1335,9 @@
       M().say(state, game, L().demand[p.outcome]);
       if (p.outcome === "clean") { e.demanded = true; fearDeed(state, game, "they struck at your word"); knockOut(state, game, b, e, "struck", true); return afterBoardingOut(state, game); }
       e.refusedDemand = true; // the Quarter Asked Article's test (§22.7)
+      bd.demanded = true; // once a boarding
       if (p.outcome === "partial") shake(e, 1);
+      if (p.outcome === "setback") bd.enemyNext += 1;
     }
     return clash(state, game, mod, hold);
   }
@@ -1283,19 +1350,19 @@
     var parts = [
       { label: "Crew Rating", value: PC.crew.crewRating(state) }, { label: "Crew Advantage", value: adv },
       { label: "Raider aboard", value: onFlagship(state, "Raider") ? 1 : 0 },
-      { label: "Ships alongside", value: perk(state, b, "board") - enemyPerk(state, b, "board", e.id) },
-      { label: "Your action", value: mod }, { label: "Rallied", value: bd.rallyNext },
+      { label: "Ships alongside", value: -enemyPerk(state, b, "board", e.id) }, { label: e.captain ? e.captain + "'s crew" : "A hard crew", value: -(e.clashBonus || 0) },
+      { label: "Your action", value: mod }, { label: "Rallied", value: bd.rallied && !(bd.action === "rally") ? 1 : 0 },
       { label: "Strike First", value: bd.clash === 1 ? bd.sf : 0 },
-      { label: "Freddy leads the boarders", value: bd.clash === 1 && b.script && b.script.freddyBoard ? 1 : 0 }, { label: "Their captain's blood", value: -bd.enemyNext },
+      { label: "Freddy leads the boarders", value: bd.clash === 1 && b.script && b.script.freddyBoard ? 1 : 0 }, { label: "They're heartened", value: -bd.enemyNext },
     ].filter(function (x) { return x.value; });
-    bd.rallyNext = 0; bd.enemyNext = 0;
+    bd.enemyNext = 0;
     var edge = parts.reduce(function (a, x) { return a + x.value; }, 0);
     var r = rawRoll(state, game, "clash", edge);
     b.lastClash = { outcome: r.outcome, dice: r.dice, edge: r.edge, parts: parts };
     markRoll(game, "The clash", r);
     M().setRollEffect(game, { clean: "your boarders cut hers down", partial: "men fall on both sides", setback: "her crew drive yours back" }[r.outcome]);
     say(state, game, L().clash[r.outcome]);
-    var me = ship(state, b, "flagship"), them = ship(state, b, e.id);
+    var me = { crew: boarders(state, b).total }, them = ship(state, b, e.id);
     var lossFor = function (winnerAdv, loserCrew) {
       var row = H().BOARD_LOSS[String(clamp(winnerAdv, -4, 3))];
       return Math.min(loserCrew, Math.max(row[1], Math.round(loserCrew * row[0])));
@@ -1309,15 +1376,13 @@
       var enLoss = adv > 0 ? half(adv, them.crew) : small(them.crew);
       if (adv === 0) { myLoss = small(me.crew); enLoss = small(them.crew); }
       if (hold) myLoss = Math.floor(myLoss / 2);
-      loseCrew(state, game, b, "flagship", myLoss); loseCrew(state, game, b, e.id, enLoss);
+      loseBoarders(state, game, b, myLoss); loseCrew(state, game, b, e.id, enLoss);
     } else {
       var loss = adv < 0 ? lossFor(-adv, me.crew) : prnd(state, game, me.crew * H().CLASH_SETBACK);
       if (hold) loss = Math.floor(loss / 2);
-      loseCrew(state, game, b, "flagship", loss);
+      loseBoarders(state, game, b, loss);
     }
     checkHalfCrew(state, b, e);
-    // The background fights on after every boarding beat (§21.9).
-    background(state, game);
     // Her crew broken, or a clean clash's strike roll (Crew Advantage).
     if (e.crew < H().CREW_LINE * e.startCrew) { knockOut(state, game, b, e, "captured"); return afterBoardingOut(state, game); }
     if (r.outcome === "clean" && !e.hunter) {
@@ -1326,11 +1391,11 @@
     // Alone from the start (a captain with no hands): one lost clash is enough
     // to throw him back, or to take him on his own deck (Playtest Pins 0.13, 1-51).
     if (state.crew.count < H().CREW_LINE * bd.startMe || (!bd.startMe && r.outcome === "setback")) {
-      if (bd.meBoarding) { say(state, game, L().repelled); b.board = null; afterBeat(state, game, true); if (!b.over && b.step !== "retarget") startRound(state, game); return; }
+      if (bd.meBoarding) { say(state, game, L().repelled); b.board = null; afterBeat(state, game); if (!b.over && b.step !== "retarget") startRound(state, game); return; }
       say(state, game, L().overrun);
       return flagshipLost(state, game, "overrun");
     }
-    afterBeat(state, game, true);
+    afterBeat(state, game);
     if (b.over || b.step === "retarget") return;
     if (bd.clash >= 3) { say(state, game, L().fallBack); b.board = null; return startRound(state, game); }
     b.step = "clash";
@@ -1339,7 +1404,7 @@
   function afterBoardingOut(state, game) {
     var b = game.battle;
     b.board = null;
-    afterBeat(state, game, true);
+    afterBeat(state, game);
     if (b.over || b.step === "retarget") return;
     afterEnemyOut(state, game);
   }
@@ -1454,7 +1519,8 @@
       lastExchange: b.lastExchange || null, lastClash: b.lastClash || null, lastStrike: b.lastStrike || null,
       board: b.board ? { clash: b.board.clash, meBoarding: b.board.meBoarding, sf: b.board.sfOutcome || null } : null,
       fleetOrder: b.fleetOrder, chaseMode: b.chase ? b.chase.mode : null,
-      canPress: b.step === "press",
+      canPress: b.step === "press", hands: boarders(state, b).total,
+      orders: b.over ? [] : myFighters(state).filter(function (id) { return id !== "flagship"; }).map(function (id) { return orderChoices(state, b, id); }).filter(Boolean),
     };
     if (b.step === "position") v.check = positionCheck(state, b);
     if (b.step === "exchange") v.exchange = exchangeEdge(state, b);
@@ -1477,7 +1543,7 @@
     weatherParts: weatherParts,
     caBand: caBand, caName: caName, br: br, manned: manned, ship: ship, dreadBonus: dreadBonus, playerGunnery: playerGunnery,
     fleetSpeed: fleetSpeed, fleetCA: fleetCA, pairCA: pairCA, fleeChance: fleeChance, effResolve: effResolve,
-    begin: begin, speedsIn: speedsIn, engage: engage, setTarget: setTarget, assignFleetShip: assignFleetShip, boldness: boldness, rangeLock: rangeLock, fleeMorale: fleeMorale, _merchantRoll: merchantRoll, _herRange: herRange, _isMerchant: isMerchant,
+    begin: begin, speedsIn: speedsIn, engage: engage, setTarget: setTarget, order: order, orderChoices: orderChoices, boarders: boarders, boldness: boldness, rangeLock: rangeLock, fleeMorale: fleeMorale, _merchantRoll: merchantRoll, _herRange: herRange, _isMerchant: isMerchant,
     hunterChoice: hunterChoice, doPosition: doPosition, doExchange: doExchange,
     decide: decide, doChase: doChase, press: press, doGrapple: doGrapple, doRepel: doRepel, doAction: doAction, grenade: grenade,
     doEndure: doEndure, startRound: startRound, settle: settle, view: view, actions: actions,

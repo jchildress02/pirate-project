@@ -251,6 +251,13 @@
     return r;
   }
 
+  // Thought better of it, before the battle starts: back to the sighting.
+  function standDown(state, game) {
+    var b = game.battle;
+    if (game.phase !== "battle" || !b || b.step !== "setup" || b.round) throw new Error("Not the moment for that.");
+    game.log.length = b.log0; game.battle = null; game.phase = "scout";
+  }
+
   function meetHunter(state, game) {
     if (game.phase !== "hunter") throw new Error("Not the moment for that.");
     game.phase = "battle";
@@ -1295,7 +1302,7 @@
     _mergeChips: mergeChips, _advice: advice, scoutView: scoutView, // for the tests
     seasonPrizeMorale: seasonPrizeMorale,
     prizeLadder: prizeLadder,
-    canHunt: canHunt, start: start, battle: battle, next: next, engage: engage, meetHunter: meetHunter, vote: vote, voteReact: voteReact, VOTE_REACT: VOTE_REACT,
+    canHunt: canHunt, start: start, battle: battle, next: next, engage: engage, meetHunter: meetHunter, standDown: standDown, vote: vote, voteReact: voteReact, VOTE_REACT: VOTE_REACT,
     takeHands: takeHands, doRepair: doRepair, settlePrize: settlePrize, carryOn: carryOn, anotherBatch: anotherBatch, sailHome: sailHome, sailOnOptions: sailOnOptions, sailOn: sailOn,
     canReadAhead: canReadAhead, readAhead: readAhead, stormCheck: stormCheck, repairShares: repairShares,
     hullOptions: hullOptions, fleetCap: fleetCap, devFleetShip: devFleetShip, checkBattleOver: checkBattleOver,

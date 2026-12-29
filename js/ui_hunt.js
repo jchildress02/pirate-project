@@ -43,7 +43,7 @@
     var isStrike = function (r) { return /^Strike roll/.test(r.label || ""); };
     var lastStrike = null;
     rs.forEach(function (r) { if (isStrike(r)) lastStrike = r; });
-    rs = rs.filter(function (r) { return !isStrike(r) || r === lastStrike; });
+    rs = rs.filter(function (r) { return !isStrike(r) || (r === lastStrike && !(fight && r.outcome === "setback")); }); // "she fights on" goes without saying in a battle
     var byAt = {};
     rs.forEach(function (r) { (byAt[r.logAt] = byAt[r.logAt] || []).push(r); });
     // 3-11 (Playtest Pins 0.10): the player's own roll's tag goes first on its
@@ -236,7 +236,7 @@
     var g = state.minigame, b = g && g.battle; if (!b) return;
     var was = {}, v = PC.combat.view(state, g);
     v.mine.concat(v.enemies).forEach(function (s) { was[s.id] = { hull: s.hull, guns: s.guns, crew: s.crew }; });
-    fightWas = { key: fightKey(g), was: was };
+    fightWas = { key: fightKey(g), was: was, hands: v.hands };
   }
   // Won: the last word on the battle, then her prize screen (8f).
   function wonNow(g) {
@@ -282,7 +282,63 @@
     var rest = b.enemies.filter(function (e) { return !e.out && !shown[e.id]; });
     return html + rest.map(function (e) { return '<div class="fcard also"><div>' + fname(e, "small") + '<span class="forder">Firing on you too</span></div>' + '<div class="alsob"><span>' + e.guns + " guns · " + e.crew + " crew</span>" + hullBar(e) + "</div></div>"; }).join("");
   }
-  UI.orderButton = function () { return ""; }; // PR 4
+
+  // ---- Fleet orders and boarding (build 0.14, PR 4; mockups 8g-8k, 2a) ----
+  UI.orderSheet = null; var orderPick = null; // the ship being signaled, and the order picked: never saved
+  UI.orderButton = function (b, s) {
+    var o = (b.orders || []).filter(function (x) { return x.id === s.id; })[0];
+    if (!o || o.before || b.step === "over") return "";
+    return '<button class="secondary neworder" data-act="ordersheet" data-ship="' + esc(s.id) + '"' + (o.changed ? ' disabled title="One new order a round"' : "") + ">" + (o.changed ? "Signaled" : "New order") + "</button>";
+  };
+  // The orders as a list to pick from; act: what a tap does.
+  function orderRows(o, act, on) {
+    var hid = o.before && UI.seaCondition(state.minigame) === "Fog"; // he can't make out their names yet
+    var word = function (c) { return c.kind === "with" ? ["Fight with me", "fires on " + (hid ? "your target" : "the *" + o.target + "*") + " and boards with you"] : c.kind === "take" ? [hid ? "Take the other" : "Take the *" + c.name + "*", "fights her alone, one against one"] : ["Cut them off", "holds her fire; nobody gets away easily"]; };
+    return '<div class="orders" role="radiogroup">' + o.choices.map(function (c) {
+      var w = word(c), sel = on.kind === c.kind && (c.kind !== "take" || on.foe === c.foe);
+      return '<button class="orow' + (sel ? " on" : "") + '" role="radio" aria-checked="' + sel + '" data-act="' + act + '" data-ship="' + esc(o.id) + '" data-kind="' + c.kind + '"' + (c.foe ? ' data-foe="' + esc(c.foe) + '"' : "") + '><i></i><span><b>' + inline(w[0]) + "</b><small>" + inline(w[1]) + "</small></span></button>";
+    }).join("") + "</div>";
+  }
+  function fleetName(b, id) { var s = b.mine.filter(function (x) { return x.id === id; })[0] || {}; return s.name ? "<i>" + esc(s.name) + "</i>" : esc((s.cls || "ship").toLowerCase()); }
+  UI.orderSheetHtml = function () {
+    var g = state && state.minigame, id = UI.orderSheet;
+    var o = id && UI.fighting() && !g.pending && g.phase === "battle" ? PC.combat.orderChoices(state, g.battle, id) : null;
+    if (!o || o.changed) { UI.orderSheet = null; return ""; }
+    var b = PC.combat.view(state, g);
+    return '<div class="modal popup sheet mood-' + PC.mood.of(state).mood + '" data-act="ordersheet"><div class="sheetbox" role="dialog" aria-label="A new order" data-stop="1"><h2>Signal the ' + fleetName(b, id).replace(/<\/?i>/g, "") + "</h2><p>One new order a round. She acts on it at once.</p>" +
+      orderRows(o, "orderpick", orderPick || o) + '<button class="primary" data-act="ordergive">Give the order</button><button class="line" data-act="ordersheet">Back</button></div></div>';
+  };
+  function toggles(list) { return '<div class="bothbig pick2">' + list.map(function (x) { return '<button class="second' + (x.on ? " on" : "") + '" aria-pressed="' + !!x.on + '" ' + x.attrs + ">" + esc(x.label) + "<small>" + esc(x.note) + "</small></button>"; }).join("") + "</div>"; }
+  function role(e) { return e.escort ? "the escort" : e.hunter ? "a " + e.cls.toLowerCase() : "the " + e.cls.toLowerCase(); }
+
+  // Before the battle, with a choice to make (8h): whom he takes on, and
+  // what each fleet ship does. (One enemy: only "When she's beaten?", 2a.)
+  function setupPanel(b) {
+    var many = b.enemies.length > 1;
+    if (!many) return ask("When she's beaten?") + '<p class="small">Your ' + (b.orders.map(function (o) { return fleetName(b, o.id); }).join(" and ") || "fleet ship") + (b.orders.length > 1 ? " fight" : " fights") + " beside you.</p>" +
+      '<div class="bothbig"><button class="primary" data-act="hbeaten" data-what="take">Take her<small>usually a prize</small></button><button class="second" data-act="hbeaten" data-what="sink">Sink her<small>usually goes down</small></button></div><button class="line" data-act="hstanddown">Back</button>';
+    return '<button class="primary" data-act="hb" data-fn="engage">Attack</button><button class="line" data-act="hstanddown">Back</button>';
+  }
+  function setupBody(b) {
+    return '<h2 class="sname1">Before you attack</h2><h4 class="bq">You take on</h4>' + toggles(b.enemies.map(function (e) { return { on: e.id === b.target, label: b.condition === "Fog" ? cap1(anA(e.cls)) : e.name || e.cls, note: b.condition === "Fog" ? "nation unknown" : role(e), attrs: 'data-act="hb" data-fn="setTarget" data-arg="' + esc(e.id) + '"' }; })) +
+      b.orders.map(function (o) { return '<h4 class="bq">Your ' + fleetName(b, o.id) + "</h4>" + orderRows(o, "horder", o); }).join("") +
+      (b.orders.length ? '<h4 class="bq">Beaten ships</h4>' + toggles([["take", "Take them", "usually a prize"], ["sink", "Sink them", "usually go down"]].map(function (x) { return { on: b.fleetOrder === x[0], label: x[1], note: x[2], attrs: 'data-act="hb" data-fn="setFleetOrder" data-arg="' + x[0] + '"' }; })) : "");
+  }
+  // Hunters, or a ship that attacks first (8k): who they are, the odds, the
+  // orders, and fight or run. In fog, only what they are.
+  function huntersBody(b, H) {
+    var g = state.minigame, sv = PC.hunt.scoutView(state, g), many = sv.ships.length > 1, unk = '<b class="faded">Can\'t tell</b>', lead = sv.ships[0];
+    return '<h2 class="sname1">' + (many ? "They\'ve" : "She\'s") + ' seen you</h2><div class="versus hunters"><p class="swho">' + (sv.unseen ? "<b>Nation unknown</b>" : flagTag(lead.flag, lead.role).replace(/<\/b>.*?<\/span>$/, "</b> " + (sv.hunter ? "pirate hunter" + (many ? "s" : "") : lead.flag === "Pirate" ? "raider" : "navy") + "</span>")) + "</p>" +
+      sv.ships.map(function (s) { return '<div class="hrow"><span>' + (sv.unseen ? cap1(anA(s.cls)) : (s.name ? "<i>" + esc(s.name) + "</i>, " + anA(s.cls) : cap1(anA(s.cls)))) + "</span>" + (sv.unseen ? unk : caWord(s.ca)) + "</div>"; }).join("") +
+      (many ? '<div class="hrow all"><b>' + (sv.ships.length > 2 ? "All" : "Both") + ", against " + (b.orders.length ? "your " + ["two", "three", "four", "five"][b.orders.length - 1] : "you") + "</b>" + (sv.unseen ? unk : caWord(sv.ca)) + "</div>" : "") + "</div>" +
+      b.orders.map(function (o) { return '<h4 class="bq">If you fight, your ' + fleetName(b, o.id) + " will</h4>" + orderRows(o, "horder", o); }).join("");
+  }
+  // On somebody's deck (8g).
+  function crewCard(b, en) {
+    var w = fightWas && fightWas.key === fightKey(state.minigame) ? Math.max(0, (fightWas.hands || 0) - b.hands) : 0;
+    return '<div class="versus"><div class="vgrid"><span class="right"><b class="vname">Your crew</b></span><span></span><span><b class="vname">Her crew</b>' + (mood(en) ? '<small class="t-good">' + esc(mood(en)) + "</small>" : "") + "</span>" +
+      '<span class="vn"><b>' + b.hands + "</b>" + (w ? '<b class="lost">−' + w + "</b>" : "") + '</span><span class="vl">Hands</span>' + count(en, "crew") + "</div></div>";
+  }
 
   // The question above the big buttons, with the odds they share.
   function ask(q, check, right) {
@@ -305,10 +361,10 @@
     // Straight from a save, the last few lines are enough.
     if (!UI.mgMark || UI.mgMark < g.battle.log0) UI.mgMark = Math.max(g.battle.log0, v.log.length - 3);
     var token = v.log.length + "|" + (g.rollSeq || 0), play = fightPlayed !== token; fightPlayed = token;
-    var html = '<div class="sctop" data-land="battle"><span class="scwhere">' + esc(sg ? (sg.rear ? "The Rearguard" : "Off Ocracoke") : titled(H.waters)) + '</span><span class="scchip"><span class="fwx" tabindex="0" role="button" data-tip="' + esc(fx || "") + '">' + UI.wxIcon(w, 16) + esc(w) + "</span>" + (b.round ? " · Round " + b.round : "") + "</span></div>" +
+    var deck = b.board && /^(clash|grenade|strikeFirst)$/.test(b.step), body = b.step === "setup" && b.enemies.length > 1 ? setupBody(b) : b.step === "hunterChoice" ? huntersBody(b, H) : deck ? crewCard(b, en) : b.step === "setup" && b.condition === "Fog" ? '<h2 class="sname1">' + cap1(anA(en.cls)) + '</h2><p class="scempty">You can\'t make out more than that until you\'re on top of her.</p>' : versus(b, me, en) + (b.step === "setup" ? "" : fleetCards(b, en));
+    var html = '<div class="sctop" data-land="battle"><span class="scwhere">' + esc(deck ? (b.board.meBoarding ? "On her deck" : "On your deck") : sg ? (sg.rear ? "The Rearguard" : "Off Ocracoke") : titled(H.waters)) + '</span><span class="scchip"><span class="fwx" tabindex="0" role="button" data-tip="' + esc(fx || "") + '">' + UI.wxIcon(w, 16) + esc(w) + "</span>" + (deck ? " · Clash " + (b.board.clash + 1) + " of 3" : b.round ? " · Round " + b.round : "") + "</span></div>" +
       '<div class="scbody' + (play ? " fresh" : "") + '">';
-    if (b.step === "setup" || b.step === "hunterChoice") html += battleShips(b); else html += versus(b, me, en) + fleetCards(b, en);
-    html += '</div><div class="scfoot">';
+    html += body + '</div><div class="scfoot">';
     if (v.pending) return html + mgPending(v.pending) + "</div>";
     html += mgLatest(v.log, v);
     if (won) return html + '<button class="primary" data-act="hwon" data-top="1">' + (g.after.queue.length + (g.after.current ? 1 : 0) > 1 ? "Take them" : "Take her") + "</button></div>";
@@ -412,16 +468,6 @@
         '<span class="small">Hull ' + s.hull + "/" + s.hullMax + " · Guns " + s.guns + " · Crew " + s.crew + (s.speed != null ? " · Speed " + s.speed : "") + "</span>") + "</div></div>";
   }
 
-  function battleShips(b) {
-    // The flagship, then fleet ships, then prize ships (3-27).
-    var order = { flagship: 0, fleet: 1, prize: 2 };
-    var mine = b.mine.slice().sort(function (x, y) { return (order[x.id === "flagship" ? "flagship" : x.kind] || 1) - (order[y.id === "flagship" ? "flagship" : y.kind] || 1); });
-    var html = '<div class="battle" data-land="battle"><div class="bside"><div class="h4">Your side</div>' + mine.map(function (s) { return shipRow(s, false, false); }).join("") + "</div>" +
-      '<div class="bside"><div class="h4">Theirs' + (b.enemies[0] ? " · " + flagTag(b.enemies[0].flag, b.enemies[0].role) : "") + '</div>' + b.enemies.filter(function (s) { return s.out !== "offstage"; }).map(function (s) { return shipRow(s, true, s.id === b.target); }).join("") + "</div></div>";
-    if (b.ca != null) html += '<p class="sc" style="margin:6px 0">' + "Round " + Math.max(1, b.round) + (b.round ? " · " + (b.range === "close" ? "Close" : "Far") : "") + " · the odds: " + caWord(b.ca) + (b.enemies.length > 1 ? " · whole fleet " + caWord(b.fleetCA) : "") + "</p>";
-    return html;
-  }
-
   // Battle decisions (#26 of the build 0.9 pins): the choices sit side by
   // side as strong buttons, one row (four make a 2×2), wrapping on a phone.
   function bopts(list) {
@@ -477,23 +523,12 @@
     var A = PC.data.huntLines.advice, me = b.mine[0], en = b.enemies.filter(function (e) { return e.id === b.target; })[0];
     var rs = state.minigame.battle && state.minigame.battle.script; // a scripted setpiece (M10 PR 4)
     switch (b.step) {
-      case "setup":
-        // The setup's choices are quiet toggles, the chosen one filled; only
-        // the start button keeps the strong style (Playtest Pins 0.10, 3-24).
-        html += '<div class="svc"><h4>Before you close</h4><p class="small">Pick your flagship\'s target' + (b.mine.length > 1 ? " and what your fleet ships do" : "") + ".</p>" +
-          '<p class="small">Your flagship takes: ' + b.enemies.map(function (e) { return '<button class="' + "toggle" + (b.target === e.id ? " on" : "") + '" data-act="hb" data-fn="setTarget" data-arg="' + e.id + '">' + esc(e.name || e.cls) + "</button>"; }).join(" ") + "</p>" +
-          b.mine.filter(function (s) { return s.id !== "flagship" && s.kind === "fleet"; }).map(function (s) {
-            var tgt = b.pairs[s.id], sup = b.support[s.id];
-            return '<p class="small">' + esc(s.name || s.cls) + ": " + b.enemies.filter(function (e) { return e.id !== b.target; }).map(function (e) {
-              return '<button class="' + "toggle" + (tgt === e.id ? " on" : "") + '" data-act="hassign" data-ship="' + s.id + '" data-what="' + e.id + '">Fight ' + esc(e.name || e.cls) + "</button>";
-            }).join(" ") + ' <button class="' + "toggle" + (sup ? " on" : "") + '" data-act="hassign" data-ship="' + s.id + '" data-what="support">Support your flagship</button></p>';
-          }).join("") +
-          '<p class="small">Fleet order: ' + B("setFleetOrder", "take", "Take Prizes", "toggle" + (b.fleetOrder === "take" ? " on" : "")) + " " + B("setFleetOrder", "sink", "Sink Them", "toggle" + (b.fleetOrder === "sink" ? " on" : "")) + "</p></div>" +
-          '<div class="actions">' + B("engage", null, "Close and call on her to strike", "primary") + "</div>";
-        break;
+      case "setup": html += setupPanel(b); break;
       case "hunterChoice":
-        qm = qmSays(A.hunter, H); html += bopts([O("hunterChoice", "fight", "Fight her", null, "She won't strike or run before the battle."),
-          O("hunterChoice", "flee", "Run for it", chk(b.runCheck), "−" + Math.abs(b.fleeMorale) + " morale if you get away")]);
+        var more = b.enemies.length > 1;
+        qm = qmSays(A.hunter, H);
+        html += bigs([{ fn: "hunterChoice", arg: "fight", label: "Fight " + (more ? "them" : "her"), kind: "primary", note: more ? (b.condition === "Fog" ? "you take the nearest" : "you take the " + esc(en.name || en.cls)) : "to the end" },
+          { fn: "hunterChoice", arg: "flee", label: "Run for it", check: chk(b.runCheck), note: "−" + Math.abs(b.fleeMorale) + " morale" }]);
         break;
       case "chase": case "press":
         var fleeing = b.chaseMode === "flee";
@@ -530,9 +565,8 @@
         html += ask("She's boarding you", chk(b.check)) + bigs([{ fn: "doRepel", label: "Repel boarders", kind: "primary", note: "clean, and you cut her loose" }], 1);
         break;
       case "clash":
-        var bd = b.board || {};
-        html += '<p class="sc" style="margin:4px 0">' + (bd.meBoarding ? "On her deck" : "On your deck") + " · clash " + (bd.clash + 1) + " of 3" + (bd.sf && bd.clash === 0 ? " · " + esc(PC.data.huntLines.strikeFirst[bd.sf]) : "") + "</p>" +
-          bopts(b.actions.map(function (a) { return O("doAction", a.id, a.label, chk(a.check), a.note + (a.warn ? ' <span class="lock">' + esc(a.warn) + "</span>" : ""), a.lock, a.warn ? ' data-warn="' + esc(a.warn) + '"' : ""); }));
+        html += ask("What do you do?") + '<div class="acts">' + opts(b.actions.filter(function (a) { return a.id !== "back"; }).map(function (a) { return O("doAction", a.id, a.label, chk(a.check), a.note + (a.warn ? ' <span class="lock">' + esc(a.warn) + "</span>" : ""), a.lock, a.warn ? ' data-warn="' + esc(a.warn) + '"' : ""); })) + "</div>";
+        b.actions.forEach(function (a) { if (a.id === "back" && !a.lock) html += slim({ fn: "doAction", arg: "back", label: a.label, note: esc(a.note) }); });
         break;
       case "grenade":
         html += ask(b.board && b.board.meBoarding ? "Boarding her" : "She's boarding you") + bigs([
@@ -674,13 +708,17 @@
       '<div class="actions"><button class="primary" data-act="endgameover">See how it ended</button></div>';
   }
 
+  // Somebody who attacks first goes straight to fight or run, on one screen
+  // (8k). A hunt that starts any other way shows her first, with "Face her".
+  function faceThem() { var g = state.minigame; if (g && g.kind === "hunt" && g.phase === "hunter" && !g.pending) PC.hunt.meetHunter(state, g); }
+
   // ---- What the buttons do ----
 
   UI.handle({
     // ---- The prize hunt (Milestone 5) ----
-    "hunt": function (el) { if (UI.leaveAsks(el)) return; UI.mgMark = 0; var f = UI.devForce; UI.devForce = null; PC.hunt.start(state, { force: f }); },
+    "hunt": function (el) { if (UI.leaveAsks(el)) return; UI.mgMark = 0; var f = UI.devForce; UI.devForce = null; PC.hunt.start(state, { force: f }); faceThem(); },
     "huntsheet": function () { UI.huntSheet = !UI.huntSheet; },
-    "hnext": function () { markLog(); PC.hunt.next(state, state.minigame); },
+    "hnext": function () { markLog(); PC.hunt.next(state, state.minigame); faceThem(); },
     "hengage": function () { fightWas = null; markLog(); PC.hunt.engage(state, state.minigame); },
     "hhunter": function () { markLog(); PC.hunt.meetHunter(state, state.minigame); },
     "hwon": function () { markLog(); UI.seeWin(state.minigame); },
@@ -697,7 +735,16 @@
     },
     "rgcard": function (el) { markFight(); PC.seaScript.cardChoice(state, state.minigame, +el.dataset.i); },
     "rgswitch": function () { markFight(); PC.seaScript.switchTarget(state, state.minigame); },
-    "hassign": function (el) { PC.hunt.battle(state, state.minigame, "assignFleetShip", el.dataset.ship, el.dataset.what); },
+    "horder": function (el) { PC.hunt.battle(state, state.minigame, "order", el.dataset.ship, el.dataset.kind, el.dataset.foe); },
+    "ordersheet": function (el) { UI.orderSheet = UI.orderSheet ? null : el.dataset.ship; orderPick = null; },
+    "orderpick": function (el) { orderPick = { kind: el.dataset.kind, foe: el.dataset.foe }; },
+    "ordergive": function () {
+      var id = UI.orderSheet, now = PC.combat.orderChoices(state, state.minigame.battle, id), p = orderPick;
+      UI.orderSheet = null; orderPick = null;
+      if (p && now && (p.kind !== now.kind || (p.kind === "take" && p.foe !== now.foe))) PC.hunt.battle(state, state.minigame, "order", id, p.kind, p.foe);
+    },
+    "hbeaten": function (el) { fightWas = null; markLog(); PC.hunt.battle(state, state.minigame, "setFleetOrder", el.dataset.what); PC.hunt.battle(state, state.minigame, "engage"); },
+    "hstanddown": function () { PC.hunt.standDown(state, state.minigame); markLog(); },
     "hvote": function (el) { markLog(); PC.hunt.vote(state, state.minigame, el.dataset.forOfficer || null); },
     "hvotereact": function (el) { markLog(); PC.hunt.voteReact(state, state.minigame, el.dataset.react); },
     "hrepair": function () { markLog(); PC.hunt.doRepair(state, state.minigame); },
@@ -712,8 +759,8 @@
       PC.hunt.settlePrize(state, state.minigame, { hull: pick("h-hull", "release"), crew: pick("h-crew", "release"), captives: pick("h-cap", "free"), officer: off ? off.value : null, cargo: cargo,
         replace: rp ? rp.value : null, oldFate: pick("h-oldfate", "release"), captain: pick("h-capt", null) });
     },
-    "hcarry": function () { markLog(); PC.hunt.carryOn(state, state.minigame); },
-    "hmore": function () { markLog(); PC.hunt.anotherBatch(state, state.minigame); },
+    "hcarry": function () { markLog(); PC.hunt.carryOn(state, state.minigame); faceThem(); },
+    "hmore": function () { markLog(); PC.hunt.anotherBatch(state, state.minigame); faceThem(); },
     "hhome": function () { PC.hunt.sailHome(state, state.minigame); PC.minigames.leave(state); },
     "sellhull": function (el) {
       var id = who("shipwright");

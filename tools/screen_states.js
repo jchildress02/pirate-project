@@ -88,6 +88,7 @@
     }
     throw new Error("that fight never came");
   }
+  var ESC = [["Merchantman", "Trade", "Avalon"], ["Royal Sloop", "War", "Avalon", { escort: true }]], HUN = [["Royal Sloop", "War", "Avalon", { hunter: true, full: true }], ["Royal Sloop", "War", "Avalon", { hunter: true, full: true }]];
   function step(name, range, round) { return function (g) { return g.phase === "battle" && !g.pending && g.battle.step === name && (!range || g.battle.range === range) && (!round || g.battle.round >= round); }; }
 
   // A fight won: straight to the screens after it.
@@ -189,7 +190,7 @@
     ["hunt-rough", function () { return weather("Rough"); }, [], "Rough seas"],
     ["hunt-storm", function () { return weather("Storm"); }, [], "half the damage"],
     // The fleet's orders before a battle (Playtest Pins 0.13, 3-7), and a choice that costs an action (3-21).
-    ["battle-orders", function () { var s = weather("Clear"); PC.hunt.devFleetShip(s, "Brig"); s.fleet.forEach(function (f) { f.kind = "fleet"; }); return s; }, ['[data-act="hengage"]'], "Support your flagship"],
+    ["battle-orders", function () { var s = weather("Clear"); PC.hunt.devFleetShip(s, "Brig"); s.fleet.forEach(function (f) { f.kind = "fleet"; }); return s; }, ['[data-act="hengage"]'], "Take her"],
     ["scene-apprentices", function () { return scene(norfolk(base()), "nor_appr", "norfolk"); }, [], "(1 action)"],
     ["battle-storm", function () { return weather("Storm"); }, ['[data-act="hengage"]'], "Storm"],
     ["battle-fair", function () { return weather("Fair"); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])'], null],
@@ -205,6 +206,15 @@
     ["sea-won", function () { return fight(function (g) { return g.phase === "after" && g.battle.captured.length && g.battle.lastStrike && g.battle.lastStrike.why === "close"; }, { ships: [["Barque", "Trade", "Avalon"]] }); }, [], "Take her"],
     ["sea-fleet", function () { return fight(step("position", "far", 2), { want: "far", fleet: "Sloop", hands: 30, shape: "escort", ships: [["Merchantman", "Trade", "Avalon"], ["Royal Sloop", "War", "Avalon", { escort: true }]] }); }, [], "Thieving Magpie"],
     ["sea-three", function () { return fight(step("position", "far", 1), { want: "far", hands: 30, shape: "convoy", ships: [["Sloop", "Trade", "Avalon"], ["Sloop", "Trade", "Avalon"], ["Sloop", "Trade", "Avalon"]] }); }, [], "Firing on you too"],
+    ["sea-orders", function () { return fight(step("setup"), { fleet: "Sloop", hands: 30, shape: "escort", ships: ESC }); }, [], "Before you attack"],
+    ["sea-orders-pick", function () { return fight(step("setup"), { fleet: "Sloop", hands: 30, shape: "escort", ships: ESC }); }, ['[data-kind="cut"]', '[data-act="hb"][data-fn="setTarget"]'], "Cut them off"],
+    ["sea-orders-one", function () { return fight(step("setup"), { fleet: "Sloop", hands: 30, ships: [["Barque", "Trade", "Avalon"]] }); }, [], "When she's beaten?"],
+    ["sea-new-order", function () { return fight(step("position", "far", 2), { want: "far", fleet: "Sloop", hands: 30, shape: "escort", ships: ESC }); }, ['[data-act="ordersheet"]'], "Give the order"],
+    ["sea-hunters", function () { return fight(step("hunterChoice"), { fleet: "Sloop", hands: 30, hunter: true, ships: HUN }); }, [], "They've seen you"],
+    ["sea-hunters-alone", function () { return fight(step("hunterChoice"), { hunter: true, ships: HUN }); }, [], "They've seen you"],
+    ["sea-hunters-fog", function () { return fight(step("hunterChoice"), { hunter: true, ships: HUN, cond: "Fog" }); }, [], "Can't tell"],
+    ["sea-board", function () { return fight(function (g) { return step("clash")(g) && g.battle.board.clash === 1 && g.battle.board.meBoarding; }, { hands: 30 }); }, [], "Fall back"],
+    ["sea-board-next", function () { return fight(function (g) { return step("clash")(g) && g.battle.board.clash === 0 && g.battle.board.meBoarding; }, { hands: 30 }); }, ['[data-arg="demand"]'], null],
     ["sea-run", function () { return fight(step("position", "far", 2), { want: "far", seed: "rn" }); }, ['[data-arg="far"]', '[data-arg="round"]', '[data-arg="flee"]'], null],
     ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Hatteras"],
     ["battle-later", function () { return hunt(base()); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], null],

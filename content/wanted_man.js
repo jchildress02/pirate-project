@@ -23,7 +23,7 @@
     targets: {
       freddy: {
         name: "Freddy Fearless", full: "Frederick Kane", short: "Freddy", formal: "Mr. Kane", ship: "Deadly Delight", cls: "Sloop",
-        rating: 3, resolve: 4, gunnery: 2, neverRuns: true, item: "Freddy's Cutlass",
+        rating: 4, resolve: 4, gunnery: 3, clashBonus: 1, neverRuns: true, item: "Freddy's Cutlass", // harder under the range rules (ruled December 29)
         rumor: "\"Freddy Fearless has apparently been on a tear up and down the Hatteras Banks. They say he never runs from a fight.\"",
         cue: "She flies a black flag and you spy a large bald captain barking orders to his crew.",
         barks: {

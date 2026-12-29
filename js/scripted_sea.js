@@ -86,7 +86,7 @@
     b.condition = "Rough";
     b.script = {
       crewNeverStrikes: true, noDeath: true,
-      allyOncePerRound: true, allyLines: { clean: fill(state, D().LINES.tpClean), setback: fill(state, D().LINES.tpSetback) },
+      allyLines: { clean: fill(state, D().LINES.tpClean), setback: fill(state, D().LINES.tpSetback) },
       // The author's own lines for keeping away, and for being caught (1A).
       posLines: rear ? { keepPartial: D().LINES.longRange, caught: D().LINES.caught } : null,
       posMod: 0, posModLabel: "Frigates closing", fleeBonus: 0, fleeBonusLabel: "The storm covers you", freddyBoard: false,
@@ -190,7 +190,7 @@
   function switchTarget(state, game) {
     if (!canSwitch(state, game)) throw new Error("Not now.");
     var b = game.battle, mine = b.pairs.flagship, his = b.pairs.twopenny;
-    b.pairs.flagship = his; b.pairs.twopenny = mine; b.target = his; b.range = "far"; // a new target starts Far again
+    b.pairs.flagship = his; b.pairs.twopenny = mine; b.target = his; b.orders.twopenny = { kind: "take", foe: mine }; b.range = "far"; // a new target starts Far again
     say(state, game, D().LINES.switchTarget);
   }
 
