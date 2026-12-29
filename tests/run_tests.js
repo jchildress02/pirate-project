@@ -2495,6 +2495,68 @@ test("R6: Sell all he'll take sells every clean unit the provisioner buys, up to
   eq(PC.node.visitSales(s, "provisioner"), r.gold);
 });
 
+// ---- Baskets (build 0.14, PR 9) ----
+function traded() {
+  var s = at(inTown(), "merchant"); PC.node.enter(s, "merchant");
+  s.money.crew = 3000; s.ship.cargo = 200; s.provisions = 10;
+  s.cargo.treasure.clean = 7; s.cargo.goods = { Rice: { clean: 5, dirty: 2 }, Sugar: { clean: 4, dirty: 0 } };
+  return s;
+}
+test("A basket of purchases costs and brings exactly what the same buys did one at a time", function () {
+  var one = traded(), all = JSON.parse(JSON.stringify(one)), goods = Object.keys(PC.node.season(one).stock).filter(function (g) { return PC.node.season(one).stock[g] > 1; });
+  var b = { provisions: 6 }; goods.forEach(function (g) { b[g] = 2; });
+  PC.node.buyProvisions(one, 6); goods.forEach(function (g) { PC.node.buyGood(one, g, 2); });
+  var plan = PC.node.buyPlan(all, b), r = PC.node.buyBasket(all, b);
+  eq(r.cost, plan.gold); eq(all.money.crew, 3000 - plan.gold, "what the button said is what he pays");
+  eq(all.money.crew, one.money.crew); eq(all.provisions, one.provisions);
+  eq(JSON.stringify(all.cargo), JSON.stringify(one.cargo)); eq(JSON.stringify(PC.node.season(all).stock), JSON.stringify(PC.node.season(one).stock));
+});
+test("A basket of sales pays exactly what the same sales did one at a time, provisions and all", function () {
+  var one = traded(), all = JSON.parse(JSON.stringify(one));
+  PC.node.sell(one, "provisioner", "treasure", 7); PC.node.sell(one, "provisioner", "Rice", 3); PC.node.sellProvisions(one, 4);
+  var b = { treasure: 7, Rice: 3, provisions: 4 }, plan = PC.node.sellPlan(all, "provisioner", b), r = PC.node.sellBasket(all, "provisioner", b);
+  eq(r.net, plan.net); eq(all.money.crew, 3000 + plan.net); eq(all.money.crew, one.money.crew);
+  eq(all.provisions, 6); eq(all.cargo.goods.Rice.clean, 2); eq(all.cargo.goods.Rice.dirty, 2, "dirty stays aboard");
+  eq(PC.node.provisionerCapLeft(all), PC.node.provisionerCapLeft(one));
+});
+test("Selling opens with everything they'll take but the crew's food, and stops at the coffers", function () {
+  var s = traded(), e = PC.node.sellEverything(s, "provisioner");
+  eq(e.treasure, 7); eq(e.Rice, 5); eq(e.provisions, undefined);
+  PC.node.season(s).provisionerPaid = PC.node.provisionerCap(s) - 2 * PC.node.unitPrice(s, "provisioner", "treasure");
+  eq(PC.node.sellEverything(s, "provisioner").treasure, 2, "the dearest first");
+  ok(PC.node.sellBasket(s, "provisioner", { treasure: 7 }).units === 2);
+  ok(PC.node.provisionerCapLeft(s) >= 0);
+});
+test("A letter's cut comes off the total on the button", function () {
+  var s = traded(); s.letter = s.letter || null;
+  var real = PC.letters.cut; PC.letters.cut = function (st, g) { var c = Math.round(g * 0.1); return { gross: g, cut: c, net: g - c, who: "Key" }; };
+  try {
+    var b = { treasure: 7, Rice: 5, provisions: 3 }, p = PC.node.sellPlan(s, "provisioner", b), was = s.money.crew;
+    PC.node.sellBasket(s, "provisioner", b);
+    ok(p.cut > 0); eq(s.money.crew - was, p.net);
+  } finally { PC.letters.cut = real; }
+});
+test("A basket that can't go through changes nothing", function () {
+  var s = traded(), was = JSON.stringify(s), good = Object.keys(PC.node.season(s).stock)[0];
+  was = JSON.stringify(s);
+  ["stock", "room", "none"].forEach(function (k) {
+    var b = k === "none" ? {} : k === "stock" ? { provisions: 1 } : { provisions: 500 }; if (k === "stock") b[good] = 999;
+    var threw = false; try { PC.node.buyBasket(s, b); } catch (e) { threw = true; }
+    ok(threw, k); eq(JSON.stringify(s), was, k);
+  });
+  s.money.crew = 5; was = JSON.stringify(s);
+  ok(PC.node.buyBasket(s, { provisions: 9 }).failed); eq(JSON.stringify(s), was);
+});
+test("Fill every berth: as many as the gold can sign, and the best of them it can still afford", function () {
+  var s = at(inTown(), "docks"), pool = PC.node.poolAvailable(s), O = PC.data.economy.TIER_ORDER;
+  var count = function (p) { return O.reduce(function (a, t) { return a + p[t]; }, 0); }, cost = function (p) { return O.reduce(function (a, t) { return a + p[t] * PC.node.signingCost(s, t); }, 0); };
+  s.money.crew = 9000;
+  var rich = PC.node.fillPlan(s); eq(count(rich), Math.min(PC.crew.berths(s), count(Object.assign({ Green: 0, Able: 0, Seasoned: 0, Veteran: 0 }, pool))));
+  s.money.crew = 100;
+  var poor = PC.node.fillPlan(s); ok(cost(poor) <= 100); O.forEach(function (t) { ok(poor[t] <= (pool[t] || 0)); });
+  if (count(poor)) { var r = PC.node.recruitBatch(s, poor); eq(r.n, count(poor)); }
+});
+
 test("R5: ending the prototype shows the summary; Keep playing tops up; a game over can't keep playing", function () {
   var s = inTown(); s.ap.left = 0;
   s.records.prizes = 2; s.records.hullsSold = 1;

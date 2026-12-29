@@ -546,14 +546,14 @@
     return up ? lines.rungUp : null;
   }
 
-  function buyProvisions(state, n) {
+  function buyProvisions(state, n, fixed) {
     n = Math.floor(n);
     if (n <= 0) throw new Error("Buy at least one lot.");
     var id = here(state), who = slotNpc(id, "provisioner");
     var L = nodeData(id).lines.provisioner;
     if (PC.npcs.serviceLevel(state, who) == null) return { line: L.refuse };
     if (n > PC.crew.slotsFree(state)) throw new Error("Not enough room in the hold.");
-    var cost = Math.round(provisionsPrice(state) * n);
+    var cost = Math.round((fixed != null ? fixed : provisionsPrice(state)) * n);
     if (state.money.crew < cost) return { line: L.broke, failed: true };
     state.money.crew -= cost;
     state.provisions += n;
@@ -563,7 +563,7 @@
 
 
 
-  function buyGood(state, good, n) {
+  function buyGood(state, good, n, fixed) {
     n = Math.floor(n);
     if (n <= 0) throw new Error("Buy at least one.");
     var id = here(state), who = slotNpc(id, "provisioner");
@@ -572,7 +572,7 @@
     var s = season(state);
     if ((s.stock[good] || 0) < n) throw new Error("He doesn't have that many.");
     if (n > PC.crew.slotsFree(state)) throw new Error("Not enough room in the hold.");
-    var cost = Math.round(shopPrice(state, id, good, who) * n);
+    var cost = Math.round((fixed != null ? fixed : shopPrice(state, id, good, who)) * n);
     if (state.money.crew < cost) return { line: L.broke, failed: true };
     state.money.crew -= cost;
     s.stock[good] -= n;
@@ -609,7 +609,7 @@
 
   // Sell to the provisioner or the fence. Sells as many whole units as the
   // buyer's cap allows. Proceeds go to crew gold.
-  function sell(state, buyer, what, n) {
+  function sell(state, buyer, what, n, fixed) {
     n = Math.floor(n);
     var id = here(state), nd = nodeData(id);
     var dirty = buyer === "fence";
@@ -620,7 +620,7 @@
     var k = dirty ? "dirty" : "clean";
     var have = what === "treasure" ? state.cargo.treasure[k] : ((state.cargo.goods[what] || {})[k] || 0);
     if (n <= 0 || have < n) throw new Error("You don't have that many.");
-    var each = unitPrice(state, buyer, what);
+    var each = fixed != null ? fixed : unitPrice(state, buyer, what);
     if (each <= 0) return { line: L.goodsSold ? "\"I've no use for that.\"" : L.nothing, units: 0, gold: 0 };
     var s = season(state);
     var capLeft = dirty ? fenceCapLeft(state) : provisionerCapLeft(state);
@@ -673,12 +673,12 @@
   // season's buying cap (ruled November 18, R7).
   function provisionsSellPrice(state) { return money(provisionsPrice(state) * E().PROVISIONS_SELL_SHARE); }
 
-  function sellProvisions(state, n) {
+  function sellProvisions(state, n, fixed) {
     n = Math.floor(n);
     var id = here(state), who = slotNpc(id, "provisioner"), L = nodeData(id).lines.provisioner;
     if (PC.npcs.serviceLevel(state, who) == null) return { line: L.refuse, units: 0, gold: 0 };
     if (n <= 0 || state.provisions < n) throw new Error("You don't have that many.");
-    var each = provisionsSellPrice(state);
+    var each = fixed != null ? fixed : provisionsSellPrice(state);
     var units = Math.min(n, each > 0 ? Math.floor(provisionerCapLeft(state) / each + 1e-9) : 0);
     if (units <= 0) return { line: L.capReached, units: 0, gold: 0 };
     var gold = Math.round(each * units);
@@ -692,26 +692,97 @@
 
 
 
-  // Sell all he'll take (R6): every unit this buyer buys, the dearest first,
-  // until his coffers run dry. Provisions are left alone.
-  function sellAll(state, buyer) {
+  // ---- Baskets (build 0.14, PR 9; Menu Design Rulings 3c, 3d) ----------------
+  // One list, one total, one button. A basket is { what: how many }, where
+  // what is a good's name, "treasure" or "provisions". Every price is the one
+  // on the button when it's pressed: a merchant who warms to him halfway
+  // through the list charges the new price from the next deal on.
+
+  // What this buyer would take of a basket, the dearest first, until the
+  // coffers run dry; what it comes to; and what the issuer's cut leaves.
+  function sellPlan(state, buyer, basket) {
     var k = buyer === "fence" ? "dirty" : "clean";
-    var rows = [];
-    if (state.cargo.treasure[k]) rows.push("treasure");
-    Object.keys(state.cargo.goods).forEach(function (g) { if ((state.cargo.goods[g] || {})[k]) rows.push(g); });
-    rows.sort(function (a, b) { return unitPrice(state, buyer, b) - unitPrice(state, buyer, a); });
-    var total = 0, units = 0, last = null, rumor = null;
-    rows.forEach(function (w) {
-      var have = w === "treasure" ? state.cargo.treasure[k] : ((state.cargo.goods[w] || {})[k] || 0);
-      if (!have) return;
-      var r = sell(state, buyer, w, have);
-      total += r.gold || 0; units += r.units || 0; last = r.line || last;
-      if (r.rumor) rumor = r.rumor;
+    var left = buyer === "fence" ? fenceCapLeft(state) : provisionerCapLeft(state);
+    var out = { rows: [], units: 0, gold: 0, cut: 0, net: 0, left: left };
+    sellable(state, buyer).map(function (w) { return { what: w.what, have: w.have, each: w.what === "provisions" ? provisionsSellPrice(state) : unitPrice(state, buyer, w.what) }; })
+      .sort(function (a, b) { return b.each - a.each; })
+      .forEach(function (r) {
+        var n = Math.min(Math.max(0, Math.floor(basket[r.what] || 0)), r.have);
+        n = r.each > 0 ? Math.min(n, Math.floor(out.left / r.each + 1e-9)) : 0;
+        if (!n) return;
+        var g = Math.round(r.each * n), c = k === "clean" && PC.letters ? PC.letters.cut(state, g).cut : 0;
+        out.rows.push({ what: r.what, n: n, each: r.each, gold: g });
+        out.units += n; out.gold += g; out.cut += c; out.net += g - c; out.left -= g;
+      });
+    return out;
+  }
+  // Everything aboard this buyer deals in. Provisions come first; the fence doesn't want them.
+  function sellable(state, buyer) {
+    var k = buyer === "fence" ? "dirty" : "clean", rows = [];
+    if (buyer !== "fence" && state.provisions > 0) rows.push({ what: "provisions", have: state.provisions });
+    if (state.cargo.treasure[k]) rows.push({ what: "treasure", have: state.cargo.treasure[k] });
+    Object.keys(state.cargo.goods).forEach(function (g) { var n = (state.cargo.goods[g] || {})[k]; if (n) rows.push({ what: g, have: n }); });
+    return rows;
+  }
+  // The basket selling opens with: everything they'll take but the crew's food.
+  function sellEverything(state, buyer) {
+    var b = {};
+    sellable(state, buyer).forEach(function (r) { if (r.what !== "provisions") b[r.what] = r.have; });
+    var out = {};
+    sellPlan(state, buyer, b).rows.forEach(function (r) { out[r.what] = r.n; });
+    return out;
+  }
+  function sellBasket(state, buyer, basket) {
+    var who = buyer === "fence" ? (nodeData(here(state)).fence || {}).npc : slotNpc(here(state), "provisioner");
+    var L = buyer === "fence" ? nodeData(here(state)).lines.fence : nodeData(here(state)).lines.provisioner;
+    if (buyer === "fence" && !fenceOpen(state)) throw new Error("There's no fence here yet.");
+    if (PC.npcs.serviceLevel(state, who) == null) return { line: L.refuse, units: 0, gold: 0, net: 0 };
+    var plan = sellPlan(state, buyer, basket);
+    var best = null, up = null, rumor = null, short = false;
+    Object.keys(basket).forEach(function (w) { var r = plan.rows.filter(function (x) { return x.what === w; })[0]; if (basket[w] > (r ? r.n : 0)) short = true; });
+    plan.rows.forEach(function (r) {
+      var x = r.what === "provisions" ? sellProvisions(state, r.n, r.each) : sell(state, buyer, r.what, r.n, r.each);
+      if (x.line === L.rungUp) up = x.line;
+      if (!best || r.gold > best.gold) best = { gold: r.gold, line: x.line };
+      if (x.rumor) rumor = x.rumor;
     });
-    return { units: units, gold: total, line: last, rumor: rumor };
+    return { units: plan.units, gold: plan.gold, cut: plan.cut, net: plan.net, rows: plan.rows, line: up || (short ? L.capReached : best && best.line), rumor: rumor, partial: short };
   }
 
-  // ---- The shipwright (§17.2, §21.6, §21.7) -----------------------------------
+  // What a basket of purchases costs and fills. ok says whether it can go through.
+  function buyPlan(state, basket) {
+    var id = here(state), who = slotNpc(id, "provisioner"), out = { rows: [], units: 0, gold: 0 };
+    ["provisions"].concat(Object.keys(season(state).stock)).forEach(function (w) {
+      var n = Math.max(0, Math.floor(basket[w] || 0));
+      if (!n) return;
+      var each = w === "provisions" ? provisionsPrice(state) : shopPrice(state, id, w, who);
+      out.rows.push({ what: w, n: n, each: each, gold: Math.round(each * n) });
+      out.units += n; out.gold += Math.round(each * n);
+    });
+    out.fits = out.units <= PC.crew.slotsFree(state);
+    out.stocked = out.rows.every(function (r) { return r.what === "provisions" || r.n <= (season(state).stock[r.what] || 0); });
+    out.pays = out.gold <= state.money.crew;
+    return out;
+  }
+  function buyBasket(state, basket) {
+    var L = nodeData(here(state)).lines.provisioner, plan = buyPlan(state, basket);
+    if (PC.npcs.serviceLevel(state, slotNpc(here(state), "provisioner")) == null) return { line: L.refuse };
+    if (!plan.units) throw new Error("Choose something to buy.");
+    if (!plan.stocked) throw new Error("There isn't that much for sale.");
+    if (!plan.fits) throw new Error("Not enough room in the hold.");
+    if (!plan.pays) return { line: L.broke, failed: true };
+    var best = null, up = null;
+    plan.rows.forEach(function (r) {
+      var x = r.what === "provisions" ? buyProvisions(state, r.n, r.each) : buyGood(state, r.what, r.n, r.each);
+      if (x.line === L.rungUp) up = x.line;
+      if (!best || r.gold > best.gold) best = { gold: r.gold, line: x.line };
+    });
+    return { cost: plan.gold, units: plan.units, rows: plan.rows, line: up || best.line };
+  }
+
+  // Sell all they'll take (R6), for the simulators. Provisions are left alone.
+  function sellAll(state, buyer) { return sellBasket(state, buyer, sellEverything(state, buyer)); }
+
 
   function craftMult(state) {
     var id = here(state);
@@ -748,7 +819,7 @@
     return { cost: cost, ap: ap, fixedRigging: fixed, line: free ? L.freeRepair : ap ? L.bigRepair : L.repair, rungUp: up, free: free };
   }
 
-  var TRACKS = { hull: "Hull", rigging: "Rigging", guns: "Guns" };
+  var TRACKS = { hull: "Hull", rigging: "Rigging", guns: "Gunnery" };
 
   function upgradeInfo(state, track) {
     var id = here(state), nd = nodeData(id);
@@ -1289,6 +1360,24 @@
     return out;
   }
 
+  // "Fill every berth": the best hands the crew gold can sign while still
+  // filling as many berths as it can (build 0.14, PR 9).
+  function fillPlan(state) {
+    var order = E().TIER_ORDER, avail = poolAvailable(state), out = {}, gold = state.money.crew, berths = PC.crew.berths(state);
+    var price = function (t) { return signingCost(state, t); };
+    order.forEach(function (t) { out[t] = 0; });
+    if (poolClosed(state)) return out;
+    var cheap = order.slice().sort(function (a, b) { return price(a) - price(b); });
+    cheap.forEach(function (t) { while (berths > 0 && out[t] < (avail[t] || 0) && price(t) <= gold) { out[t]++; berths--; gold -= price(t); } });
+    // Then trade the least of them for the best, while the gold lasts.
+    order.slice().reverse().forEach(function (best) {
+      order.slice(0, order.indexOf(best)).forEach(function (less) {
+        while (out[less] > 0 && out[best] < (avail[best] || 0) && price(best) - price(less) <= gold) { out[less]--; out[best]++; gold -= price(best) - price(less); }
+      });
+    });
+    return out;
+  }
+
   function signingCost(state, tier) {
     var id = here(state);
     var c = E().SIGNING[tier] * tierOf(state).goods * purchaseMult(state, id, null);
@@ -1614,6 +1703,8 @@
     sellProvisions: sellProvisions,
     provisionsSellPrice: provisionsSellPrice,
     sellAll: sellAll,
+    sellPlan: sellPlan, sellable: sellable, sellEverything: sellEverything, sellBasket: sellBasket,
+    buyPlan: buyPlan, buyBasket: buyBasket, fillPlan: fillPlan,
     visitSales: visitSales,
     FLAGS: F,
     keeperQuestions: keeperQuestions,

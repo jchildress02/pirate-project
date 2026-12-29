@@ -12,7 +12,7 @@
     gold = UI.gold, opts = UI.opts, opt = UI.opt, apText = UI.apText, qstep = UI.qstep, totalSlot = UI.totalSlot,
     val = UI.val, holdBarHtml = UI.holdBarHtml, holdNow = UI.holdNow, dirtyName = UI.dirtyName,
     shipArtHtml = UI.shipArtHtml, officerRole = UI.officerRole, relWord = UI.relWord, sil = UI.sil,
-    holdBar = UI.holdBar, STORES = UI.STORES, OUTCOME = UI.OUTCOME, ic = UI.ic, settings = UI.settings,
+    STORES = UI.STORES, OUTCOME = UI.OUTCOME, ic = UI.ic, settings = UI.settings,
     signed = UI.signed, CARET = UI.CARET, assetUrl = UI.assetUrl, aOrAn = UI.aOrAn, foodWords = UI.foodWords,
     seaTime = UI.seaTime, meters = UI.meters, alliesBlock = UI.alliesBlock, seal = UI.seal, N = UI.N,
     chips = UI.chips, say = UI.say, textChip = UI.textChip, moraleChip = UI.moraleChip, qty = UI.qty,

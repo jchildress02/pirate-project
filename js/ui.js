@@ -264,27 +264,53 @@
       });
     });
     // Steppers (§41.1): move the number and the running totals, no redraw.
+    // Holding − or + runs, and runs faster the longer it's held (build 0.14, PR 9).
+    var boxCap = function (box) { return UI.liveMax[box.id] ? Math.min(Number(box.max), UI.liveMax[box.id]()) : Number(box.max); };
+    var stepBy = function (b, times) {
+      var box = document.getElementById(b.dataset.step), was = Math.floor(Number(box.value)) || 0, cap = boxCap(box);
+      var n = b.dataset.d === "max" ? cap : was + Number(b.dataset.d) * (times || 1);
+      if (Number(b.dataset.d) > 0) n = Math.min(n, Math.max(cap, was));
+      box.value = Math.max(Number(box.min), Math.min(Number(box.max), n));
+      UI.keepBox(box);
+      refreshTotals();
+      return Number(box.value) !== was;
+    };
     UI.root.querySelectorAll("[data-step]").forEach(function (b) {
+      var timer = null, ran = 0;
+      var stop = function () { clearTimeout(timer); timer = null; };
+      var run = function () {
+        if (!b.isConnected || !stepBy(b, ran > 40 ? 10 : ran > 15 ? 3 : 1)) { ran = ran || 1; return stop(); }
+        ran++;
+        timer = setTimeout(run, 70);
+      };
+      b.addEventListener("pointerdown", function (ev) { if (ev.button || b.dataset.d === "max") return; stop(); ran = 0; timer = setTimeout(run, 380); });
+      ["pointerup", "pointercancel", "pointerleave"].forEach(function (e) { b.addEventListener(e, stop); });
+      b.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+      // The click after a hold isn't one more step.
+      b.addEventListener("click", function () { stop(); if (ran) { ran = 0; return; } stepBy(b); });
+    });
+    // Sell all, Clear, Fill every berth, All: several boxes in one tap.
+    UI.root.querySelectorAll("[data-fill]").forEach(function (b) {
       b.addEventListener("click", function () {
-        var box = document.getElementById(b.dataset.step);
-        var cap = UI.liveMax[b.dataset.step] ? Math.min(Number(box.max), UI.liveMax[b.dataset.step]()) : Number(box.max);
-        var n = b.dataset.d === "max" ? cap : (Math.floor(Number(box.value)) || 0) + Number(b.dataset.d);
-        if (Number(b.dataset.d) > 0) n = Math.min(n, Math.max(cap, Math.floor(Number(box.value)) || 0));
-        box.value = Math.max(Number(box.min), Math.min(Number(box.max), n));
+        var map = JSON.parse(b.dataset.fill);
+        Object.keys(map).forEach(function (id) { var box = document.getElementById(id); if (box) { box.value = Math.max(Number(box.min), Math.min(Number(box.max), map[id])); UI.keepBox(box); } });
         refreshTotals();
       });
     });
     UI.root.querySelectorAll(".stepper input").forEach(function (box) {
       // Pin 1-5: a number typed past the box's maximum snaps to it at once.
       box.addEventListener("input", function () {
-        if (box.max !== "" && Number(box.value) > Number(box.max)) box.value = box.max;
+        if (box.max !== "" && Number(box.value) > boxCap(box)) box.value = boxCap(box);
+        UI.keepBox(box);
         refreshTotals();
       });
       box.addEventListener("change", function () {
         var n = Math.floor(Number(box.value)) || 0;
         box.value = Math.max(Number(box.min), Math.min(Number(box.max), n));
+        UI.keepBox(box);
         refreshTotals();
       });
+      box.addEventListener("focus", function () { box.select(); }); // tap a number, type over it
     });
     // Liar's Dice faces (§41.6).
     UI.root.querySelectorAll("[data-face]").forEach(function (b) {

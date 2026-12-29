@@ -217,7 +217,7 @@
     var who = v.who, html = '<p class="note" style="margin:0 0 6px">' + esc(v.blurb) + "</p>";
     var said = state.location.say && state.location.say.to === who;
     html += said ? sayFor(who) : '<div class="say">' + inline(v.opening && !v.refuse ? joinQuotes(v.greet, v.opening) : v.greet) + "</div>";
-    var here_ = function (body) { return { key: "m:items", npc: who, role: v.name, body: body }; };
+    var here_ = function (body) { return { key: "m:items", npc: who, name: firstName(who), role: v.name, body: body }; };
     if (v.refuse) return here_(html);
     if (v.soldOut && !said) html += '<p class="small">' + inline(v.soldOut) + "</p>";
     html += '<div class="wares">' + v.items.map(function (it) {
@@ -258,7 +258,7 @@
           '<p class="note" style="margin:2px 0 8px">Buyout ' + gold(o.buyout) + " (into crew gold, a gift to the crew) + the fee " + gold(o.fee) + (o.swap ? "; you've put " + gold(o.cost - o.due) + " in already" : "") + ".</p>";
       }).join("");
     }
-    return { key: "m:trade", npc: who, role: "Trade Master", body: html + '<p class="note">Earnings wait here until you come back for them. A trade ship can be lost at sea (worse in Hurricane season).</p>' };
+    return { key: "m:trade", npc: who, name: firstName(who), role: "trade master", body: html + '<p class="note">Earnings wait here until you come back for them. A trade ship can be lost at sea (worse in Hurricane season).</p>' };
   }
 
   function notInPrototype() { return settings.dev ? "Not in the prototype (the hunt arrives in Milestone 5)" : "Not in the prototype"; }
@@ -469,184 +469,182 @@
     Veteran: "A hardened hand. Counts 3 toward the crew's Skill.",
   };
 
-  function hullBar(sh, w) {
-    return '<span class="hbar" style="display:inline-block;width:' + (w || 120) + 'px;vertical-align:middle;margin:0 6px"><i style="width:' + Math.round(100 * sh.hull / sh.hullMax) + '%;background:var(--faded)"></i></span>';
+  // ---- Trade rows and baskets (build 0.14, PR 9; Menu Design Rulings 3c-3f, 4g) ----
+  // One row a thing: its name, a coin beside its price, how many there are, and
+  // a stepper whose number can be typed. What's in the boxes is kept for the
+  // visit (view().box), so a haggle or a look at another tab doesn't empty them.
+  function boxed(id, other) { var b = view().box || {}; return b[id] != null ? b[id] : other || 0; }
+  UI.keepBox = function (box) {
+    if (!state || !state.location || !state.location.place || !/^q-/.test(box.id)) return;
+    var v = view(); (v.box = v.box || {})[box.id] = Math.floor(Number(box.value)) || 0;
+  };
+  function emptyBoxes(prefix) { var b = view().box || {}; Object.keys(b).forEach(function (k) { if (k.indexOf(prefix) === 0) delete b[k]; }); }
+  function each(n) { return UI.COIN + gold(n) + " each"; }
+  function trow(o) {
+    return '<div class="trow"><span class="tn"><b>' + o.name + "</b>" + (o.tag || "") + "<small><span>" + o.price + "</span> <span>" + esc(o.left) + "</span></small></span>" +
+      (o.lock ? '<span class="note">' + esc(o.lock) + "</span>" : qstep(o.id, o.n, o.max, 0)) + (o.after || "") + "</div>";
   }
+  // Fills several boxes in one tap: Sell all, Clear, Fill every berth.
+  function fillBtn(label, map) { return '<button type="button" class="secondary" data-fill="' + esc(JSON.stringify(map)) + '">' + label + "</button>"; }
+  function zeros(ids) { var m = {}; ids.forEach(function (i) { m[i] = 0; }); return m; }
+  // The one button under a basket: off while there's nothing in it.
+  function basketBtn(act, attrs, words) {
+    return '<div class="tradefoot"><button class="primary" data-act="' + act + '" ' + attrs + ">" + totalSlot(function () {
+      var w = words(), btn = document.querySelector('.tradefoot [data-act="' + act + '"]');
+      if (btn) btn.disabled = !w.ok;
+      return w.html;
+    }, "") + "</button></div>";
+  }
+  function twoTabs(act, list, on) {
+    return '<nav class="twotabs">' + list.map(function (m) { return '<button class="' + (m[0] === on ? "on" : "") + '" data-act="' + act + '" data-mode="' + m[0] + '"' + (m[0] === on ? ' aria-current="true"' : "") + ">" + m[1] + "</button>"; }).join("") + "</nav>";
+  }
+  function afterRow(label, fn) { return '<div class="after"><span>' + label + "</span>" + totalSlot(function () { return "<b>" + fn() + "</b>"; }, "") + "</div>"; }
 
-  function shipLine() {
-    var sh = state.ship, art = PC.data.shipArt(sh.type);
-    return '<div class="person" style="align-items:center;margin:8px 0 12px">' + (art ? '<img src="' + assetUrl(art) + '" alt="" style="width:72px;height:80px;object-fit:cover;border:1px solid var(--frame)">' : "") +
-      '<div class="pmain"><b class="gp" style="font-size:22px;font-weight:normal"><i>' + esc(sh.name) + "</i></b>, your " + esc(sh.type.toLowerCase()) +
-      '<br><span class="small">Hull ' + sh.hull + " of " + sh.hullMax + hullBar(sh) + " · " + sh.guns + " of " + sh.gunsMax + " guns · rigging " + (sh.rigging === "frayed" ? "Frayed" : "Sound") + "</span></div></div>";
+  function hullBar(sh) {
+    var pct = Math.round(100 * sh.hull / sh.hullMax);
+    return '<span class="hbar" role="img" aria-label="Hull ' + Math.round(sh.hull) + " of " + sh.hullMax + '"><i style="width:' + pct + '%"></i></span>';
+  }
+  // A ship at the yard: her woodcut, her name, her hull, one line of the rest.
+  function yardShip(cls, name, sh, line) {
+    var art = PC.data.shipArt(cls);
+    return '<div class="yardship">' + (art ? '<img src="' + assetUrl(art) + '" alt="">' : "") + "<div><b>" + name + "</b>" + hullBar(sh) +
+      "<small>Hull " + Math.round(sh.hull) + " of " + sh.hullMax + " · " + line + "</small></div></div>";
   }
 
   function levelPips(u, cap) {
     var out = "";
-    for (var i = 1; i <= 5; i++) {
-      out += '<i style="display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:4px;border:1.5px solid var(--frame);' + (i <= u.level ? "background:var(--faded);" : "") + (i === cap ? "box-shadow:0 0 0 2px var(--gilt);" : "") + '"' + (i === cap ? ' title="This yard tops out here"' : "") + "></i>";
-    }
-    return out;
+    for (var i = 1; i <= 5; i++) out += i <= u.level ? "●" : "<i>○</i>";
+    return UI.tip(out, "Level " + u.level + " of 5. This yard works up to level " + Math.min(5, cap) + ".", u.name, "plain pips");
   }
 
   function docksMenu() {
-    var id = N().here(state), sh = state.ship;
-    var wright = N().slotNpc(id, "shipwright");
-    var g = N().shipwrightGreeting(state);
-    var html = state.location.say && state.location.say.to === wright ? sayFor(wright) : '<div class="say">' + inline(g.line) + "</div>";
-    html += apprenticesOpt();
-    if (!g.refuse) {
-      html += shipLine();
-      var missing = sh.hullMax - sh.hull;
-      var per = N().repairPerHp(state);
-      html += '<div class="svc"><h4>Repairs</h4>';
-      if (missing > 0) {
-        // Christoph's free repair (Playtest Pins 0.10, 1-4): the price says so.
-        var freeRep = !!state.flags.nor_free_repair && N().here(state) === "norfolk";
-        var priceOf = function (n) { return freeRep ? "free (Christoph)" : gold(N().repairCost(state, n)) + " gold"; };
-        var fix = freeRep ? missing : Math.max(1, Math.min(missing, afford(per)));
-        html += '<div class="buyrow">' + qstep("q-repair", fix, fix) + '<button class="secondary" data-act="repair" data-for="q-repair">Repair</button> ' +
-          totalSlot(function () { var n = val("q-repair"); return n + " points · " + priceOf(n) + (N().repairTakesAP(state, n) ? " · 1 action" : ""); }) + "</div>" +
-          '<div class="actions" style="margin-top:8px"><button class="secondary" data-act="repair" data-all="1"' + (N().repairTakesAP(state, missing) ? ' data-cost-ap="1"' + UI.lockAttr(state.ap.left < 1 ? "No actions left this season" : null) : "") + ">Repair all · " + priceOf(missing) + (N().repairTakesAP(state, missing) ? " · 1 action" : "") + "</button></div>" +
-          (state.flags.nor_free_repair && N().here(state) === "norfolk" ? '<p class="note">Christoph owes you one repair: your next one here is free.</p>' : "") +
-          '<p class="note">' + gold(per) + " gold a point. A repair of " + Math.ceil(0.25 * sh.hullMax) + " points or more takes an action." + (sh.rigging === "frayed" ? " Any repair fixes the frayed rigging." : "") + "</p>";
-      } else html += '<p class="note">Nothing to fix.</p>';
-      html += "</div>";
-      html += '<div class="svc"><h4>Upgrades</h4><div class="opts">' + ["hull", "rigging", "guns"].map(function (t) {
-        var u = N().upgradeInfo(state, t);
-        var cap = N().nodeData(id).yardMax;
-        return '<div class="opt" style="cursor:default"><b class="sc">' + esc(u.name) + "</b><span>" + levelPips(u, cap) + "</span>" +
-          (u.locked ? '<span class="small">' + esc(u.locked) + "</span>" : '<span class="small">Level ' + u.next + ": " + esc(u.effect) + '</span><button class="secondary" style="margin-top:6px" data-act="upgrade" data-track="' + t + '">Buy · ' + gold(u.cost) + " gold</button>") + "</div>";
-      }).join("") + "</div></div>";
-      var room = sh.gunsMax - sh.guns;
-      var gunsMax = Math.min(room, afford(N().gunPrice(state)));
-      html += '<div class="svc"><h4>Guns</h4><p class="small">' + sh.guns + " of " + sh.gunsMax + " guns · " + gold(N().gunPrice(state)) + " gold a gun.</p>" +
-        (room <= 0 ? '<p class="note">Every gun port is full.</p>' : gunsMax > 0 ? '<div class="buyrow">' + qstep("q-guns", 1, gunsMax) + '<button class="secondary" data-act="guns" data-for="q-guns">Buy guns</button> ' +
-          // P10: fill every port the purse can pay for.
-          (gunsMax > 1 ? '<button class="secondary" data-act="guns" data-qty-value="' + gunsMax + '">Buy max (' + gunsMax + ')</button> ' : "") +
-          totalSlot(function () { var n = val("q-guns"); return plural(n, "gun") + " · " + gold(n * N().gunPrice(state)) + " gold"; }) + "</div>" : '<p class="note">You can\'t pay for a gun right now.</p>') + "</div>";
-    }
-    var yard = html; html = "";
-    // The whole hold, clearly (A8 of the M5 playtest): what each ship adds,
-    // what's used and what's free.
+    var id = N().here(state), wright = N().slotNpc(id, "shipwright");
     var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
-    html += '<div class="svc"><h4>The hold</h4>' + holdBarHtml(holdNow()) + '<table class="grid"><tr><th>Ship</th><th>Adds</th></tr>' +
-      PC.crew.holdByShip(state).map(function (h) { return "<tr><td>" + (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>, your flagship" : dirtyName(h.name, h.dirty, false, true) + ' <span class="note">' + esc(h.cls + " · " + (h.kind === "fleet" ? "fleet ship" : "prize ship")) + "</span>") + "</td><td>" + h.cargo + "</td></tr>"; }).join("") +
-      "<tr><th>Total</th><th>" + PC.crew.holdCapacity(state) + " · " + PC.crew.slotsUsed(state) + " used, " + PC.crew.slotsFree(state) + " free</th></tr></table></div>";
-    // Your other ships: sell a prize hull, or strip her guns (§22.7, Milestone 5).
-    if (fl.length) {
-      html += '<div class="svc"><h4>Your other ships</h4>' + fl.map(function (f) {
-        var p = N().hullSalePrice(state, f);
-        var room = state.ship.gunsMax - state.ship.guns;
-        var hh = N().hullSaleHold(state, f.id);
-        return '<div class="buyrow" style="flex-wrap:wrap"><span><b>' + dirtyName(f.name || f.cls, f.dirty, false, true) + '</b> <span class="note">' + esc(f.cls + " · " + (f.kind === "fleet" ? "fleet ship" : "prize ship") +
-          " · hull " + Math.round(f.hull) + "/" + f.hullMax + " · " + f.guns + " guns · " + f.crew + " aboard") + "</span></span> " +
-          (p.ok ? '<button class="secondary" data-act="sellhull" data-ship="' + esc(f.id) + '">Sell her · ' + gold(p.total) + " gold</button>" : '<span class="note">' + esc(p.why) + "</span>") +
-          (f.guns && room > 0 ? '<button class="secondary" data-act="stripguns" data-ship="' + esc(f.id) + '">Move ' + Math.min(f.guns, room) + " guns to your flagship</button>" : "") +
-          // Lay her up at anchor (§22.7): 10% up front, 3% a season.
-          (function () {
-            var lu = N().canLayUp(state, f.id), pr = lu.price || N().layUpPrice(state, f);
-            return lu.ok ? '<button class="secondary" data-act="layup" data-ship="' + esc(f.id) + '">Lay her up · ' + gold(pr.up) + " gold, plus " + gold(pr.season) + " a season when you take her back</button>"
-              : '<span class="note">Lay her up: ' + esc(lu.why) + "</span>";
-          })() + "</div>" +
-          (p.ok ? '<p class="note" style="margin:2px 0 8px">Hull ' + gold(p.hull) + (p.repair ? " (after " + gold(p.repair) + " of repairs)" : "") + (p.cut ? ", less " + gold(p.cut) + " to your letter's issuer" : "") + " + guns " + gold(p.guns) + ". Her hands come back aboard; any without a berth are paid off." +
-            // Her effect on the hold (A9).
-            " The hold goes from " + hh.capBefore + " to " + hh.capAfter + " (" + hh.used + " used)" + (hh.over ? '; <b style="color:var(--bad)">' + hh.over + " slots won't fit and go over the side</b>" : "") + ".</p>" : "");
-      }).join("") + "</div>";
+    var harbor = null, hcfg = PC.data.holdings.NODES[id];
+    // Norfolk's Harbormaster sits at the Docks: the warehouse and the home (§27.5).
+    if (hcfg && hcfg.official.place === "docks") {
+      var off = PC.holdings.seller(state, id, "warehouse");
+      harbor = { key: "harbor", npc: off.npc, name: firstName(off.npc), role: "harbormaster", body: officialSay(id, off) + holdingsBlock("official") };
+    }
+    var list = [{ key: "yard", npc: wright, name: firstName(wright), role: "shipwright", body: yardBody(id, wright) },
+      { key: "hands", to: "hands", name: "Hands", role: (state.crew.count + (state.crew.wounded || 0)) + " of " + state.ship.crewMax, body: handsBody() },
+      { key: "ships", name: "Your Ships", role: fl.length ? plural(fl.length, "other") : "no others", body: shipsBody(fl) }, harbor].filter(Boolean);
+    return counters(list, list.length === 3 ? "three" : "four") + nodeExtras("docks");
+  }
+  function keeperSay(who, line) { return state.location.say && state.location.say.to === who ? sayFor(who) : '<p class="greet">' + inline(line) + " " + warmth(who) + "</p>"; }
+
+  // The shipwright: the whole repair is the main button, a part of it a line.
+  function yardBody(id, wright) {
+    var sh = state.ship, g = N().shipwrightGreeting(state);
+    var html = keeperSay(wright, g.line) + apprenticesOpt();
+    if (g.refuse) return html;
+    html += yardShip(sh.type, esc(sh.name), sh, sh.guns + " of " + sh.gunsMax + " guns" + (sh.rigging === "frayed" ? " · frayed rigging" : ""));
+    var missing = sh.hullMax - sh.hull, per = N().repairPerHp(state);
+    if (missing > 0) {
+      // Christoph's free repair (Playtest Pins 0.10, 1-4): the price says so.
+      var free = !!state.flags.nor_free_repair && id === "norfolk";
+      var cost = function (n) { return free ? "free (Christoph owes you one)" : gold(N().repairCost(state, n)) + " crew gold"; };
+      var ap = N().repairTakesAP(state, missing), none = ap && state.ap.left < 1, broke = !free && N().repairCost(state, missing) > state.money.crew;
+      html += '<button class="primary wide" data-act="repair" data-all="1"' + (ap ? ' data-cost-ap="1"' : "") + (none ? " disabled" : "") + ">Repair everything<small>" + cost(missing) + (ap ? " · 1 action" : "") + (none ? ", and you have none left" : "") + "</small></button>";
+      var most = free ? missing : Math.max(1, Math.min(missing, afford(per))), big = Math.ceil(0.25 * sh.hullMax);
+      html += '<details class="part"' + (none || broke ? " open" : "") + '><summary>Repair only part of it…</summary><div class="buyrow">' + qstep("q-repair", most, missing) +
+        '<button class="secondary" data-act="repair" data-for="q-repair">' + totalSlot(function () { var n = val("q-repair"); return "Repair " + n + " · " + cost(n) + (N().repairTakesAP(state, n) ? " · 1 action" : ""); }, "") + "</button></div>" +
+        '<p class="note">' + (free ? "Your next repair here is free, whatever its size." : each(per).replace(" each", " a point.")) + " " + big + " points or more takes an action." + (sh.rigging === "frayed" ? " Any repair fixes the frayed rigging." : "") + "</p></details>";
+    } else html += '<p class="note">Her hull is sound. Nothing to fix.</p>';
+    var cap = N().nodeData(id).yardMax;
+    html += '<h3 class="trade">Ship Upgrades</h3><div class="trows">' + ["hull", "rigging", "guns"].map(function (t) {
+      var u = N().upgradeInfo(state, t);
+      return '<div class="trow"><span class="tn"><b>' + esc(u.name) + "</b> " + levelPips(u, cap) + "<small>" + esc(u.locked || u.effect) + "</small></span>" +
+        (u.locked ? "" : '<button class="secondary buy" data-act="upgrade" data-track="' + t + '" aria-label="' + esc(u.name) + " level " + u.next + ", " + gold(u.cost) + ' crew gold">' + UI.COIN + "<b>" + gold(u.cost) + "</b></button>") + "</div>";
+    }).join("");
+    var room = sh.gunsMax - sh.guns, gp = N().gunPrice(state), most_ = Math.min(room, afford(gp));
+    html += trow({ id: "q-guns", name: "Guns", price: each(gp), left: "room for " + room, n: Math.max(1, most_), max: Math.max(1, most_), lock: room <= 0 ? "Every port is full" : most_ <= 0 ? "Not enough crew gold" : null,
+      after: room > 0 && most_ > 0 ? '<button class="secondary buy" data-act="guns" data-for="q-guns" title="Buy these guns">' + UI.COIN + totalSlot(function () { var b = document.querySelector('[data-act="guns"]'), n = val("q-guns"); if (b) b.disabled = !n; return "<b>" + gold(n * gp) + "</b>"; }, "") + "</button>" : "" });
+    return html + "</div>";
+  }
+
+  // His other ships, one open at a time: selling her is the main button (1-32),
+  // with what it costs him said plainly; laying her up and moving guns beside.
+  function shipsBody(fl) {
+    var html = "", v = view(), kind = function (f) { return f.kind === "fleet" ? "fleet ship" : "prize ship"; };
+    if (!fl.length) html += '<p class="note">You have no other ships. A prize you keep can be sold or laid up here.</p>';
+    var f = fl.filter(function (x) { return x.id === v.ship; })[0] || fl[0];
+    if (fl.length > 1) html += '<div class="shippick">' + fl.map(function (x) { return '<button class="secondary' + (x === f ? " on" : "") + '" data-act="yardship" data-ship="' + esc(x.id) + '"' + (x === f ? ' aria-current="true"' : "") + ">" + dirtyName(x.name || x.cls, x.dirty, false, true) + "</button>"; }).join("") + "</div>";
+    if (f) {
+      var p = N().hullSalePrice(state, f), hh = N().hullSaleHold(state, f.id), room = state.ship.gunsMax - state.ship.guns, lu = N().canLayUp(state, f.id), pr = lu.price || N().layUpPrice(state, f);
+      html += yardShip(f.cls, dirtyName(f.name || f.cls, f.dirty, false, true), f, (f.name ? f.cls.toLowerCase() + ", " : "") + kind(f) + " · " + plural(f.guns, "gun") + " · " + plural(f.crew || 0, "hand"));
+      html += '<button class="primary wide" data-act="sellhull" data-ship="' + esc(f.id) + '"' + (p.ok ? "" : " disabled") + ">Sell her" + (p.ok ? " · " + gold(p.total) : "") + "<small>" +
+        (p.ok ? gold(p.hull) + " for the hull" + (p.repair ? " after " + gold(p.repair) + " of repairs" : "") + (p.cut ? ", less " + gold(p.cut) + " to your letter's issuer" : "") + ", " + gold(p.guns) + " for her guns" : esc(p.why)) + "</small></button>";
+      if (p.ok) html += '<p class="small cost2">You lose <b>' + hh.loses + " of your " + hh.capBefore + " hold</b>" + (hh.over ? ', and <b class="bad">' + hh.over + " slots of cargo go over the side</b>" : "") + "." + (f.crew ? " Her " + plural(f.crew, "hand") + " come" + (f.crew === 1 ? "s" : "") + " home, and any without a berth are paid off." : "") + "</p>";
+      var mv = Math.min(f.guns, room), mvWhy = !f.guns ? "she has none left" : room <= 0 ? "your flagship is full" : null;
+      html += '<div class="bothbig small2"><button class="second" data-act="layup" data-ship="' + esc(f.id) + '"' + (lu.ok ? "" : " disabled") + ">Lay her up<small>" + (lu.ok ? gold(pr.up) + " now, " + gold(pr.season) + " a season" : esc(lu.why)) + "</small></button>" +
+        '<button class="second" data-act="stripguns" data-ship="' + esc(f.id) + '"' + (mvWhy ? " disabled" : "") + ">Move guns<small>" + (mvWhy || mv + " to your flagship, free") + "</small></button></div>";
     }
     // Impounded here (§43.10): buy one back, from crew gold, then the purse.
     var held = PC.stash ? PC.stash.buyBacks(state) : [];
-    if (held.length) {
-      html += '<div class="svc"><h4>Held by the Admiralty</h4><p class="small">Your impounded ships. A ship you buy back joins you as a prize ship, with hands from your flagship.</p>' +
-        held.map(function (b) {
-          return '<div class="buyrow" style="flex-wrap:wrap"><span><b><i>' + esc(b.name) + '</i></b> <span class="note">' + esc(b.type + " · " + plural(b.seasonsLeft, "season") + " left before she's sold off") + "</span></span> " +
-            (b.ok ? '<button class="secondary" data-act="buyback" data-index="' + b.index + '">Buy her back · ' + gold(b.price) + " gold</button>" : '<span class="note">' + gold(b.price) + " gold. " + esc(b.why) + "</span>") + "</div>";
-        }).join("") + "</div>";
-    }
+    if (held.length) html += '<h3 class="trade">Held by the Admiralty</h3><p class="note">A ship you buy back joins you as a prize ship, with hands from your flagship.</p><div class="trows">' +
+      held.map(function (b) {
+        return '<div class="trow"><span class="tn"><b>' + esc(b.name) + "</b><small>" + esc(b.type + " · " + plural(b.seasonsLeft, "season") + " left before she's sold off") + (b.ok ? "" : "<br>" + esc(b.why)) + "</small></span>" +
+          '<button class="secondary buy" data-act="buyback" data-index="' + b.index + '"' + (b.ok ? "" : " disabled") + ">Buy her back · <b>" + gold(b.price) + "</b></button></div>";
+      }).join("") + "</div>";
     // At anchor here (§22.7): take a laid-up ship back, 0 AP.
-    var lu = N().laidUpHere(state);
-    if (lu.length || fl.length) {
-      html += '<div class="svc"><h4>At anchor here</h4><p class="small">Laid-up ships burn nothing, are safe from hurricanes and stay here until you take them back. ' +
-        N().laidUpHere(state).length + " of " + N().layUpSlots(N().here(state)) + " berths used.</p>" +
-        lu.map(function (l) {
-          var r = N().canRecover(state, l.ship.id);
-          return '<div class="buyrow" style="flex-wrap:wrap"><span><b>' + dirtyName(l.ship.name || l.ship.cls, l.ship.dirty, false, true) + '</b> <span class="note">' + esc(l.ship.cls + " · needs " + (l.ship.crewMin || 0) + " hands" + (l.owed ? " · anchorage so far " + l.owed + " gold, paid when you take her back" : "")) + "</span></span> " +
-            (r.ok ? '<button class="secondary" data-act="recover" data-ship="' + esc(l.ship.id) + '">Take her back</button>' : '<span class="note">' + esc(r.why) + "</span>") + "</div>";
-        }).join("") + "</div>";
-    }
-    var ships = html; html = "";
-    // Hands on the Docks (§24.7, §41.8)
-    var avail = N().poolAvailable(state);
-    var berths = PC.crew.berths(state);
-    html += '<div class="block"><div class="h4">Hands on the Docks</div>' + sayFor("hands") + docksRollBlock();
-    // Crew and room (P9 of the build 0.9 playtest pins): each ship's crew
-    // against her berths, and the room left on the flagship.
-    html += '<p class="small">' + ["<i>" + esc(sh.name) + "</i>: crew " + (state.crew.count + (state.crew.wounded || 0)) + " / max " + sh.crewMax + " (" + UI.sailWords("minimum ", "") + ")" + (state.crew.wounded ? ", " + state.crew.wounded + " of them wounded" : "")]
-      .concat((state.fleet || []).filter(function (f) { return !f.out && !f.ally; }).map(function (f) { return esc(f.name || f.cls) + ": crew " + (f.crew || 0) + " / max " + (f.crewMax || f.crew || 0) + " (minimum " + (f.crewMin || 0) + ")"; })).join(" · ") +
-      " · <b>Room for " + berths + " more</b>.</p>";
+    var laid = N().laidUpHere(state), slots = N().layUpSlots(N().here(state)), leftover = Math.max(0, slots - laid.length);
+    html += '<h3 class="trade">' + UI.tip("At anchor here", "A laid-up ship burns nothing, is safe from hurricanes, and stays here until you take her back. Her anchorage is paid then.", "At anchor", "plain") + "</h3>" +
+      (laid.length ? '<div class="trows">' + laid.map(function (l) {
+        var r = N().canRecover(state, l.ship.id);
+        return '<div class="trow"><span class="tn"><b>' + dirtyName(l.ship.name || l.ship.cls, l.ship.dirty, false, true) + "</b><small>" + esc(l.ship.cls + " · needs " + plural(l.ship.crewMin || 0, "hand") + (l.owed ? " · " + gold(l.owed) + " owed when you take her back" : "")) + (r.ok ? "" : "<br>" + esc(r.why)) + "</small></span>" +
+          '<button class="secondary buy" data-act="recover" data-ship="' + esc(l.ship.id) + '"' + (r.ok ? "" : " disabled") + ">Take her back</button></div>";
+      }).join("") + "</div>" : "") + '<p class="note">' + (laid.length ? "" : "Nothing laid up. ") + (leftover ? "Room for " + leftover + (laid.length ? " more" : "") + "." : "No room for another.") + "</p>";
+    // What each ship adds to the hold (A8 of the M5 playtest), for whoever wants the sum.
+    if (fl.length) html += '<details class="part"><summary>The hold, ship by ship…</summary>' + holdBarHtml(holdNow()) + '<table class="grid"><tr><th>Ship</th><th>Adds</th></tr>' +
+      PC.crew.holdByShip(state).map(function (h) { return "<tr><td>" + (h.id === "flagship" ? "<i>" + esc(h.name) + "</i>, your flagship" : dirtyName(h.name, h.dirty, false, true)) + "</td><td>" + h.cargo + "</td></tr>"; }).join("") + "</table></details>";
+    return html;
+  }
+
+  // Hands for hire (§24.7, §41.8; Menu Design Rulings 4g): one basket.
+  function handsBody() {
+    var sh = state.ship, avail = N().poolAvailable(state), berths = PC.crew.berths(state), aboard_ = state.crew.count + (state.crew.wounded || 0);
+    var html = sayFor("hands") + docksRollBlock();
+    // His other ships' crews (P9 of the build 0.9 playtest pins), when he has any.
+    var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
+    html += '<p class="small">' + (fl.length || state.crew.wounded ? "<i>" + esc(sh.name) + "</i>: " + aboard_ + " of " + sh.crewMax + (state.crew.wounded ? ", " + state.crew.wounded + " wounded" : "") + fl.map(function (f) { return " · " + esc(f.name || f.cls) + ": " + (f.crew || 0) + " of " + (f.crewMax || f.crew || 0) + (f.crewMin ? " (needs " + f.crewMin + ")" : ""); }).join("") + ". " : "") + (UI.sailWords("She needs ", " to sail.").replace(/^you can sail her alone$/, "You can sail her alone.")) + "</p>";
     // Broke and short of hands: men who'll come for a share (1-49).
     var share = N().shareOffer(state);
-    if (share) html += '<div class="svc"><p class="notice warn" style="margin:0 0 6px">You need ' + plural(share.n, "more hand") + " to sail, and you can't afford to sign them.</p>" +
-      opts([opt({ act: "signshare", label: "Offer them a share instead of pay", ap: 1, meta: "1 action · " + plural(share.n, "Green hand") + ", for nothing up front.", lock: share.ok ? null : share.why })]) + "</div>";
+    if (share) html += '<p class="notice warn">You need ' + plural(share.n, "more hand") + " to sail, and you can't afford to sign them.</p>" +
+      opts([opt({ act: "signshare", label: "Offer them a share instead of pay", ap: 1, cost: "1 action", meta: plural(share.n, "Green hand") + ", for nothing up front.", lock: share.ok ? null : share.why })]);
     var tiers = PC.data.economy.TIER_ORDER.filter(function (t) { return avail[t] || (N().season(state).pool[t]); });
     var why = N().poolReason(state); // 2-17: say why the pool is closed or thin
     if (why) html += '<p class="note">' + esc(why) + "</p>";
     if (!tiers.length) { if (!why) html += '<p class="note">Nobody is looking for a berth.</p>'; }
     else {
-      // Max fills only what the berths and crew gold leave after the other
-      // tiers' numbers, so nobody is left on the docks (B34).
+      var bid = function (t) { return "q-hire-" + t; }, ids = tiers.map(bid);
+      var ask = function () { var a = {}; tiers.forEach(function (t) { a[t] = val(bid(t)); }); return a; };
+      var sum = function () { var p = N().trimPlan(state, ask()), n = 0, c = 0; tiers.forEach(function (t) { n += p[t]; c += p[t] * N().signingCost(state, t); }); return { n: n, cost: c }; };
+      // A box stops at what the berths and crew gold leave after the others (B34).
       tiers.forEach(function (t) {
-        UI.liveMax["q-hire-" + t] = function () {
+        UI.liveMax[bid(t)] = function () {
           var b = berths, g = state.money.crew;
-          tiers.forEach(function (u) { if (u !== t) { var n = val("q-hire-" + u); b -= n; g -= n * N().signingCost(state, u); } });
+          tiers.forEach(function (u) { if (u !== t) { var n = val(bid(u)); b -= n; g -= n * N().signingCost(state, u); } });
           return Math.max(0, Math.min(avail[t], b, Math.floor(g / N().signingCost(state, t) + 1e-9)));
         };
       });
-      html += '<table class="grid"><tr><th>Hands</th><th>Waiting</th><th>Each</th><th>Sign</th></tr>' + tiers.map(function (t) {
-        var max = Math.min(avail[t], berths, afford(N().signingCost(state, t)));
-        return '<tr><td><span class="tip" tabindex="0" data-tip="' + esc(TIER_TIP[t] || "") + '">' + t + "</span></td><td>" + avail[t] + "</td><td>" + gold(N().signingCost(state, t)) + "</td><td>" +
-          (max > 0 ? qstep("q-hire-" + t, 0, max, 0, true) : '<span class="note">' + (!avail[t] ? "None left" : !berths ? "No berths" : "Not enough crew gold") + "</span>") + "</td></tr>";
-      }).join("") + "</table>";
-      html += '<div class="actions">' + '<button class="primary" data-act="signhands" data-tiers="' + tiers.join(",") + '">' +
-        totalSlot(function () {
-          var n = 0, cost = 0, ask = {}, asked = 0;
-          tiers.forEach(function (t) { ask[t] = val("q-hire-" + t); asked += ask[t]; });
-          var p = N().trimPlan(state, ask);
-          tiers.forEach(function (t) { n += p[t]; cost += p[t] * N().signingCost(state, t); });
-          var cut = asked - n, btn = document.querySelector('[data-act="signhands"]');
-          if (btn) btn.disabled = n < 1; // nobody chosen: nothing to sign
-          return "Sign " + plural(n, "hand") + " · " + gold(cost) + " crew gold · " + (state.crew.count + n) + " of " + sh.crewMax + " berths" +
-            (cut ? " (" + cut + " fewer: " + Object.keys(p.left).map(function (t) { return p.left[t] + " " + t; }).join(", ") + " stay on the docks)" : "");
-        }, "") + "</button></div>" +
+      html += '<div class="trows">' + tiers.map(function (t) {
+        var c = N().signingCost(state, t), max = Math.min(avail[t], berths, afford(c));
+        return trow({ id: bid(t), name: UI.tip(t, TIER_TIP[t] || "", t, "plain"), price: each(c), left: avail[t] + " waiting", n: boxed(bid(t)), max: max, lock: max > 0 ? null : !avail[t] ? "None left" : !berths ? "No berths" : "Not enough crew gold" });
+      }).join("") + "</div>";
+      var fill = {}, fp = N().fillPlan(state); tiers.forEach(function (t) { fill[bid(t)] = fp[t] || 0; });
+      html += '<div class="tools"><span></span>' + fillBtn("Fill every berth", fill) + fillBtn("Clear", zeros(ids)) + "</div>";
+      html += afterRow("Berths after", function () { return (aboard_ + sum().n) + " of " + sh.crewMax; }) +
         // P9: what the food aboard feeds at the new crew size.
-        '<p class="small">' + totalSlot(function () {
-          var n = 0, ask = {};
-          tiers.forEach(function (t) { ask[t] = val("q-hire-" + t); });
-          var p = N().trimPlan(state, ask);
-          tiers.forEach(function (t) { n += p[t]; });
-          var heads = PC.world.headsAtSea(state) + n, ap = PC.world.apOfFood(state, heads);
-          return "Provisions aboard: " + foodWords() + ", " + wholeActions(ap) + " at sea with " + heads + " aboard.";
-        }) + "</p>";
+        afterRow("Your " + PC.crew.food(state) + " provisions feed them for", function () { var heads = PC.world.headsAtSea(state) + sum().n; return wholeActions(PC.world.apOfFood(state, heads)); });
+      html += basketBtn("signhands", 'data-tiers="' + tiers.join(",") + '"', function () { var x = sum(); return { ok: x.n > 0, html: "Sign " + plural(x.n, "hand") + " · " + gold(x.cost) }; });
     }
     // Put hands ashore (§24.7)
-    var each = PC.crew.payOffEach(state);
-    var have = PC.data.economy.TIER_ORDER.filter(function (t) { return state.crew.tiers[t]; });
-    if (have.length) {
-      html += '<details class="svc" style="margin-top:16px"><summary class="sc" style="cursor:pointer;color:var(--faded)">Put hands ashore</summary><p class="small">Each leaves with ' + each + " crew gold. No hard feelings.</p>" +
-        '<table class="grid">' + have.map(function (t) {
-          return "<tr><td>" + t + "</td><td>" + state.crew.tiers[t] + ' aboard</td><td><div class="buyrow">' + qstep("q-off-" + t, 1, state.crew.tiers[t]) +
-            '<button class="secondary" data-act="payoff" data-tier="' + t + '" data-for="q-off-' + t + '">Put ashore</button></div></td></tr>';
-        }).join("") + "</table></details>";
-    }
-    html += "</div>";
-    var hands = html, harbor = null;
-    // Norfolk's Harbormaster sits at the Docks: the warehouse and the home (§27.5).
-    var hcfg = PC.data.holdings.NODES[id];
-    if (hcfg && hcfg.official.place === "docks") {
-      var off = PC.holdings.seller(state, id, "warehouse");
-      harbor = { key: "harbor", npc: off.npc, role: "Harbormaster", body: officialSay(id, off) + holdingsBlock("official") };
-    }
-    return counters([{ key: "yard", npc: wright, role: "Shipwright", body: yard }, { key: "hands", name: "Hands for Hire", role: "Crew " + (state.crew.count + (state.crew.wounded || 0)) + " of " + sh.crewMax, body: hands },
-      { key: "ships", name: "Your Ships", role: fl.length ? plural(fl.length, "other ship") + " and the hold" : "The hold and berths", body: ships }, harbor]) + nodeExtras("docks");
+    var have = PC.data.economy.TIER_ORDER.filter(function (t) { return state.crew.tiers[t]; }), off = PC.crew.payOffEach(state);
+    if (have.length) html += '<details class="part"><summary>Put hands ashore…</summary><p class="small">Each leaves with ' + off + ' crew gold. No hard feelings.</p><div class="trows">' + have.map(function (t) {
+      return '<div class="trow"><span class="tn"><b>' + t + "</b><small>" + state.crew.tiers[t] + " aboard</small></span>" + qstep("q-off-" + t, 1, state.crew.tiers[t]) + '<button class="secondary buy" data-act="payoff" data-tier="' + t + '" data-for="q-off-' + t + '">Ashore</button></div>';
+    }).join("") + "</div></details>";
+    return html;
   }
 
   // ---- Holdings (§27.5, §27.6; M9 PR 7) -----------------------------------------------
@@ -712,28 +710,26 @@
       return html;
     }
     if (!a.ok) return html + '<p class="notice warn">' + esc(a.why) + "</p>";
-    var cb = S.canBury(state), cd = here_ ? S.canDig(state) : null, v = view(), dig = here_ && v.stash === "dig";
-    // The two piles, showing what they'd be after the number in the box.
-    var move = function () { return dig ? (cd.ok ? -val("q-dig") : 0) : cb.ok ? val("q-bury") : 0; };
+    var cb = S.canBury(state), cd = here_ ? S.canDig(state) : null, dig = here_ && view().stash === "dig", can = dig ? cd : cb, box = dig ? "q-dig" : "q-bury";
+    if (here_) html += twoTabs("stashmode", [["bury", "Bury"], ["dig", "Dig Up"]], dig ? "dig" : "bury");
+    else html += '<p class="small">Nothing buried yet. Bury gold from your purse and your stash is here. It\'s safe from anything that happens at sea, but you can only reach it here.</p>';
+    var move = function () { return can.ok ? (dig ? -1 : 1) * val(box) : 0; };
     var pile = function (cls, label, n, sign) {
-      return '<div class="pile ' + cls + '"><span class="lab">' + label + "</span><b>" + gold(n) + "</b>" + totalSlot(function () { var m = move(); return m ? "then " + gold(n + sign * m) : "&nbsp;"; }, "then") + "</div>";
+      return '<div class="pile ' + cls + '"><span class="lab">' + label + "</span>" + totalSlot(function () { return "<b>" + gold(n + sign * move()) + "</b>"; }, "") + "<small>" + gold(n) + " now</small></div>";
     };
-    html += '<div class="piles">' + pile("", "Your purse", state.money.purse, -1) + pile("buried", "Buried here", here_ ? g : 0, 1) + "</div>" +
-      '<p class="small">' + (here_ ? "Only you can reach it, and only here. Nobody can steal it, whatever happens to your ship." : "Nothing buried yet. Bury gold from your purse and your stash is here. It's safe from anything that happens at sea, but you can only reach it here.") + "</p>" +
-      '<div class="svc stashdo"><h4 class="srh">Your gold</h4>' + (here_ ? '<div class="swap">' + [["bury", "Bury"], ["dig", "Dig up"]].map(function (m) { return '<button class="ctab' + ((m[0] === "dig") === dig ? " on" : "") + '" data-act="stashmode" data-mode="' + m[0] + '">' + m[1] + "</button>"; }).join("") + "</div>" : "");
-    if (!dig) html += cb.ok ? '<div class="buyrow">' + qstep("q-bury", Math.min(cb.max, 1000), cb.max, 1, true) + '<button class="primary" data-act="stashbury" data-for="q-bury" data-cost-ap="1">' + totalSlot(function () { return "Bury " + gold(val("q-bury")) + " · 1 action"; }, "") + "</button></div>" : '<p class="note">' + esc(cb.why) + "</p>";
-    else html += cd.ok ? '<div class="buyrow">' + qstep("q-dig", cd.max, cd.max, 1, true) + '<button class="primary" data-act="stashdig" data-for="q-dig" data-cost-ap="1">' + totalSlot(function () { return "Dig up " + gold(val("q-dig")) + " · 1 action"; }, "") + "</button></div>" +
-      '<p class="small">Into your purse. Dig it all up and you can bury it somewhere else.</p>' : '<p class="note">' + esc(cd.why) + "</p>";
-    html += '</div><div class="svc">';
+    if (can.ok) html += '<div class="stashnum">' + qstep(box, boxed(box, dig ? can.max : Math.min(can.max, 1000)), can.max, 1, false, Math.min(50, can.max)) + fillBtn("All", (function () { var m = {}; m[box] = can.max; return m; })()) + "</div>";
+    html += '<div class="piles">' + pile("", "Your purse after", state.money.purse, -1) + pile("buried", "Buried after", here_ ? g : 0, 1) + "</div>";
+    html += can.ok ? '<button class="primary wide" data-act="' + (dig ? "stashdig" : "stashbury") + '" data-for="' + box + '" data-cost-ap="1">' + totalSlot(function () { return (dig ? "Dig up " : "Bury ") + gold(val(box)); }, "") + "<small>1 action</small></button>" : '<p class="note">' + esc(can.why) + "</p>";
+    if (dig && can.ok) html += '<p class="note">Dig it all up and you can bury it somewhere else.</p>';
     var sk = S.skimInfo(state);
     if (sk) {
-      html += '<h4>Skim the crew\'s chest</h4><p class="small">A little off the top of crew gold (' + gold(state.money.crew) + "), straight into the stash. Once a season. If you're caught, the gold stays put and the crew won't forget it.</p>";
+      html += '<h3 class="trade">Skim the Crew\'s Chest</h3><p class="small">Once a season, straight into the stash. ' + UI.tip("What if you're caught?", "The gold stays put and the crew won't forget it: you lose morale, and Pressure rises. The more you take, the harder it is to hide. What each costs is behind its odds.", "Caught skimming") + "</p>";
       html += sk.ok ? opts(sk.tiers.map(function (t) {
-        return opt({ act: "stashskim", attrs: 'data-pct="' + t.pct + '"', label: t.pct + "% · " + gold(t.gold) + " gold", check: PC.checks.assess(state, t.check, { conditions: ["Ship"] }),
-          meta: "Caught: morale " + t.morale + ", Pressure +" + t.pressure + "." });
+        return opt({ act: "stashskim", attrs: 'data-pct="' + t.pct + '"', label: "Take " + gold(t.gold), cost: t.pct + "% of it", check: PC.checks.assess(state, t.check, { conditions: ["Ship"] }),
+          odds: "Caught: morale " + String(t.morale).replace("-", "−") + ", Pressure +" + t.pressure + "." + (PC.data.stash.SKIM_PARTIAL_MORALE ? " Partial: you get the gold, but morale " + String(PC.data.stash.SKIM_PARTIAL_MORALE).replace("-", "−") + "." : "") });
       })) : '<p class="note">' + esc(sk.why) + "</p>";
     }
-    return html + "</div>";
+    return html;
   }
 
   // ---- Optional rolls (§41.1): marked optional, every outcome stated ----
@@ -745,13 +741,13 @@
     if (h) {
       var pct = Math.round(Math.abs(N().HAGGLE[h]) * 100);
       // The result stands out as a result (the author's phone notes).
-      return rbox(h, rollBadge(h, "Haggle") + '<p style="margin:0"><b>' + (N().HAGGLE[h] > 0 ? "You talked the prices down" : "The haggling went badly") + ":</b> prices " + pct + "% " +
-        (N().HAGGLE[h] > 0 ? "in your favor" : "against you") + " here this season.</p>", "haggle:" + npc + ":" + h + ":" + PC.state.stamp(state), "haggled");
+      return rbox(h, '<p style="margin:0"><b>' + (N().HAGGLE[h] > 0 ? "You talked the prices down" : "The haggling went badly") + ":</b> prices " + pct + "% " +
+        (N().HAGGLE[h] > 0 ? "in your favor" : "against you") + " here this season.</p>", "haggle:" + npc + ":" + h + ":" + PC.state.stamp(state), "slim");
     }
     if (!c.ok) return "";
-    return opts([opt({ act: "haggle", attrs: 'data-npc="' + esc(npc) + '"', label: "Haggle (optional)",
+    return opts([opt({ act: "haggle", attrs: 'data-npc="' + esc(npc) + '"', label: "Haggle first", cost: "once a season",
       check: PC.checks.assess(state, N().haggleRoll(state, npc), { conditions: N().haggleConditions(state, npc) }),
-      meta: "Once a season, before your first trade here. Clean: prices 10% in your favor. Partial: 5% in your favor. Setback: 10% against you." })]);
+      odds: "Before your first trade here. Clean: prices 10% better. Partial: 5% better. Setback: 10% worse, for the season." })]);
   }
 
   // The Docks roll (§11.4, §41.8): once a visit, before signing.
@@ -764,9 +760,9 @@
     }
     var c = N().docksRollCheck(state);
     if (!c.ok) return "";
-    return opts([opt({ act: "docksroll", label: "Size up the hands (optional)",
+    return opts([opt({ act: "docksroll", label: "Size them up", cost: "once a visit",
       check: PC.checks.assess(state, N().docksCheck(state), { conditions: N().docksConditions(state) }),
-      meta: "Once a visit, before you sign. Clean: a third of the hands you sign come a tier better. Setback: a third of the pool's Seasoned and Veteran hands are gone." })]);
+      odds: "Before you sign. Clean: a third of the hands you sign come a tier better. Setback: a third of the pool's Seasoned and Veteran hands are gone." })]);
   }
 
   // ---- Merchant (§41.9) ----
@@ -793,14 +789,6 @@
   function holdNow() {
     return { cap: PC.crew.holdCapacity(state), prov: PC.crew.food(state), goods: PC.crew.goodsUnits(state), treasure: PC.crew.treasureUnits(state), treasureDirty: state.cargo.treasure.dirty || 0 };
   }
-  function holdBar() {
-    var manifest = [esc("Provisions: " + foodWords())].concat(Object.keys(state.cargo.goods).map(function (g) {
-      var e = state.cargo.goods[g];
-      return [e.clean ? esc(g) + ": " + e.clean : null, e.dirty ? dirtyName(g, true) + ": " + e.dirty : null].filter(Boolean).join(" · ");
-    }).filter(Boolean), state.cargo.treasure.clean ? ["Treasure: " + state.cargo.treasure.clean] : [], state.cargo.treasure.dirty ? [dirtyName("Treasure", true) + ": " + state.cargo.treasure.dirty] : []);
-    return '<details class="svc"><summary style="cursor:pointer;list-style:none">' + holdBarHtml(holdNow()) +
-      ' <span class="note">tap for the manifest</span></summary><ul class="small">' + manifest.map(function (m) { return "<li>" + m + "</li>"; }).join("") + "</ul></details>";
-  }
 
   // "12 lots".
   function wholeActions(a) {
@@ -819,80 +807,100 @@
     return wholeActions(lots * 5 / Math.max(1, state.crew.count)) + " at sea for your " + state.crew.count + " hands";
   }
 
-  function coffers(left, cap, his) {
-    return '<p class="small">' + esc(his) + " coffers: " + gold(left) + " of " + gold(cap) + ' left this season <span class="hbar" style="display:inline-block;width:110px;vertical-align:middle"><i style="width:' + Math.round(100 * left / Math.max(1, cap)) + '%;background:var(--gilt)"></i></span></p>';
-  }
-
   function demandTag(g) {
     var d = N().demandOf(state, N().here(state), g);
-    if (d === "Wants" || d === "Craves") return ' <span class="rel" style="color:var(--good)">Wanted</span>';
-    if (d === "Glutted") return ' <span class="rel" style="color:var(--bad)">Glutted</span>';
+    if (d === "Wants" || d === "Craves") return ' <span class="tnote good">wanted here</span>';
+    if (d === "Glutted") return ' <span class="tnote bad">glutted</span>';
     return "";
   }
   var STORES = '<span class="tip plain" tabindex="0" data-tip="Your crew eats or drinks this." style="color:var(--faded)">' + ic("prov").replace("<svg", '<svg style="width:16px;height:16px;vertical-align:-2px"') + "</span>";
 
   function merchantMenu() {
-    var id = N().here(state);
-    var prov = N().slotNpc(id, "provisioner");
-    var g = N().greeting(state, id, prov, "provisioner");
-    var said = state.location.said || {};
-    // Every merchant here as a collapsed card; open one to trade (B46).
-    var html = state.location.say && state.location.say.to === prov ? sayFor(prov) : '<div class="say">' + inline(g.line) + "</div>";
+    var id = N().here(state), prov = N().slotNpc(id, "provisioner"), g = N().greeting(state, id, prov, "provisioner");
+    var html = keeperSay(prov, g.line);
     if (!g.refuse) {
-      var free = PC.crew.slotsFree(state);
-      html += haggleBlock(prov);
-      var pp = N().provisionsPrice(state);
-      var provMax = Math.min(free, afford(pp));
-      // Buy and Sell look different (Playtest Pins 0.8, #8): own sub-headings,
-      // Buy filled and Sell outlined, "You pay" / "They pay", and what you'd
-      // have after the trade.
-      var onHand = function () { return state.money.crew + state.money.purse; };
-      html += '<div class="svc"><h4>Provisions</h4><p class="small">One lot feeds 5 hands for an action at sea. Aboard: ' + esc(foodWords()) + ", " + timeAtSea(PC.crew.food(state)) + ".</p>" +
-        '<div class="twoside"><div><h5 class="sc">Buy</h5><p class="small">You pay ' + gold(pp) + " gold each.</p>" +
-        (free <= 0 ? '<p class="note">The hold is full.</p>' : provMax > 0 ? '<div class="buyrow">' + qstep("q-prov", Math.min(provMax, 10), provMax) + '<button class="primary" data-act="buyprov" data-for="q-prov">' +
-          totalSlot(function () { return "Buy · " + gold(val("q-prov") * pp); }, "") + "</button></div>" +
-          '<p class="small">' + totalSlot(function () { var n = val("q-prov"); return "After: " + (PC.crew.food(state) + n) + " lots aboard (" + timeAtSea(PC.crew.food(state) + n) + ") · " + gold(onHand() - n * pp) + " left (purse and crew gold together)"; }) + "</p>" : '<p class="note">You can\'t pay for a lot right now.</p>') + "</div>" +
-        // R7: provisions sell back at half his price, out of his coffers.
-        (state.provisions > 0 ? (function () {
-          var sp = N().provisionsSellPrice(state), cl = N().provisionerCapLeft(state);
-          var smax = Math.max(1, Math.min(state.provisions, sp > 0 ? Math.floor(cl / sp + 1e-9) : 0));
-          return '<div><h5 class="sc">Sell</h5><p class="small">They pay ' + gold(sp) + " gold each.</p>" +
-            '<div class="buyrow">' + qstep("q-sellprov", 1, smax) + '<button class="secondary outline" data-act="sellprov" data-for="q-sellprov"' + (cl < sp ? " disabled" : "") + ">" +
-            totalSlot(function () { return "Sell · " + gold(val("q-sellprov") * sp); }, "") + "</button></div>" +
-            '<p class="small">' + totalSlot(function () { var n = val("q-sellprov"); return "After: " + Math.max(0, PC.crew.food(state) - n) + " lots aboard · " + gold(onHand() + n * sp) + " left (purse and crew gold together)"; }) + "</p></div>";
-        })() : "") + "</div></div>";
-      var stock = N().season(state).stock;
-      html += '<div class="svc"><h4>For sale this season</h4><table class="grid"><tr><th>Goods</th><th>Left</th><th>Each</th><th>Buy</th></tr>' +
-        Object.keys(stock).map(function (gname) {
-          var price = N().shopPrice(state, id, gname, prov);
-          var max = Math.min(stock[gname], free, afford(price));
-          var info = PC.data.goods[gname], sid = "q-good-" + slug(gname);
-          return "<tr><td>" + esc(gname) + (info && info.stores ? " " + STORES : "") + demandTag(gname) + "</td><td>" + stock[gname] + "</td><td>" + gold(price) + "</td><td>" +
-            (max > 0 ? '<div class="buyrow">' + qstep(sid, 1, max) + '<button class="secondary" data-act="buygood" data-good="' + esc(gname) + '" data-for="' + sid + '">' +
-              totalSlot(function () { return "Buy · " + gold(val(sid) * price); }, "") + "</button></div>" : '<span class="note">' + (stock[gname] ? "No room" : "Sold out") + "</span>") +
-            "</td></tr>";
-        }).join("") + "</table></div>";
-      html += sellTable("provisioner", "Sell to " + PC.npcs.get(state, prov).first, N().provisionerCapLeft(state), N().provisionerCap(state), "clean");
-      // Dialogue options are buttons, never links (G5).
-      if (hasCargo("dirty") && !said.offerdirty) html += opts([opt({ act: "offerdirty", label: "Offer dirty goods" })]);
+      var sell = view().trade === "sell";
+      html += haggleBlock(prov) + twoTabs("trademode", [["buy", "Buy"], ["sell", "Sell"]], sell ? "sell" : "buy") + (sell ? sellBody("provisioner") : buyBody(id, prov));
     }
-    var list = [{ key: "m:prov", npc: prov, role: "Provisioner", body: html }, itemShopCard(), tradeMasterCard()];
+    var list = [{ key: "m:prov", npc: prov, name: firstName(prov), role: "provisioner", body: html }];
     if (N().fenceOpen(state)) {
-      var f = N().nodeData(id).fence;
-      var fg = N().greeting(state, id, f.npc, "fence");
-      html = '<div class="person">' + castFrame(f.npc, { w: 100 }) +
-        '<div class="pmain">' +
-        (state.location.say && state.location.say.to === f.npc ? sayFor(f.npc) : '<div class="say">' + inline(fg.line) + "</div>") + "</div></div>";
-      if (!fg.refuse) {
-        html += haggleBlock(f.npc) + sellTable("fence", "Sell dirty goods", N().fenceCapLeft(state), f.cap, "dirty");
-        var talk = [];
-        if (!state.flags.bobby_french_heard) talk.push(opt({ act: "askfrench", label: "Ask about the French" }));
-        if (hasCargo("clean") && !said.offerclean) talk.push(opt({ act: "offerclean", label: "Offer him clean goods" }));
-        if (talk.length) html += opts(talk);
-      }
-      list.push({ key: "m:fence", npc: f.npc, role: "Fence", body: html });
+      var f = N().nodeData(id).fence, fg = N().greeting(state, id, f.npc, "fence");
+      html = keeperSay(f.npc, fg.line);
+      if (!fg.refuse) html += haggleBlock(f.npc) + sellBody("fence") + (state.flags.bobby_french_heard ? "" : opts([opt({ act: "askfrench", label: "Ask about the French" })]));
+      list.push({ key: "m:fence", npc: f.npc, name: UI.npcName(f.npc), role: "fence", body: html });
     }
-    return holdBar() + counters(list);
+    list = list.concat([itemShopCard(), tradeMasterCard()]).filter(Boolean);
+    return counters(list, list.length === 3 ? "three" : list.length > 3 ? "four" : "");
+  }
+
+  // What's under a merchant's list: the food and the hold as they'd be after.
+  function afterTrade(sign, plan) {
+    var h = holdNow(), per = PC.data.economy.TREASURE_PER_SLOT;
+    return '<div class="aftertrade">' + totalSlot(function () {
+      var food = h.prov, goods = h.goods, tr = h.treasure;
+      plan().rows.forEach(function (r) { if (r.what === "provisions") food += sign * r.n; else if (r.what === "treasure") tr += sign * r.n; else goods += sign * r.n; });
+      var used = food + goods + Math.ceil(tr / per);
+      return '<span class="after"><span>Provisions after: <b>' + food + "</b></span><span>Hold after: <b>" + used + " of " + h.cap + "</b></span></span>" +
+        '<span class="hbar"><i style="width:' + Math.min(100, Math.round(100 * used / Math.max(1, h.cap))) + '%"></i></span>' +
+        (sign > 0 && used >= h.cap ? '<b class="full">The hold is full.</b>' : "");
+    }, "") + "</div>";
+  }
+  function goodNote(g, buying) {
+    var made = buying && (N().nodeData(N().here(state)).market.produces || {})[g];
+    return (made ? ' <span class="tnote good">cheap here</span>' : demandTag(g)) + ((PC.data.goods[g] || {}).stores ? " " + STORES : "");
+  }
+
+  // Buying: provisions are a row like any other (§41.9; Menu Design Rulings 3c).
+  function buyBody(id, prov) {
+    var stock = N().season(state).stock, free = PC.crew.slotsFree(state);
+    var rows = [{ what: "provisions", name: "Provisions", each: N().provisionsPrice(state), have: Infinity, left: PC.crew.food(state) + " aboard", tag: UI.tip("what it feeds", "One feeds 5 hands for an action at sea. The " + PC.crew.food(state) + " aboard are " + timeAtSea(PC.crew.food(state)) + ".", "Provisions") }]
+      .concat(Object.keys(stock).map(function (w) { return { what: w, name: esc(w), each: N().shopPrice(state, id, w, prov), have: stock[w], left: stock[w] + " left", tag: goodNote(w, true) }; }));
+    rows.forEach(function (r) { r.id = "q-buy-" + slug(r.what); });
+    var plan = function () { var b = {}; rows.forEach(function (r) { b[r.what] = val(r.id); }); return N().buyPlan(state, b); };
+    rows.forEach(function (r) {
+      UI.liveMax[r.id] = function () {
+        var room = free, g = state.money.crew;
+        rows.forEach(function (o) { if (o !== r) { var n = val(o.id); room -= n; g -= n * o.each; } });
+        return Math.max(0, Math.min(r.have, room, Math.floor(g / r.each + 1e-9)));
+      };
+    });
+    return '<div class="tools"><span>Tap a number to type it</span>' + fillBtn("Clear", zeros(rows.map(function (r) { return r.id; }))) + "</div>" +
+      '<div class="trows">' + rows.map(function (r) {
+        var max = Math.min(r.have, free, afford(r.each));
+        return trow({ id: r.id, name: r.name, tag: r.tag ? " " + r.tag : "", price: each(r.each), left: r.left, n: boxed(r.id), max: max, lock: max > 0 ? null : !r.have ? "Sold out" : !free ? "No room" : "Not enough crew gold" });
+      }).join("") + "</div>" + afterTrade(1, plan) +
+      basketBtn("buybasket", "", function () { var p = plan(); return { ok: p.units > 0 && p.fits && p.pays, html: "Buy · " + gold(p.gold) + "<small>from crew gold</small>" }; });
+  }
+
+  // Selling, to the provisioner (clean cargo and the crew's food) or the fence
+  // (dirty). It opens with everything they'll take but the food (R6).
+  function sellBody(buyer) {
+    var fence = buyer === "fence", id = N().here(state), said = state.location.said || {};
+    var who_ = PC.npcs.get(state, fence ? N().nodeData(id).fence.npc : N().slotNpc(id, "provisioner")), she = who_ && who_.gender === "f" ? "She" : "He";
+    var left = fence ? N().fenceCapLeft(state) : N().provisionerCapLeft(state), all = N().sellEverything(state, buyer), pre = "q-sell-" + buyer + "-", sold = (view().sold || {})[buyer];
+    var rows = N().sellable(state, buyer).map(function (r) {
+      var t = r.what === "treasure", p = r.what === "provisions";
+      return { what: r.what, have: r.have, id: pre + slug(r.what), each: p ? N().provisionsSellPrice(state) : N().unitPrice(state, buyer, r.what), name: p ? "Provisions" : dirtyName(t ? "Treasure" : r.what, fence), tag: t || p ? "" : " " + goodNote(r.what) };
+    });
+    var other = !fence && hasCargo("dirty") && !said.offerdirty ? opts([opt({ act: "offerdirty", label: "Offer dirty goods" })]) : fence && hasCargo("clean") && !said.offerclean ? opts([opt({ act: "offerclean", label: "Offer him clean goods" })]) : "";
+    if (!rows.length) return '<p class="note">Nothing aboard ' + (fence ? "for him. He buys dirty treasure and goods only" : "to sell here") + ".</p>" + other;
+    var plan = function () { var b = {}; rows.forEach(function (r) { b[r.what] = val(r.id); }); return N().sellPlan(state, buyer, b); };
+    rows.forEach(function (r) {
+      UI.liveMax[r.id] = function () {
+        var c = left;
+        rows.forEach(function (o) { if (o !== r) c -= val(o.id) * o.each; });
+        return Math.max(0, Math.min(r.have, r.each > 0 ? Math.floor(c / r.each + 1e-9) : 0));
+      };
+    });
+    var fill = zeros(rows.map(function (r) { return r.id; })); rows.forEach(function (r) { if (all[r.what]) fill[r.id] = all[r.what]; });
+    var letter = !fence && PC.letters.letter(state), issuer = letter && PC.letters.issuer(letter.issuer);
+    return '<div class="tools"><span>' + she + " can spend " + gold(left) + "</span>" + fillBtn("Sell all", fill) + fillBtn("Clear", zeros(Object.keys(fill))) + "</div>" +
+      '<div class="trows">' + rows.map(function (r) {
+        var max = Math.min(r.have, r.each > 0 ? Math.floor(left / r.each + 1e-9) : 0);
+        return trow({ id: r.id, name: r.name, tag: r.tag, price: each(r.each), left: r.have + " aboard", n: boxed(r.id, sold ? 0 : all[r.what]), max: max, lock: max > 0 ? null : r.each > 0 ? she + " can't pay for one" : she + " has no use for it" });
+      }).join("") + "</div>" + afterTrade(-1, plan) +
+      (issuer ? '<p class="note">' + esc(issuer.name) + " takes " + Math.round(issuer.cut * 100) + "% of every clean sale. The total is what's left.</p>" : "") +
+      basketBtn("sellbasket", 'data-buyer="' + buyer + '"', function () { var p = plan(); return { ok: p.units > 0, html: "Sell · " + gold(p.net) + "<small>to crew gold</small>" }; }) + other;
   }
 
   function hasCargo(kind) {
@@ -901,34 +909,6 @@
   }
 
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-"); }
-
-  function sellTable(buyer, title, capLeft, cap, kind) {
-    var rows = [];
-    if (state.cargo.treasure[kind]) rows.push({ what: "treasure", html: dirtyName("Treasure", kind === "dirty"), have: state.cargo.treasure[kind] });
-    Object.keys(state.cargo.goods).forEach(function (g) {
-      var n = state.cargo.goods[g][kind];
-      if (n) rows.push({ what: g, html: dirtyName(g, kind === "dirty"), have: n });
-    });
-    var who_ = PC.npcs.get(state, buyer === "fence" ? N().nodeData(N().here(state)).fence.npc : N().slotNpc(N().here(state), "provisioner"));
-    var his = who_ && who_.gender === "f" ? "Her" : "His";
-    // R6: this visit's running total, and Sell all he'll take.
-    var sold = N().visitSales(state, buyer);
-    var html = '<div class="svc"><h4>' + esc(title) + '</h4><p class="small">' + (buyer === "fence" ? "Buys dirty treasure and goods only." : "Buys clean treasure and goods only.") + " Sales go to crew gold.</p>" + coffers(capLeft, cap, his) +
-      (sold ? '<p class="small"><b>This visit: +' + gold(sold - N().visitCut(state, buyer)) + " crew gold</b>" +
-        // The issuer's cut, deducted at the till (§29.12).
-        (N().visitCut(state, buyer) ? ' <span class="note">(after ' + gold(N().visitCut(state, buyer)) + " to " + esc(PC.letters.issuer(PC.letters.letter(state).issuer).name) + "'s cut)</span>" : "") + "</p>" : "") +
-      (buyer !== "fence" && PC.letters.letter(state) ? '<p class="note">' + esc(PC.letters.issuer(PC.letters.letter(state).issuer).name) + " takes " + Math.round(PC.letters.issuer(PC.letters.letter(state).issuer).cut * 100) + "% of every clean sale.</p>" : "");
-    if (!rows.length) return html + '<p class="note">Nothing aboard ' + (buyer === "fence" ? "for him" : "to sell here") + ".</p></div>";
-    html += '<div class="actions" style="margin:4px 0 8px"><button class="secondary" data-act="sellall" data-buyer="' + buyer + '"' + (capLeft <= 0 ? " disabled" : "") + ">Sell all " + (his === "Her" ? "she" : "he") + "'ll take</button></div>";
-    return html + '<table class="grid"><tr><th>Cargo</th><th>Aboard</th><th>Pays</th><th>Sell</th></tr>' + rows.map(function (r) {
-      var id = "q-sell-" + buyer + "-" + slug(r.what);
-      var price = N().unitPrice(state, buyer, r.what);
-      var max = Math.max(1, Math.min(r.have, price > 0 ? Math.floor(capLeft / price + 1e-9) : r.have));
-      return "<tr><td>" + r.html + (r.what !== "treasure" ? demandTag(r.what) : "") + "</td><td>" + r.have + "</td><td>" + gold(price) + "</td><td>" +
-        '<div class="buyrow">' + qstep(id, max, max) + '<button class="secondary" data-act="sell" data-buyer="' + buyer + '" data-what="' + esc(r.what) + '" data-for="' + id + '"' + (capLeft < price ? " disabled" : "") + ">" +
-        totalSlot(function () { return "Sell · " + gold(val(id) * price); }, "") + "</button></div></td></tr>";
-    }).join("") + "</table></div>";
-  }
 
   // ---- Lilyhook's Graveyard (§41.10) ----
 
@@ -1104,6 +1084,7 @@
       var leftOn = r.left ? Object.keys(r.left).map(function (t) { return r.left[t] + " " + t; }) : [];
       say("hands", null, r.line, r.n ? (r.upgraded ? plural(r.upgraded, "of them turns", "of them turn") + " out better than they looked." : "") +
         (leftOn.length ? " No room for " + leftOn.join(", ") + "." : "") || null : null, null, r.n ? { chips: [textChip("officer", "+" + plural(r.n, "hand"), "good"), goldChip(-r.cost)] } : null);
+      if (r.n) emptyBoxes("q-hire-");
       if (r.n) toast("Signed " + plural(r.n, "hand") + " · −" + gold(r.cost) + " crew gold");
     },
     "docksroll": function () {
@@ -1118,27 +1099,25 @@
       if (state.settings.showDice) toast("Haggle: dice " + r.dice.join(" + ") + ", edge " + r.edge);
     },
     "payoff": function (el) { var n = qty(el); var r = N().payOff(state, el.dataset.tier, n); say("hands", null, r.line, null, null, { chips: [textChip("officer", "−" + plural(n, "hand")), goldChip(-r.cost)] }); bought(r, plural(n, "hand") + " put ashore"); },
-    "buyprov": function (el) { var id = who("provisioner"); var n = qty(el); var r = N().buyProvisions(state, n); say(id, firstName(id), r.line, null, null, r.cost ? { chips: [textChip("prov", "+" + n + " provisions", "good"), goldChip(-r.cost)] } : null); bought(r, "Bought " + n + " provisions"); },
-    "buygood": function (el) { var id = who("provisioner"); var n = qty(el); var r = N().buyGood(state, el.dataset.good, n); say(id, firstName(id), r.line, null, null, r.cost ? { chips: [textChip("treasure", "+" + n + " " + el.dataset.good, "good"), goldChip(-r.cost)] } : null); bought(r, "Bought " + n + " " + el.dataset.good); },
-    "sell": function (el) {
-      var r = N().sell(state, el.dataset.buyer, el.dataset.what, qty(el));
-      var id = el.dataset.buyer === "fence" ? N().nodeData(N().here(state)).fence.npc : who("provisioner");
-      if (r.units) toast("Sold " + r.units + " · +" + gold(r.gold) + " crew gold");
-      say(id, firstName(id), r.line, null, r.rumor ? [r.rumor.leadIn + " " + r.rumor.rumor.text] : null,
-        { heardNote: r.rumor ? "Added to your Rumors." : null, chips: r.units ? [{ icon: "treasure", html: "Sold " + r.units + " " + dirtyName(el.dataset.what === "treasure" ? "treasure" : el.dataset.what, el.dataset.buyer === "fence") }, goldChip(r.gold)] : null });
+    "trademode": function (el) { view().trade = el.dataset.mode; state.location.say = null; },
+    "yardship": function (el) { view().ship = el.dataset.ship; },
+    // A whole basket, bought or sold in one press (build 0.14, PR 9).
+    "buybasket": function () {
+      var id = who("provisioner"), b = {};
+      ["provisions"].concat(Object.keys(N().season(state).stock)).forEach(function (w) { b[w] = val("q-buy-" + slug(w)); });
+      var r = N().buyBasket(state, b);
+      if (r.cost) { emptyBoxes("q-buy-"); toast("Bought " + plural(r.units, "unit") + " · −" + gold(r.cost) + " crew gold"); }
+      say(id, firstName(id), r.line, null, null, r.cost ? { chips: r.rows.map(function (x) { return textChip(x.what === "provisions" ? "prov" : "treasure", "+" + x.n + " " + x.what, "good"); }).concat([goldChip(-r.cost)]) } : null);
     },
-    "sellprov": function (el) {
-      var r = N().sellProvisions(state, qty(el)), id = who("provisioner");
-      if (r.units) toast("Sold " + plural(r.units, "lot") + " · +" + gold(r.gold) + " crew gold");
-      say(id, firstName(id), r.line, null, null, { chips: r.units ? [{ icon: "treasure", text: "Sold " + plural(r.units, "provisions lot") }, goldChip(r.gold)] : [] });
-    },
-    "sellall": function (el) {
-      var buyer = el.dataset.buyer;
-      var r = N().sellAll(state, buyer);
-      var id = buyer === "fence" ? N().nodeData(N().here(state)).fence.npc : who("provisioner");
-      if (r.units) toast("Sold " + r.units + " · +" + gold(r.gold) + " crew gold");
+    "sellbasket": function (el) {
+      var buyer = el.dataset.buyer, pre = "q-sell-" + buyer + "-", b = {};
+      N().sellable(state, buyer).forEach(function (r) { b[r.what] = val(pre + slug(r.what)); });
+      var r = N().sellBasket(state, buyer, b), id = buyer === "fence" ? N().nodeData(N().here(state)).fence.npc : who("provisioner");
+      if (!r.units && !r.line) throw new Error("Choose something to sell.");
+      // What he held back stays held back: the list opens empty after a sale.
+      if (r.units) { emptyBoxes(pre); var v = view(); (v.sold = v.sold || {})[buyer] = 1; toast("Sold " + plural(r.units, "unit") + " · +" + gold(r.net) + " crew gold"); }
       say(id, firstName(id), r.line, null, r.rumor ? [r.rumor.leadIn + " " + r.rumor.rumor.text] : null,
-        { heardNote: r.rumor ? "Added to your Rumors." : null, chips: r.units ? [{ icon: "treasure", text: "Sold " + r.units + " units" }, goldChip(r.gold)] : [] });
+        { heardNote: r.rumor ? "Added to your Rumors." : null, chips: r.units ? r.rows.map(function (x) { return { icon: x.what === "provisions" ? "prov" : "treasure", html: "Sold " + x.n + " " + (x.what === "provisions" ? "provisions" : dirtyName(x.what, buyer === "fence")) }; }).concat([goldChip(r.net), r.cut ? textChip("gold", gold(r.cut) + " to the letter's issuer") : null]) : [] });
     },
     "stores": function (el) {
       var g = el.dataset.good, info = PC.data.goods[g] || {}, SL = PC.data.storesLines;
@@ -1201,8 +1180,8 @@
       say(s.npc, firstName(s.npc), r.line, null, null, { outcome: r.outcome, rollType: el.dataset.check, chips: r.paid ? [goldChip(-r.paid, "purse")] : r.seized ? [textChip("gold", "Seized", "bad")] : null });
     },
     // The stash (M10 PR 1).
-    "stashbury": function (el) { var r = PC.stash.bury(state, qty(el)); say(null, null, r.line, null, null, { chips: [goldChip(-r.gold, "purse"), textChip("treasure", gold(r.total) + " gold in your stash", "good")] }); },
-    "stashdig": function (el) { var r = PC.stash.dig(state, qty(el)); say(null, null, r.line, null, null, { chips: [goldChip(r.gold, "purse"), textChip("treasure", r.emptied ? "Nothing left buried" : gold(r.total) + " gold still buried")] }); },
+    "stashbury": function (el) { var r = PC.stash.bury(state, qty(el)); emptyBoxes("q-bury"); say(null, null, r.line, null, null, { chips: [goldChip(-r.gold, "purse"), textChip("treasure", gold(r.total) + " gold in your stash", "good")] }); },
+    "stashdig": function (el) { var r = PC.stash.dig(state, qty(el)); emptyBoxes("q-dig"); say(null, null, r.line, null, null, { chips: [goldChip(r.gold, "purse"), textChip("treasure", r.emptied ? "Nothing left buried" : gold(r.total) + " gold still buried")] }); },
     "stashskim": function (el) { var r = PC.stash.skim(state, el.dataset.pct); say(null, null, r.line, null, null, { outcome: r.outcome, rollType: "Light Fingers", chips: r.chips }); },
     "stashaccess": function (el) { var r = PC.stash.tryAccess(state, el.dataset.type); say(null, null, r.line, null, null, { outcome: r.outcome, rollType: el.dataset.type, chips: r.chips }); },
     "splitbury": function (el) { var r = PC.stash.bury(state, qty(el), { split: true }); state.split.buried = (state.split.buried || 0) + r.gold; toast("Buried " + gold(r.gold) + " gold · " + gold(r.total) + " in your stash"); },
@@ -1234,5 +1213,5 @@
   // For the files after this one.
   Object.assign(UI, { nodePanel: nodePanel, splitPanel: splitPanel, wholeActions: wholeActions, foodWords: foodWords,
     timeAtSea: timeAtSea, placeIcon: placeIcon, CONTROL: CONTROL, flagSvg: flagSvg, holdBarHtml: holdBarHtml,
-    holdNow: holdNow, TIER_TIP: TIER_TIP, holdBar: holdBar, STORES: STORES, seaTime: seaTime, isWinter: isWinter });
+    holdNow: holdNow, TIER_TIP: TIER_TIP, STORES: STORES, seaTime: seaTime, isWinter: isWinter });
 })();
