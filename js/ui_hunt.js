@@ -816,7 +816,6 @@
       var id = who("shipwright"), r = N().recover(state, el.dataset.ship);
       say(id, firstName(id), r.line, null, null, { chips: [textChip("ship", "She sails with you again as a " + r.kind + " ship" + (r.officer ? " under " + r.officer : "")), r.owed ? textChip("gold", "−" + gold(r.owed) + " gold for her anchorage", "mid") : null] });
     },
-    "stripguns": function (el) { var n = N().stripGuns(state, el.dataset.ship); toast(plural(n, "gun") + " moved to your flagship"); },
     "oneArmed": function () {
       N().tavernActionDone(state); // the first Tavern action (§17.2)
       PC.scenes.enterScene(state, "ocr_oap");

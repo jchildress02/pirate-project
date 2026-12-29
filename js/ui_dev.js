@@ -21,6 +21,15 @@
 
   // ---- Developer (§41.12): hidden unless Developer mode is on ----
 
+  function logBySeason() {
+    var groups = [];
+    state.log.forEach(function (l) {
+      var m = /^— (.+) begins\. —$/.exec(l);
+      if (m || !groups.length) groups.push({ title: m ? m[1] : "Before", lines: [] });
+      if (!m) groups[groups.length - 1].lines.push(l.trim());
+    });
+    return groups.reverse().map(function (g) { return "<p><b>" + esc(g.title) + "</b></p>" + (g.lines.length ? '<ul class="small">' + g.lines.reverse().map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul>" : '<p class="note">Nothing yet.</p>'); }).join("");
+  }
   function menuDev() {
     var v = PC.validate(state);
     var list = function (arr) { return arr.length ? '<ul class="small">' + arr.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="note">None.</p>'; };
@@ -79,6 +88,8 @@
         " · " + b("devfullcrew", "Full crew, guns and hull") + "</p>") : "") +
       grp("Run log", '<p class="small">Every choice, roll (with its seed), screen and change this run, and any error: ' + (PC.runlog ? PC.runlog.count() : 0) + " entries. Export it and attach the file in the playtest chat.</p>" +
         '<div class="actions">' + b("runlogexport", "Export the run log") + b("runlogcopy", "Copy it") + b("runlogclear", "Clear it") + "</div>") +
+      // The Log (2-4): what the Journal used to show, by season, newest first.
+      grp("The log", '<details data-keep="dev-log"><summary class="small">' + state.log.length + " lines</summary>" + logBySeason() + "</details>") +
       grp("Start", '<div class="actions">' + b("quickask", "Quick start with the test captain") + "</div>") +
       grp("Info", '<p class="small">World seed ' + esc(state.world.seed) + " · save version " + state.saveVersion + "</p>" +
         (here ? '<details data-keep="dev-people"><summary class="small">' + esc(here.name || here.title || "") + "'s people this world</summary><p class=\"small\">" + (here.slots || []).map(function (sl) {

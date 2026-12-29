@@ -323,6 +323,34 @@
     return { n: total, tiers: moved };
   }
 
+  // Guns move the same way (ruled December 28, 2026; it replaces §22.7's "at a
+  // shipwright"): between his flagship and any ship of his, free, anywhere but
+  // in a battle, and never past the ports of the ship that gets them.
+  function shipGuns(state, id) {
+    if (id === "flagship") return { name: "your flagship", guns: state.ship.guns, max: state.ship.gunsMax, rec: state.ship };
+    var f = (state.fleet || []).filter(function (x) { return x.id === id && !x.out && !x.ally; })[0];
+    return f ? { name: "the " + (f.name || f.cls), guns: f.guns || 0, max: f.gunsMax || PC.data.hunt.CLASSES[f.cls].guns, rec: f } : null;
+  }
+  function canMoveGuns(state, from, to) {
+    var g = state.minigame;
+    if (g && g.kind === "hunt" && g.phase === "battle") return { ok: false, why: "Not during a battle", max: 0 };
+    var a = shipGuns(state, from), b = shipGuns(state, to);
+    if (!a || !b || from === to) return { ok: false, why: "No such ship", max: 0 };
+    var max = Math.min(a.guns, b.max - b.guns);
+    return max > 0 ? { ok: true, max: max } : { ok: false, why: a.guns <= 0 ? "No guns to move" : "Every gun port is full", max: 0 };
+  }
+  function moveGuns(state, from, to, n) {
+    n = Math.floor(n);
+    var c = canMoveGuns(state, from, to);
+    if (!c.ok) throw new Error(c.why);
+    if (!(n > 0)) throw new Error("Move at least one gun.");
+    if (n > c.max) throw new Error("There isn't room for that many guns.");
+    var a = shipGuns(state, from), b = shipGuns(state, to);
+    a.rec.guns = a.guns - n; b.rec.guns = b.guns + n;
+    PC.state.addLog(state, "Moved " + n + " gun" + (n === 1 ? "" : "s") + " to " + b.name + ".");
+    return n;
+  }
+
   // ---- Joining and leaving -------------------------------------------------
 
   // New hands join at the crew's morale or 50 + the floor, whichever is
@@ -512,7 +540,7 @@
     takeFood: takeFood,
     shipCrew: shipCrew,
     canMoveHands: canMoveHands,
-    moveHands: moveHands,
+    moveHands: moveHands, shipGuns: shipGuns, canMoveGuns: canMoveGuns, moveGuns: moveGuns,
     addHands: addHands,
     removeHands: removeHands,
     berths: berths,

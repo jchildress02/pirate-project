@@ -1194,15 +1194,6 @@
   }
 
   // Move a fleet or prize ship's guns to the flagship, free (§21.6).
-  function stripGuns(state, fid) {
-    var f = (state.fleet || []).filter(function (x) { return x.id === fid; })[0];
-    if (!f) throw new Error("No such ship.");
-    var n = Math.min(f.guns, state.ship.gunsMax - state.ship.guns);
-    if (n <= 0) throw new Error("Every gun port on your flagship is full.");
-    f.guns -= n; state.ship.guns += n;
-    return n;
-  }
-
   function gunPrice(state) { return money(E().GUN * craftMult(state)); }
 
   function buyGuns(state, n) {
@@ -1711,7 +1702,6 @@
     hullSalePrice: hullSalePrice,
     sellHull: sellHull,
     hullSaleHold: hullSaleHold,
-    stripGuns: stripGuns,
     askKeeperQuestion: askKeeperQuestion,
     haggleCheck: haggleCheck,
     haggleRoll: haggleRoll,
