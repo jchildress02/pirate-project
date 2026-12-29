@@ -5871,6 +5871,27 @@ test("range: a captain's boldness; running from hopeless odds against the navy c
   var b = { startCA: -2, enemies: [{ role: "War", flag: "Avalon" }] }; eq(PC.combat.fleeMorale(b), -10);
   b.startCA = -1; eq(PC.combat.fleeMorale(b), -15); b.startCA = -3; b.enemies[0].flag = "Pirate"; eq(PC.combat.fleeMorale(b), -15);
 });
+test("Dreaded: a merchant alone may give up on sight, with no bonus, and rolls again up close; never in fog (PR 5)", function () {
+  var meet = function (dread, cond, role) {
+    var s = huntReady("dr5"); s.meters.dread = dread; var g = huntWith(s, { ships: [aShip(s, "Merchantman", role || "Trade", "Spain", { resolve: 2 })], shape: "single", hunter: false }); g.batch.condition = cond || "Fair";
+    withDice([6, 6], function () { PC.hunt.engage(s, g); }); return g;
+  };
+  var g = meet(80); eq(g.phase, "after"); eq(g.battle.lastStrike.why, "sight"); eq(g.battle.round, 0);
+  eq(meet(60).phase, "battle"); eq(meet(80, "Fair", "Hybrid").phase, "battle"); ok((meet(80, "Fog").battle.lastStrike || {}).why !== "sight", "nobody sees a flag in fog");
+});
+test("sinking: +3 Dread in the fight, +1 after it, full Heat either way; hunters come in pairs by Heat and fleet (PR 5)", function () {
+  var t = seaFight("sk5", "Brig", "Hybrid", "Avalon"), s = t.s, d = s.meters.dread, h = s.meters.heat.avalon;
+  t.en.hull = 1; t.b.range = "far"; t.b.step = "exchange";
+  withDice([6, 6], function () { PC.hunt.battle(s, t.g, "doExchange", "round"); });
+  eq(t.en.out, "sunk"); eq(s.meters.dread, d + 3); eq(s.meters.heat.avalon, h + 3); eq(t.g.phase, "after");
+  var s2 = huntReady("sk5b"), g2 = huntWith(s2, { ships: [aShip(s2, "Barque", "Trade", "Avalon")], shape: "single", hunter: false }); takeHer(s2, g2);
+  d = s2.meters.dread; h = s2.meters.heat.avalon; PC.hunt.settlePrize(s2, g2, { hull: "scuttle", crew: "release", captives: "free" });
+  eq([s2.meters.dread, s2.meters.heat.avalon], [d + 1, h + 3]);
+  var p = PC.huntGen.pairChance; s2.fleet = []; s2.meters.heat.avalon = 10; eq([p(s2, "Avalon"), p(s2, "Sicily")], [0, 0.3]);
+  s2.meters.heat.avalon = 60; eq([p(s2, "Avalon"), p(s2, "Frisia"), p(s2, "Sicily")], [0.3, 0, 0.6]);
+  s2.fleet = [{ kind: "fleet" }]; eq([p(s2, "Avalon"), p(s2, "Sicily")], [0.6, 0.8]);
+  eq(PC.huntGen.sighting(s2, "north", PC.rng.fromKey("pr"), { kind: "hunter", pair: true }).ships.length, 2);
+});
 test("save 25 loads as 26: a battle on a step that's gone opens Far at the start of its round", function () {
   var t = seaFight("sv25", "Brig", "Hybrid", "Spain"), old = JSON.parse(PC.state.serialize(t.s));
   old.saveVersion = 25; delete old.minigame.battle.range; old.minigame.battle.step = "posChoice";

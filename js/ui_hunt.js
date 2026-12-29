@@ -151,7 +151,7 @@
   function scoutShips(sv) {
     var lead = sv.ships.filter(function (s) { return !s.escort; })[0] || sv.ships[0], html = "";
     if (sv.ships.length > 1) {
-      html += sv.unseen ? '<p class="swho"><b>Nation unknown</b></p>' : '<p class="swho">' + flagTag(lead.flag, lead.role) + (sv.shape === "convoy" ? ", in convoy" : ", under escort") + "</p>";
+      html += sv.unseen ? '<p class="swho"><b>Nation unknown</b></p>' : '<p class="swho">' + flagTag(lead.flag, lead.role) + (sv.hunter ? ", hunting you" : sv.shape === "convoy" ? ", in convoy" : ", under escort") + "</p>";
       html += facts(sv, lead) + '<div class="sships">' + sv.ships.map(function (s) {
         return '<div class="sship">' + plate(s.cls, true) + '<div class="sname">' + (sv.unseen ? "<b>" + cap1(anA(s.cls)) + "</b>" : "<b>" + shipName(s) + '</b><span class="faded">' + esc(cap1(anA(s.cls).replace(/^an? /, ""))) + (s.escort ? ", her escort" : "") + "</span><span>" + (s.warship ? "A warship" : esc(s.loot) + " loot") + "</span>") + "</div>" + (sv.unseen ? "" : caWord(s.ca)) + "</div>";
       }).join("") + "</div>";
@@ -184,7 +184,7 @@
 
   // Lines that only say what the screen already shows.
   function newsWorthTelling(lines) {
-    var L = PC.data.huntLines, dull = [L.setOut, L.sail, L.hunter, "You let her pass."].concat(L.empty);
+    var L = PC.data.huntLines, dull = [L.setOut, L.sail, L.hunter, "Your lookout yells and points. Two hunters, coming straight for you.", "You let her pass."].concat(L.empty);
     return lines.slice(Math.min(UI.mgMark, lines.length)).some(function (l) { return l && dull.indexOf(l) < 0 && !/^Your journey passes uneventfully/.test(l); });
   }
 
@@ -197,7 +197,7 @@
     if (H.phase === "empty") {
       var said = v.log.filter(function (l) { return PC.data.huntLines.empty.indexOf(l) >= 0; }).pop();
       html += '<p class="scempty">' + inline(noPh(said || "The horizon is empty.")) + "</p>";
-    } else html += (sv.hunter ? '<p class="scempty">' + inline(noPh(PC.data.huntLines.hunter)) + "</p>" : "") + scoutShips(sv) + realWarning(sv, H);
+    } else html += (sv.hunter ? '<p class="scempty">' + inline(noPh(sv.ships.length > 1 ? PC.data.huntLines.hunters.replace("[N]", "Two") : PC.data.huntLines.hunter)) + "</p>" : "") + scoutShips(sv) + realWarning(sv, H);
     html += '</div><div class="scfoot">';
     if (H.phase === "hunter") return html + '<button class="primary" data-act="hhunter">Face ' + (sv.ships.length > 1 ? "them" : "her") + "</button></div>";
     html += H.phase === "empty" ? '<button class="primary" data-act="hnext">Keep searching</button>' :
@@ -648,7 +648,7 @@
       // #46: which prize she replaces, and what becomes of the old one.
       if (o.id === "replace" && o.olds) off = '<div class="swaprow small">In place of <select class="hreplace">' + o.olds.map(function (x) {
           return '<option value="' + esc(x.id) + '" data-locks="' + esc(JSON.stringify(x.locks || {})) + '"' + (x.lock ? " disabled" : "") + ">" + esc(x.name + " · crew " + x.crew + " · hold " + x.cargo + (x.over ? " · " + x.over + " would go over the side" : "") + (x.lock ? " · " + x.lock : "")) + "</option>";
-        }).join("") + '</select> · then <label><input type="radio" name="h-oldfate" value="release" checked> let her go</label> <label><input type="radio" name="h-oldfate" value="scuttle"> scuttle her</label>' +
+        }).join("") + '</select> · then <label><input type="radio" name="h-oldfate" value="release" checked> let her go</label> <label><input type="radio" name="h-oldfate" value="scuttle"> sink her</label>' +
         (o.olds.some(function (x) { return x.over; }) ? '<p class="notice warn" style="margin:4px 0">Her hold is smaller than the one she replaces: what no longer fits goes over the side.</p>' : "") + "</div>";
       var note = o.addsHold && o.id !== "swap" ? "her hold adds " + o.addsHold + " · " + o.note : o.note;
       return '<div class="hullopt" data-locks="' + esc(JSON.stringify(o.locks)) + '" data-note="' + esc(note) + '">' + radio("h-hull", o.id, o.label, note, o.lock, o.id === "release") + (off ? '<div class="hullmore">' + off + "</div>" : "") + "</div>";

@@ -555,20 +555,23 @@
   // It takes everything the old roll at the outset did: Dread, the show of
   // force, No Quarter's +1 and Prize Taker's top two rungs. Returns true if
   // she struck.
-  function merchantRoll(state, game) {
+  // sight: a Dreaded captain's roll the moment she sees him (Dread 70 and up;
+  // PR 5), with Dread and the odds alone. If she holds, she rolls again Close.
+  function merchantRoll(state, game, sight) {
     var b = game.battle, e = lead(b);
-    if (!e || e.out || b.range !== "close" || !isMerchant(e) || e.closeRolled) return false;
-    e.closeRolled = true;
-    var edge = dreadBonus(state) + fleetCA(state, b) + H().RANGE.MERCHANT_STRIKE + autoShow(state, game, e) +
-      (prizeRung(state) >= 3 ? 1 : 0) + (noQuarterOn(state, b) ? 1 : 0) - effResolve(e);
-    var r = rawRoll(state, game, "strikeClose", edge);
+    if (!e || e.out || !isMerchant(e)) return false;
+    if (sight ? e.sightRolled : b.range !== "close" || e.closeRolled) return false;
+    if (sight) e.sightRolled = true; else e.closeRolled = true;
+    var edge = dreadBonus(state) + fleetCA(state, b) - effResolve(e);
+    if (!sight) edge += H().RANGE.MERCHANT_STRIKE + autoShow(state, game, e) + (prizeRung(state) >= 3 ? 1 : 0) + (noQuarterOn(state, b) ? 1 : 0);
+    var r = rawRoll(state, game, sight ? "strikeSight" : "strikeClose", edge);
     // Terror of the Seas: a trade ship strikes on a partial as well (3-24).
     if (r.outcome === "partial" && prizeRung(state) >= 4) r.outcome = "clean";
-    b.lastStrike = { ship: e.id, outcome: r.outcome, why: "close", dice: r.dice, edge: r.edge };
-    noteRaw(game, "You're on top of her", r, { clean: "she strikes her colors", partial: "she wavers but fights on (Shaken)", setback: "she fights on" }[r.outcome]);
+    b.lastStrike = { ship: e.id, outcome: r.outcome, why: sight ? "sight" : "close", dice: r.dice, edge: r.edge };
+    noteRaw(game, sight ? "She knows your flag" : "You're on top of her", r, { clean: "she strikes her colors", partial: "she wavers but fights on (Shaken)", setback: "she fights on" }[r.outcome]);
     if (r.outcome === "partial") { shake(e, 1); say(state, game, L().wavers); }
     if (r.outcome !== "clean") return false;
-    say(state, game, L().struckClose);
+    say(state, game, sight ? L().struckSight : L().struckClose);
     // A clean surrender from an armed ship is a fear deed (§28.8).
     if (ship(state, b, e.id).guns > 0) fearDeed(state, game, "she struck without a fight");
     if (!game.winBanner) game.winBanner = { at: Math.max(0, game.log.length - 1), how: "struck" };
@@ -581,6 +584,11 @@
   function enemyFleePre(state, game) {
     var b = game.battle;
     var foes = fightingEnemies(b);
+    // Dreaded: a merchant with no escort may give up on sight. Not in fog.
+    if (b.mode === "engage" && (state.meters || {}).dread >= H().RANGE.SIGHT_DREAD && b.condition !== "Fog" && !foes.some(function (e) { return !isMerchant(e); }) && merchantRoll(state, game, true)) {
+      if (!fightingEnemies(b).length) return endBattle(state, game);
+      autoPair(state, b, fightingEnemies(b)[0].id); foes = fightingEnemies(b);
+    }
     if (foes.some(function (e) { return e.hunter || e.escort || e.neverRuns || e.noFleePre || e.warFleet; })) return startRound(state, game);
     if (b.condition === "Fog") return startRound(state, game); // a ship met in fog gets no pre-battle flee roll (§42.4)
     // Warships stand and fight (Playtest Pins 0.10, 2-33; D3): a navy or

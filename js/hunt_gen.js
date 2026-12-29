@@ -145,12 +145,25 @@
     return s;
   }
 
+  // The chance hunters come as a pair. Avalon and Frisia go by their own Heat;
+  // the others by whichever is higher.
+  function pairChance(state, faction) {
+    var P = H().HUNTER_PAIRS, heat = (state.meters || {}).heat || {}, own = heat[String(faction).toLowerCase()];
+    var hot = (own != null ? own : Math.max(heat.avalon || 0, heat.frisia || 0)) >= P.heat;
+    var fleet = (state.fleet || []).some(function (f) { return f.kind === "fleet" && !f.out; });
+    return (P[faction] || P.chance)[(hot ? 1 : 0) + (fleet ? 1 : 0)];
+  }
+
   // One roll of the batch: a ship (or group of ships), or null for an empty
   // horizon. force: { kind: "hunter"|"convoy"|"escort"|"warship", flag? }
   // from the Developer panel.
   function sighting(state, waters, r, force) {
     force = force || {};
-    if (force.kind === "hunter") return group(state, [hunterShip(state, force.flag || "Avalon", r)], "single", true, r);
+    if (force.kind === "hunter") {
+      var hf = force.flag || "Avalon", hs = [hunterShip(state, hf, r)];
+      if (force.pair != null ? force.pair : r() < pairChance(state, hf)) hs.push(hunterShip(state, hf, r));
+      return group(state, hs, "single", true, r);
+    }
     var flag = force.flag || weighted(r, flagWeights(state, waters));
     var R0 = H().ROLE[flag], adm = H().WATERS[waters].ports.filter(function (p) { return p.admiralty; }).length;
     var rw = { Trade: R0[0], Hybrid: R0[1], War: R0[2], Raider: R0[3] };
@@ -293,7 +306,7 @@
     flagWeights: flagWeights,
     sighting: sighting,
     makeShip: makeShip,
-    hunterShip: hunterShip,
+    hunterShip: hunterShip, pairChance: pairChance,
     rollLoot: rollLoot,
     prizeFood: prizeFood,
     lootLevel: lootLevel,
