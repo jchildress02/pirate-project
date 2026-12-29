@@ -1007,7 +1007,7 @@
   function scoutView(state, game) {
     var g = game.sighting;
     if (!g) return null;
-    var fs = C().fleetSpeed(state, null);
+    var cond = game.batch ? game.batch.condition : game.condition || null;
     var me = 0; ["flagship"].concat(fleet(state).filter(function (f) { return f.kind === "fleet"; }).map(function (f) { return f.id; }))
       .forEach(function (id) { me += C().br(C().ship(state, null, id)); });
     var them = g.ships.reduce(function (a, s) { return a + C().br(s); }, 0);
@@ -1019,18 +1019,22 @@
     var warCa = null;
     g.ships.forEach(function (s) { if (s.role === "War" || s.hunter) { var c = C().caBand(me / Math.max(1, C().br(s))); warCa = warCa == null ? c : Math.min(warCa, c); } });
     return {
+      // In fog he sees her class and no more: the screen keeps the rest back,
+      // and the Quartermaster can't judge her either (§42.4).
+      unseen: cond === "Fog", weather: PC.weather.scoutLine(cond, state.ship.type, g.ships.map(function (s) { return s.cls; })),
       hunter: g.hunter, shape: g.shape, ca: ca, caName: C().caName(ca), driver: brDriver(state, g.ships), warCa: warCa,
       ships: g.ships.map(function (s) {
-        var lt = G().lootTypes(s);
+        var lt = G().lootTypes(s), sp = C().speedsIn(state, cond, s);
         return { id: s.id, cls: s.cls, role: s.role, flag: s.flag, name: s.name, escort: !!s.escort,
           guns: s.guns <= 4 ? "a handful" : s.guns <= myGuns ? "about as many as yours" : s.guns <= myGuns * 2 ? "more than yours" : "far more than yours",
           gunsRange: G().range(s.guns), crewRange: G().range(s.crew), hull: G().hullWord(s),
-          speed: s.speed > fs ? "faster than you" : s.speed === fs ? "your equal" : "slower than you",
+          speed: sp.hers > sp.mine ? "faster than you" : sp.hers === sp.mine ? "your equal" : "slower than you",
+          ca: C().caBand(me / Math.max(1, C().br(s))),
           handling: s.handling > (C().ship(state, null, "flagship").handling) ? "nimbler" : s.handling < C().ship(state, null, "flagship").handling ? "clumsier" : "as nimble",
           draft: s.draft, cue: s.cue, bounty: s.bounty ? (PC.bounties.notice(state, s.bounty) || {}).name || null : null, wanted: s.wanted ? s.captain : null,
           // The straggler line waits until the notice board has been read (3-19).
           rating: PC.items.has(state, "Key's Spyglass") ? s.rating : null, french: !!s.french && !!(state.bounties && state.bounties.seen > 0), lootTypes: lt, loot: H().LEVELS[s.lootLevel], warship: s.role === "War" || s.hunter,
-          legit: legitLine(state, s), legitKind: legitKind(state, s) };
+          legit: legitLine(state, s), legitKind: legitKind(state, s), legitShort: legitShort(state, s) };
       }),
     };
   }
@@ -1072,6 +1076,16 @@
     return (l ? "Your letter doesn't cover her" : "You hold no letter") + ": her cargo will be dirty, and " + meterNote(s, state);
   }
 
+  // The same in a few words for the scouting screen (PLACEHOLDER, Claude's):
+  // what she is to him, then what taking her means. The whole line is a tap away.
+  function legitShort(state, s) {
+    if (s.flag === "Pirate") return { lead: "A pirate:", text: "always fair game, and her cargo is clean." };
+    var l = PC.letters.letter(state), who = { Avalon: "Avalon", Burgundy: "Avalon, her ally,", Sweden: "Avalon, her ally,", Frisia: "Frisia", Ireland: "Frisia, her ally," }[s.flag];
+    if (l && PC.letters.covers(state, s.flag)) return { lead: "Your letter covers her:", text: "a lawful prize, and her cargo is clean." + (PC.letters.issuer(l.issuer).faction === "avalon" && /Frisia/.test(who) ? " Frisia will still hold it against you." : "") };
+    var f = s.flag === "Frisia" || s.flag === "Ireland" ? "frisia" : who ? "avalon" : null;
+    return { lead: l ? "Your letter doesn't cover her:" : "No letter:", text: "dirty cargo, and " + (who ? who + " will hold it against you." : s.flag === "Sicily" ? "Sicily will send hunters after you." : /France|Spain/.test(s.flag) ? "France will remember it." : "nobody here will mind.") + (f ? betrayalNote(state, f) : "") };
+  }
+
   // A prize against a faction you stand at 40+ with is a betrayal (§28.6):
   // the scouting card says so before you engage.
   function betrayalNote(state, f) {
@@ -1093,6 +1107,7 @@
     if (!sv) return null;
     var A = L().advice;
     if (sv.hunter) return A.hunter;
+    if (sv.unseen) return null; // nothing to go on in this murk
     // "She'll tear us apart" only when her Battle Rating is at least double
     // yours (Outgunned or worse); a warship that plainly outguns you gets
     // the milder line (Playtest Pins 0.10, 2-32; §21.3).

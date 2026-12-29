@@ -31,10 +31,16 @@
   }
   function here(state) { return state.location ? PC.node.here(state) : null; }
 
+  // Looking for a prize takes its colors from the weather; the Battle colors
+  // start with the battle (1-26). Storm and fog keep their own throughout.
   function hunt(g) {
     var cond = (g.battle && g.phase === "battle" && g.battle.condition) || (g.batch && g.batch.condition) || g.condition;
-    return cond === "Storm" ? "storm" : cond === "Fog" ? "fog" : "battle";
+    if (cond === "Storm") return "storm";
+    if (cond === "Fog") return "fog";
+    if (!g.script && LOOKING.indexOf(g.phase) >= 0) return cond === "Rough" ? "rough" : "shore";
+    return "battle";
   }
+  var LOOKING = ["scout", "empty", "batchEnd"];
   function scene(state) {
     var id = state.current.sceneId || "", meta = (PC.scenes.sceneMeta && PC.scenes.sceneMeta(id)) || {};
     if (/^sp1_/.test(id)) {
@@ -63,5 +69,5 @@
     return { mood: m, ornament: orn || (m === "daylight" ? "iron" : "rope") };
   }
 
-  PC.mood = { of: of, place: place, ALL: ["shore", "bayou", "revelry", "grotto", "battle", "storm", "fog", "daylight"] };
+  PC.mood = { of: of, place: place, ALL: ["shore", "bayou", "revelry", "grotto", "battle", "storm", "fog", "rough", "daylight"] };
 })();

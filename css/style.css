@@ -1088,6 +1088,29 @@ div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; di
 .stage.land { max-width: 1060px; }
 .stage.land div.backdrop { -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - 760px), rgba(0,0,0,.3) calc(50% - 520px), rgba(0,0,0,.3) calc(50% + 520px), #000 calc(50% + 760px)); mask-image: linear-gradient(90deg, #000 calc(50% - 760px), rgba(0,0,0,.3) calc(50% - 520px), rgba(0,0,0,.3) calc(50% + 520px), #000 calc(50% + 760px)); }
 
+/* ---- Scouting (build 0.14, PR 2): who she is, three facts, two big buttons ---- */
+.scouting > div:not(.scenery) { flex: 1; display: flex; flex-direction: column; }
+.stage.hunt.scouting { --col: 580px; --paper: #efe0bc; display: flex; flex-direction: column; padding: 14px 0 28px; }
+.sctop { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 16px; color: var(--head); }
+.scchip { font-size: 15px; background: var(--solid); border: 1px solid var(--rule); border-radius: 3px; padding: 4px 10px; }
+.wxpill { position: absolute; left: calc(100% + 26px); top: 16px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 10px; background: var(--solid); border: 2px solid var(--pickline); border-radius: 20px; font: 600 19px/1 var(--text); color: var(--head); cursor: help; } .wxpill .wxi { margin: 0; }
+.poster { position: absolute; left: calc(100% + 40px); top: 82px; width: 124px; height: 152px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #7a2416; background: var(--paper); border: 2px solid #6b5030; box-shadow: 0 4px 14px #000; transform: rotate(-4deg); } .poster b { font: 400 31px/1 var(--title); } .poster svg { width: 84px; }
+.scbody { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; } .scbody p { margin: 0; } .scbody .rbox { margin: 0; max-width: none; }
+.splaterow { display: flex; gap: 16px; align-items: center; } .splate { width: 118px; height: 130px; object-fit: cover; border: 2px solid var(--frame); background: #e6d2a6; flex: none; } .splate.small { width: 64px; height: 70px; }
+.sname1 { font-family: var(--title); font-size: 40px; line-height: 1.05; margin: 2px 0; } .swho { display: flex; align-items: center; font-size: 18px; } .swho .flagtag { font-size: 18px; } .swho .flag { width: 26px; height: 17px; border-color: var(--ink); } .faded { color: var(--faded); }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .fact { background: var(--card); border: 1px solid var(--rule); border-radius: 4px; padding: 8px 9px 9px; line-height: 1.25; } .fact > span:first-child { display: block; font-size: 14.5px; color: var(--faded); } .fact b { font-size: 17px; }
+.fact .tier, .sship .tier { font: 600 17px/1.25 var(--text); letter-spacing: 0; white-space: normal; } .fact .tier svg, .sship .tier svg { flex: none; width: 11px; height: 11px; }
+.sships { display: flex; flex-direction: column; gap: 10px; } .sship { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--rule); border-radius: 4px; padding: 8px 10px 8px 8px; } .sship .sname { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15.5px; line-height: 1.3; } .sship .sname > b { font: 400 25px/1.1 var(--title); color: var(--head); } .sship > .tier { flex: 0 1 auto; max-width: 44%; }
+.wxline { background: var(--card); border-left: 4px solid var(--accent); padding: 9px 12px; font-size: 17px; line-height: 1.35; }
+.lawful { display: flex; gap: 10px; align-items: center; font-size: 17px; line-height: 1.35; } p.lawful:not(:has(> span)) { display: block; } .bspot { width: 18px; height: 18px; flex: none; }
+.scue { font-style: italic; font-size: 17px; } .scempty { font-size: 20px; line-height: 1.5; }
+.sfold > summary { cursor: pointer; min-height: 32px; font-size: 17px; } .sfold p { font-size: 16.5px; }
+.qmwarn { background: #3a120d; color: #f5e4cc; border: 2px solid #ff9a86; border-radius: 4px; padding: 9px 12px; font-size: 17px; line-height: 1.35; }
+.scfoot { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 22px; } .scfoot > .primary { min-height: 64px; font-size: 28px; } .scfoot > .line { align-self: center; }
+/* A sheet that rises from the bottom of a phone; a card in the middle of a wide screen. */
+.modal.sheet { align-items: center; } .sheetbox { width: 100%; max-width: 520px; padding: 20px 22px 22px; color: var(--ink); background: var(--solid); border: 2px solid var(--pickline); display: flex; flex-direction: column; gap: 12px; animation: rise .25s ease-out both; } .sheetbox h2 { font-family: var(--title); font-size: 32px; margin: 0; line-height: 1.05; } .sheetbox p { margin: 0; }
+.sheetbox .choices { max-width: none; } .sheetbox .choice .pick { justify-content: space-between; min-height: 60px; } .cost { font-weight: 400; font-size: 16px; color: var(--faded); white-space: nowrap; } .sheetbox > .primary { min-height: 60px; }
+
 /* ---- Captain and Ship (PR 8): full pages of wood under the bar, the objects still in reach ---- */
 .modal.full { z-index: 4; display: block; padding: 104px 0 40px; background: var(--bg0); }
 html:has(.modal.full) { overflow: hidden; } .modal.full { overscroll-behavior: contain; }
@@ -1267,6 +1290,9 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
   .creator-body, .portraitstep { grid-template-columns: minmax(0, 1fr); } .preview { position: static; order: 2; } .preview-portrait { width: 130px; }
   .gamegrid, .gamegrid.right { display: flex; flex-direction: column; gap: 0; } .gamegrid > .gamescene { width: 100%; max-width: 760px; align-self: center; margin: 12px 0; } .gknow, .gdo { border: 1px solid var(--rule); padding: 12px 16px; }
   .stage.picture.hunt { padding-top: 170px; max-width: 780px; }
+  .stage.hunt.scouting { --band: 178px; } .stage.picture.hunt.scouting { padding: calc(var(--band) + 12px) 24px 16px; max-width: 640px; } .scouting .sctop { position: absolute; left: 24px; right: 24px; top: 9px; text-shadow: 0 1px 4px #000; } .scouting .scbody { margin-top: 0; }
+  .scouting .wxpill { left: 24px; top: calc(var(--band) - 50px); } .scouting .poster { left: 26px; top: 38px; width: 104px; height: 128px; } .scouting .poster b { font-size: 27px; } .scouting .poster svg { width: 70px; } .scouting .wxpill.aside { left: auto; right: 24px; }
+  .stage.scouting .scenery { top: 0; height: var(--band); -webkit-mask-image: none; mask-image: none; } .stage.scouting .scenery > svg { height: auto; min-height: 0; width: 100%; aspect-ratio: 820 / 800; top: auto; bottom: calc(36px - 39.5vw); }
   .stage.story .castcol.onphone { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px 18px; margin: 4px 0 14px; }
   .stage.story .castcol.onphone .frame { width: 92px; }
 
@@ -1294,6 +1320,13 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
   .oval { width: 100px; height: 136px; } .capside { gap: 18px; padding-right: 44px; } .capfull { font-size: 28px; } .capline { font-size: 15px; } .bignum b { font-size: 34px; } .mstrip { height: 170px; } .ocards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .stage.picture { padding: 176px 16px 24px; }
   .stage.picture.hunt { padding-top: 128px; } .stage.hunt .scenery { height: 240px; }
+  /* One screen: the two buttons sit at the bottom, where the thumb is. */
+  .stage.hunt.scouting { --band: clamp(118px, calc(100svh - 668px), 178px); } .stage.picture.hunt.scouting { padding: calc(var(--band) + 12px) 16px 6px; min-height: calc(100svh - 128px - var(--phonebar)); } .stage.hunt.scouting .scenery { height: var(--band); } .scouting .sctop { left: 16px; right: 16px; } .scouting .wxpill { left: 16px; height: 36px; font-size: 18px; } .scouting .wxpill.aside { right: 16px; } .scouting .poster { left: 18px; }
+  .scbody { gap: 11px; } .splaterow { gap: 14px; } .splate { width: 92px; height: 102px; } .sname1 { font-size: 32px; } .swho, .swho .flagtag { font-size: 17px; } .fact { padding: 7px 7px 8px; } .fact b, .sship .tier { font-size: 16px; } .facts { grid-template-columns: 1.14fr .9fr .96fr; gap: 6px; } .fact .tier { font-size: 15px; gap: 4px; } .fact .tier svg { width: 9px; height: 9px; }
+  /* Two ships or more: a lower picture, so they still fit. */
+  .stage.hunt.scouting:has(.sships) { --band: 118px; } .stage.hunt.scouting:has(.poster) { --band: 178px; }
+  .lawful, .scue, .sfold > summary { font-size: 16.5px; } .sfold > summary { padding: 3px 0; min-height: 34px; } .scfoot { margin-top: auto; padding-top: 12px; gap: 2px; }
+  .modal.sheet { align-items: flex-end; padding: 0; } .sheetbox { max-width: none; border-width: 2px 0 0; padding: 20px 14px calc(18px + var(--phonebar)); }
   .hunthead { flex-wrap: wrap; gap: 0 20px; } .hunthead h2.title { font-size: 34px; } .bigwx b { font-size: 26px; } .bigwx .wxi { width: 34px; height: 34px; }
   .hunthead > div { text-shadow: 0 0 5px var(--bg0), 0 0 10px var(--bg0); }
   .stage.story .castcol.onphone { margin: 0 0 10px; gap: 6px 16px; }
@@ -1334,6 +1367,7 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
 }
 @media (max-width: 380px) {
   .barstats { font-size: 13px; gap: 0 5px; } .coin { width: 11px; height: 11px; margin-right: 2px; } .menu-ship .mtab { font-size: 14px !important; }
+  .fact .tier { font-size: 14px !important; letter-spacing: -.01em; } .fact { padding-left: 6px; padding-right: 4px; }
   table.grid:has(.maxbtn) :is(th, td) { padding-right: 5px; }
   table.grid .stepper button { width: 34px; } table.grid .stepper :is(input, b) { width: 1.8em; } table.grid .maxbtn { padding: 6px 4px; margin-left: 2px; font-size: 14px; }
   table.grid:has(.maxbtn) th { font-size: 12.5px; letter-spacing: 0; }

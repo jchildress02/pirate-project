@@ -32,7 +32,7 @@
   }
 
   function stageKind(screen, art) {
-    return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && !art ? " game" : screen === "minigame" ? " picture hunt" : art ? " story " + art.kind : "";
+    return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && !art ? " game" : screen === "minigame" ? " picture hunt" + (UI.scouting() && !state.minigame.pending ? " scouting" : "") : art ? " story " + art.kind : "";
   }
   // Every draw goes through here. A screen that can't be drawn gives way to
   // the recovery screen, never to dead buttons (Playtest Pins 0.13, 1-52).
@@ -68,7 +68,7 @@
     // A story screen has something behind it: a picture beside a setpiece, a backdrop behind the rest.
     var art = /^(scene|event|jail|shipless|mutiny|split|landbattle)$/.test(screen) || (screen === "minigame" && state.minigame && state.minigame.kind === "hunt") ? UI.sceneArt() : null;
     UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + stageKind(screen, art) + '">' + (screen === "node" ? UI.scenery(PC.node.here(state), state.location.place) : art ? art.html : screen === "minigame" ? UI.gameBack(state.minigame.kind, PC.minigames.view(state)) : "") + content + "</main>" + tabBar()) +
-      popupHtml() + menuHtml();
+      popupHtml() + UI.huntSheetHtml() + menuHtml();
     wire();
     if (screen === "map") UI.mapMounted();
     // The land battle draws its own box (js/ui_land.js; M10 PR 2-3).
@@ -336,7 +336,7 @@
     UI.root.querySelectorAll("details[data-keep]").forEach(function (d) { d.addEventListener("toggle", function () { keepOpen[d.dataset.keep] = d.open; }); });
     refreshTotals();
   }
-  var keepOpen = {};
+  var keepOpen = (UI.keepOpen = {});
 
   function start(rootEl) {
     UI.root = rootEl;

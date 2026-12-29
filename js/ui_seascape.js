@@ -26,6 +26,14 @@
     Storm: { sky: [[0, "#080b0e"], [0.4, "#1d252c"], [0.6, "#4a5661"]], sun: null, sea: ["#1c4152", "#12303f", "#0a2029"], amp: 34, glint: "#9fd8ff", hull: "#080c0f", sail: "#4a5660", cloud: "#0a0d10", spray: "#d5e5ea", bolt: true },
   };
 
+  // Looking for a prize: by moonlight in fair and calm weather, a green-grey
+  // sea when it's rough (the battle's red skies wait for the battle, 1-26).
+  var NIGHT = {
+    Fair: { sky: [[0, "#050a12"], [0.36, "#0f2a3e"], [0.6, "#2f6076"]], sun: [500, 214, 40, "#ece8d8"], moon: true, sea: ["#1b4558", "#123245", "#0a1c29"], amp: 8, glint: "#d5e4ea", hull: "#050a10", sail: "#8298a4", cloud: "#0b1a28" },
+    Calm: { sky: [[0, "#070d16"], [0.36, "#15364b"], [0.6, "#4a7f92"]], sun: [500, 224, 48, "#f3efdf"], moon: true, sea: ["#265567", "#173a4c", "#0c222f"], amp: 2, glint: "#e6eff0", hull: "#060c12", sail: "#93a9b2", cloud: "#10263a" },
+    Rough: { sky: [[0, "#060c0d"], [0.36, "#1a3331"], [0.6, "#5b7a6c"]], sun: null, sea: ["#28544d", "#183c38", "#0b2322"], amp: 24, glint: "#b9d2c4", hull: "#050b0b", sail: "#74897f", cloud: "#0d1c1c", spray: "#d3e4d8" },
+  };
+
   // A ship by her class and flag: small ones are fore-and-aft rigged, the rest square.
   function ship(cls, flag, L, how) {
     var c = PC.data.hunt.CLASSES[cls] || { size: 1 }, look = (PC.data.hunt.FLAG_LOOK || {})[flag], col = flag === "Pirate" ? "#0a0606" : look && look.color && look.color[0] === "#" ? look.color : null;
@@ -40,7 +48,7 @@
     return o + (inner || "") + swell(y + 86, L.sea[1], 0.97, "surf", L.amp * 1.25) + (L.spray ? swell(y + 91, L.spray, 0.1, "surf", L.amp * 1.25) : "") + swell(y + 178, L.sea[2], 0.98, "surf slow", L.amp * 1.4);
   }
   function backdrop(L, id) {
-    return K.sky(id, L.sky) + (L.sun ? '<circle cx="' + L.sun[0] + '" cy="' + L.sun[1] + '" r="' + L.sun[2] * 5.5 + '" fill="url(#' + (L.fog ? "scMoon" : "scWarm") + ')"/><circle cx="' + L.sun[0] + '" cy="' + L.sun[1] + '" r="' + L.sun[2] + '" fill="' + L.sun[3] + '"' + (L.fog ? ' opacity=".5"' : "") + "/>" : "") +
+    return K.sky(id, L.sky) + (L.sun ? '<circle cx="' + L.sun[0] + '" cy="' + L.sun[1] + '" r="' + L.sun[2] * 5.5 + '" fill="url(#' + (L.fog || L.moon ? "scMoon" : "scWarm") + ')"/><circle cx="' + L.sun[0] + '" cy="' + L.sun[1] + '" r="' + L.sun[2] + '" fill="' + L.sun[3] + '"' + (L.fog ? ' opacity=".5"' : "") + "/>" : "") +
       g('<ellipse cx="260" cy="130" rx="300" ry="' + (L.amp > 20 ? 80 : 26) + '"/><ellipse cx="650" cy="96" rx="310" ry="' + (L.amp > 20 ? 86 : 30) + '"/><ellipse cx="500" cy="232" rx="240" ry="' + (L.amp > 20 ? 44 : 16) + '"/>', 'fill="' + L.cloud + '" opacity="' + (L.fog ? 0.35 : 0.72) + '" class="cloud"') +
       (L.bolt ? '<path class="bolt" d="M660 70L616 214L654 206L590 380L672 196L638 202L694 70Z" fill="#cfe9ff"/>' : "") + rect(0, 476, 820, 330, L.sea[0]) + (L.sun ? K.glitter(L.sun[0], 484, L.amp < 5 ? 720 : 600, L.glint, L.amp < 5 ? 0.35 : 0.8) : "");
   }
@@ -98,7 +106,7 @@
       key = "after"; svg = drawAfter(L, p && p.cls ? p : (b && b.enemies && b.enemies[0]) || null);
     } else if (end && ph !== "gameover") { key = "clear"; svg = drawScout(LOOK.Storm, []); cond = "Storm"; }
     else if (ph === "gameover") { key = "founder"; svg = UI.plateSvg("founder"); }
-    else { key = "scout"; svg = drawScout(L, H.scout && H.scout.ships ? H.scout.ships : []); }
+    else { key = "scout"; svg = drawScout((ph !== "hunter" && NIGHT[cond]) || L, H.scout && H.scout.ships ? H.scout.ships : []); }
     return { kind: "picture", html: '<div class="scenery sea-' + key + " wx-is-" + cond.toLowerCase() + '" style="--t:-' + (performance.now() / 1000).toFixed(2) + 's" aria-hidden="true"><svg viewBox="0 0 820 800" preserveAspectRatio="xMaxYMid slice">' + K.LIGHTS + svg + "</svg>" + (cond === "Storm" || ph === "gameover" ? '<div class="rain"></div><div class="flash"></div>' : "") + "</div>" };
   };
 
@@ -116,5 +124,5 @@
   ICON.Storm = ICON.Foul;
   UI.wxIcon = function (word, size) { return ICON[word] ? '<svg class="wxi" width="' + (size || 16) + '" height="' + (size || 16) + '" viewBox="0 0 24 24" aria-hidden="true">' + ICON[word] + "</svg>" : ""; };
   UI.seaLooks = Object.keys(LOOK);
-  UI.drawSea = { scout: drawScout, guns: drawGuns, boarding: drawBoarding, after: drawAfter, LOOK: LOOK };
+  UI.drawSea = { scout: drawScout, guns: drawGuns, boarding: drawBoarding, after: drawAfter, LOOK: LOOK, NIGHT: NIGHT };
 })();

@@ -1,4 +1,4 @@
-/* Pirate Chronicle — fonts and the seven moods (the Art Overhaul Build Plan §4;
+/* Pirate Chronicle — fonts and the moods (the Art Overhaul Build Plan §4;
  * the Art Overhaul Build Handoff §1).
  *
  * Every color on screen is a token. A screen names its mood (js/mood.js) and
@@ -85,6 +85,14 @@
   --rule: rgba(190,205,212,.5); --rule-soft: rgba(190,205,212,.26); --frame: #7d8a92;
   --card: #28333a; --card2: #2f3b43; --wash: #404e57; --pick: #35434b; --pickline: #a9bac2;
   --solid: #222b31; --btn1: #eef3f4; --btn2: #a9bac2; --btnink: #12181c; --glow: rgba(214,232,240,.6);
+}
+/* Rough: a green-grey sea, while scouting only (Menu Design Rulings, "Day and weather"). */
+.mood-rough {
+  --bg0: #060d0f; --bg1: #17302f; --bg2: #3d5c55;
+  --ink: #efe3c4; --head: #f2ecdc; --faded: #a9c0c0; --accent: #cfe0c8;
+  --rule: rgba(143,176,176,.5); --rule-soft: rgba(143,176,176,.24); --frame: #8a7a58;
+  --card: #12262a; --card2: #183036; --wash: #28484b; --pick: #1a383c; --pickline: #8fb0b0;
+  --solid: #0d1a1e; --btn1: #f2ecdc; --btn2: #c9b48a; --btnink: #0a141e; --glow: rgba(207,224,200,.6);
 }
 /* Light: lawful ports by day. Dark brown text on cream. */
 .mood-daylight {
