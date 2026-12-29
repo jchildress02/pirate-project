@@ -37,6 +37,8 @@
     ["geezer", "Geezer Flanagan"],
     ["horace", "Horace Daley"],
   ]);
+  // Freddy's face for the notice board, already small: scaled down by the browser, the woodcut's lines turn to grain (1-42).
+  add("small", "portraits/small", [258, 320], [["freddy_kane", "Freddy Fearless, small", true]]);
   // The overhaul's art, by the build plan's §9. The objects (the top bar, the table) and the chart are in.
   add("object", "objects", [1024, 1024], [
     ["journal", "Logbook (Journal)", true], ["rumors", "Spyglass (Rumors)", true], ["captain", "Skull in a tricorn (Captain)", true], ["notes", "Inkwell and quill (Notes)", true],

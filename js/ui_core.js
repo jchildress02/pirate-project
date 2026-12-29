@@ -574,12 +574,13 @@
   // One row for every kind of option: scene choices, node services and the
   // minigames. o: { act, attrs, label, check, meta, lock, ap, opener, done, html }
 
-  function oddsBox(chk) {
+  // note: what the results do, for a choice whose own words are short ("Clean: two rumors…").
+  function oddsBox(chk, note) {
     return '<div class="odds" hidden><div class="r"><span class="sc">' + esc(chk.type) + "</span><span>" + pct(chk.odds.partialOrBetter) + " success · " + pct(chk.odds.clean) + " clean</span></div>" +
       chk.parts.map(function (p) { return '<div class="r muted"><span>' + esc(p.label) + "</span><span>" + signed(p.value) + "</span></div>"; }).join("") +
       (chk.modsCapped ? '<div class="r muted"><span>Traits and tags are capped at ±3.</span><span></span></div>' : "") +
       (chk.rawEdge !== chk.edge ? '<div class="r muted"><span>Edge is clamped to −4…+6.</span><span></span></div>' : "") +
-      '<div class="r tot"><span>Edge</span><span>' + signed(chk.edge) + "</span></div></div>";
+      '<div class="r tot"><span>Edge</span><span>' + signed(chk.edge) + "</span></div>" + (note ? '<p class="onote">' + note + "</p>" : "") + "</div>";
   }
 
   function manicule(op) {
@@ -596,7 +597,7 @@
       "<span>" + manicule(o.opener) + (o.html || inline(o.label)) + "</span>" + (o.cost && !locked ? '<span class="cost">' + o.cost + "</span>" : "") + "</button>" +
       (check ? '<button class="oddsbtn ' + (TIER_CLASS[check.tier] || "t-mid") + '" data-act="toggleodds" aria-expanded="false" aria-label="' + esc(check.tier) + '. How the odds add up"><span>' + tierWord(check.tier) + CARET + "</span></button>" : "") +
       "</div>" + (o.meta && !locked ? '<div class="meta">' + o.meta + "</div>" : "") + (locked ? '<div class="meta lock">' + esc(o.lock) + "</div>" : "") +
-      (check ? oddsBox(check) : "") + "</li>";
+      (check ? oddsBox(check, o.odds) : "") + "</li>";
   }
   function opts(list) { return '<ol class="choices">' + list.filter(Boolean).join("") + "</ol>"; }
   function apText(n) { return n ? "(" + plural(n, "action") + ")" : "No action"; }
@@ -728,9 +729,10 @@
     if (!s || (s.to || null) !== (who || null)) return "";
     var o = s.outcome && OUTCOME[s.outcome];
     var html = '<div class="say' + (o ? " rbox " + o[1].replace("t-", "o-") : "") + '" data-result="say:' + (state.location.sayN || 0) + '">';
-    if (s.who) html += '<div class="who">' + esc(s.who) + "</div>";
-    if (s.ask) html += '<p class="sl ask">You: “' + esc(s.ask) + '”</p>';
-    if (o) html += rollBadge(s.outcome, s.rollType);
+    // As in a scene: what he said and how it went on one line (build 0.14, PR 8).
+    // The speaker is named only when it isn't the person he's standing with.
+    if (s.ask || o) html += UI.saidLine(s.ask ? "“" + s.ask + "”" : s.rollType, s.outcome);
+    if (s.who && !(who && npcName(who).indexOf(s.who) >= 0)) html += '<div class="who">' + esc(s.who) + "</div>";
     if (s.line) html += sayParas(PC.text.render(s.line, state));
     if (s.heard && s.heard.length) html += '<ul class="heard">' + s.heard.map(function (h) { return "<li>" + inline(h) + "</li>"; }).join("") + "</ul>";
     if (s.heardNote) html += '<span class="snote">' + esc(s.heardNote) + "</span>";
@@ -757,8 +759,7 @@
 
   function nodeHead(key) {
     var pl = placeInfo(key);
-    return '<div class="where">' + esc(pl.node) + "</div>" +
-      '<h2 class="title">' + esc(pl.heading) + "</h2>";
+    return '<h2 class="title">' + esc(pl.heading) + "</h2>";
   }
 
   // ---- The minigames (§18, §38.8, §41.6, §41.10) ----

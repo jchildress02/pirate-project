@@ -22,7 +22,7 @@
     blurb: "Open water off the Outer Banks. Nothing here but the sea, the sandbars, and whatever ships pass by.",
     locations: { ship: { name: "The Ship", blurb: "Your ship rides the swell, out of sight of land." } },
     placeOrder: ["ship"],
-    present: { places: { town: { heading: "The Hatteras Banks", banner: "open water off the Outer Banks" }, ship: { heading: "The Ship", hint: "Your ship, crew and cargo" } }, huntHint: "Hunt the Banks for prizes" },
+    present: { places: { town: { heading: "The Hatteras Banks", banner: "open water off the Outer Banks" }, ship: { heading: "The Ship" } }, huntHint: "Hunt the Banks for prizes" },
     lines: {},
   };
   PC.data.nodes.bahama = {
@@ -31,7 +31,7 @@
     blurb: "The warm blue channel between Florida and the Bahamas, where every ship bound for Europe from the Caribbean has to pass.",
     locations: { ship: { name: "The Ship", blurb: "Your ship rides the swell under a hot sun, out of sight of land." } },
     placeOrder: ["ship"],
-    present: { places: { town: { heading: "The Bahama Channel", banner: "the Bahama Channel" }, ship: { heading: "The Ship", hint: "Your ship, crew and cargo" } }, huntHint: "Hunt the Channel for prizes" },
+    present: { places: { town: { heading: "The Bahama Channel", banner: "the Bahama Channel" }, ship: { heading: "The Ship" } }, huntHint: "Hunt the Channel for prizes" },
     lines: {},
   };
 

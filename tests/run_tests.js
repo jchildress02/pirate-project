@@ -6913,6 +6913,17 @@ test("a used-up choice is gone and a changed price remembers the old one; no sce
   eq(pay.cost, { gold: 10, was: 25, pot: "crew" }); eq(PC.scenes.viewScene(s).choices.filter(function (c) { return c.status === "locked"; }).length, 0);
   Object.keys(PC.data.scenes).forEach(function (id) { ok(PC.data.scenes[id].choices.some(function (c) { return !c.lockedUnless || !/notFlag/.test(JSON.stringify(c.lockedUnless)); }), id + " could run out of choices"); });
 });
+console.log("Build 0.14, PR 8: towns");
+test("a place describes itself on the first visit only, and again the first time each Winter; an old save sees each once more", function () {
+  var s = m7("p8t-1"); s.time.season = 0; PC.world.sail && at8(s, "norfolk");
+  PC.node.enter(s, "docks"); ok(s.location.firstLook, "first"); PC.node.leave(s); PC.node.enter(s, "docks"); ok(!s.location.firstLook, "second");
+  PC.node.leave(s); s.time.season = 3; PC.node.enter(s, "docks"); ok(s.location.firstLook, "its Winter words"); PC.node.leave(s); PC.node.enter(s, "docks"); ok(!s.location.firstLook);
+  var old = JSON.parse(PC.state.serialize(s)); old.saveVersion = 26; delete old.visits; eq(PC.state.deserialize(JSON.stringify(old)).visits, {});
+});
+function at8(s, id) { s.location = { node: id, place: null, queue: [] }; s.current = { screen: "node" }; PC.node.initNode(s, id); s.seen.nor_fv1 = true; return s; }
+test("every place in a town has a short line for its button", function () {
+  ["ocracoke", "norfolk"].forEach(function (id) { var nd = PC.data.nodes[id]; (nd.placeOrder || []).forEach(function (p) { if (p !== "ship") ok((nd.present.places[p] || {}).brief, id + " " + p); }); });
+});
 test("3-13: no grumbling about empty holds in a season he's taken a prize, unless one got away or the crew are Sullen", function () {
   var s = huntReady("p13d-3"), e = { weight: 2, id: "ve_c01_grumbling" }, w = PC.voyageEvents._grumbleWeight; s.crew.morale = 60; s.flags.soreFlag = false;
   ok(w(s, e) > 0); s.crew.prizeMorale = { stamp: PC.state.stamp(s), n: 5 }; eq(w(s, e), 0);

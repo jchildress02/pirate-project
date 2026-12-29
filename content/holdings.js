@@ -81,7 +81,7 @@
     allSold: "\"You own everything I've got to sell.\"",
   };
   O.locations.clerk = { name: "Harbor Clerk's Tent", blurb: "A patched canvas tent above the dock, stacked with ledgers and damp maps. The harbor clerk keeps Ocracoke's books, such as they are." };
-  O.present.places.clerk = { heading: "The Harbor Clerk's Tent", banner: "the harbor clerk's tent", hint: "A warehouse and a home for sale" };
+  O.present.places.clerk = { heading: "The Harbor Clerk's Tent", banner: "the harbor clerk's tent", short: "Harbor Clerk", brief: "a warehouse, a home" };
   O.slots.push({ key: "official", id: "ocr_clerk", role: "Official", label: "the harbor clerk", place: "clerk", node: "ocracoke" });
   O.placeOrder = ["tavern", "docks", "merchant", "clerk", "graveyard", "ship"];
 
