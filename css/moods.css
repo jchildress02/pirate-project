@@ -9,28 +9,36 @@
  *   --ink --head --faded --accent   body text, headings, secondary text, labels and links
  *   --good --mid --bad --sea --gilt   results and effects
  *   --rule --rule-soft --frame   lines, faint lines, picture frames
- *   --card --card2 --wash   a panel's tint, a stronger one, hover and selected
- *   --solid   an opaque panel (menus, sticky bars, labels over a picture)
- *   --btn1 --btn2 --btnink   the main button
+ *   --card --card2 --wash   a box, a raised one, hover and selected. All solid (1-8, 1-16):
+ *     nothing behind a box shows through it
+ *   --solid   the bars, menus and labels over a picture
+ *   --pick --pickline   what you press: scene choices and second buttons
+ *   --go --goline --goink   the main button: red in every mood
+ *   --btn1 --btn2 --btnink   Set Sail, in the mood's own color
  *   --glow   hover glow
  */
 
-@font-face { font-family: "Pirata One"; src: url("../assets/fonts/PirataOne.woff") format("woff"); font-display: swap; }
+/* Every number is Spectral's (1-24: Pirata One's 0 and 8 look alike): Pirata One is
+   loaded without its figures, so the browser takes them from the next font in --title.
+   "Pirata Figures" is the whole font, for the prologue's 1754 card alone. */
+@font-face { font-family: "Pirata One"; src: url("../assets/fonts/PirataOne.woff") format("woff"); font-display: swap; unicode-range: U+0-2F, U+3A-10FFFF; }
+@font-face { font-family: "Pirata Figures"; src: url("../assets/fonts/PirataOne.woff") format("woff"); font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Regular.woff") format("woff"); font-style: normal; font-weight: 400; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Italic.woff") format("woff"); font-style: italic; font-weight: 400; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-SemiBold.woff") format("woff"); font-style: normal; font-weight: 600; font-display: swap; }
 
 /* What the dark moods share. Moonlit Shore is the base state. */
 :root, .mood-shore {
-  --title: "Pirata One", Georgia, serif;
+  --title: "Pirata One", "Spectral", Georgia, serif;
   --text: "Spectral", Georgia, serif;
   --bg0: #050a12; --bg1: #0e2233; --bg2: #1f4a5e;
   --ink: #efe3c4; --head: #f2ecdc; --faded: #a9bcc4; --accent: #dcc79c;
   --good: #93d488; --mid: #ecc65f; --bad: #ff9a86; --sea: #8fd0e2; --gilt: #d9a441;
   --frisia: #f0a463; --avalon: #e8c25c; --pirates: #d3d6d2;
   --rule: rgba(169,188,196,.5); --rule-soft: rgba(169,188,196,.24); --frame: #8a7a58;
-  --card: rgba(150,190,210,.07); --card2: rgba(150,190,210,.13); --wash: rgba(150,190,210,.2);
+  --card: #0f2130; --card2: #15293a; --wash: #244658; --pick: #1b3a4c; --pickline: #9fb8c4;
   --solid: #0a1826;
+  --go: #a8362a; --goline: #e58a72; --goink: #fff3df;
   --btn1: #f2ecdc; --btn2: #c9b48a; --btnink: #0a141e;
   --glow: rgba(228,230,218,.75);
   color-scheme: dark;
@@ -39,35 +47,35 @@
   --bg0: #07050b; --bg1: #2b1240; --bg2: #4a1f6b;
   --ink: #efe3c4; --head: #f4ecd6; --faded: #b9aeca; --accent: #e8d36a;
   --rule: rgba(185,174,202,.5); --rule-soft: rgba(185,174,202,.24); --frame: #6f7a4a;
-  --card: rgba(190,160,220,.07); --card2: rgba(190,160,220,.13); --wash: rgba(232,211,106,.16);
+  --card: #1d0f2b; --card2: #26153a; --wash: #3f2656; --pick: #301c46; --pickline: #b9aeca;
   --solid: #150a20; --btn1: #f0e08a; --btn2: #b79f3a; --btnink: #170b22; --glow: rgba(232,211,106,.7);
 }
 .mood-revelry {
   --bg0: #140b06; --bg1: #2e1b0e; --bg2: #7a4c2a;
   --ink: #f3e6c4; --head: #f8e2ae; --faded: #ccb18b; --accent: #f0c46a;
   --rule: rgba(214,170,110,.5); --rule-soft: rgba(214,170,110,.24); --frame: #a07a3a;
-  --card: rgba(240,196,106,.07); --card2: rgba(240,196,106,.12); --wash: rgba(240,196,106,.2);
+  --card: #2c1b0d; --card2: #3a2412; --wash: #553718; --pick: #3a2412; --pickline: #c79a5a;
   --solid: #21130a; --btn1: #a8362a; --btn2: #6e1a12; --btnink: #f8ead0; --glow: rgba(240,196,106,.75);
 }
 .mood-grotto {
   --bg0: #0b0714; --bg1: #2b1240; --bg2: #5b2a86;
   --ink: #efe3dc; --head: #f8dc92; --faded: #bdaad2; --accent: #f4d27a;
   --rule: rgba(189,170,210,.5); --rule-soft: rgba(189,170,210,.24); --frame: #b8862b;
-  --card: rgba(190,150,230,.08); --card2: rgba(190,150,230,.14); --wash: rgba(244,210,122,.18);
+  --card: #211338; --card2: #2b1a47; --wash: #443063; --pick: #35205a; --pickline: #bdaad2;
   --solid: #170d26; --btn1: #f4d27a; --btn2: #b8862b; --btnink: #1a0c2b; --glow: rgba(244,210,122,.75);
 }
 .mood-battle {
   --bg0: #050303; --bg1: #3a0808; --bg2: #8b1a1a;
   --ink: #f5e4cc; --head: #ffe2bd; --faded: #d6a998; --accent: #ffb066;
   --rule: rgba(224,130,100,.5); --rule-soft: rgba(224,130,100,.26); --frame: #8a4a2a;
-  --card: rgba(255,150,110,.07); --card2: rgba(255,150,110,.13); --wash: rgba(224,84,28,.26);
+  --card: #26100d; --card2: #33150f; --wash: #54231a; --pick: #3d1711; --pickline: #c98468;
   --solid: #1c0706; --btn1: #c4401c; --btn2: #7a1414; --btnink: #fff0dc; --glow: rgba(255,140,70,.75);
 }
 .mood-storm {
   --bg0: #0a0d10; --bg1: #242b32; --bg2: #56606a;
   --ink: #e8e8de; --bad: #ffa898; --head: #f2f6f6; --faded: #aebac3; --accent: #9fd8ff;
   --rule: rgba(174,186,195,.5); --rule-soft: rgba(174,186,195,.24); --frame: #6d7880;
-  --card: rgba(180,205,220,.07); --card2: rgba(180,205,220,.13); --wash: rgba(159,216,255,.18);
+  --card: #1a2228; --card2: #232d35; --wash: #36454f; --pick: #27333c; --pickline: #93a7b2;
   --solid: #13191e; --btn1: #e4ecef; --btn2: #93a7b2; --btnink: #0a0d10; --glow: rgba(190,228,255,.8);
 }
 /* Fog: a paler Storm, drifting mist and no lightning (build plan §4). */
@@ -75,7 +83,7 @@
   --bg0: #161c20; --bg1: #2a343a; --bg2: #6f7d85;
   --ink: #eef0ea; --head: #f7f9f6; --faded: #bccad0; --accent: #d3e6ec; --bad: #ffb3a4;
   --rule: rgba(190,205,212,.5); --rule-soft: rgba(190,205,212,.26); --frame: #7d8a92;
-  --card: rgba(200,220,230,.06); --card2: rgba(200,220,230,.1); --wash: rgba(200,226,236,.16);
+  --card: #28333a; --card2: #2f3b43; --wash: #404e57; --pick: #35434b; --pickline: #a9bac2;
   --solid: #222b31; --btn1: #eef3f4; --btn2: #a9bac2; --btnink: #12181c; --glow: rgba(214,232,240,.6);
 }
 /* Light: lawful ports by day. Dark brown text on cream. */
@@ -85,8 +93,8 @@
   --good: #2c5a20; --mid: #6e4c04; --bad: #8a2618; --sea: #1a5268; --gilt: #a8741a;
   --frisia: #8f3f0e; --avalon: #6e4c04; --pirates: #2b2622;
   --rule: rgba(110,80,46,.6); --rule-soft: rgba(110,80,46,.3); --frame: #7a5a36;
-  --card: rgba(255,252,240,.55); --card2: rgba(255,252,240,.8); --wash: rgba(44,143,176,.18);
-  --solid: #efe1c0; --btn1: #1f6f8b; --btn2: #1d5a70; --btnink: #fbf3df; --glow: rgba(44,143,176,.6);
+  --card: #fbf4e2; --card2: #fffaf0; --wash: #e3eadb; --pick: #fffaf0; --pickline: #7a5a36;
+  --solid: #efe1c0; --goline: #6e1a12; --btn1: #1f6f8b; --btn2: #1d5a70; --btnink: #fbf3df; --glow: rgba(44,143,176,.6);
   color-scheme: light;
 }
 /* Paper: popups, the chart, and anything else written on a sheet. */
@@ -96,7 +104,7 @@
   --good: #2c5a20; --mid: #664602; --bad: #8a2618; --sea: #1a5268; --gilt: #a8741a;
   --frisia: #8f3f0e; --avalon: #664602; --pirates: #2b2622;
   --rule: rgba(110,80,46,.65); --rule-soft: rgba(110,80,46,.32); --frame: #6b5030;
-  --card: rgba(255,250,232,.4); --card2: rgba(255,250,232,.65); --wash: rgba(180,130,40,.22);
-  --solid: #efe0bc; --btn1: #a8362a; --btn2: #6e1a12; --btnink: #f8ead0; --glow: rgba(168,54,42,.4);
+  --card: #f5e9cb; --card2: #faf1d9; --wash: #f0dba8; --pick: #faf1d9; --pickline: #6b5030;
+  --solid: #efe0bc; --goline: #6e1a12; --btn1: #a8362a; --btn2: #6e1a12; --btnink: #f8ead0; --glow: rgba(168,54,42,.4);
   color-scheme: light;
 }

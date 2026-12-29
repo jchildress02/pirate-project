@@ -27,7 +27,7 @@
   UI.handle = function (more) { Object.keys(more).forEach(function (k) { UI.handlers[k] = more[k]; }); };
 
   UI.root = null;
-  var BUILD = "Build 0.13";
+  var BUILD = "Build 0.14";
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -52,6 +52,49 @@
 
   // Images: a file path, or the inlined copy in the single-file build.
   function assetUrl(path) { return esc((PC.assets && PC.assets[path]) || path); }
+
+  // One "tap for the explanation", for any tag, term or figure: UI.tip(html, text, title)
+  // marks the words, and wireTips (below) opens the card, on a tap, a key or a
+  // hovering mouse. Not for words inside a button: the button wins.
+  function tip(html, text, title, cls) {
+    return text ? '<span class="tip' + (cls ? " " + cls : "") + '" tabindex="0" role="button" data-tip="' + esc(text) + '"' + (title ? ' data-tiptitle="' + esc(title) + '"' : "") + ">" + html + "</span>" : html;
+  }
+  var tipFor = null, tipHeld = false;
+  function closeTip() { document.querySelectorAll(".tipbox").forEach(function (x) { x.remove(); }); tipFor = null; tipHeld = false; }
+  function openTip(el) {
+    closeTip();
+    var box = document.createElement("div"), home = el.closest("[class*='mood-']"), mood = home && /mood-\w+/.exec(home.className);
+    box.className = "tipbox " + (mood ? mood[0] : ""); box.setAttribute("role", "tooltip");
+    box.innerHTML = (el.dataset.tiptitle ? "<b>" + esc(smart(el.dataset.tiptitle)) + "</b>" : "") + esc(smart(el.dataset.tip));
+    document.body.appendChild(box);
+    var r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = globalThis.innerHeight;
+    box.style.left = Math.round(Math.max(10, Math.min(vw - b.width - 10, r.left + r.width / 2 - b.width / 2))) + "px";
+    box.style.top = Math.round(r.bottom + 8 + b.height < vh - 76 || r.top < b.height + 16 ? r.bottom + 8 : r.top - b.height - 8) + "px";
+    tipFor = el;
+  }
+  var tipsWired = false;
+  function wireTips() {
+    closeTip(); // the page was redrawn: its card goes with it
+    if (tipsWired) return;
+    tipsWired = true;
+    var at = function (ev) { var t = ev.target.closest && ev.target.closest("[data-tip]"); return t && !t.parentNode.closest("button, label, a") ? t : null; };
+    // Caught on the way down, so a panel that stops its clicks can't hide one.
+    document.addEventListener("click", function (ev) {
+      var t = at(ev);
+      if (!t) { if (tipFor) closeTip(); return; }
+      ev.stopPropagation(); ev.preventDefault();
+      if (tipFor === t && tipHeld) return closeTip();
+      openTip(t); tipHeld = true;
+    }, true);
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") return closeTip();
+      var t = (ev.key === "Enter" || ev.key === " ") && at(ev);
+      if (t && ev.target === t) { ev.preventDefault(); if (tipFor === t) closeTip(); else { openTip(t); tipHeld = true; } }
+    });
+    document.addEventListener("pointerover", function (ev) { var t = ev.pointerType === "mouse" && at(ev); if (t && tipFor !== t) openTip(t); });
+    document.addEventListener("pointerout", function (ev) { if (ev.pointerType === "mouse" && tipFor && !tipHeld && at(ev) === tipFor && !tipFor.contains(ev.relatedTarget)) closeTip(); });
+    document.addEventListener("scroll", function () { if (tipFor) closeTip(); }, { passive: true, capture: true });
+  }
 
   // "a sailor", "an official"
   function aOrAn(word) { return (/^[aeiou]/i.test(word) ? "an " : "a ") + word; }
@@ -131,7 +174,7 @@
   var DIRTY_HULL_TIP = "Dirty: only a no-control yard or a fence will buy her.";
   function dirtyName(name, dirty, raw, hull) {
     var n = raw ? name : esc(name);
-    return dirty ? '<span class="dirty" title="' + (hull ? DIRTY_HULL_TIP : DIRTY_TIP) + '" tabindex="0">' + n + '<span class="spot" aria-label="dirty"> ●</span></span>' : n;
+    return dirty ? '<span class="dirty tip plain" data-tip="' + (hull ? DIRTY_HULL_TIP : DIRTY_TIP) + '" tabindex="0">' + n + '<span class="spot" aria-label="dirty"> ●</span></span>' : n;
   }
   // Effect chips for the node's services (G4): gold, morale, hull.
   function goldChip(n, pot) { return n ? { icon: "gold", text: (n > 0 ? "+" : "−") + gold(Math.abs(n)) + " " + (pot === "purse" ? "your purse" : "crew gold"), ink: n > 0 ? "good" : "mid" } : null; }
@@ -368,9 +411,6 @@
   var STAY_PUT = { artpick: 1 };
   function land(snap, el) {
     var modal = UI.root.querySelector(".modal:not(.popup)");
-    // A phone's row of menu tabs slides sideways: bring the open one into view.
-    var tab = modal && modal.querySelector(".mtab.on");
-    if (tab) tab.parentNode.scrollLeft = tab.offsetLeft - tab.parentNode.offsetLeft - 40;
     fitFull();
     // 3. Menus.
     if (UI.menu && UI.menu !== snap.menu) return;                       // a menu opened over the page
@@ -564,8 +604,8 @@
     return '<li class="choice' + (locked ? " locked" : "") + (o.done ? " done" : "") + '"><div class="row">' +
       '<button class="pick" data-act="' + o.act + '" ' + (o.attrs || "") + (o.ap ? ' data-cost-ap="' + o.ap + '"' : "") + (locked ? " disabled" : "") + ">" +
       "<span>" + manicule(o.opener) + (o.html || inline(o.label)) + "</span></button>" +
-      (check ? '<button class="oddsbtn ' + (TIER_CLASS[check.tier] || "t-mid") + '" data-act="toggleodds" title="Show the odds"><span>' + tierWord(check.tier) + CARET + "</span></button>" : "") +
-      "</div>" + (o.meta ? '<div class="meta">' + o.meta + "</div>" : "") + (locked ? '<div class="meta lock">' + esc(o.lock) + "</div>" : "") +
+      (check ? '<button class="oddsbtn ' + (TIER_CLASS[check.tier] || "t-mid") + '" data-act="toggleodds" aria-expanded="false" aria-label="' + esc(check.tier) + '. How the odds add up"><span>' + tierWord(check.tier) + CARET + "</span></button>" : "") +
+      "</div>" + (o.meta && !locked ? '<div class="meta">' + o.meta + "</div>" : "") + (locked ? '<div class="meta lock">' + esc(o.lock) + "</div>" : "") +
       (check ? oddsBox(check) : "") + "</li>";
   }
   function opts(list) { return '<ol class="choices">' + list.filter(Boolean).join("") + "</ol>"; }
@@ -868,7 +908,7 @@
   });
 
   // For the files after this one.
-  Object.assign(UI, { reducedMotion: reducedMotion, moraleBandNotice: moraleBandNotice,
+  Object.assign(UI, { tip: tip, wireTips: wireTips, reducedMotion: reducedMotion, moraleBandNotice: moraleBandNotice,
     toast: toast, badge: badge, inline: inline, chips: chips, rbox: rbox, esc: esc, prose: prose,
     opts: opts, opt: opt, plural: plural, OUTCOME: OUTCOME, N: N, gold: gold, assetUrl: assetUrl, sil: sil,
     settings: settings, DIVIDER: DIVIDER, BUILD: BUILD, ic: ic, meters: meters, officerFace: officerFace,
