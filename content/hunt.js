@@ -62,9 +62,12 @@
     HUNTERS: {
       Avalon: { types: { "Royal Sloop": 45, "Frigate": 30, "Brig": 25 }, rating: 3, gunnery: 2 },
       Frisia: { types: { "Frigate": 45, "Royal Sloop": 35, "Brigantine": 20 }, rating: 3, gunnery: 2 },
-      Sicily: { types: { "Frigate": 70, "Brig": 30 }, rating: 4, gunnery: 3, pair: 0.30 },
+      Sicily: { types: { "Frigate": 70, "Brig": 30 }, rating: 4, gunnery: 3 },
       France: { types: { "Brigantine": 40, "Brig": 30, "Frigate": 30 }, rating: 3, gunnery: 2 },
     },
+    // Hunters in pairs (ruled December 29), by how many of these hold: he has
+    // a fleet ship, and he's wanted (Heat 60+). A lone sloop is meant to run.
+    HUNTER_PAIRS: { heat: 60, chance: [0, 0.30, 0.60], Sicily: [0.30, 0.60, 0.80] },
     // Year 1 hunters: no Frigates (S31 R3, B3; the tables are the ruled
     // default, the Frigate's weight dropped and the rest kept in proportion).
     // Only the classes differ; rating, gunnery and pairing come from HUNTERS.
@@ -82,7 +85,8 @@
     DENSITY: { base: 65, min: 45, max: 90, season: { Spring: 10, Summer: 5, Hurricane: -15, Winter: -10 } },
 
     // ---- Step 3: shape (Trade only; pirates never) ----
-    SHAPE: { 1: { convoy: 0.03, escort: 0.03 }, 2: { convoy: 0.04, escort: 0.05 }, 3: { convoy: 0.05, escort: 0.07 }, springBonus: 0.03 },
+    // Escorts up from 3 / 5 / 7% (ruled December 29).
+    SHAPE: { 1: { convoy: 0.03, escort: 0.05 }, 2: { convoy: 0.04, escort: 0.10 }, 3: { convoy: 0.05, escort: 0.15 }, springBonus: 0.03 },
 
     // ---- Step 4: flag weights (§22.5) ----
     WATERS: {
@@ -194,6 +198,7 @@
       POS: { clean: 2, partial: 0, setback: -1 }, // the Position roll, on this round's Exchange
       WIDE: 0.5, WIDE_IN: ["Fog", "Storm"],      // at Far, each hit's chance to go wide in these
       MERCHANT_STRIKE: 2,                        // a merchant's strike roll the first time he gets Close
+      SIGHT_DREAD: 70,                           // Dreaded: from this Dread, she also rolls on sight, without that bonus
     },
     // Round shot silences guns: per manned gun, by the hit. From Far a heavy
     // hit silences one more for each point of Gunnery.
@@ -269,6 +274,7 @@
     ],
     PRIZE_TAKER_AT: 10, DUELIST_AT: 3,
     EXECUTE_DREAD: 3,
+    SINK_DREAD: { fight: 3, after: 1 }, // sunk in the fight, or after it with her crew in the boats (ruled December 29)
     // Standing and Heat per prize (§28.3, §28.6), as the simulator: [Heat, Standing]
     UNCOVERED: { "own merchant": [3, -2], "own navy": [8, -10], "ally merchant": [1, -1], "ally navy": [1, -1] }, // S31 R2 (B2)
     HUNTER_TAKEN_HEAT: 10,
@@ -360,6 +366,10 @@
     sinking: "Your flagship is going down.",
     repair: { clean: "The crew patches her up well.", partial: "You stop the worst of the leaks.", setback: "The patches won't hold. She'll need a real shipwright." },
     treat: { clean: "The surgeon stitches you up properly. You'll live.", partial: "The surgeon does what he can. It'll hold until port.", setback: "The surgeon shakes his head. Your wound will have to heal on its own." }, // #5: the author rewords these
+    hunters: "Your lookout yells and points. [N] hunters, coming straight for you.", // PLACEHOLDER (mockup 8k)
+    // Fill-In Sheet Part 5, 10S and 10U: stand-ins, PLACEHOLDER.
+    sinkHer: "Her crew row clear as she goes down. By nightfall there's nothing left of her.",
+    struckSight: "Somebody aboard knows your flag. Hers comes down before you've fired a shot.",
     // Fill-In Sheet Part 5, 10O-10R: stand-ins, PLACEHOLDER.
     orders: { with: "{ship} pours her fire into {target} alongside you.", take: "{ship} trades shots with {target}.", cut: "{ship} circles wide, waiting for someone to run." },
     drawsFire: "{ship} takes the shot meant for you.",

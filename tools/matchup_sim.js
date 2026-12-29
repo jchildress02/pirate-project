@@ -3,7 +3,7 @@
  *
  *   node tools/matchup_sim.js [fights a captain] [--plan rush|soften|round] [--ship Sloop|Brig]
  *        [--only text] [--captain Name] [--weather Fair|Rough|Fog|Storm|Calm] [--fleet Sloop --hands 20 --order with|take|cut]
- *        [--gunner]
+ *        [--gunner] [--dread 80]
  *
  * The eight playtest captains fight each opponent in an ordinary sloop (30
  * Green hands) or a brig (60 Able). Won is taken or sunk; the rest got away
@@ -51,7 +51,7 @@ function captain(cp, seed) {
   sh.type = SHIP; sh.hull = sh.hullMax = c.hull; sh.guns = sh.gunsMax = c.guns; sh.size = c.size; sh.speed = c.speed;
   sh.handling = c.handling; sh.crewMax = c.crewMax; sh.crewMin = c.crewMin; sh.rigging = "sound";
   if (want > s.crew.count) PC.crew.addHands(s, tier, want - s.crew.count);
-  s.crew.morale = 55; s.provisions = 20; s.ap.left = 7; s.time.year = 1755;
+  s.crew.morale = 55; s.meters.dread = Number(arg("--dread", s.meters.dread)); s.provisions = 20; s.ap.left = 7; s.time.year = 1755;
   s.articles = { terms: PC.articles.defaults(), greed: 0, signed: { year: 1754, season: 0 } };
   if (GUNNER) { sh.upgrades.guns = 3; s.officers.push({ id: "gunner", first: "Gun", last: "Ner", type: "Gunner", level: 1, aboard: "flagship", rung: 0, traits: [] }); }
   if (FLEET) {

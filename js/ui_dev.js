@@ -68,7 +68,7 @@
         '<p class="small">Jail at Norfolk, ship in port: ' + ["Held", "Imprisoned", "Condemned"].map(function (c) { return b("devjail", c, ' data-charge="' + c + '"'); }).join("") +
         " · Taken at sea by: " + ["Avalon", "Frisia", "Pirate"].map(function (f) { return b("devcaptured", f, ' data-flag="' + f + '"'); }).join("") +
         " · " + b("devsecret", "Make Bobby a secret") + (state.jail ? " · " + b("devclock", "Fill the escape points") + b("devtrial", "Skip to the trial") : "") + "</p>") : "") +
-      (state.location ? grp("The hunt", '<p class="small">Next sighting: ' + b("devforce", "Avalon hunter", ' data-kind="hunter" data-flag="Avalon"') + b("devforce", "Frisian hunter", ' data-kind="hunter" data-flag="Frisia"') +
+      (state.location ? grp("The hunt", '<p class="small">Next sighting: ' + b("devforce", "Avalon hunter", ' data-kind="hunter" data-flag="Avalon"') + b("devforce", "Two Avalon hunters", ' data-kind="hunter" data-flag="Avalon" data-pair="1"') + b("devforce", "Frisian hunter", ' data-kind="hunter" data-flag="Frisia"') +
         b("devforce", "Sicilian hunter", ' data-kind="hunter" data-flag="Sicily"') + b("devforce", "French hunter", ' data-kind="hunter" data-flag="France"') + b("devforce", "Convoy", ' data-kind="convoy"') +
         b("devforce", "Escorted merchant", ' data-kind="escort"') + b("devforce", "Warship", ' data-kind="warship"') + b("devforce", "Pirate sloop", ' data-kind="ship" data-flag="Pirate" data-cls="Sloop"') + "</p>" +
         '<p class="small">Add a fleet ship (generated officer-captain): ' + ["Sloop", "Schooner", "Brigantine", "Brig"].map(function (c) { return b("devfleet", c, ' data-cls="' + c + '"'); }).join("") + "</p>" +
@@ -136,7 +136,7 @@
     "devposture": function (el) { state.world.posture = el.dataset.posture; },
     // The hunt's Developer tools (Milestone 5 plan, §2C).
     "devforce": function (el) {
-      var f = { kind: el.dataset.kind, flag: el.dataset.flag || null, cls: el.dataset.cls || null };
+      var f = { kind: el.dataset.kind, flag: el.dataset.flag || null, cls: el.dataset.cls || null, pair: el.dataset.kind === "hunter" ? !!el.dataset.pair : null };
       if (state.minigame && state.minigame.kind === "hunt") { state.minigame.force = f; toast("The next batch starts with that ship."); }
       else { UI.devForce = f; toast("Your next hunt starts with that ship."); }
     },

@@ -217,7 +217,7 @@
       // A navy ship at Heat 50+, or a pirate at black -70, may attack first (§28.1, §28.4).
       var first = PC.meters.attacksFirst(state, grp, r);
       if (first) { game.phase = "hunter"; game.attackFirst = first; M().say(state, game, PC.data.meterRules.lines[first === "navy" ? "navyAttacks" : "pirateAttacks"]); }
-      else if (grp.hunter) M().say(state, game, L().hunter); // no "Sail ho!" line (#42): the card shows her
+      else if (grp.hunter) M().say(state, game, grp.ships.length > 1 ? L().hunters.replace("[N]", grp.ships.length > 2 ? "Three" : "Two") : L().hunter); // no "Sail ho!" line (#42): the card shows her
     }
     else {
       game.sighting = null; game.phase = "empty"; M().say(state, game, L().empty[Math.floor(r() * L().empty.length)]);
@@ -376,6 +376,14 @@
       });
       if (up) battleChips.push({ icon: "morale", text: plural(up, "hand") + " seasoned a step", ink: "good" });
     }
+    // Ships sent to the bottom in the fight (ruled December 29): Dread, and
+    // the same Standing and Heat as taking her. The Rearguard has its own end.
+    b.enemies.forEach(function (e) {
+      if (e.out !== "sunk") return;
+      PC.scenes.applyEffect(state, { dread: H().SINK_DREAD.fight });
+      var cs = [mchip("dread", "dread", H().SINK_DREAD.fight, "Dread {+n}", "bad")].concat(meterChips(state, e, false));
+      cs.forEach(function (c) { chips.push(c); battleChips.push({ icon: c.icon, text: c.text + (c.icon === "dread" ? " for sinking " + (e.name ? "the " + e.name : "her") : ""), ink: c.ink }); });
+    });
     // Records: Prize Taker's ladder (3-24), Duelist at 3 duels won (§14.4).
     var rec = (state.records = state.records || { prizes: 0, duels: 0 });
     rec.duels += game.duelsWon || 0; game.duelsWon = 0;
@@ -528,10 +536,10 @@
           lock: short > spare ? "Not enough hands: she needs " + e.crewMin + ", the " + (f.name || f.cls) + " has " + (f.crew || 0) : null };
       });
       if (!lockSwap && choices.every(function (c) { return c.lock; })) lockSwap = choices[0].lock;
-      out.push({ id: "replace", label: "Replace a prize ship", note: "Her prize crew move across to this one, and her cargo joins the hold. Then you let the old prize go, or scuttle her.", lock: lockSwap, olds: choices });
+      out.push({ id: "replace", label: "Replace a prize ship", note: "Her prize crew move across to this one, and her cargo joins the hold. Then you let the old prize go, or sink her.", lock: lockSwap, olds: choices });
     }
     out.push({ id: "release", label: "Take what you can and let her go", note: "Her surviving crew sail her home." });
-    out.push({ id: "scuttle", label: "Scuttle her", note: "Denies her to her owners. No value." });
+    out.push({ id: "scuttle", label: "Sink her", note: "Dread +" + H().SINK_DREAD.after + ". Her crew take to the boats, and there's no hull to sell." });
     return out;
   }
 
@@ -606,7 +614,7 @@
       shipRec = sw.rec;
       // 3-22: the old prize, let go or scuttled, leaves "what you took".
       if (game.after.names) game.after.names = game.after.names.filter(function (n) { return String(n).indexOf(sw.oldName) < 0; });
-      chips.push({ icon: "ship", text: "Prize ship: " + (e.name || e.cls) + " in place of the " + sw.oldName + (sw.oldFate === "scuttle" ? " (scuttled)" : " (let go)") });
+      chips.push({ icon: "ship", text: "Prize ship: " + (e.name || e.cls) + " in place of the " + sw.oldName + (sw.oldFate === "scuttle" ? " (sunk)" : " (let go)") });
       if (sw.thrown.length) chips.push({ icon: "cond", text: "Over the side, for want of room: " + sw.thrown.map(function (x) { return x.n + " " + (x.what === "provisions" ? "provisions" : x.what); }).join(", "), ink: "bad" });
     } else if (ch.hull === "prize" || ch.hull === "fleet") {
       shipRec = toFleet(state, e, ch.hull, ch.officer);
@@ -629,7 +637,11 @@
       });
       chips.push({ icon: "ship", text: "New flagship: " + e.cls + (e.name ? " " + e.name : "") });
       PC.state.addLog(state, "Made the " + e.cls + (e.name ? " " + e.name : "") + " your flagship.");
-    } else if (ch.hull === "scuttle") chips.push({ icon: "ship", text: "Scuttled" });
+    } else if (ch.hull === "scuttle") {
+      PC.scenes.applyEffect(state, { dread: H().SINK_DREAD.after });
+      chips.push({ icon: "ship", text: "Sunk: " + (e.name || e.cls) }, mchip("dread", "dread", H().SINK_DREAD.after, "Dread {+n}", "bad"));
+      M().say(state, game, L().sinkHer);
+    }
     // The ships taken in this battle, in the order they were taken (3-22).
     if (shipRec && (shipRec.kind === "prize" || shipRec.kind === "fleet")) (game.after.newShips = game.after.newShips || []).push(shipRec.id);
     // Her volunteers sign on after the hull is settled, so they can crew her (3-22).
@@ -675,7 +687,7 @@
     // 3-22 of the build 0.9 pins: a ship scuttled or let go isn't one you
     // took; she leaves "what you took" and the log says what became of her.
     var kept = ch.hull !== "scuttle" && ch.hull !== "release";
-    PC.state.addLog(state, (kept ? "Took " : ch.hull === "scuttle" ? "Plundered and scuttled " : "Plundered and let go ") + name + " (" + e.flag + " " + e.cls + ").");
+    PC.state.addLog(state, (kept ? "Took " : ch.hull === "scuttle" ? "Plundered and sank " : "Plundered and let go ") + name + " (" + e.flag + " " + e.cls + ").");
     game.after.chips = game.after.chips.concat(chips);
     game.after.battleSeen = true;
     if (kept) game.after.names = (game.after.names || []).concat([name]);
@@ -830,7 +842,7 @@
       handling: e.handling, rating: 3, dirty: !PC.letters.legitimate(state, e.flag), crewTiers: tiers, wounded: 0 };
     fleet(state).push(rec);
     var thrown = PC.crew.jettisonOverflow(state);
-    PC.state.addLog(state, (oldFate === "scuttle" ? "Scuttled" : "Let go") + " the prize " + (old.name || old.cls) + " for the " + (e.name || e.cls) + ".");
+    PC.state.addLog(state, (oldFate === "scuttle" ? "Sank" : "Let go") + " the prize " + (old.name || old.cls) + " for the " + (e.name || e.cls) + ".");
     return { rec: rec, oldName: old.name || old.cls, oldFate: oldFate === "scuttle" ? "scuttle" : "release", thrown: thrown };
   }
 

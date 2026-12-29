@@ -215,6 +215,7 @@
     ["sea-hunters-fog", function () { return fight(step("hunterChoice"), { hunter: true, ships: HUN, cond: "Fog" }); }, [], "Can't tell"],
     ["sea-board", function () { return fight(function (g) { return step("clash")(g) && g.battle.board.clash === 1 && g.battle.board.meBoarding; }, { hands: 30 }); }, [], "Fall back"],
     ["sea-board-next", function () { return fight(function (g) { return step("clash")(g) && g.battle.board.clash === 0 && g.battle.board.meBoarding; }, { hands: 30 }); }, ['[data-arg="demand"]'], null],
+    ["sea-sunk", function () { var s = fight(step("exchange", "far"), { want: "far", ships: [["Brig", "Hybrid", "Avalon"]] }), e = s.minigame.battle.enemies[0]; e.hull = 1; s.minigame.battle.exMod = 9; return s; }, ['[data-arg="round"]'], null],
     ["sea-run", function () { return fight(step("position", "far", 2), { want: "far", seed: "rn" }); }, ['[data-arg="far"]', '[data-arg="round"]', '[data-arg="flee"]'], null],
     ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Hatteras"],
     ["battle-later", function () { return hunt(base()); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], null],
