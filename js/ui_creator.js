@@ -244,8 +244,8 @@
       return '<section><div class="h4">' + esc(s) + " " + draft.stats[s] + " · " + esc(STAT_TEXT[s].toLowerCase()) + "</div>" +
         '<table class="alloc small-rows">' + fam[s].map(function (t) {
           var free = draft.freePoint === t ? ' <span title="Your old trade\'s free point" style="display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--gilt);border:1px solid var(--gilt);vertical-align:middle"></span>' : "";
-          return '<tr><th><span class="skilltip" tabindex="0" title="' + esc(PC.data.checkTypes[t].player) + '" style="border-bottom:1px dotted">' + esc(t) + "</span>" + free +
-            '<span class="note tipline" hidden>' + esc(PC.data.checkTypes[t].player) + "</span></th><td>" +
+          return '<tr><th><span class="tip" tabindex="0" data-tip="' + esc(PC.data.checkTypes[t].player) + '">' + esc(t) + "</span>" + free +
+            '</th><td>' +
             stepper("train", t, C.trainingTotal(draft, t), C.canLowerType(draft, t), C.canRaiseType(draft, t)) +
             '</td><td class="edge">' + signed(draft.stats[s] + C.trainingTotal(draft, t)) + "</td></tr>";
         }).join("") + "</table></section>";

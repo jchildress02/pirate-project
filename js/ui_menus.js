@@ -22,9 +22,9 @@
   // ---- The Ship (§41.11) ----
 
   // The overhaul's five pages. "officers" (an old save's tab) opens the crew's page; "cargo" is The Ship.
-  var SHIP_TABS = [["crew", "Crew & Officers"], ["cargo", "The Ship"], ["fleet", "Fleet ›"], ["articles", "Articles"], ["cabin", "Your Cabin ›"]];
+  var SHIP_TABS = [["crew", "Crew & Officers", "Crew"], ["cargo", "The Ship"], ["fleet", "Fleet"], ["articles", "Articles"], ["cabin", "Your Cabin", "Cabin"]];
   function tabRow(tabs, on, act) {
-    return '<nav class="mtabs">' + tabs.map(function (t) { return '<button class="mtab' + (t[0] === on ? " on" : "") + '" data-act="' + act + '" data-tab="' + t[0] + '">' + esc(t[1]) + "</button>"; }).join("") + "</nav>";
+    return '<nav class="mtabs">' + tabs.map(function (t) { return '<button class="mtab' + (t[0] === on ? " on" : "") + '" data-act="' + act + '" data-tab="' + t[0] + '"' + (t[0] === on ? ' aria-current="true"' : "") + ">" + (t[2] ? '<span class="tl">' + esc(t[1]) + '</span><span class="ts">' + esc(t[2]) + "</span>" : esc(t[1])) + "</button>"; }).join("") + "</nav>";
   }
   // The diamond pips a stat is shown in (four, or as many as he has).
   function statPips(n) { var o = ""; for (var i = 0; i < Math.max(4, n); i++) o += '<i class="spip' + (i < n ? " on" : "") + '"></i>'; return '<span class="spips" title="' + n + '">' + o + "</span>"; }
@@ -137,7 +137,7 @@
       num("Morale", c.morale, esc(C.band(c.morale)), '<div class="hbar"><i style="width:' + c.morale + '%;background:var(--good)"></i></div>') + num("Crew gold", gold(state.money.crew), "one share: " + gold(Math.round(C.oneShare(state)))) + num("Provisions", food, esc(state.location && PC.world.apOfFood ? UI.wholeActions(PC.world.apOfFood(state)) + " at sea" : seaTime(food))) + "</div>" +
       '<div class="lab">Officers</div>' + officersRow() + '<div class="mcols"><div>';
     html += '<div class="svc"><h4>Hands · ' + c.count + " of " + sh.crewMax + (c.wounded ? " · " + c.wounded + " wounded" : "") + "</h4>" + bar +
-      '<p class="small">' + PC.data.economy.TIER_ORDER.filter(function (t) { return c.tiers[t]; }).map(function (t) { return '<span title="' + esc(TIER_TIP[t]) + '" style="border-bottom:1px dotted">' + c.tiers[t] + " " + t + "</span>"; }).join(" · ") + "</p></div>";
+      '<p class="small">' + PC.data.economy.TIER_ORDER.filter(function (t) { return c.tiers[t]; }).map(function (t) { return '<span class="tip" tabindex="0" data-tip="' + esc(TIER_TIP[t]) + '">' + c.tiers[t] + " " + t + "</span>"; }).join(" · ") + "</p></div>";
     // Prisoners and captives (§17.4.4; M9 PR 3): listed together; a prisoner can be released or killed.
     var pris = PC.bounties ? PC.bounties.prisoners(state) : [];
     if (pris.length || state.captives) html += '<div class="svc"><h4>Prisoners and captives</h4>' +
@@ -147,9 +147,9 @@
           ' <button class="secondary" data-act="prisrelease" data-id="' + esc(p.id) + '">Let him go</button> <button class="secondary" data-act="priskill" data-id="' + esc(p.id) + '">Kill him</button></p>';
       }).join("") + "</div>";
     html += '<table class="ledger wide">' +
-      '<tr><th><span title="The average worth of your hands (Green 0 to Veteran 3), less 1 in a season when raw hands are over a quarter of the crew." style="border-bottom:1px dotted">Skill</span></th><td>' + C.skill(state) + (c.raw > 0.25 * c.count ? ' <span class="note">(raw hands this season: −1)</span>' : "") + "</td></tr>" +
-      '<tr><th><span title="How well the crew follow orders. Fed by your Quartermaster, Strict Articles and Make an Example." style="border-bottom:1px dotted">Discipline</span></th><td>' + C.discipline(state) + "</td></tr>" +
-      '<tr><th><span title="Skill and Discipline together: what the crew adds in a fight." style="border-bottom:1px dotted">Crew Rating</span></th><td>' + C.crewRating(state) + "</td></tr>" +
+      '<tr><th><span class="tip" tabindex="0" data-tip="The average worth of your hands (Green 0 to Veteran 3), less 1 in a season when raw hands are over a quarter of the crew.">Skill</span></th><td>' + C.skill(state) + (c.raw > 0.25 * c.count ? ' <span class="note">(raw hands this season: −1)</span>' : "") + "</td></tr>" +
+      '<tr><th><span class="tip" tabindex="0" data-tip="How well the crew follow orders. Fed by your Quartermaster, Strict Articles and Make an Example.">Discipline</span></th><td>' + C.discipline(state) + "</td></tr>" +
+      '<tr><th><span class="tip" tabindex="0" data-tip="Skill and Discipline together: what the crew adds in a fight.">Crew Rating</span></th><td>' + C.crewRating(state) + "</td></tr>" +
       lrow("Guns drilled", C.drilled(state) ? "Yes" : "No") + "</table>";
     var acts = html; html = "";
     var rallyUsed = C.usedThisSeason(state, "rally"), drillUsed = C.usedThisSeason(state, "drill");
@@ -469,7 +469,7 @@
         return { t: t, total: a.edge, trained: (c.training || {})[t] || 0, mod: mod, player: T[t].player };
       }).filter(function (x) { return showAllSkills || x.trained || x.mod; });
       html += '<div class="skillcol"><p class="skillhead">' + esc(s) + statPips(c.stats[s]) + '</p><table class="ledger">' + (list.length ? "" : '<tr><td class="note" style="text-align:left">Nothing special</td></tr>') + list.map(function (x) {
-        return '<tr><th><span' + (x.player ? ' title="' + esc(x.player) + '" style="border-bottom:1px dotted"' : "") + ">" + esc(x.t) + "</span>" + (x.trained ? ' <span class="note">trained +' + x.trained + "</span>" : "") + "</th><td>" + signed(x.total) + "</td></tr>";
+        return '<tr><th><span' + (x.player ? ' class="tip" tabindex="0" data-tip="' + esc(x.player) + '"' : "") + ">" + esc(x.t) + "</span>" + (x.trained ? ' <span class="note">trained +' + x.trained + "</span>" : "") + "</th><td>" + signed(x.total) + "</td></tr>";
       }).join("") + "</table></div>";
     });
     return '<div class="skillgrid">' + html + "</div>" + '<p><button class="link" data-act="allskills">' + (showAllSkills ? "Show only my skills" : "Show all " + Object.keys(T).length) + "</button></p>";
@@ -502,7 +502,7 @@
       b.map(function (x) { return '<p class="notice warn">' + esc(x) + "</p>"; }).join("") + "</div></details>";
   }
 
-  var CAP_TABS = [["overview", "Overview"], ["skills", "Skills"], ["traits", "Traits & Tags"], ["items", "Items & Clothes"], ["holdings", "Holdings"], ["officers", "Officers"]], capTab = "overview";
+  var CAP_TABS = [["overview", "Overview"], ["skills", "Skills"], ["traits", "Traits & Tags", "Traits"], ["items", "Items & Clothes", "Items"], ["holdings", "Holdings"], ["officers", "Officers"]], capTab = "overview";
   var CURL = '<svg viewBox="0 0 80 26" aria-hidden="true"><path d="M40 14C24 2 10 8 16 18C22 24 32 18 28 11M40 14C56 2 70 8 64 18C58 24 48 18 52 11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M40 6l5 7-5 7-5-7z" fill="currentColor"/></svg>';
   function menuCaptain() {
     var c = state.captain, pic = PC.creator.captainPortrait(c);
@@ -519,7 +519,7 @@
   function capOverview() {
     var c = state.captain;
     return '<div class="mcols"><div><div class="lab">Stats</div>' + PC.checks.STATS.map(function (s) { return '<div class="strow"><span>' + esc(s) + "</span>" + statPips(c.stats[s]) + "</div>"; }).join("") +
-      capTraitGroups().map(function (x) { return '<div class="capgroup"><span class="lab">' + x[0] + "</span><p" + (x[2] ? ' class="bad"' : "") + ">" + x[1].map(function (n) { var m = modLine(n); return "<span" + (m ? ' class="tipw" title="' + esc(m) + '"' : "") + ">" + esc(n) + "</span>"; }).join(" · ") + "</p></div>"; }).join("") + letterLine() + alliesBlock() +
+      capTraitGroups().map(function (x) { return '<div class="capgroup"><span class="lab">' + x[0] + "</span><p" + (x[2] ? ' class="bad"' : "") + ">" + x[1].map(function (n) { var m = modLine(n); return "<span" + (m ? ' class="tip" tabindex="0" data-tip="' + esc(m) + '"' : "") + ">" + esc(n) + "</span>"; }).join(" · ") + "</p></div>"; }).join("") + letterLine() + alliesBlock() +
       '</div><div><div class="purseline"><div class="bignum"><span class="lab">Purse</span><b>' + gold(state.money.purse) + "</b></div>" + (PC.stash && PC.stash.gold(state) ? '<div class="bignum"><span class="lab">Stash</span><b>' + gold(PC.stash.gold(state)) + '</b><span class="small">buried at ' + esc(PC.world.placeName(PC.stash.nodeOf(state))) + "</span></div>" : "") + "</div>" +
       meters(true) + meterHelp() + "</div></div>";
   }
@@ -613,7 +613,7 @@
     if (p.achievement) return '<div class="modal popup orn-rope"><div class="panel popcard mood-paper achievement">' + WAX + '<div class="ach-kicker">Achievement</div><h2 class="ach-title">' + esc(p.title) + "</h2>" + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") +
       '<div class="actions"><button class="primary" data-act="closepopup">Continue</button></div></div></div>';
     return '<div class="modal popup orn-rope' + (p.storm ? " stormy" : "") + '">' + (p.storm ? UI.drawBackdrop("storm", true) : "") + '<div class="panel popcard mood-paper">' + WAX + "<h2>" + esc(p.title) + "</h2>" + DIVIDER + (p.text ? '<div class="prose">' + prose(p.text) + "</div>" : "") + chips(list) +
-      '<div class="actions">' + (p.back ? '<button class="secondary" data-act="' + p.back + '">Go back</button>' : "") +
+      '<div class="actions">' + (p.back ? '<button class="second" data-act="' + p.back + '">Go back</button>' : "") +
       '<button class="primary" data-act="' + (p.ok || "closepopup") + '">' + esc(p.okLabel || "Continue") + "</button></div></div></div>";
   }
   var jettisonOk = null;

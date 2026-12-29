@@ -25,6 +25,9 @@
     if (state && UI.fullMenu()) look = { mood: "revelry", ornament: "rope" };
     look = look || (state && PC.mood.of(state)) || { mood: "shore", ornament: "rope" };
     document.documentElement.className = "mood-" + look.mood + (reducedMotion() ? " reduce-motion" : "");
+    // The phone colors its own bars to match (2-1: a white strip under a dark page).
+    var tint = document.querySelector('meta[name="theme-color"]');
+    if (tint) tint.content = getComputedStyle(document.documentElement).getPropertyValue("--solid").trim() || tint.content;
     return '<div class="desk mood-' + look.mood + " orn-" + look.ornament + (state && state.current ? " scr-" + state.current.screen : "") + (reducedMotion() ? " reduce-motion" : "") + '"><div class="page">' + inner + "</div></div>";
   }
 
@@ -231,6 +234,7 @@
 
   function wire() {
     wirePress();
+    UI.wireTips();
     wireFields();
     if (state) wireNotes();
     UI.root.querySelectorAll("[data-act]").forEach(function (el) {
@@ -241,6 +245,7 @@
           var box = el.closest(".choice").querySelector(".odds");
           if (box) box.hidden = !box.hidden;
           el.querySelector(".caret").style.transform = box && !box.hidden ? "rotate(180deg)" : "";
+          el.setAttribute("aria-expanded", String(!!box && !box.hidden));
         });
         return;
       }
@@ -314,14 +319,6 @@
         b.dataset.takeall.split(" ").forEach(function (id) { var box = document.getElementById(id); if (box) box.value = box.max; });
         refreshTotals();
       });
-    });
-    // The weather chip's effects: hover on desktop, tap on a phone (#43).
-    UI.root.querySelectorAll("[data-wxtip]").forEach(function (w) {
-      w.addEventListener("click", function (ev) { ev.stopPropagation(); toast(w.dataset.wxtip); });
-    });
-    // A skill's Player line: hover on desktop, tap on a phone (§12.6).
-    UI.root.querySelectorAll(".skilltip").forEach(function (t) {
-      t.addEventListener("click", function () { var l = t.parentNode.querySelector(".tipline"); if (l) l.hidden = !l.hidden; });
     });
     // The italic line under a choice picks it too (the author's phone notes).
     UI.root.querySelectorAll(".choice .meta:not(.lock)").forEach(function (m) {

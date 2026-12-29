@@ -137,22 +137,29 @@
       '<span class="stamp' + (UI.stampFlash ? " flash" : "") + '" title="Saved automatically after every action">Saved</span></span>';
   }
 
-  // Purse · Crew gold · Crew aboard / room · Provisions (and about how many
-  // actions at sea they feed). Compact on a phone.
+  // Purse, crew gold, hands aboard / room, provisions. A phone takes the
+  // shorter names. What each means, and what the crew eat, is a tap away
+  // (Menu Design Rulings, "in town": 1-22, 1-31, 2-12).
+  var COIN = '<svg class="coin" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="#d9a441" stroke="#7a5410" stroke-width="1.5"/><circle cx="7" cy="7" r="3" fill="none" stroke="#7a5410"/></svg>';
   function barStats() {
     var c = state.crew, sh = state.ship;
     var crew = c.count + (c.wounded || 0);
     var food = PC.crew.food(state), feeds = state.location && PC.world && PC.world.apOfFood ? PC.world.apOfFood(state) : null;
-    var item = function (cls, label, short, val, title) {
-      return '<span class="bstat ' + cls + '" title="' + esc(title) + '"><span class="bl">' + label + '</span><span class="bs">' + short + "</span> " + val + "</span>";
+    var low = feeds != null && feeds < 2; // red at 1 action at sea or less (2-29)
+    var item = function (cls, coin, label, short, val, title, text) {
+      return '<span class="bstat ' + cls + '">' + UI.tip((coin ? COIN : "") + '<span class="bl">' + label + '</span><span class="bs">' + short + "</span> <b>" + val + "</b>", text, title, "plain") + "</span>";
     };
     return '<span class="barstats">' +
-      item("b-purse", "Purse", "Purse", gold(state.money.purse), "Your own gold") +
-      item("b-crewgold", "Crew gold", "Crew gold", gold(state.money.crew), "The crew's shared gold: wages, food, repairs") +
-      (state.shipless ? "" : item("b-crew", "Crew", "Hands", crew + " / " + sh.crewMax, "Hands aboard your flagship" + (c.wounded ? " (" + c.wounded + " wounded)" : "") + " / room for " + sh.crewMax + " (" + UI.sailWords("at least ", " to sail") + ")")) +
-      // Whole actions, no tilde (2-5); red at 1 action at sea or less (2-29).
-      item("b-prov" + (feeds != null && feeds < 2 ? " low" : ""), "Provisions", "Food", food + (feeds != null ? ' <span class="bfeeds">(' + UI.wholeActions(feeds) + ")</span>" : ""), "Lots of provisions aboard, and how many whole actions at sea they feed" + (feeds != null && feeds < 2 ? ". Running low." : "")) +
+      item("b-purse", 1, "Purse", "Purse", gold(state.money.purse), "Your purse", "Your own gold.") +
+      item("b-crewgold", 1, "Crew gold", "Crew", gold(state.money.crew), "Crew gold", "The crew's shared gold: wages, food, repairs.") +
+      (state.shipless ? "" : item("b-crew", 0, "Hands", "Hands", crew + "/" + sh.crewMax, "Hands", plural(crew, "hand") + " aboard your flagship" + (c.wounded ? " (" + c.wounded + " wounded)" : "") + ", with room for " + sh.crewMax + ". " + UI.sailWords("She needs at least ", " to sail.").replace(/^you can sail her alone$/, "You can sail her alone."))) +
+      item("b-prov" + (low ? " low" : ""), 0, "Provisions", "Provisions", food, "Provisions", foodTip(food, feeds)) +
       "</span>";
+  }
+  function foodTip(food, feeds) {
+    if (feeds == null) return plural(food, "lot") + " aboard.";
+    var per = Math.ceil(PC.world.headsAtSea(state) / 5 * (PC.state.seasonName(state) === "Winter" ? 1.5 : 1)), n = Math.floor(feeds);
+    return "Each action at sea eats about " + plural(per, "lot") + ". " + (n < 1 ? "You don't have enough for one." : "You have enough for " + (n === 1 ? "1 more action." : n + "."));
   }
 
   // ---- The seven objects (the overhaul handoff §2) ----
@@ -194,8 +201,7 @@
     var g = glints();
     return '<header class="topbar"><div class="tb-left"><div class="line1"><span class="when">' + esc(PC.state.seasonName(state)) + " " + state.time.year + "</span>" +
       '<span class="pips" title="Actions left this season">' + apPips() + "</span>" + seal() + "</div>" +
-      '<div class="line2' + (g.purse ? " glint" : "") + '">' + barStats() +
-      (state.location && PC.weather ? UI.wxBadge(PC.weather.outlook(state, PC.weather.zoneHere(state)), "This season's weather here (" + PC.weather.zoneHere(state) + ")") : "") + "</div></div>" +
+      '<div class="line2' + (g.purse ? " glint" : "") + '">' + barStats() + "</div></div>" +
       '<nav class="objects" aria-label="Menus">' + objectRow() + "</nav></header>";
   }
 

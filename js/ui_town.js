@@ -127,7 +127,7 @@
       hunt = opt({ act: "hunt", label: "Hunt for Prizes", ap: 1, meta: esc((isWinter() && pres.huntWinter ? pres.huntWinter + " " : "") + "1 action a batch of sightings, up to 3 · " + waters + " · " + tail), lock: c.ok ? null : c.why });
     }
     var split = state.articles && PC.world.splitWinter(state);
-    return '<div class="locs sea">' + opts([hunt]) + '</div><div class="setsail"><button class="primary" data-act="' + (state.articles ? "openmap" : 'firstsigning" data-then="sail') + '"' + (split ? " disabled" : "") + '>Set Sail</button><span class="' + (split ? "bad" : "faded") + '">' +
+    return '<div class="locs sea">' + opts([hunt]) + '</div><div class="setsail"><button class="primary sail" data-act="' + (state.articles ? "openmap" : 'firstsigning" data-then="sail') + '"' + (split ? " disabled" : "") + '>Set Sail</button><span class="' + (split ? "bad" : "faded") + '">' +
       (split ? "The split takes the whole Winter" : state.articles ? "The chart: Ocracoke, Norfolk and the open sea" : "The chart · sign the Articles before you sail") + "</span></div>";
   }
 
@@ -145,7 +145,7 @@
   // the voyage he wants stays where he is as the season turns).
   function seasonFooter() {
     if (!state.ap.left) return "";
-    return '<div class="seasonend"><button class="secondary" data-act="endseason">' + endSeasonLabel() + '</button><span class="faded">You have ' + plural(state.ap.left, "action") + " left.</span></div>";
+    return '<div class="seasonend"><button class="line" data-act="endseason">' + endSeasonLabel() + '</button><span class="faded">You have ' + plural(state.ap.left, "action") + " left.</span></div>";
   }
 
   // ---- The Winter split (§26.9, §26.10) ------------------------------------------
@@ -601,7 +601,7 @@
       });
       html += '<table class="grid"><tr><th>Hands</th><th>Waiting</th><th>Each</th><th>Sign</th></tr>' + tiers.map(function (t) {
         var max = Math.min(avail[t], berths, afford(N().signingCost(state, t)));
-        return '<tr><td><span title="' + esc(TIER_TIP[t] || "") + '" style="border-bottom:1px dotted">' + t + "</span></td><td>" + avail[t] + "</td><td>" + gold(N().signingCost(state, t)) + "</td><td>" +
+        return '<tr><td><span class="tip" tabindex="0" data-tip="' + esc(TIER_TIP[t] || "") + '">' + t + "</span></td><td>" + avail[t] + "</td><td>" + gold(N().signingCost(state, t)) + "</td><td>" +
           (max > 0 ? qstep("q-hire-" + t, 0, max, 0, true) : '<span class="note">' + (!avail[t] ? "None left" : !berths ? "No berths" : "Not enough crew gold") + "</span>") + "</td></tr>";
       }).join("") + "</table>";
       html += '<div class="actions">' + '<button class="primary" data-act="signhands" data-tiers="' + tiers.join(",") + '">' +
@@ -829,7 +829,7 @@
     if (d === "Glutted") return ' <span class="rel" style="color:var(--bad)">Glutted</span>';
     return "";
   }
-  var STORES = '<span title="Your crew eats or drinks this" style="color:var(--faded)">' + ic("prov").replace("<svg", '<svg style="width:16px;height:16px;vertical-align:-2px"') + "</span>";
+  var STORES = '<span class="tip plain" tabindex="0" data-tip="Your crew eats or drinks this." style="color:var(--faded)">' + ic("prov").replace("<svg", '<svg style="width:16px;height:16px;vertical-align:-2px"') + "</span>";
 
   function merchantMenu() {
     var id = N().here(state);

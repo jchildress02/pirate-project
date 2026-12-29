@@ -1,6 +1,6 @@
 """The screen walk: open the game's screens in a real browser and check them.
 
-    python3 tools/screens.py                    walk every screen, desktop and phone
+    python3 tools/screens.py                    walk every screen: desktop, a phone, and a small phone (360 wide)
     python3 tools/screens.py norfolk menu-ship  only screens whose name starts so
     python3 tools/screens.py --compare DIR      walk, then compare with an earlier walk's folder
     python3 tools/screens.py --wander 400       press 400 buttons as a player might, on several seeds
@@ -22,7 +22,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 HERE = pathlib.Path(__file__).resolve().parent
-SIZES = {"desktop": (1280, 900), "phone": (390, 844)}
+SIZES = {"desktop": (1280, 900), "phone": (390, 844), "small": (360, 740)}
 STILL = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}"
 SETTINGS = json.dumps({"dev": True, "reduceMotion": True})
 HTML = "()=>document.querySelector('#app').innerHTML"
@@ -119,7 +119,7 @@ def look(w, size, name):
             bad.append('the text says "%s"' % word)
     for t in p.eval_on_selector_all(".artmissing", "e => e.map(x => x.textContent)"):
         bad.append(t)
-    if size == "phone":
+    if size != "desktop":
         over = p.evaluate("() => document.documentElement.scrollWidth - innerWidth")
         if over > 1:
             bad.append("scrolls sideways by %d pixels" % over)
@@ -138,6 +138,7 @@ def walk(browser, root, out, names, sizes):
         for old in folder.iterdir():
             if not names:
                 old.unlink()
+        tall = []
         for name in todo:
             w.errors.clear()
             try:
@@ -149,10 +150,16 @@ def walk(browser, root, out, names, sizes):
                 bad = list(w.errors) + [str(e).split("\n")[0]]
             (folder / (name + ".html")).write_text(w.page.evaluate(HTML), encoding="utf-8")
             w.page.screenshot(path=str(folder / (name + ".png")), full_page=True)
+            if size == "phone":
+                h = w.page.evaluate("() => { const m = document.querySelector('.modal'); return Math.round(m ? m.scrollHeight : document.documentElement.scrollHeight); }")
+                if h > SIZES[size][1] + 2:
+                    tall.append((h, name))
             if bad:
                 failed += 1
                 print("  FAIL", size, name, "·", "; ".join(bad))
         print("%s: %d screens" % (size, len(todo)))
+        if tall:  # a note, not a failure: some screens are meant to scroll
+            print("  taller than one phone screen (%d): %s" % (SIZES[size][1], ", ".join("%s %d" % (n, h) for h, n in sorted(tall, reverse=True))))
     return failed
 
 

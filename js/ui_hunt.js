@@ -105,7 +105,7 @@
   // scene (handoff §4). Hover, or tap on a phone, for what it does (#43).
   function huntHead(line, title) {
     var w = UI.seaCondition(state.minigame), fx = (PC.data.weather.EFFECTS || {})[w] || "";
-    return '<div class="hunthead"><div>' + mgHead(line, title) + '</div><div class="bigwx" tabindex="0" title="' + esc(fx) + '" data-wxtip="' + esc(fx) + '">' + UI.wxIcon(w, 44) + "<div><b>" + esc(w) + "</b><span>" + esc(PC.data.weather.AT_SEA[w] || "") + "</span></div></div></div>";
+    return '<div class="hunthead"><div>' + mgHead(line, title) + '</div><div class="bigwx" tabindex="0" data-tip="' + esc(fx) + '">' + UI.wxIcon(w, 44) + "<div><b>" + esc(w) + "</b><span>" + esc(PC.data.weather.AT_SEA[w] || "") + "</span></div></div></div>";
   }
 
   // A weather word as a text badge (§42.10) until the art chat's icons.
@@ -113,7 +113,7 @@
   function wxBadge(word, title) {
     if (!word || !PC.weather) return "";
     var fx = (PC.data.weather.EFFECTS || {})[word];
-    return '<span class="wx wx-' + esc(String(word).toLowerCase()) + '" tabindex="0" title="' + esc((title ? title + ". " : "") + (fx || "The weather")) + '"' + (fx ? ' data-wxtip="' + esc(fx) + '"' : "") + ">" + UI.wxIcon(word, 15) + esc(word) + "</span>";
+    return '<span class="wx wx-' + esc(String(word).toLowerCase()) + '" tabindex="0" data-tip="' + esc((title ? title + ". " : "") + (fx || "The weather")) + '">' + UI.wxIcon(word, 15) + esc(word) + "</span>";
   }
 
   // The scouting card (§22.3): only what a lookout could see. In Fog, only

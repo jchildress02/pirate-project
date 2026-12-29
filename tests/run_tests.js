@@ -4860,8 +4860,20 @@ test("every mood's text is readable on its page, its panels and its hover", func
       });
     });
     ["btn1", "btn2"].forEach(function (b) { if (contrast(rgbOf(T.btnink), rgbOf(T[b])) < 4.5) low.push("btnink on " + b); });
+    // What you press, and the main button (build 0.14, PR 1).
+    ["ink", "head", "faded", "good", "mid", "bad"].forEach(function (k) { if (contrast(rgbOf(T[k]), rgbOf(T.pick)) < 4.5) low.push(k + " on pick"); });
+    if (contrast(rgbOf(T.goink), rgbOf(T.go)) < 4.5) low.push("goink on go");
+    ["card", "card2", "wash", "pick"].forEach(function (k) { if (T[k][0] !== "#") low.push(k + " is see-through"); });
     eq(low.join("; "), "", m);
   });
+});
+test("the tabs, tips and top bar: one of each (build 0.14, PR 1)", function () {
+  var ui = uiSource();
+  ok(!/data-wxtip|skilltip|tipline/.test(ui), "every explanation is a UI.tip");
+  ok(!/border-bottom:1px dotted/.test(ui), "no dotted word of its own making");
+  var css = require("fs").readFileSync(require("path").join(__dirname, "..", "css", "style.css"), "utf8");
+  ok(!/background-attachment: fixed/.test(css), "nothing painted to the phone's changing height");
+  ok(/viewport-fit=cover/.test(require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8")));
 });
 test("scenery: every port and place has a picture of its own, and a finished painting takes its spot", function () {
   var fs = require("fs"), path = require("path"), ui = globalThis.PC.ui, s = fresh();
@@ -4968,8 +4980,8 @@ test("each screen takes its mood and its divider", function () {
   s.world.ocracoke = { holder: "admiralty", since: PC.state.stamp(s) }; PC.ocrAfter.sync(s); eq(at("ocracoke"), "daylight iron"); s.world.ocracoke = null; PC.ocrAfter.sync(s);
 });
 
-test("the build label reads Build 0.13", function () {
-  ok(/var BUILD = "Build 0\.13"/.test(uiSource()));
+test("the build label reads Build 0.14", function () {
+  ok(/var BUILD = "Build 0\.14"/.test(uiSource()));
 });
 
 
