@@ -1,11 +1,11 @@
 /* Pirate Chronicle — the Rearguard's loss rate (M10 PR 4; the Rearguard
  * appendix S18, "target 15-25% for a starter sloop").
  *
- *   node tools/rearguard_sim.js [battles] [--1b] [--run] [--freddy] [--brother]
+ *   node tools/rearguard_sim.js [battles] [--1b] [--run | --rush] [--freddy] [--brother]
  *
  * Plays the scripted battle the way the bench's Run 1,000 does: a starter
  * sloop, 30 Green hands, Seamanship 2, Maneuver and Outrun training 1. The
- * Rearguard player keeps their distance on a clean Position, fires round
+ * Rearguard player keeps their distance (--rush closes in), fires round
  * shot, never boards, and breaks away when the window opens. --1b plays
  * Outrun the fleet instead ("fight" boards with enough hands and runs at
  * half hull; --run flees at once).
@@ -20,7 +20,7 @@ var PC = globalThis.PC;
 
 var N = Number(process.argv[2]) || 1000;
 var flag = function (f) { return process.argv.indexOf(f) >= 0; };
-var mode = flag("--1b") ? "1B" : "1A", policy = flag("--run") ? "run" : "fight";
+var mode = flag("--1b") ? "1B" : "1A", policy = flag("--run") ? "run" : flag("--rush") ? "rush" : "fight";
 
 function starter(seed) {
   var s = PC.state.newGame(PC.data.testCaptain, { seed: seed });

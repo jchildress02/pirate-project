@@ -188,10 +188,31 @@
     HEAVY: 0.5, LIGHT: 0.25,
     SHOT_MULT: { round: 1, chain: 0.5, grape: 0.25, rigging: 0.5, rudder: 0.5 },
     CREW_HIT: { heavy: 0.04, light: 0.02 },
+    // ---- Range (build 0.14, PR 3A; Sea Combat Rulings, December 29) ----
+    RANGE: {
+      HULL: { far: 0.5, close: 0.75 },           // the share of a hit's hull damage that lands
+      POS: { clean: 2, partial: 0, setback: -1 }, // the Position roll, on this round's Exchange
+      WIDE: 0.5, WIDE_IN: ["Fog", "Storm"],      // at Far, each hit's chance to go wide in these
+      MERCHANT_STRIKE: 2,                        // a merchant's strike roll the first time he gets Close
+    },
+    // Round shot silences guns: per manned gun, by the hit. From Far a heavy
+    // hit silences one more for each point of Gunnery.
+    ROUND_GUNS: { heavy: 1 / 4, light: 1 / 8 },
+    HIT_CAP: { guns: 1 / 2, crew: 1 / 3 },       // no single hit takes more of a ship than this
+    // Her captain's boldness, 1-5: whether he closes and boards.
+    BOLD: {
+      Trade: 1, Hybrid: 2, pirate: 4, War: 4, Raider: 4, hunter: 5,
+      flag: { Sicily: 1, Burgundy: -1 }, trait: { Fearless: 1, Reckless: 1, Bold: 0, Timid: -1 },
+      hurtAt: 0.5,                               // the captain's hull lost before she takes heart
+      wantsClose: { 1: 0.05, 2: 0.25, 3: 0.5, 4: 0.75, 5: 0.95 },
+      boardsAt: { 1: 5, 2: 4, 3: 3, 4: 2, 5: 1 }, // the crew advantage she wants before boarding (one less once he's hurt; pirates two less)
+    },
+    // Running from the navy or a hunter costs less when the odds were this
+    // bad (whole-fleet band) as the battle began (default; confirm).
+    FLEE_WISE: { atMost: -2, morale: -10 },
     // Balance-check knobs (Milestone 6; P12b, P13). The defaults keep the
     // rules as built; tools/hunt_sim.js tries the proposals before a ruling.
     BR_HULL_DIV: 10,          // Battle Rating counts hull ÷ this (N1, §21.3; built at 5)
-    GRAPE_MULT: 2,            // grapeshot multiplies crew losses (P13a proposes 4)
     GRAPE_BY_GUNS: { heavy: 1 / 3, light: 1 / 6 }, // N2 (§21.11): grapeshot kills 1 man per 3 manned guns on a heavy hit, 1 per 6 on a light one
     PORCELAIN_BREAK: 0.10,
     CREW_LINE: 0.25,
@@ -203,15 +224,13 @@
     WAR_STAND: { fleePreMinCA: 2, breakOff: 0.5 },
     // Grapeshot casualties spread around the figure (3-14; default).
     GRAPE_SPREAD: [0.5, 1.5],
-    // Pirates and pirate hunters at the outset (3-20; D7).
-    OUTSET_PIRATE_HUNTER: -2,
     // A Storm halves every gun hit and its crew losses, both ways (R2; D4).
     STORM_DMG: 0.5,
     TAKE_PRIZES_CAPTURE: 0.8,   // DEFAULT: "mostly captured" under Take Prizes
     SINK_THEM_CAPTURE: 0.2,     // DEFAULT: "mostly sunk" under Sink Them
     SHOT_WEIGHTS: {
       Trade: { round: 25, chain: 70, grape: 5 }, Hybrid: { round: 50, chain: 30, grape: 20 },
-      War: { round: 70, chain: 15, grape: 15 }, Pirate: { round: 15, chain: 25, grape: 60 },
+      War: { round: 20, chain: 5, grape: 75 }, Pirate: { round: 5, chain: 10, grape: 85 }, // Close; at Far the grape is left out
       boarding: { round: 15, chain: 15, grape: 70 },
     },
     SUPPORT: { brShare: 0.25, perkCap: 2, maxSupporters: 2, supportCaptain: { 1: 0, 2: 1, 3: 1, 4: 2 } },
@@ -240,9 +259,9 @@
     // placeholders (Tuning Table). All four built now, past §5.4's tier II
     // Slice cap (ruled).
     PRIZE_LADDER: [
-      { at: 10, tag: "Prize Taker", effect: "Before a ship strikes, you may try a show of force: +1 on the strike roll on a clean result." },
+      { at: 10, tag: "Prize Taker", effect: "The first time you get close to a merchant, you make a show of force. A clean result gives +1 on her roll to surrender." },
       { at: 50, tag: "Sea Wolf", effect: "Your show of force also gives +1 on a partial." },
-      { at: 100, tag: "Scourge of the Coast", effect: "+1 on every strike-colors roll before battle. Your name has become a legend in the taverns." },
+      { at: 100, tag: "Scourge of the Coast", effect: "+1 on every merchant's roll to surrender when you get close. Your name has become a legend in the taverns." },
       { at: 500, tag: "Terror of the Seas", effect: "Trade ships strike on a partial as well as a clean. Dread floor +10." },
     ],
     PRIZE_TAKER_AT: 10, DUELIST_AT: 3,
@@ -276,15 +295,29 @@
       5: ["She runs out every gun she has and her crew mans their stations.", "A hard crew under a hard captain."],
     },
     hull: { sound: "sound", damaged: "damaged", low: "low in the water" },
-    struckPre: "Her colors come fluttering down before a shot is fired.",
-    noStrike: "She holds her colors.",
+    // Fill-In Sheet Part 5, section 10 (10A-10N, 10T): stand-ins, PLACEHOLDER, the author's to write.
+    struckClose: "Her captain takes one look down your guns, and her flag comes down.",
+    bold: { cautious: "Her captain is keeping his distance.", steady: "Her captain watches you, and holds his course.", bold: "Her captain has turned straight for you." },
+    tooFar: "too far away",
+    wide: { yours: "Your shots go wide.", hers: "Her shots go wide.", both: "Shots go wide on both sides." },
     wavers: "Her colors dip, then go back up. Her crew is wavering.",
     runs: "She crowds on sail and runs.",
     stays: "She makes no move to run.",
     caught: { clean: "You run her down and take the weather gauge.", partial: "You run her down, but she keeps the wind.", setback: "She outruns you. The gap opens and she's gone." },
     fled: { clean: "The wind fills your sails as you leave your enemy behind.", partial: "You get away, but not before she lands a parting shot on your stern.", setback: "She runs you down. There's no escaping this fight." },
     pressed: "You stay close behind, giving up time you could spend searching.",
-    position: { clean: "You take the wind and come about across her bow.", partial: "You edge into a decent firing position.", setback: "She outmaneuvers you and you take the worse angle." },
+    position: {
+      closeClean: "You're on her before her gunners can swing their guns around.",
+      closeIn: "You close in, and she sweeps your deck on the way.",
+      slips: "You try to close in, but she slips away from you.",
+      keep: "You take the wind and keep her at a distance.",
+      caught: "You try to pull away, but she cuts across your bow.",
+      sweep: "Your guns sweep her deck as she comes in.",
+      stay: "She twists and turns, but you stay right beside her.",
+      slipsClose: "You try to stay on her, but she breaks away.",
+      open: "You break away, and the gap between you grows.",
+      shaken: "She outmaneuvers you and you take the worse angle.", // the same range, the worse of it (the author's old line)
+    },
     exchange: { clean: "Your broadside tears into her and her answer falls short.", partial: "The two ships trade broadsides, both taking hits.", setback: "Her broadside slams into you before you can get off a shot." },
     theirShot: { round: "they're firing round shot", chain: "they're loading chain!", grape: "they're loading grape!" },
     disarmed: "Her last gun falls silent.",

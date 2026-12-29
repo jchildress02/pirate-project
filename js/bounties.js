@@ -148,11 +148,11 @@
   }
 
   // His ship and crew, as the notice says: full guns and crew, Poor loot,
-  // rating 2-3, Resolve 3, the strike-colors roll at the outset at -1.
+  // rating 2-3, Resolve 3.
   function targetShip(state, n, r) {
     var s = PC.huntGen.makeShip(state, { cls: n.cls, role: "Raider", flag: "Pirate", full: true, rating: n.rating, resolve: D().RESOLVE }, r);
     s.name = n.ship; s.captain = n.name; s.title = "Captain"; s.captainNick = false;
-    s.bounty = n.id; s.lootLevel = 0; s.strikePre = D().STRIKE_PRE;
+    s.bounty = n.id; s.lootLevel = 0;
     s.cue = render(state, L().cueBounty, n);
     n.rumorFresh = false; // the rumor's guarantee is spent once he's met
     return { ships: [s], shape: "single", hunter: false, bounty: n.id };

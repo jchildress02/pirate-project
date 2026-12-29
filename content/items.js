@@ -124,7 +124,7 @@
     // ---- Consumables (inventory; up to 3 of each) ----
     ["Blackpowder Grenade", "Uncommon", 400, "inventory", "In one boarding clash: win Strike First and kill one extra enemy", {}, { consumable: true }],
     ["Disguise Kit", "Uncommon", 600, "inventory", "Treat one disguise or infiltration check as clean", {}, { consumable: true, inert: "it offers itself once disguise scenes exist" }],
-    ["Surgeon's Cordial", "Uncommon", 700, "inventory", "At the next arrival, wounded crew recover at 60%", {}, { consumable: true }],
+    ["Surgeon's Cordial", "Uncommon", 700, "inventory", "At the next arrival, 80% of the wounded crew recover", {}, { consumable: true }],
     ["Rejuvenating Elixir", "Uncommon", 900, "inventory", "Removes the captain's Wounded tag at once", {}, { consumable: true }],
     // ---- Pets ----
     ["Hedgehog", "Uncommon", 400, "pet", "Unlocks naturalist dialogue", {}, { inert: "its scenes come with Talanee" }],
@@ -183,7 +183,7 @@
     SLOTS: ["hat", "face", "top", "bottom", "pet", "melee", "ranged", "trinket"],
     SLOT_NAMES: { hat: "Hat", face: "Face", top: "Top", bottom: "Bottom", pet: "Pet", melee: "Melee", ranged: "Ranged", trinket: "Trinket" },
     STACK: 3,                  // consumables, up to 3 of each
-    CORDIAL_RECOVERY: 0.60,    // the Surgeon's Cordial (§24.9)
+    CORDIAL_RECOVERY: 0.80,    // the Surgeon's Cordial (§24.9)
     BURN_CAP: 0.30,            // combined burn cuts (§25.2)
     // The flagship's cabin display spots (§32.6). Classes not named get 1.
     CABIN_SPOTS: { Cutter: 1, Sloop: 1, Schooner: 1, "Royal Sloop": 1, Barque: 2, Brigantine: 2, Brig: 2, Merchantman: 2, "West Indiaman": 2, Frigate: 2,

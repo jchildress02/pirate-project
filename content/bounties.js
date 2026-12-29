@@ -18,7 +18,6 @@
     PORTS: ["edenton", "wilmington", "charleston", "beaufort", "savannah"],
     RATING: [2, 3],
     RESOLVE: 3,
-    STRIKE_PRE: -1,            // the strike-colors roll at the outset
     ITEM: 0.10,                // an Uncommon item aboard
     SPAWN: 0.10,               // a batch in his waters, without the rumor
     REWARD: { "Sloop": [600, 300], "Schooner": [800, 400], "Brigantine": [1200, 600], "Brig": [1500, 750] },

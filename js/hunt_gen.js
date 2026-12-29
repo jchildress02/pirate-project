@@ -84,7 +84,7 @@
     try {
       var rec = PC.npcs.generate(state, { id: null, role: flag === "Pirate" ? "Pirate Captain" : "Ship Captain", pool: POOL_BY_FLAG[flag] || "master",
         node: null, key: [state.world.seed, "captain", state.world.shipSeq || 0, Math.floor(r() * 1e9)].join("|"), persistent: false });
-      return { full: rec.full, nick: !!rec.nickname };
+      return { full: rec.full, nick: !!rec.nickname, traits: rec.traits || [] };
     } catch (e) { return null; }
   }
 
@@ -121,7 +121,7 @@
       rating: opts.rating != null ? opts.rating : H().RATING[opts.role],
       gunnery: opts.gunnery != null ? opts.gunnery : H().GUNNERY[opts.role],
       resolve: res, hunter: !!opts.hunter, shape: opts.shape || "single",
-      name: sName, captain: cap ? cap.full : null, captainNick: !!(cap && cap.nick),
+      name: sName, captain: cap ? cap.full : null, captainNick: !!(cap && cap.nick), captainTraits: cap ? cap.traits : [],
       // A nicknamed pirate shows with no title: "Black Sam Bellamy" (R3).
       title: cap && cap.nick ? null : CAPTAIN_TITLE[opts.role],
       cue: pick(r, PC.data.huntLines.cue[clamp(res, 1, 5)]),

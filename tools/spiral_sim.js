@@ -26,6 +26,7 @@ var root = path.join(__dirname, "..");
   "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/voyage_events.js", "content/norfolk.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
+var CAPTAIN = require("./sea_captain.js");
 PC.voyageEvents.off = true; // the hunt simulator's convention: no voyage events on the legs
 
 var RUNS = Number(process.argv[2]) || 200;
@@ -65,34 +66,7 @@ function policyScout(s, g, v) {
   return sc.ca >= -1;
 }
 
-function battleStep(s, g, bv) {
-  var B = function (fn) { return PC.hunt.battle.apply(null, [s, g, fn].concat([].slice.call(arguments, 1))); };
-  var en = bv.enemies.filter(function (e) { return e.id === bv.target; })[0] || bv.enemies.filter(function (e) { return !e.out; })[0];
-  var me = bv.mine[0], ratio = en ? me.crew / Math.max(1, en.crew) : 1;
-  var wantBoard = ratio >= 0.75 || (en && en.hull < en.hullMax / 2 && ratio >= 0.5);
-  switch (bv.step) {
-    case "setup": return B("engage");
-    case "showOfForce": return B("showOfForce", true);
-    case "hunterChoice": return B("hunterChoice", bv.ca >= 0 ? "fight" : "flee");
-    case "chase": return B("doChase");
-    case "press": return B("press", true);
-    case "position": return B("doPosition");
-    case "posChoice": return B("choosePosition", wantBoard ? "close" : "rake");
-    case "exchange": return B("doExchange", wantBoard ? "grape" : "round");
-    case "decision":
-      if (me.hull < 0.6 * me.hullMax || me.crew < 0.5 * PC.combat.ship(s, g.battle, "flagship").startCrew) return B("decide", "flee");
-      return B("decide", wantBoard ? "board" : "fire");
-    case "grapple": return B("doGrapple");
-    case "repel": return B("doRepel");
-    case "clash":
-      var acts = bv.actions.filter(function (a) { return !a.lock; });
-      var pick = acts.filter(function (a) { return a.id === "lead"; })[0] || acts.filter(function (a) { return a.id === "demand"; })[0] || acts[0];
-      return B("doAction", pick.id);
-    case "retarget": return B("retarget", bv.enemies.filter(function (e) { return !e.out; })[0].id);
-    case "endure": return B("doEndure");
-  }
-  throw new Error("battle stuck at " + bv.step);
-}
+function battleStep(s, g, bv) { return CAPTAIN.step(PC, s, g, bv, {}); }
 
 function perAction(s) { return Math.ceil(PC.world.headsAtSea(s) / 5 * (PC.state.seasonName(s) === "Winter" ? 1.5 : 1)); }
 

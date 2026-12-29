@@ -2,7 +2,7 @@
  * Runs the real engine thousands of times with a simple captain's policy
  * and reports gold per action, prizes, losses and battle lengths.
  *
- *   node tools/hunt_sim.js [hunts] [--old] [--hull10] [--grape4] [--grapeguns] [--bands]
+ *   node tools/hunt_sim.js [hunts] [--old] [--hull10] [--bands] [--plan rush|soften|round]
  *                          [--season Spring|Summer|Hurricane|Winter] [--weather]
  *
  * Milestone 7: weather (§42.12). Every batch rolls its condition from the
@@ -11,8 +11,7 @@
  * each condition came up.
  *
  * Milestone 6's balance check: --hull10 counts hull ÷ 10 in Battle Rating
- * (P12b); --grape4 doubles grapeshot again (P13a); --grapeguns takes
- * grapeshot losses from the attacker's manned guns (P13b); --bands prints
+ * (P12b); --plan picks how he fights (tools/sea_captain.js); --bands prints
  * how often each odds band comes up when scouting.
  *
  * M9 PR 3 (D11): --bounty takes one Admiralty bounty in the Hatteras Banks
@@ -32,12 +31,12 @@ var root = path.join(__dirname, "..");
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 
+var CAPTAIN = require("./sea_captain.js");
+var PLAN = (function () { var i = process.argv.indexOf("--plan"); return i >= 0 ? process.argv[i + 1] : "soften"; })();
 var N = Number(process.argv[2]) || 1000;
 var OLD = process.argv.indexOf("--old") >= 0;
 var flag = function (f) { return process.argv.indexOf(f) >= 0; };
 if (flag("--hull10")) PC.data.hunt.BR_HULL_DIV = 10;
-if (flag("--grape4")) PC.data.hunt.GRAPE_MULT = 4;
-if (flag("--grapeguns")) PC.data.hunt.GRAPE_BY_GUNS = { heavy: 1 / 3, light: 1 / 6 };
 var BANDS = {}, BANDS_N = 0;
 var BOUNTY = flag("--bounty"), RUMOR = flag("--rumor");
 var BRES = { met: 0, taken: 0, gold: 0 };
@@ -117,34 +116,7 @@ function play(s, g) {
 }
 
 function battleStep(s, g, bv) {
-  var B = function (fn) { return PC.hunt.battle.apply(null, [s, g, fn].concat([].slice.call(arguments, 1))); };
-  var en = bv.enemies.filter(function (e) { return e.id === bv.target; })[0] || bv.enemies.filter(function (e) { return !e.out; })[0];
-  var me = bv.mine[0];
-  var ratio = en ? me.crew / Math.max(1, en.crew) : 1;
-  var wantBoard = ratio >= 0.75 || (en && en.hull < en.hullMax / 2 && ratio >= 0.5);
-  switch (bv.step) {
-    case "setup": return B("engage");
-    case "showOfForce": return B("showOfForce", true);
-    case "hunterChoice": return B("hunterChoice", bv.ca >= 0 ? "fight" : "flee");
-    case "chase": return B("doChase");
-    case "press": return B("press", true);
-    case "position": return B("doPosition");
-    case "posChoice": return B("choosePosition", wantBoard ? "close" : "rake");
-    case "exchange": return B("doExchange", wantBoard ? "grape" : "round");
-    case "decision":
-      if (me.hull < 0.6 * me.hullMax || me.crew < 0.5 * PC.combat.ship(s, g.battle, "flagship").startCrew) return B("decide", "flee");
-      return B("decide", wantBoard ? "board" : "fire");
-    case "grapple": return B("doGrapple");
-    case "repel": return B("doRepel");
-    case "clash":
-      res.clashes++; if (bv.board && bv.board.clash === 0) res.boardings++;
-      var acts = bv.actions.filter(function (a) { return !a.lock; });
-      var pick = acts.filter(function (a) { return a.id === "lead"; })[0] || acts.filter(function (a) { return a.id === "demand"; })[0];
-      return B("doAction", pick.id);
-    case "retarget": return B("retarget", bv.enemies.filter(function (e) { return !e.out; })[0].id);
-    case "endure": return B("doEndure");
-  }
-  throw new Error("battle stuck at " + bv.step);
+  return CAPTAIN.step(PC, s, g, bv, { plan: PLAN, count: function (k) { if (k === "clash") res.clashes++; else res.boardings++; } });
 }
 
 // Sell the haul back at Ocracoke: clean to the provisioner, dirty to Bobby.
@@ -182,7 +154,7 @@ for (var i = 0; i < N; i++) {
 }
 perAp.sort(function (a, b) { return a - b; });
 function q(p) { return Math.round(perAp[Math.floor(p * (perAp.length - 1))]); }
-var knobs = ["BR hull ÷" + PC.data.hunt.BR_HULL_DIV, "grape ×" + PC.data.hunt.GRAPE_MULT + (PC.data.hunt.GRAPE_BY_GUNS ? " (by guns)" : "")].join(", ");
+var knobs = ["BR hull ÷" + PC.data.hunt.BR_HULL_DIV, "plan: " + PLAN].join(", ");
 console.log((OLD ? "BEFORE the planning rulings" : "WITH the planning rulings") + " · " + knobs + " · " + N + " hunts from Ocracoke, a fitted Year 1 sloop, no letter");
 console.log("  net gold per action: " + Math.round(res.gold / res.ap) + "   (median " + q(0.5) + ", 10th " + q(0.1) + ", 90th " + q(0.9) + "; target about 700, §22.11)");
 console.log("  actions per hunt:    " + (res.ap / N).toFixed(2));

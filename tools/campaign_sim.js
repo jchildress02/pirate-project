@@ -40,6 +40,7 @@ var root = path.join(__dirname, "..");
 ].forEach(function (f) { try { require(path.join(root, f)); } catch (e) { if (e.code !== "MODULE_NOT_FOUND") throw e; } });
 var PC = globalThis.PC;
 
+var CAPTAIN = require("./sea_captain.js"), CAPTAINS = require("./captains.js").CAPTAINS, draftFor = require("./captains.js").draftFor;
 var argv = process.argv.slice(2);
 function arg(name, dflt) { var i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : dflt; }
 var RUNS = Number(argv[0]) || 150;
@@ -49,68 +50,6 @@ var SEASONS = Number(arg("--seasons", 12));
 var WHY = argv.indexOf("--why") >= 0;
 var LABEL = arg("--label", "");
 var TRACE = argv.indexOf("--trace") >= 0;
-
-// ---- The eight captains (S31 §2) ------------------------------------------------
-// training lists the creator's six points (cap 2); free is the profession's
-// free point. eng: the worst odds (Combat Advantage) each captain will take
-// on, by kind (null: never). ashore: actions a season ashore.
-
-var CAPTAINS = [
-  { name: "Flinty Beard", set: "flinty", age: 38, prof: "Sailor", free: "Ride Out Storm", stats: ["Command", "Seamanship", "Grit"],
-    training: { Leadership: 2, Maneuver: 2, Navigate: 1, "Ride Out Storm": 1 }, traits: ["Weatherwise", "Loyal"], flaw: "Proud",
-    tags: ["Storm-Born", "Gunner's Eye", "Dead Reckoner"], mentor: { type: "Navigator", voice: "Old Salt" },
-    letter: true, base: "norfolk", eng: { Trade: -1, Hybrid: 0, War: 2, Pirate: 0 }, crew: "recruit", split: "yearly", ashore: 2, bounties: true },
-  { name: "Dewey Test", set: "dewey", age: 22, prof: "Soldier", free: "Marksmanship", stats: ["Daring", "Charm", "Command"],
-    training: { Swordsmanship: 2, Board: 2, Leadership: 1, Maneuver: 1 }, traits: ["Bold", "Idealist"], flaw: "Reckless",
-    tags: ["Silver Tongue"], mentor: { type: "Raider", voice: "Daredevil" },
-    letter: false, base: "ocracoke", eng: { Trade: -1, Hybrid: -1, War: 1, Pirate: -1 }, board: "bold", crew: "recruit", split: "pressure", ashore: 1 },
-  { name: "Rat Bastard", set: "rat_bastard", age: 31, prof: "Merchant", free: "Haggle", stats: ["Cunning", "Charm", "Seamanship"],
-    training: { Forge: 2, Outrun: 2, Haggle: 1, Appraise: 1 }, traits: ["Shrewd", "Hard Bargainer"], flaw: "Greedy",
-    tags: ["Smuggler's Friend", "Hauler"], mentor: { type: "Navigator", voice: "Penny-Pincher" },
-    letter: false, base: "ocracoke", eng: { Trade: 0, Hybrid: 1, War: null, Pirate: 1 }, crew: "recruit", split: "never", ashore: 2, forge: true, sellHulls: true,
-    articles: { share: "captains_due", chest: "captains_chest" } },
-  { name: "Gallant LeFleur", set: "gallant", age: 33, prof: "Aristocrat", free: "Swordsmanship", stats: ["Charm", "Daring", "Cunning"],
-    training: { "Strike First": 2, Persuade: 2, Board: 1, Leadership: 1 }, traits: ["Refined", "Cool-Headed"], flaw: "Proud",
-    tags: ["Silver Tongue", "Flatterer"], mentor: { type: "Navigator", voice: "By-the-Book" },
-    letter: true, base: "norfolk", eng: { Trade: -1, Hybrid: 0, War: 2, Pirate: 0 }, crew: "release", split: "yearly", ashore: 2, bounties: true },
-  { name: "Hugh Mungus", set: "hugh", age: 24, prof: "Soldier", free: "Hold Your Ground", stats: ["Daring", "Grit", "Command"],
-    training: { Brawling: 2, Board: 2, Intimidate: 2 }, traits: ["Fearless", "Stubborn"], flaw: "Hot-Tempered",
-    tags: ["Brute"], mentor: { type: "Raider", voice: "Bloodthirsty" },
-    letter: false, base: "ocracoke", eng: { Trade: -2, Hybrid: -1, War: 1, Pirate: -1 }, board: "bold", crew: "recruit", split: "pressure", ashore: 1 },
-  { name: "Skully Bones", set: "skully", age: 35, prof: "Soldier", free: "Marksmanship", stats: ["Command", "Daring", "Grit"],
-    training: { Intimidate: 2, Board: 2, Leadership: 1, Discipline: 1 }, traits: ["Vengeful", "Stern"], flaw: "Glory-Hungry",
-    tags: ["Brute", "Sharpshooter"], mentor: { type: "Raider", voice: "Frightening" },
-    letter: false, base: "ocracoke", eng: { Trade: -1, Hybrid: 0, War: 2, Pirate: 0 }, board: "bold", crew: "execute", split: "pressure", ashore: 1,
-    articles: { share: "captains_due", quarter: "no_quarter", discipline: "strict" } },
-  { name: "Anne Reed", set: "anne", age: 19, prof: "Thief", free: "Chase & Climb", stats: ["Cunning", "Daring", "Seamanship"],
-    training: { Forge: 2, Outrun: 2, Maneuver: 1, Navigate: 1 }, traits: ["Wary", "Inventive"], flaw: "Distrustful",
-    tags: ["Cutpurse"], mentor: { type: "Navigator", voice: "Secretive" },
-    letter: false, base: "ocracoke", eng: { Trade: 0, Hybrid: 1, War: null, Pirate: 1 }, crew: "recruit", split: "pressure", ashore: 2, forge: true },
-  { name: "Mary Bonny", set: "mary", age: 30, prof: "Official", free: "Petition", stats: ["Charm", "Cunning", "Command"],
-    training: { Persuade: 2, Haggle: 2, Leadership: 1, Navigate: 1 }, traits: ["Honest Face", "Shrewd"], flaw: "Easily Flattered",
-    tags: ["Silver Tongue", "Investigator"], mentor: { type: "Navigator", voice: "Kindly" },
-    letter: true, base: "norfolk", eng: { Trade: 0, Hybrid: 1, War: 2, Pirate: 1 }, crew: "recruit", split: "yearly", ashore: 3, bounties: true },
-];
-
-// Build a captain through the real creator.
-function draftFor(cp) {
-  var d = PC.creator.blankDraft(), D = PC.data.creator;
-  var parts = cp.name.split(" ");
-  d.first = parts[0]; d.last = parts.slice(1).join(" ");
-  d.age = cp.age; d.portraitSet = cp.set; d.homeCity = "Charleston";
-  d.profession = cp.prof; d.freePoint = cp.free; d.loss = "A";
-  cp.stats.forEach(function (s) { d.stats[s] += 1; });
-  d.training = Object.assign({}, cp.training);
-  d.traits = cp.traits.slice(); d.flaw = cp.flaw; d.tags = cp.tags.slice();
-  D.DEBUFFS.forEach(function (x) { if (d.debuffs.length < PC.creator.debuffsRequired(d) && !PC.creator.blockedBy(d, x.id)) d.debuffs.push(x.id); });
-  var mset = PC.creator.mentorPortraitChoices(d)[0];
-  d.mentor = { first: "Old", last: "Hand", portraitSet: mset.set, type: cp.mentor.type, voice: cp.mentor.voice, secondary: null };
-  D.OFFICER_TRAITS.some(function (t) { if (t.id !== cp.mentor.voice && !PC.creator.secondaryBlocked(d, t.id)) { d.mentor.secondary = t.id; return true; } return false; });
-  d.shipName = "Sim";
-  var errs = PC.creator.allErrors(d);
-  if (errs.length) throw new Error(cp.name + ": " + errs.map(function (e) { return e.message; }).join("; "));
-  return d;
-}
 
 // ---- Helpers -------------------------------------------------------------------
 
@@ -216,34 +155,8 @@ function scoutOk(s, cp, sc) {
 }
 
 function battleStep(s, g, bv, cp) {
-  var B = function (fn) { return PC.hunt.battle.apply(null, [s, g, fn].concat([].slice.call(arguments, 1))); };
-  var en = bv.enemies.filter(function (e) { return e.id === bv.target; })[0] || bv.enemies.filter(function (e) { return !e.out; })[0];
-  var me = bv.mine[0], ratio = en ? me.crew / Math.max(1, en.crew) : 1;
   var bold = cp.board === "bold";
-  var wantBoard = ratio >= (bold ? 0.6 : 0.8) || (en && en.hull < en.hullMax / 2 && ratio >= 0.5);
-  switch (bv.step) {
-    case "setup": return B("engage");
-    case "showOfForce": return B("showOfForce", true);
-    case "hunterChoice": return B("hunterChoice", bv.ca >= (bold ? -1 : 0) ? "fight" : "flee");
-    case "chase": return B("doChase");
-    case "press": return B("press", true);
-    case "position": return B("doPosition");
-    case "posChoice": return B("choosePosition", wantBoard ? "close" : "rake");
-    case "exchange": return B("doExchange", wantBoard ? "grape" : "round");
-    case "decision":
-      var fl = PC.combat.ship(s, g.battle, "flagship");
-      if (me.hull < 0.65 * me.hullMax || me.crew < 0.5 * fl.startCrew) return B("decide", "flee");
-      return B("decide", wantBoard ? "board" : "fire");
-    case "grapple": return B("doGrapple");
-    case "repel": return B("doRepel");
-    case "clash":
-      var acts = bv.actions.filter(function (a) { return !a.lock; });
-      var pick = acts.filter(function (a) { return a.id === "lead"; })[0] || acts.filter(function (a) { return a.id === "demand"; })[0] || acts[0];
-      return B("doAction", pick.id);
-    case "retarget": return B("retarget", bv.enemies.filter(function (e) { return !e.out; })[0].id);
-    case "endure": return B("doEndure");
-  }
-  throw new Error("battle stuck at " + bv.step);
+  return CAPTAIN.step(PC, s, g, bv, { plan: bold ? "rush" : "soften", board: bold ? 0.6 : 0.8, hull: 0.65, fight: bold ? -1 : 0 });
 }
 
 function settle(s, g, v, cp) {
