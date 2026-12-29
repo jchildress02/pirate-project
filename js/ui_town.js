@@ -571,14 +571,13 @@
     var f = fl.filter(function (x) { return x.id === v.ship; })[0] || fl[0];
     if (fl.length > 1) html += '<div class="shippick">' + fl.map(function (x) { return '<button class="secondary' + (x === f ? " on" : "") + '" data-act="yardship" data-ship="' + esc(x.id) + '"' + (x === f ? ' aria-current="true"' : "") + ">" + dirtyName(x.name || x.cls, x.dirty, false, true) + "</button>"; }).join("") + "</div>";
     if (f) {
-      var p = N().hullSalePrice(state, f), hh = N().hullSaleHold(state, f.id), room = state.ship.gunsMax - state.ship.guns, lu = N().canLayUp(state, f.id), pr = lu.price || N().layUpPrice(state, f);
+      var p = N().hullSalePrice(state, f), hh = N().hullSaleHold(state, f.id), lu = N().canLayUp(state, f.id), pr = lu.price || N().layUpPrice(state, f);
       html += yardShip(f.cls, dirtyName(f.name || f.cls, f.dirty, false, true), f, (f.name ? f.cls.toLowerCase() + ", " : "") + kind(f) + " · " + plural(f.guns, "gun") + " · " + plural(f.crew || 0, "hand"));
       html += '<button class="primary wide" data-act="sellhull" data-ship="' + esc(f.id) + '"' + (p.ok ? "" : " disabled") + ">Sell her" + (p.ok ? " · " + gold(p.total) : "") + "<small>" +
         (p.ok ? gold(p.hull) + " for the hull" + (p.repair ? " after " + gold(p.repair) + " of repairs" : "") + (p.cut ? ", less " + gold(p.cut) + " to your letter's issuer" : "") + ", " + gold(p.guns) + " for her guns" : esc(p.why)) + "</small></button>";
       if (p.ok) html += '<p class="small cost2">You lose <b>' + hh.loses + " of your " + hh.capBefore + " hold</b>" + (hh.over ? ', and <b class="bad">' + hh.over + " slots of cargo go over the side</b>" : "") + "." + (f.crew ? " Her " + plural(f.crew, "hand") + " come" + (f.crew === 1 ? "s" : "") + " home, and any without a berth are paid off." : "") + "</p>";
-      var mv = Math.min(f.guns, room), mvWhy = !f.guns ? "she has none left" : room <= 0 ? "your flagship is full" : null;
       html += '<div class="bothbig small2"><button class="second" data-act="layup" data-ship="' + esc(f.id) + '"' + (lu.ok ? "" : " disabled") + ">Lay her up<small>" + (lu.ok ? gold(pr.up) + " now, " + gold(pr.season) + " a season" : esc(lu.why)) + "</small></button>" +
-        '<button class="second" data-act="stripguns" data-ship="' + esc(f.id) + '"' + (mvWhy ? " disabled" : "") + ">Move guns<small>" + (mvWhy || mv + " to your flagship, free") + "</small></button></div>";
+        '<button class="second" data-act="fleetopen" data-ship="' + esc(f.id) + '">Move guns<small>either way, free</small></button></div>';
     }
     // Impounded here (§43.10): buy one back, from crew gold, then the purse.
     var held = PC.stash ? PC.stash.buyBacks(state) : [];
@@ -1211,7 +1210,7 @@
   });
 
   // For the files after this one.
-  Object.assign(UI, { nodePanel: nodePanel, splitPanel: splitPanel, wholeActions: wholeActions, foodWords: foodWords,
+  Object.assign(UI, { yardShip: yardShip, nodePanel: nodePanel, splitPanel: splitPanel, wholeActions: wholeActions, foodWords: foodWords,
     timeAtSea: timeAtSea, placeIcon: placeIcon, CONTROL: CONTROL, flagSvg: flagSvg, holdBarHtml: holdBarHtml,
     holdNow: holdNow, TIER_TIP: TIER_TIP, STORES: STORES, seaTime: seaTime, isWinter: isWinter });
 })();

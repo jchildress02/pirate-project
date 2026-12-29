@@ -234,8 +234,8 @@
     // The backdrop draws with the same names for its lights: these get their own.
     return '<div class="storystrip st-' + k + '">' + html.replace(/\bid="(\w+)"/g, 'id="$1x"').replace(/url\(#(\w+)\)/g, "url(#$1x)") + "</div>";
   }
-  // Your cabin (§32.6), its display spots on the wall with what hangs there; and
-  // your ships at anchor. Both are strips across the top of their page.
+  // Your cabin (§32.6), its display spots on the wall with what hangs there:
+  // a strip across the top of its page.
   function cabinArt(spots, held) {
     var frame = function (i) {
       var x = 700 + (i - (spots - 1) / 2) * 190, it = held[i];
@@ -248,15 +248,7 @@
       path("M480 238H760V252H480ZM498 252V310M742 252V310", "#4a2c17", ' stroke="#4a2c17" stroke-width="12"') + path("M530 238L560 220H690L710 238Z", "#e6d2a6") + path("M574 232Q610 222 640 230T690 226", "none", ' stroke="#7a2416" stroke-width="2.5"') + at(736, 238, 0.7, path("M-10 0H10V-34H-10Z", "#e6d8b8") + '<g class="flames"><ellipse cx="0" cy="-44" rx="5" ry="10" fill="#ffc760"/></g>') + '<circle cx="736" cy="206" r="120" fill="url(#scWarm)" class="glow"/>' +
       path("M880 214H1180V300H880Z", "#3a2212") + path("M888 196Q1030 178 1172 196V232H888Z", "#7a2a22") + path("M888 190H950V214H888Z", "#e6d8b8") + at(830, 300, 0.8, path("M-60 0V-40H60V0Z", "#5a3418") + path("M-60 -40C-60 -66 60 -66 60 -40Z", "#6b4020") + rect(-60, -44, 120, 8, "#d9a441")) + g(at(1090, 96, 0.8, lantern()), 'class="swing" style="transform-origin:1090px 40px"') + "</svg>";
   }
-  function fleetArt(ships) {
-    var n = Math.max(1, ships.length), gap = 1040 / n;
-    return '<svg viewBox="0 0 1200 320" preserveAspectRatio="xMidYMid slice">' + K.LIGHTS + '<defs><linearGradient id="flSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0d14"/><stop offset=".62" stop-color="#7a3a2c"/><stop offset=".64" stop-color="#e09a5a"/></linearGradient></defs><rect width="1200" height="320" fill="url(#flSky)"/><circle cx="940" cy="196" r="180" fill="url(#scWarm)"/>' + rect(0, 206, 1200, 120, "#4a2a26") +
-      ships.map(function (s, i) {
-        var c = PC.data.hunt.CLASSES[s.cls] || { size: 1 }, big = c.size >= 2, k = (big ? 0.66 + Math.min(4, c.size - 2) * 0.12 : 0.95) * (i ? 0.86 : 1.1), x = 80 + gap * (i + 0.5);
-        return '<g class="ride' + (i % 2 ? " late" : "") + '">' + at(x, 226, k, big ? frigate("#140a08", "#c9a88a", null, "#0a0606") : sloop("#140a08", "#c9a88a", 1) + path("M0 -98C10 -106 20 -92 34 -100V-84C22 -78 10 -92 0 -84Z", "#0a0606", ' class="flagfly"')) + "</g>";
-      }).join("") + '<g transform="scale(1.5 1)">' + swell(242, "#351b18", 0.95, "surf slow", 5) + swell(278, "#22100e", 0.97, "surf", 7) + "</g></svg>";
-  }
-  UI.cabinArt = cabinArt; UI.fleetArt = fleetArt;
+  UI.cabinArt = cabinArt;
   UI.backdropKeys = Object.keys(WIDE); UI.plateKeys = Object.keys(PLATE);
   UI.drawBackdrop = backdrop; UI.drawPlate = picture;
   UI.plateSvg = function (key) { return PLATE[key](); };

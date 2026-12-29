@@ -236,44 +236,32 @@
   }
   function heatBand(v) { return PC.meters.heatBand(v); }
 
-  // The Standing bar (#33 of the build 0.9 pins): thicker, green to the
-  // right of a center zero and red to the left, labeled ticks at 25, 50 and
-  // 75 each way, and the number beside the band.
-  // Who's allied with whom (#36 of the build 0.9 pins), from the hunt's
-  // sides table: whose ships cost you Standing and Heat with whom.
+  // Who's allied with whom, behind a tap under Faction Standing.
   function alliesBlock() {
     var S = PC.data.hunt.SIDES, row = function (fac, name) {
       var allies = Object.keys(S[fac]).filter(function (k) { return S[fac][k] === "ally"; });
       // "Frisia and its ally Ireland"; "allies" only for two or more (2-18).
       return "<li><b>" + name + "</b>" + (allies.length ? " and its all" + (allies.length > 1 ? "ies " : "y ") + allies.join(" and ") : "") + ": taking their ships costs " + name + " Standing and Heat.</li>";
     };
-    return '<div class="h4">Who\'s allied with whom</div><ul class="small" style="padding-left:1.1em;margin:4px 0 10px">' + row("Avalon", "Avalon") + row("Frisia", "Frisia") +
+    return '<ul class="small allies">' + row("Avalon", "Avalon") + row("Frisia", "Frisia") +
       "<li><b>France and Spain</b> keep a grudge; <b>Sicily</b> sends hunters. Pirates are fair game for anyone.</li></ul>";
   }
 
+  // Faction Standing (Menu Design Rulings 4a): a mark on a bar from −100 to
+  // +100, red below Wary and green from Trusted up, then the band and number.
   function standingBar(f, v) {
     v = Math.max(-100, Math.min(100, Math.round(v || 0)));
-    var left = v >= 0 ? 50 : 50 + v / 2, width = Math.abs(v) / 2;
-    var ticks = [-75, -50, -25, 25, 50, 75].map(function (t) {
-      return '<b class="stick" style="left:' + (50 + t / 2) + '%"></b><span class="stlab" style="left:' + (50 + t / 2) + '%">' + (t > 0 ? "+" : "−") + Math.abs(t) + "</span>";
-    }).join("");
-    return '<div class="meterrow"><span>' + FACTION[f] + '</span><span class="sc">' + standingBand(v) + ' <span class="stnum">' + (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + "</span></span></div>" +
-      '<div class="stbar" title="' + esc(FACTION[f] + " Standing " + v) + '"><i class="stfill ' + (v >= 0 ? "pos" : "neg") + '" style="left:' + left + "%;width:" + width + '%"></i><b class="stzero"></b>' + ticks + "</div>";
+    return '<div class="stand"><span>' + FACTION[f] + '</span><span class="stbar" role="img" aria-label="' + v + ' of 100"><i style="left:' + (50 + v / 2) + "%;background:" + INK[f] + '"></i></span><span class="stv"><b>' + standingBand(v) + "</b> " + (v < 0 ? "−" : "") + Math.abs(v) + "</span></div>";
   }
-  function vbar(label, v, ink, band) {
-    return '<div class="vbar"><div class="tube"><i style="height:' + Math.max(0, Math.min(100, v)) + "%;background:" + INK[ink] + '"></i></div><span>' + esc(label) + '</span><span class="sc">' + esc(band) + "</span></div>";
+  function vbar(label, v, ink, sub) {
+    return '<div class="vbar"><span class="tube" role="img" aria-label="' + v + ' of 100"><i style="height:' + Math.max(0, Math.min(100, v)) + "%;background:" + INK[ink] + '"></i></span><span class="vt">' + label + "<b>" + v + "</b><small>" + esc(sub) + "</small></span></div>";
   }
-  function meters(withNumbers) {
-    var m = state.meters, n = function (x) { return withNumbers ? " · " + x : ""; };
-    return '<div class="h4">Standing</div>' + ["frisia", "avalon", "pirates"].map(function (f) {
-      var bar = standingBar(f, m.standing[f]);
-      return bar; // the number always shows now (#33)
-    }).join("") +
-      '<div class="h4">Dread &amp; Heat</div><div class="vbars">' +
-      // Dread's bonus and floor beside its number (§11.8.5, §5.6).
-      vbar("Dread", m.dread, "pirates", (PC.meters.dreadBonus(state) ? "+" + PC.meters.dreadBonus(state) : "") + (withNumbers ? (PC.meters.dreadBonus(state) ? " · " : "") + m.dread + (PC.meters.dreadFloor(state) ? " (floor " + PC.meters.dreadFloor(state) + ")" : "") : "")) +
-      vbar("Frisian Heat", m.heat.frisia || 0, "frisia", heatBand(m.heat.frisia || 0) + n(m.heat.frisia || 0)) +
-      vbar("Avalon Heat", m.heat.avalon || 0, "avalon", heatBand(m.heat.avalon || 0) + n(m.heat.avalon || 0)) + "</div>";
+  function meters() {
+    var m = state.meters, bonus = PC.meters.dreadBonus(state), floor = PC.meters.dreadFloor(state);
+    return ["frisia", "avalon", "pirates"].map(function (f) { return standingBar(f, m.standing[f]); }).join("") + '<div class="vbars">' +
+      // Dread's bonus and floor are behind its name (§11.8.5, §5.6).
+      vbar(UI.tip("Dread", (bonus ? "It gives +" + bonus + " when a crew weighs giving up to you." : "Not enough yet to shake a crew.") + (floor ? " It never falls below " + floor + "." : ""), "Dread"), m.dread, "pirates", "of 100") +
+      vbar("Frisian Heat", m.heat.frisia || 0, "frisia", heatBand(m.heat.frisia || 0)) + vbar("Avalon Heat", m.heat.avalon || 0, "avalon", heatBand(m.heat.avalon || 0)) + "</div>";
   }
 
   // ---- Save after every action; Continue returns to the top (§38.5) -----
@@ -420,12 +408,8 @@
     if (modal && UI.menu) {
       // Pin 1-6: a new Ship tab opens at the top, with the tab buttons in view.
       if (["shiptab", "captab", "openmenu"].indexOf(snap.act) >= 0) { modal.scrollTop = 0; return; }
-      // The logbook: both pages are in view on a wide screen; a narrow one turns to the entry you picked.
-      if (snap.act === "questsel" || snap.act === "logsel") {
-        var pg = modal.querySelector(".pg.right"), one = pg && pg.offsetTop > 60;
-        modal.scrollTop = one ? pg.offsetTop + pg.offsetParent.offsetTop - 60 : 0;
-        return;
-      }
+      // The logbook: the entry you picked is the first page on a phone, the right one on a wide screen.
+      if (snap.act === "questsel") { modal.scrollTop = 0; return; }
       modal.scrollTop = snap.panelTop;
       if (UI.menu === "dev") return; // the Developer panel is all buttons: it never moves
       if (snap.stay) return; // rule 4: picking an Article leaves the page where it is (3-8)

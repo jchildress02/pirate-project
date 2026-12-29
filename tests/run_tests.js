@@ -2495,6 +2495,22 @@ test("R6: Sell all he'll take sells every clean unit the provisioner buys, up to
   eq(PC.node.visitSales(s, "provisioner"), r.gold);
 });
 
+test("Guns move both ways between the flagship and any other ship, never past her ports, never in a battle", function () {
+  var s = at(inTown(), "docks"); PC.hunt.devFleetShip(s, "Brig");
+  var f = s.fleet[s.fleet.length - 1], C = PC.crew, all;
+  s.ship.gunsMax = 10; s.ship.guns = 6; f.gunsMax = 18; f.guns = 14; all = 20;
+  eq(C.canMoveGuns(s, "flagship", f.id).max, 4, "her ports");
+  eq(C.canMoveGuns(s, f.id, "flagship").max, 4, "his ports");
+  C.moveGuns(s, "flagship", f.id, 4); eq(s.ship.guns, 2); eq(f.guns, 18);
+  ok(!C.canMoveGuns(s, "flagship", f.id).ok); eq(C.canMoveGuns(s, "flagship", f.id).why, "Every gun port is full");
+  var was = JSON.stringify(s), threw = false;
+  try { C.moveGuns(s, f.id, "flagship", 9); } catch (e) { threw = true; }
+  ok(threw); eq(JSON.stringify(s), was, "a refusal changes nothing");
+  f.kind = "prize"; C.moveGuns(s, f.id, "flagship", 8); eq(s.ship.guns, 10); eq(s.ship.guns + f.guns, all, "none lost or made");
+  delete f.gunsMax; eq(C.shipGuns(s, f.id).max, PC.data.hunt.CLASSES.Brig.guns, "an older save's ship");
+  s.minigame = { kind: "hunt", phase: "battle" }; ok(!C.canMoveGuns(s, "flagship", f.id).ok);
+});
+
 // ---- Baskets (build 0.14, PR 9) ----
 function traded() {
   var s = at(inTown(), "merchant"); PC.node.enter(s, "merchant");
