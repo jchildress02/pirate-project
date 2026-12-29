@@ -236,7 +236,7 @@
     var g = state.minigame, b = g && g.battle; if (!b) return;
     var was = {}, v = PC.combat.view(state, g);
     v.mine.concat(v.enemies).forEach(function (s) { was[s.id] = { hull: s.hull, guns: s.guns, crew: s.crew }; });
-    fightWas = { key: fightKey(g), was: was, hands: v.hands };
+    fightWas = { key: fightKey(g), was: was};
   }
   // Won: the last word on the battle, then her prize screen (8f).
   function wonNow(g) {
@@ -293,7 +293,7 @@
   // The orders as a list to pick from; act: what a tap does.
   function orderRows(o, act, on) {
     var hid = o.before && UI.seaCondition(state.minigame) === "Fog"; // he can't make out their names yet
-    var word = function (c) { return c.kind === "with" ? ["Fight with me", "fires on " + (hid ? "your target" : "the *" + o.target + "*") + " and boards with you"] : c.kind === "take" ? [hid ? "Take the other" : "Take the *" + c.name + "*", "fights her alone, one against one"] : ["Cut them off", "holds her fire; nobody gets away easily"]; };
+    var word = function (c) { return c.kind === "with" ? ["Fight with me", "fires on " + (hid ? "your target" : "the *" + o.target + "*") + " alongside you"] : c.kind === "take" ? [hid ? "Take the other" : "Take the *" + c.name + "*", "fights her alone, one against one"] : ["Cut them off", "holds her fire; nobody gets away easily"]; };
     return '<div class="orders" role="radiogroup">' + o.choices.map(function (c) {
       var w = word(c), sel = on.kind === c.kind && (c.kind !== "take" || on.foe === c.foe);
       return '<button class="orow' + (sel ? " on" : "") + '" role="radio" aria-checked="' + sel + '" data-act="' + act + '" data-ship="' + esc(o.id) + '" data-kind="' + c.kind + '"' + (c.foe ? ' data-foe="' + esc(c.foe) + '"' : "") + '><i></i><span><b>' + inline(w[0]) + "</b><small>" + inline(w[1]) + "</small></span></button>";
@@ -335,9 +335,8 @@
   }
   // On somebody's deck (8g).
   function crewCard(b, en) {
-    var w = fightWas && fightWas.key === fightKey(state.minigame) ? Math.max(0, (fightWas.hands || 0) - b.hands) : 0;
     return '<div class="versus"><div class="vgrid"><span class="right"><b class="vname">Your crew</b></span><span></span><span><b class="vname">Her crew</b>' + (mood(en) ? '<small class="t-good">' + esc(mood(en)) + "</small>" : "") + "</span>" +
-      '<span class="vn"><b>' + b.hands + "</b>" + (w ? '<b class="lost">−' + w + "</b>" : "") + '</span><span class="vl">Hands</span>' + count(en, "crew") + "</div></div>";
+      count(b.mine[0], "crew") + '<span class="vl">Hands</span>' + count(en, "crew") + "</div></div>";
   }
 
   // The question above the big buttons, with the odds they share.

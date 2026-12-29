@@ -297,28 +297,12 @@
 
   function crewAdvantage(state, b, myId, enId) {
     var them = ship(state, b, enId);
-    return caBand((myId === "flagship" ? boarders(state, b).total : ship(state, b, myId).crew) / Math.max(1, them.crew));
-  }
-  // Who can cross with him: his own hands, and those a fleet ship fighting
-  // alongside can spare (above her minimum).
-  function boarders(state, b) {
-    var out = { total: state.crew.count, spare: {} };
-    supportersOf(b, "mine", "flagship").forEach(function (id) {
-      var f = fleetShip(state, id); if (!f || f.out) return;
-      var n = Math.max(0, f.crew - (f.crewMin || 0)); if (n) { out.spare[id] = n; out.total += n; }
-    });
-    return out;
-  }
-  // Losses in a boarding fall on every ship's hands in proportion.
-  function loseBoarders(state, game, b, n) {
-    var bo = boarders(state, b), left = Math.round(n);
-    Object.keys(bo.spare).forEach(function (id) { var k = Math.min(left, bo.spare[id], prnd(state, game, n * bo.spare[id] / Math.max(1, bo.total))); if (k) { loseCrew(state, game, b, id, k); left -= k; } });
-    loseCrew(state, game, b, "flagship", left);
+    return caBand(ship(state, b, myId).crew / Math.max(1, them.crew));
   }
 
   // Perks for my flagship's duel from a ship told to fight with him (§21.9):
-  // Raider +1 Position, War +1 Exchange; each capped at +2. In a boarding her
-  // spare hands count instead (boarders()).
+  // Raider +1 Position, War +1 Exchange; each capped at +2. She doesn't board
+  // with him: her hands stay at her own guns (the author, December 29).
   function perk(state, b, kind) {
     var n = 0;
     supportersOf(b, "mine", "flagship").forEach(function (id) {
@@ -1370,7 +1354,7 @@
     markRoll(game, "The clash", r);
     M().setRollEffect(game, { clean: "your boarders cut hers down", partial: "men fall on both sides", setback: "her crew drive yours back" }[r.outcome]);
     say(state, game, L().clash[r.outcome]);
-    var me = { crew: boarders(state, b).total }, them = ship(state, b, e.id);
+    var me = ship(state, b, "flagship"), them = ship(state, b, e.id);
     var lossFor = function (winnerAdv, loserCrew) {
       var row = H().BOARD_LOSS[String(clamp(winnerAdv, -4, 3))];
       return Math.min(loserCrew, Math.max(row[1], Math.round(loserCrew * row[0])));
@@ -1384,11 +1368,11 @@
       var enLoss = adv > 0 ? half(adv, them.crew) : small(them.crew);
       if (adv === 0) { myLoss = small(me.crew); enLoss = small(them.crew); }
       if (hold) myLoss = Math.floor(myLoss / 2);
-      loseBoarders(state, game, b, myLoss); loseCrew(state, game, b, e.id, enLoss);
+      loseCrew(state, game, b, "flagship", myLoss); loseCrew(state, game, b, e.id, enLoss);
     } else {
       var loss = adv < 0 ? lossFor(-adv, me.crew) : prnd(state, game, me.crew * H().CLASH_SETBACK);
       if (hold) loss = Math.floor(loss / 2);
-      loseBoarders(state, game, b, loss);
+      loseCrew(state, game, b, "flagship", loss);
     }
     checkHalfCrew(state, b, e);
     // Her crew broken, or a clean clash's strike roll (Crew Advantage).
@@ -1527,7 +1511,7 @@
       lastExchange: b.lastExchange || null, lastClash: b.lastClash || null, lastStrike: b.lastStrike || null,
       board: b.board ? { clash: b.board.clash, meBoarding: b.board.meBoarding, sf: b.board.sfOutcome || null } : null,
       fleetOrder: b.fleetOrder, chaseMode: b.chase ? b.chase.mode : null,
-      canPress: b.step === "press", hands: boarders(state, b).total,
+      canPress: b.step === "press",
       orders: b.over ? [] : myFighters(state).filter(function (id) { return id !== "flagship"; }).map(function (id) { return orderChoices(state, b, id); }).filter(Boolean),
     };
     if (b.step === "position") v.check = positionCheck(state, b);
@@ -1551,7 +1535,7 @@
     weatherParts: weatherParts,
     caBand: caBand, caName: caName, br: br, manned: manned, ship: ship, dreadBonus: dreadBonus, playerGunnery: playerGunnery,
     fleetSpeed: fleetSpeed, fleetCA: fleetCA, pairCA: pairCA, fleeChance: fleeChance, effResolve: effResolve,
-    begin: begin, speedsIn: speedsIn, engage: engage, setTarget: setTarget, order: order, orderChoices: orderChoices, boarders: boarders, boldness: boldness, rangeLock: rangeLock, fleeMorale: fleeMorale, _merchantRoll: merchantRoll, _herRange: herRange, _isMerchant: isMerchant,
+    begin: begin, speedsIn: speedsIn, engage: engage, setTarget: setTarget, order: order, orderChoices: orderChoices, boldness: boldness, rangeLock: rangeLock, fleeMorale: fleeMorale, _merchantRoll: merchantRoll, _herRange: herRange, _isMerchant: isMerchant,
     hunterChoice: hunterChoice, doPosition: doPosition, doExchange: doExchange,
     decide: decide, doChase: doChase, press: press, doGrapple: doGrapple, doRepel: doRepel, doAction: doAction, grenade: grenade,
     doEndure: doEndure, startRound: startRound, settle: settle, view: view, actions: actions,
