@@ -229,7 +229,7 @@
   });
 
   // For the files after this one.
-  Object.assign(UI, { drawTitle: drawTitle, expiryWarning: expiryWarning, drawEnd: drawEnd,
+  Object.assign(UI, { COIN: COIN, drawTitle: drawTitle, expiryWarning: expiryWarning, drawEnd: drawEnd,
     noActionsBanner: noActionsBanner, shortNotice: shortNotice, topBar: topBar, tabBar: tabBar,
     lrow: lrow, aboard: aboard, relWord: relWord, endSeasonLabel: endSeasonLabel, officerRole: officerRole, seal: seal });
 })();
