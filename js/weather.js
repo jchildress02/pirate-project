@@ -79,6 +79,18 @@
 
   // ---- Ships and the battle effects (§42.4) ----------------------------------------
 
+  // The scouting screen's line on what this weather does to a fight, or null
+  // when it does nothing: { word, text }. mine and hers are ship classes.
+  function scoutLine(cond, mine, hers) {
+    var S = D().SCOUT[cond], C = PC.data.hunt.CLASSES, t = null;
+    if (!S) return null;
+    if (cond === "Calm") {
+      var m = hasSweeps(mine), h = hers.every(hasSweeps), none = !hers.some(hasSweeps);
+      t = m && !h ? S.mine : !m && !none ? S.hers : !m ? S.neither : null;
+    } else if (cond === "Rough") t = hers.some(function (x) { return (C[x] || {}).size !== (C[mine] || {}).size; }) ? S.differ : S.same;
+    else t = S;
+    return t && { word: D().SCOUT_NAME[cond] || cond, text: t.replace("{ship}", String(mine).toLowerCase()) };
+  }
   function hasSweeps(cls) { return D().SWEEPS.indexOf(cls) >= 0; }
 
   // A Navigator at level 4 aboard the flagship (§42.9): his side ignores
@@ -180,7 +192,7 @@
   PC.weather = {
     outlook: outlook, outlookAt: outlookAt, nextOutlook: nextOutlook, zoneHere: zoneHere,
     conditionWeights: conditionWeights, rollCondition: rollCondition, densityMod: densityMod,
-    readCheck: readCheck, autoRead: autoRead, hasSweeps: hasSweeps, navigatorL4: navigatorL4,
+    readCheck: readCheck, autoRead: autoRead, hasSweeps: hasSweeps, scoutLine: scoutLine, navigatorL4: navigatorL4,
     exposed: exposed, strike: strike, beforeUpkeep: beforeUpkeep, afterTurn: afterTurn,
     winterSalvage: winterSalvage, badge: badge, outlookLine: outlookLine,
   };

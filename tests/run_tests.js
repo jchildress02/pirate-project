@@ -4918,15 +4918,16 @@ test("hunts and battles: the weather sets the mood and the picture, and every mo
     var U = globalThis.PC.ui, seen = {};
     eq(U.seaLooks.slice().sort(), PC.data.weather.CONDITIONS.slice().sort());
     PC.data.weather.CONDITIONS.forEach(function (w) {
-      ok(U.wxIcon(w) && PC.data.weather.AT_SEA[w], w);
+      ok(U.wxIcon(w), w);
       for (var k = 0; k < 6; k++) {
         var s = m7(w + k); s.location.popup = null;
         var g = PC.hunt.start(s) || s.minigame; g = s.minigame; if (!g || !g.batch) continue;
         g.batch.condition = w; follow.forEach(function (f) { f(s); });
         var draw = function () { var a = U.seaArt(); ok(!/undefined|NaN/.test(a.html), w); seen[/sea-(\w+)/.exec(a.html)[1]] = 1; };
-        eq(PC.mood.of(s).mood, w === "Storm" ? "storm" : w === "Fog" ? "fog" : "battle"); draw();
+        eq(PC.mood.of(s).mood, w === "Storm" ? "storm" : w === "Fog" ? "fog" : g.phase === "hunter" ? "battle" : w === "Rough" ? "rough" : "shore"); draw();
         if (g.phase !== "scout") continue;
         PC.hunt.engage(s, g); if (g.battle) g.battle.condition = w; draw();
+        eq(PC.mood.of(s).mood, w === "Storm" ? "storm" : w === "Fog" ? "fog" : "battle", "the Battle colors start with the battle");
         for (var i = 0; i < 60 && g.phase === "battle"; i++) {
           if (g.pending) { PC.minigames.settle(s); continue; }
           var st = g.battle.step, B = function (f, a) { PC.hunt.battle(s, g, f, a); };
@@ -4965,6 +4966,17 @@ test("the sea chart: every place has a spot on it, nothing secret does, and each
     if (!p.ocean && p.id !== "talanee") ok(/^M/.test(W.coast[p.id].band) && ["avalon", "frisia", "pirates"].indexOf(W.coast[p.id].holder) >= 0, p.id);
   });
 });
+test("scouting: a calm counts in her speed, fog keeps her secrets, and the weather speaks only when it matters (build 0.14, PR 2)", function () {
+  var s = m7("scout14"); PC.hunt.start(s, { force: { kind: "ship", flag: "Avalon", cls: "Barque" } }); var g = s.minigame;
+  g.phase = "scout"; g.sighting = PC.huntGen.sighting(s, "north", PC.rng.fromKey("x"), { flag: "Avalon", cls: "Barque" }); g.batch = g.batch || { n: 3, next: 1 };
+  s.fleet = []; s.ship.type = "Sloop"; s.ship.speed = 2; g.sighting.ships = [g.sighting.ships[0]]; g.sighting.ships[0].speed = 2;
+  var at = function (w) { g.batch.condition = w; return PC.hunt.scoutView(s, g); };
+  eq(at("Fair").ships[0].speed, "your equal"); eq(at("Calm").ships[0].speed, "slower than you"); // his sweeps, her none
+  eq(at("Fair").weather, null); ok(/your sloop has oars/.test(at("Calm").weather.text)); eq(at("Rough").weather.word, "Rough seas");
+  eq([at("Fair").unseen, at("Fog").unseen], [false, true]); eq(PC.hunt._advice(s, g, at("Fog")), null); ok(PC.hunt._advice(s, g, at("Fair")));
+  eq(PC.weather.scoutLine("Calm", "Sloop", ["Cutter"]), null); ok(/she has oars/.test(PC.weather.scoutLine("Calm", "Brig", ["Sloop"]).text)); ok(/either of you/.test(PC.weather.scoutLine("Calm", "Brig", ["Barque"]).text));
+  eq(at("Fair").ships[0].legitShort.lead, "No letter:"); ok(/Avalon will hold it against you/.test(at("Fair").ships[0].legitShort.text));
+});
 test("each screen takes its mood and its divider", function () {
   var s = PC.state.newGame(PC.data.testCaptain, { seed: "mood" }); PC.devtools.skipQuests(s);
   var at = function (node, place) { PC.node.initNode(s, node); s.location = { node: node, place: place || null, queue: [] }; s.current = { screen: "node" }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };
@@ -4973,7 +4985,7 @@ test("each screen takes its mood and its divider", function () {
   at("ocracoke");
   var scene = function (id) { s.current = { screen: "scene", sceneId: id }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };
   eq(scene("sp1_pir_speech"), "revelry skull"); eq(scene("sp1_pir_barrage"), "battle skull"); eq(scene("sp1_pir_storm"), "storm skull"); eq(scene("sp1_key_plan"), "daylight skull");
-  s.current = { screen: "minigame" }; s.minigame = { kind: "hunt", phase: "scout", batch: { condition: "Clear" } }; eq(PC.mood.of(s).mood, "battle");
+  s.current = { screen: "minigame" }; s.minigame = { kind: "hunt", phase: "scout", batch: { condition: "Clear" } }; eq(PC.mood.of(s).mood, "shore"); s.minigame.phase = "after"; eq(PC.mood.of(s).mood, "battle"); s.minigame.phase = "scout";
   s.minigame.batch.condition = "Storm"; eq(PC.mood.of(s).mood, "storm"); s.minigame = { kind: "dive" }; eq(PC.mood.of(s).mood, "grotto");
   s.current = { screen: "jail" }; eq(PC.mood.of(s).mood, "storm");
   s.minigame = null; s.world.ocracoke = { holder: "pirate", since: PC.state.stamp(s) }; eq(at("ocracoke"), "battle rope");

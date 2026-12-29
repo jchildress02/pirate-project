@@ -82,7 +82,7 @@
   }
   // Jailed at Norfolk long enough for the Admiralty to impound his ships.
   function impounded() { var s = norfolk(base()); PC.hunt.devFleetShip(s, "Sloop"); PC.devtools.jail(s, "Imprisoned"); s.jail.stage = "serving"; s.jail.sentence = 2; s.jail.inside = 6; PC.prison.finishStep(s, { lines: [], chips: [] }); return s; }
-  function weather(w) { var s = hunt(base()); s.minigame.batch.condition = w; if (s.minigame.battle) s.minigame.battle.condition = w; return s; }
+  function weather(w, force) { var s = hunt(base(), force); s.minigame.batch.condition = w; if (s.minigame.battle) s.minigame.battle.condition = w; return s; }
 
   var L = [
     ["title", null, [], "New Captain"],
@@ -147,13 +147,19 @@
     ["marooned", function () { var s = base(); PC.prison.maroon ? PC.prison.maroon(s) : null; return s; }, [], null],
     ["voyage-event", function () { var s = base(); s.flags.devForceEvent = "ve_w01_noreaster"; PC.world.sail(s, "norfolk"); return s; }, [], "Nor’easter"],
 
-    ["hunt-scout", function () { return hunt(base()); }, [], "The lookout"],
-    ["hunt-convoy", function () { return hunt(base(), { kind: "convoy" }); }, [], "The lookout"],
+    ["hunt-scout", function () { return weather("Fair", { kind: "ship", flag: "Avalon", cls: "Barque" }); }, [], "No letter"],
+    ["hunt-convoy", function () { return weather("Fair", { kind: "convoy" }); }, [], "in convoy"],
+    ["hunt-escort", function () { return weather("Fair", { kind: "escort", flag: "Avalon" }); }, [], "her escort"],
+    ["hunt-fog", function () { return weather("Fog"); }, [], "Nation unknown"],
+    ["hunt-bounty", function () { var s = weather("Fair"); s.minigame.sighting.ships[0].wanted = true; return s; }, [], "Wanted"],
+    ["hunt-empty", function () { var s = weather("Fair"); s.minigame.phase = "empty"; s.minigame.sighting = null; return s; }, [], "Keep searching"],
+    ["hunt-end-sheet", function () { return weather("Fair"); }, ['[data-act="huntsheet"]'], "Stay on the hunt"],
+    ["hunt-fold", function () { return weather("Fair"); }, [".sfold > summary"], "Guns"],
     ["hunt-hunter", function () { return hunt(base(), { kind: "hunter", flag: "Avalon" }); }, [], null],
-    ["hunt-fair", function () { return weather("Fair"); }, [], "Clear skies"],
-    ["hunt-calm", function () { return weather("Calm"); }, [], "slack sails"],
-    ["hunt-rough", function () { return weather("Rough"); }, [], "Heavy swells"],
-    ["hunt-storm", function () { return weather("Storm"); }, [], "driving rain"],
+    ["hunt-fair", function () { return weather("Fair"); }, [], "Fair"],
+    ["hunt-calm", function () { return weather("Calm"); }, [], "Calm"],
+    ["hunt-rough", function () { return weather("Rough"); }, [], "Rough seas"],
+    ["hunt-storm", function () { return weather("Storm"); }, [], "half the damage"],
     // The fleet's orders before a battle (Playtest Pins 0.13, 3-7), and a choice that costs an action (3-21).
     ["battle-orders", function () { var s = weather("Clear"); PC.hunt.devFleetShip(s, "Brig"); s.fleet.forEach(function (f) { f.kind = "fleet"; }); return s; }, ['[data-act="hengage"]'], "Support your flagship"],
     ["scene-apprentices", function () { return scene(norfolk(base()), "nor_appr", "norfolk"); }, [], "(1 action)"],

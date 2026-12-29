@@ -110,6 +110,12 @@
     return s;
   }
   function ship(state, b, id) { return calmed(b, shipRaw(state, b, id)); }
+  // Before a battle: both sides' Speed in this weather, for the scouting
+  // screen (a calm slows every ship without sweeps).
+  function speedsIn(state, cond, s) {
+    var b = { condition: cond, speedLoss: {}, startCrew: {}, enemies: [] };
+    return { mine: fleetSpeed(state, b), hers: calmed(b, Object.assign({}, s)).speed };
+  }
   function shipRaw(state, b, id) {
     if (id === "flagship") {
       var sh = state.ship, c = cls(sh.type) || {};
@@ -1413,7 +1419,7 @@
     weatherParts: weatherParts,
     caBand: caBand, caName: caName, br: br, manned: manned, ship: ship, dreadBonus: dreadBonus, playerGunnery: playerGunnery,
     fleetSpeed: fleetSpeed, fleetCA: fleetCA, pairCA: pairCA, fleeChance: fleeChance, effResolve: effResolve,
-    begin: begin, engage: engage, setTarget: setTarget, assignFleetShip: assignFleetShip, showOfForce: showOfForce,
+    begin: begin, speedsIn: speedsIn, engage: engage, setTarget: setTarget, assignFleetShip: assignFleetShip, showOfForce: showOfForce,
     hunterChoice: hunterChoice, doPosition: doPosition, choosePosition: choosePosition, doExchange: doExchange,
     decide: decide, doChase: doChase, press: press, doGrapple: doGrapple, doRepel: doRepel, doAction: doAction, grenade: grenade,
     doEndure: doEndure, startRound: startRound, settle: settle, view: view, actions: actions,

@@ -105,7 +105,7 @@
   // scene (handoff §4). Hover, or tap on a phone, for what it does (#43).
   function huntHead(line, title) {
     var w = UI.seaCondition(state.minigame), fx = (PC.data.weather.EFFECTS || {})[w] || "";
-    return '<div class="hunthead"><div>' + mgHead(line, title) + '</div><div class="bigwx" tabindex="0" data-tip="' + esc(fx) + '">' + UI.wxIcon(w, 44) + "<div><b>" + esc(w) + "</b><span>" + esc(PC.data.weather.AT_SEA[w] || "") + "</span></div></div></div>";
+    return '<div class="hunthead"><div>' + mgHead(line, title) + '</div><div class="bigwx" tabindex="0" data-tip="' + esc(fx) + '">' + UI.wxIcon(w, 44) + "<b>" + esc(w) + "</b></div></div>";
   }
 
   // A weather word as a text badge (§42.10) until the art chat's icons.
@@ -116,31 +116,115 @@
     return '<span class="wx wx-' + esc(String(word).toLowerCase()) + '" tabindex="0" data-tip="' + esc((title ? title + ". " : "") + (fx || "The weather")) + '">' + UI.wxIcon(word, 15) + esc(word) + "</span>";
   }
 
-  // The scouting card (§22.3): only what a lookout could see. In Fog, only
-  // her class until the battle opens (§42.4).
-  function scoutCard(s, v) {
-    if (v && v.condition === "Fog") {
-      return '<div class="scout">' + shipArtHtml(s.cls) + '<div><h4 style="margin:0">A ' + esc(s.cls) + ' <span class="note">· half-seen in the fog</span></h4>' +
-        '<p class="small" style="margin:4px 0"><i>The lookout: "Can\'t make out her colors in this murk, Captain."</i></p></div></div>';
-    }
-    var rows = [["Guns", s.guns + " (" + s.gunsRange + ")"], ["Crew", s.crewRange], ["Hull", s.hull],
-      ["Speed", s.speed + " · " + s.handling], ["Loot", s.loot]]; // Draft and Carries are off the small card (R4)
-    return '<div class="scout">' + shipArtHtml(s.cls) + '<div>' + flagTag(s.flag, s.role, true) + '<h4 style="margin:0">' + (s.escort ? "Her escort: " : "") + dirtyName("A " + s.cls + (s.name ? ", the " + s.name : ""), s.flag !== "Pirate", false, true) + "</h4>" +
-      '<table class="ledger">' + rows.map(function (r) { return lrow(r[0], esc(r[1])); }).join("") + "</table>" +
-      '<p class="small" style="margin:4px 0"><i>The lookout: ' + esc(PC.text.render(s.cue, state).replace(/^PLACEHOLDER: /, "")) + "</i></p>" +
-      // Covered: bigger and green; outside the letter: bigger and red (2-24, 2-25).
-      '<p class="' + (s.legitKind === "covered" ? "legit good" : s.legitKind === "uncovered" ? "legit bad" : "small") + '" style="margin:0">' + esc(s.legit) + "</p>" +
-      // M9 PR 3: an Admiralty bounty's target, or one of Deadman's French stragglers.
-      (s.bounty ? '<p class="small" style="margin:4px 0 0"><b class="sc">Wanted</b> · ' + esc(s.bounty) + ", on the Admiralty's notice.</p>" : "") +
-      (s.wanted ? '<p class="small" style="margin:4px 0 0"><b class="sc">Wanted</b> · ' + esc(s.wanted) + ", assigned to you by the Admiral.</p>" : "") +
-      (s.rating != null ? '<p class="small" style="margin:4px 0 0">Key\'s Spyglass: her captain\'s rating is ' + s.rating + ".</p>" : "") +
-      (s.french ? '<p class="small" style="margin:4px 0 0"><b class="sc">A French straggler</b> · Lieutenant Howe pays ' + PC.data.bounties.STRAGGLER_REWARD + " for her captain.</p>" : "") + "</div></div>";
+  // ---- Scouting (build 0.14, PR 2; Menu Design Rulings, "The prize-hunting
+  // menus"): who she is, the odds, her loot and speed, whether she's a lawful
+  // prize and the lookout's line. Guns, crew and hull fold away. In fog, only
+  // her class (§42.4).
+  UI.huntSheet = false; // the "End the hunt?" sheet is up: never saved
+
+  function fact(label, html) { return '<div class="fact"><span>' + label + "</span>" + html + "</div>"; }
+  var LOOT_INK = { Poor: "faded", Modest: "", Good: "t-mid", Rich: "t-mid", Superior: "t-good" };
+  function facts(sv, lead) {
+    var unk = '<b class="faded">Can\'t tell</b>', many = sv.ships.length > 1, her = many && sv.shape === "convoy" ? "Their" : "Her";
+    if (sv.unseen) return '<div class="facts">' + fact("The odds", unk) + fact(her + " loot", unk) + fact(her + " speed", unk) + "</div>";
+    var sp = { "faster than you": ["Faster", "t-bad"], "slower than you": ["Slower", "t-good"], "your equal": ["Your equal", ""] }[lead.speed];
+    return '<div class="facts">' + fact(!many ? "The odds" : sv.ships.length > 2 ? "All of them" : "Both of them", caWord(sv.ca)) +
+      fact(her + " loot", '<b class="' + LOOT_INK[lead.loot] + '">' + esc(lead.loot) + "</b>") + fact(her + " speed", '<b class="' + sp[1] + '">' + sp[0] + "</b>") + "</div>";
   }
+  function plate(cls, small) {
+    var art = PC.data.shipArt(cls);
+    return art ? '<img class="splate' + (small ? " small" : "") + '" src="' + assetUrl(art) + '" alt="Woodcut of a ' + esc(cls.toLowerCase()) + '">' : "";
+  }
+  function anA(cls) { return UI.aOrAn(cls === "West Indiaman" ? cls : cls.toLowerCase()); }
+  function strengths(s) {
+    var cap = function (x) { return x.charAt(0).toUpperCase() + x.slice(1); };
+    return "Guns " + s.gunsRange + " · Crew " + s.crewRange + " · Hull " + s.hull + " · " + cap(s.handling) + (s.rating != null ? " · Her captain's rating " + s.rating + " (Key's Spyglass)" : "");
+  }
+  function shipName(s) { return esc(s.name || cap1(anA(s.cls))); }
+  function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+
+  function scoutShips(sv) {
+    var lead = sv.ships.filter(function (s) { return !s.escort; })[0] || sv.ships[0], html = "";
+    if (sv.ships.length > 1) {
+      html += sv.unseen ? '<p class="swho"><b>Nation unknown</b></p>' : '<p class="swho">' + flagTag(lead.flag, lead.role) + (sv.shape === "convoy" ? ", in convoy" : ", under escort") + "</p>";
+      html += facts(sv, lead) + '<div class="sships">' + sv.ships.map(function (s) {
+        return '<div class="sship">' + plate(s.cls, true) + '<div class="sname">' + (sv.unseen ? "<b>" + cap1(anA(s.cls)) + "</b>" : "<b>" + shipName(s) + '</b><span class="faded">' + esc(cap1(anA(s.cls).replace(/^an? /, ""))) + (s.escort ? ", her escort" : "") + "</span><span>" + (s.warship ? "A warship" : esc(s.loot) + " loot") + "</span>") + "</div>" + (sv.unseen ? "" : caWord(s.ca)) + "</div>";
+      }).join("") + "</div>";
+    } else {
+      html += '<div class="splaterow">' + plate(lead.cls) + "<div>" + (sv.unseen ? '<span class="swho"><b>Nation unknown</b></span><h2 class="sname1">' + cap1(anA(lead.cls)) + "</h2>" :
+        '<span class="swho">' + flagTag(lead.flag, lead.role) + '</span><h2 class="sname1">' + shipName(lead) + "</h2>" + (lead.name ? '<span class="faded">' + cap1(anA(lead.cls)) + "</span>" : "")) + "</div></div>" + facts(sv, lead);
+    }
+    if (sv.weather) html += '<p class="wxline"><b>' + esc(sv.weather.word) + ":</b> " + inline(sv.weather.text) + "</p>";
+    if (sv.unseen) return html;
+    // Whether she's a lawful prize: said once for ships under one flag.
+    var kind = lead.legitKind, short = lead.legitShort, target = sv.ships.filter(function (s) { return s.bounty || s.wanted; })[0];
+    if (target) html += '<p class="lawful t-good"><b>Wanted:</b> ' + esc(target.bounty || target.wanted) + (target.bounty ? ", on the Admiralty's notice." : ", assigned to you by the Admiral.") + " Her cargo is clean.</p>";
+    else html += '<p class="lawful ' + (kind === "covered" || kind === "pirate" ? "t-good" : "t-bad") + '">' + (kind === "covered" || kind === "pirate" ? "" : '<svg class="bspot" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#050505" stroke="currentColor" stroke-width="2"/></svg>') +
+      "<span>" + UI.tip("<b>" + esc(short.lead) + "</b>", lead.legit) + " " + esc(short.text) + "</span></p>";
+    if (sv.ships.some(function (s) { return s.french; })) html += '<p class="lawful t-good"><b>A French straggler:</b> Lieutenant Howe pays ' + PC.data.bounties.STRAGGLER_REWARD + " for her captain.</p>";
+    html += '<p class="scue">' + inline(noPh(PC.text.render(lead.cue, state))) + "</p>";
+    return html + '<details class="sfold" data-keep="scoutfold"' + (UI.keepOpen.scoutfold ? " open" : "") + "><summary>Guns, crew and hull</summary><div>" + sv.ships.map(function (s) { return "<p>" + (sv.ships.length > 1 ? "<b>" + esc(s.name || s.cls) + ":</b> " : "") + esc(strengths(s)) + "</p>"; }).join("") + "</div></details>";
+  }
+
+  // The Quartermaster speaks up only for a real warning: a warship that would
+  // tear him apart (her strength at least 3 times his, pin 1-30), or a ship
+  // outside the letter (2-24).
+  function realWarning(sv, H) {
+    if (sv.hunter) return qmWarns(H.advice, H);
+    if (sv.unseen) return "";
+    var A = PC.data.huntLines.advice;
+    return sv.warCa != null && sv.warCa <= -3 ? qmWarns(A.warship, H) : sv.ships.some(function (s) { return s.legitKind === "uncovered"; }) ? qmWarns(A.uncovered, H) : "";
+  }
+  function qmWarns(line, v) { return line ? '<p class="qmwarn"><b>' + esc(v.qm || "Your Quartermaster") + ":</b> " + inline(noPh(PC.text.render(line, state))) + "</p>" : ""; }
+
+  // Lines that only say what the screen already shows.
+  function newsWorthTelling(lines) {
+    var L = PC.data.huntLines, dull = [L.setOut, L.sail, L.hunter, "You let her pass."].concat(L.empty);
+    return lines.slice(Math.min(UI.mgMark, lines.length)).some(function (l) { return l && dull.indexOf(l) < 0 && !/^Your journey passes uneventfully/.test(l); });
+  }
+
+  function scoutPanel(v, H) {
+    var sv = H.scout, w = UI.seaCondition(state.minigame), fx = (PC.data.weather.EFFECTS || {})[w];
+    var target = sv && !sv.unseen && sv.ships.some(function (s) { return s.bounty || s.wanted; });
+    var html = '<div class="sctop"><span class="scwhere">' + esc(titled(H.waters)) + '</span><span class="scchip">' + (H.batch ? "Sighting " + Math.min(H.batch.next, H.batch.n) + " of " + H.batch.n : "Met on your voyage") + "</span></div>" +
+      '<div class="wxpill' + (target ? " aside" : "") + '" tabindex="0" role="button"' + (fx ? ' data-tip="' + esc(fx) + '"' : "") + ">" + UI.wxIcon(w, 24) + esc(w) + "</div>" + (target ? POSTER : "") + '<div class="scbody">';
+    if (newsWorthTelling(v.log)) html += mgLatest(v.log, v);
+    if (H.phase === "empty") {
+      var said = v.log.filter(function (l) { return PC.data.huntLines.empty.indexOf(l) >= 0; }).pop();
+      html += '<p class="scempty">' + inline(noPh(said || "The horizon is empty.")) + "</p>";
+    } else html += (sv.hunter ? '<p class="scempty">' + inline(noPh(PC.data.huntLines.hunter)) + "</p>" : "") + scoutShips(sv) + realWarning(sv, H);
+    html += '</div><div class="scfoot">';
+    if (H.phase === "hunter") return html + '<button class="primary" data-act="hhunter">Face ' + (sv.ships.length > 1 ? "them" : "her") + "</button></div>";
+    html += H.phase === "empty" ? '<button class="primary" data-act="hnext">Keep searching</button>' :
+      '<div class="bothbig"><button class="primary" data-act="hengage">Engage</button><button class="second" data-act="hnext">Let ' + (sv.ships.length > 1 ? "them" : "her") + " pass</button></div>";
+    return html + (H.encounter ? "" : '<button class="line" data-act="huntsheet">End the hunt…</button>') + "</div>";
+  }
+  function titled(w) { return String(w).replace(/^the /, "The "); }
+  // A bounty's target: a large Wanted poster on the picture (1-45).
+  var POSTER = '<div class="poster" role="img" aria-label="Wanted"><b>Wanted</b><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M20 4C10 4 5 11 5 18c0 5 2 8 6 10v5h18v-5c4-2 6-5 6-10C35 11 30 4 20 4z" fill="currentColor"/><g fill="var(--paper)"><circle cx="14" cy="19" r="4"/><circle cx="26" cy="19" r="4"/><path d="M20 23l-2.5 4h5zM15 33v-4M20 33v-4M25 33v-4" stroke="var(--paper)" stroke-width="1.5"/></g></svg></div>';
+
+  // "End the hunt…": where he can sail from here, and what it costs.
+  UI.huntSheetHtml = function () {
+    var g = state && state.current && state.current.screen === "minigame" ? state.minigame : null;
+    if (!g || g.kind !== "hunt" || g.pending || g.encounter || (g.phase !== "scout" && g.phase !== "empty")) UI.huntSheet = false;
+    if (!UI.huntSheet) return "";
+    var left = g.batch ? Math.max(0, g.batch.n - g.batch.next) : 0, home = N().nodeData(g.home || N().here(state));
+    var row = function (attrs, name, cost, why) { return '<li class="choice' + (why ? " locked" : "") + '"><div class="row"><button class="pick" ' + attrs + (why ? " disabled" : "") + "><span>" + esc(name) + "</span>" + (why ? "" : '<span class="cost">' + esc(cost) + "</span>") + "</button></div>" + (why ? '<div class="meta lock">' + esc(why) + "</div>" : "") + "</li>"; };
+    var fee = home.kind === "ocean" ? 0 : N().portFee(state, home.id);
+    return '<div class="modal popup sheet mood-' + PC.mood.of(state).mood + '" data-act="huntsheet"><div class="sheetbox" role="dialog" aria-label="End the hunt?" data-stop="1"><h2>End the hunt?</h2>' + (left ? "<p>You give up the " + (left === 1 ? "1 sighting" : left + " sightings") + " left in this action.</p>" : "") +
+      '<ol class="choices">' + row('data-act="hhome"', home.kind === "ocean" ? "Stop hunting" : "Sail home to " + home.name, home.kind === "ocean" ? "you stay at sea" : fee ? "port fee " + gold(fee) : "") +
+      PC.hunt.sailOnOptions(state, g).map(function (o) { return row('data-act="hsailon" data-dest="' + esc(o.id) + '" data-cost-ap="' + o.cost + '"', "Sail to " + o.name, plural(o.cost, "action"), o.ok ? null : o.why || "Not now"); }).join("") +
+      '</ol><button class="primary" data-act="huntsheet">Stay on the hunt</button></div></div>';
+  };
+
+  // Looking for a prize, one in sight or none: the scouting layout (css .scouting).
+  UI.scouting = function () { var g = state && state.minigame; return !!(g && g.kind === "hunt" && !g.script && /^(scout|empty|hunter)$/.test(g.phase)); };
 
   function huntPanel(v) {
     var homeNd = N().nodeData(state.minigame.home || N().here(state));
     var homeLabel = homeNd.kind === "ocean" ? "Stop hunting" : "Sail home to " + homeNd.name;
     var H = v.hunt, sg = state.minigame.script;
+    if (UI.scouting() && !v.pending) return scoutPanel(v, H);
     // A scripted setpiece battle has its own heading (M10 PR 4).
     var html = sg ? huntHead("Off Ocracoke · " + (sg.rear ? "The Rearguard" : "Outrunning the fleet"), H.phase === "after" ? "After the Battle" : "The Battle of Ocracoke") : huntHead(H.encounter ? "At sea · " + H.waters : (homeNd.kind === "ocean" ? homeNd.title : homeNd.name) + " · Hunting " + H.waters, H.phase === "battle" ? "Battle" : H.phase === "after" ? "After the Battle" : H.phase === "gameover" ? "Your Story Ends" : "Hunt for Prizes");
     if (H.phase === "gameover") return html + gameOverPanel(v);
@@ -155,24 +239,8 @@
     var latest = mgLatest(v.log, v);
     if (H.phase !== "battle" || v.pending) html += latest;
     if (v.pending) return html + mgPending(v.pending) + (H.phase === "battle" ? "" : mgLog(v.log, true));
-    var home = H.encounter ? "" : H.canContinue.ok || H.phase === "batchEnd" ? '<button class="secondary" data-act="hhome">' + esc(homeLabel) + "</button>" + sailOnButtons() : "";
     if (H.phase === "encounterEnd") {
       html += '<div class="actions"><button class="primary" data-top="1" data-act="mgleave">Back to your voyage</button></div>';
-    } else if (H.phase === "empty") {
-      html += foodAtSea() + '<div class="actions"><button class="primary" data-act="hnext">Keep searching</button>' + home + "</div>";
-    } else if (H.phase === "scout" || H.phase === "hunter") {
-      var sv = H.scout;
-      html += '<p class="sc" style="margin:8px 0 4px">' + (sv.ships.length > 1 ? (sv.shape === "convoy" ? "A convoy of " + sv.ships.length : "A merchant under escort") : "A sail") + " · " + caWord(sv.ca) + "</p>";
-      // #9: the Quartermaster's advice sits beside the scouting card on a wide screen.
-      html += '<div class="beside"><div class="bmain">' + sv.ships.map(function (s) { return scoutCard(s, H); }).join("") + "</div>" +
-        '<div class="bside2">' + qmSays(H.advice, H) + "</div></div>";
-      var war = sv.ships.some(function (s) { return s.warship; });
-      // Only for a near-hopeless fight: one warship's Battle Rating at least 3× yours (pin 1-30).
-      if (sv.warCa != null && sv.warCa <= -3 && !sv.hunter) html += '<p class="notice warn">☠ A warship at these odds will tear a ship your size apart. Let her go unless you mean it.</p>';
-      // The Quartermaster's caution right before Engage when she's outside the letter (2-24).
-      if (!sv.hunter && sv.ships.some(function (s) { return s.legitKind === "uncovered"; })) html += '<p class="notice warn qmcaution">' + esc(PC.text.render(PC.data.huntLines.advice.uncovered, state).replace(/^PLACEHOLDER: /, "")) + "</p>";
-      html += sv.hunter ? '<div class="actions"><button class="primary" data-act="hhunter">Face her</button></div>' :
-        '<div class="actions"><button class="primary" data-act="hengage">Engage</button><button class="secondary" data-act="hnext">Let her pass</button>' + home + "</div>";
     } else if (H.phase === "vote") {
       html += votePanel(H.vote);
     } else if (H.phase === "battle" && scriptCard()) {
@@ -537,6 +605,7 @@
   UI.handle({
     // ---- The prize hunt (Milestone 5) ----
     "hunt": function (el) { if (UI.leaveAsks(el)) return; UI.mgMark = 0; var f = UI.devForce; UI.devForce = null; PC.hunt.start(state, { force: f }); },
+    "huntsheet": function () { UI.huntSheet = !UI.huntSheet; },
     "hnext": function () { markLog(); PC.hunt.next(state, state.minigame); },
     "hengage": function () { markLog(); PC.hunt.engage(state, state.minigame); },
     "hhunter": function () { markLog(); PC.hunt.meetHunter(state, state.minigame); },

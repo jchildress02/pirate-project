@@ -30,9 +30,17 @@
     SHELTERED: ["ocracoke", "edenton", "haven", "talanee"],
     WINTER_SALVAGE: { quantity: 1.25, goodFind: 5 }, // §42.8
 
-    // The line under the weather's name on a hunt (build 0.13 PR 7).
-    // PLACEHOLDER, for the author, but for Storm's (his mockup).
-    AT_SEA: { Fair: "Clear skies, a steady wind", Calm: "Flat water, slack sails", Rough: "Heavy swells, spray over the bow", Fog: "Thick fog, nothing past the bowsprit", Storm: "Heavy seas, driving rain" },
+    // What the weather does to a fight, one line while scouting; fair weather
+    // has none, and so does a calm that changes nothing (Menu Design Rulings,
+    // "Day and weather"). PLACEHOLDER lines, Claude's, for the author.
+    // {ship} is his ship's class.
+    SCOUT: {
+      Calm: { mine: "she's becalmed, and your {ship} has oars.", hers: "you're becalmed, and she has oars.", neither: "there's no wind for either of you, so nobody's fast." },
+      Rough: { differ: "the smaller ship shoots worse, and boarding is harder.", same: "boarding is harder." },
+      Fog: "you'll only know who she is once you're on top of her.",
+      Storm: "every gun does half the damage, and running away means riding it out.",
+    },
+    SCOUT_NAME: { Rough: "Rough seas" },
     // Text badges until the art chat's icons (§42.10).
     // #43 of the build 0.9 pins: what each weather word does, shown on hover (tap on a phone).
     EFFECTS: {
