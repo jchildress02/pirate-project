@@ -1091,7 +1091,7 @@ div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; di
 .stage.land div.backdrop { -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - 760px), rgba(0,0,0,.3) calc(50% - 520px), rgba(0,0,0,.3) calc(50% + 520px), #000 calc(50% + 760px)); mask-image: linear-gradient(90deg, #000 calc(50% - 760px), rgba(0,0,0,.3) calc(50% - 520px), rgba(0,0,0,.3) calc(50% + 520px), #000 calc(50% + 760px)); }
 
 /* ---- Scouting (build 0.14, PR 2): who she is, three facts, two big buttons ---- */
-.scouting > div:not(.scenery) { flex: 1; display: flex; flex-direction: column; }
+.scouting > .landpad { display: none !important; } .scouting > div:not(.scenery):not(.landpad) { flex: 1; display: flex; flex-direction: column; }
 .stage.hunt.scouting { --col: 580px; --paper: #efe0bc; display: flex; flex-direction: column; padding: 14px 0 28px; }
 .sctop { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 16px; color: var(--head); }
 .scchip { font-size: 15px; background: var(--solid); border: 1px solid var(--rule); border-radius: 3px; padding: 4px 10px; }
@@ -1109,6 +1109,28 @@ div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; di
 .sfold > summary { cursor: pointer; min-height: 32px; font-size: 17px; } .sfold p { font-size: 16.5px; }
 .qmwarn { background: #3a120d; color: #f5e4cc; border: 2px solid #ff9a86; border-radius: 4px; padding: 9px 12px; font-size: 17px; line-height: 1.35; }
 .scfoot { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 22px; } .scfoot > .primary { min-height: 64px; font-size: 28px; } .scfoot > .line { align-self: center; }
+/* ---- A sea battle (build 0.14, PR 3B): the two ships, the range, the words, the choice ---- */
+.stage.hunt.fighting { --col: 620px; } .fighting .scbody { gap: 10px; margin-top: 12px; } .fwx { cursor: help; } .fwx .wxi { margin-right: 4px; vertical-align: -3px; }
+.versus, .fcard { background: var(--solid); border: 1px solid var(--rule); border-radius: 4px; padding: 12px; }
+.vgrid { display: grid; grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr); gap: 6px 8px; align-items: center; } .vl { text-align: center; font-size: 15px; color: var(--faded); }
+.vname { font: 400 24px/1.1 var(--title); color: var(--head); border-bottom: 0; } .vgrid .right { text-align: right; } .vname.small { font: 600 17px/1.25 var(--text); } .vgrid small { display: block; font-size: 14.5px; line-height: 1.2; }
+.hb { height: 14px; border: 1px solid var(--pickline); background: var(--solid); display: flex; overflow: hidden; } .hb.right { justify-content: flex-end; } .hb i { flex: none; height: 100%; } .hb.mine .fill { background: var(--mine); } .hb.hers .fill { background: var(--hers); } .hb .chunk { background: var(--lost); }
+.vn { display: flex; align-items: baseline; gap: 9px; font-size: 23px; line-height: 1.25; } .vgrid > .vn:nth-child(3n + 1) { flex-direction: row-reverse; } .vn .lost { font-size: 18px; color: var(--bad); }
+.fresh .vn .lost { animation: lostpop 1.5s ease-out .1s backwards; } .fresh .hb .chunk { animation: chunk 1.6s ease-out; }
+@keyframes lostpop { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 14% { opacity: 1; transform: translateY(0) scale(1.9); } 60% { opacity: 1; transform: translateY(-16px) scale(1.7); } 100% { opacity: 1; transform: none; } } @keyframes chunk { 0%, 30% { background: var(--head); } 100% { background: var(--lost); } }
+.reduce-motion .fresh .lost, .reduce-motion .fresh .chunk { animation: none !important; } @media (prefers-reduced-motion: reduce) { .fresh .lost, .fresh .chunk { animation: none !important; } }
+.rmark { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg0); } .rmark i { flex: 1; border-top: 2px dashed var(--rule); } .rmark b { font: 400 22px/1 var(--title); color: var(--head); padding: 0 4px; } .rmark.close { justify-content: center; background: var(--pick); border-color: var(--pickline); }
+.rship { width: 38px; height: 30px; flex: none; } .rship.mine { color: var(--mine); } .rship.hers { color: var(--hers); transform: scaleX(-1); }
+.fcard { padding: 9px 12px; } .fcard.out { opacity: .6; } .fhead, .fcard.also { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .forder { display: block; font-size: 15px; color: var(--accent); line-height: 1.25; }
+.fvs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 10px; font-size: 15px; margin-top: 6px; } .fvs .right { text-align: right; } .alsob { flex: 0 0 46%; font-size: 15px; }
+.fighting .scfoot { gap: 9px; margin-top: 18px; } .fighting .scfoot .rbox { margin: 0; max-width: none; border: 1px solid var(--rule); border-radius: 4px; padding: 9px 12px; font-size: 17px; line-height: 1.35; } .fighting .scfoot .rbox p { margin: 0 0 5px; } .fighting .scfoot .rbox p:last-child { margin: 0; } .rtag.plain { font-variant: normal; font-size: 15px; }
+.shotmod { display: inline-block; font-size: 15px; border: 1px solid var(--rule); border-radius: 3px; padding: 1px 9px; }
+.askrow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .ask h3 { font: 400 25px/1.1 var(--title); margin: 0; color: var(--head); } .ask .line { min-height: 32px; padding: 3px 0; }
+.askodds { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; border-bottom: 1px dotted currentColor; } .askodds:focus-visible { outline: 2px solid var(--accent); } .askodds .caret { width: 12px; height: 12px; } .ask .odds { margin: 4px 0 2px; }
+.fighting .bothbig > button { min-height: 84px; padding: 6px 8px; font-size: 27px; line-height: 1; } .fighting .bothbig small { margin-top: 4px; } .bothbig small .tier { font: inherit; color: inherit; letter-spacing: 0; } .bothbig .bicon { color: inherit; } .bothbig.n1 { grid-template-columns: minmax(0, 1fr); } .bothbig.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bothbig .iconed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; } .bothbig .iconed .bicon { width: 30px; height: 30px; margin: 0; }
+.slimbtn { min-height: 50px; padding: 6px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border-radius: 4px; background: var(--solid); border: 1px solid var(--pickline); color: var(--ink); font: 400 17px/1.2 var(--text); } .slimbtn:hover { background: var(--wash); } .slimbtn span { font-size: 15px; color: var(--faded); text-align: right; } .slimbtn .tier, .askodds .tier { font: 400 15px/1.2 var(--text); letter-spacing: 0; } .askodds .tier { font-size: 17px; } .slimbtn b { white-space: nowrap; } .fighting .mglatest .rtag { white-space: normal; }
+.fighting .rgcard { margin: 0; } .fighting .scfoot .actions { margin-top: 4px; } .fighting .qm { margin: 0; } .fighting .winbanner { padding: 0 0 6px; margin: 0; }
 /* A sheet that rises from the bottom of a phone; a card in the middle of a wide screen. */
 .modal.sheet { align-items: center; } .sheetbox { width: 100%; max-width: 520px; padding: 20px 22px 22px; color: var(--ink); background: var(--solid); border: 2px solid var(--pickline); display: flex; flex-direction: column; gap: 12px; animation: rise .25s ease-out both; } .sheetbox h2 { font-family: var(--title); font-size: 32px; margin: 0; line-height: 1.05; } .sheetbox p { margin: 0; }
 .sheetbox .choices { max-width: none; } .sheetbox .choice .pick { justify-content: space-between; min-height: 60px; } .cost { font-weight: 400; font-size: 16px; color: var(--faded); white-space: nowrap; } .sheetbox > .primary { min-height: 60px; }
@@ -1292,7 +1314,7 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
   .creator-body, .portraitstep { grid-template-columns: minmax(0, 1fr); } .preview { position: static; order: 2; } .preview-portrait { width: 130px; }
   .gamegrid, .gamegrid.right { display: flex; flex-direction: column; gap: 0; } .gamegrid > .gamescene { width: 100%; max-width: 760px; align-self: center; margin: 12px 0; } .gknow, .gdo { border: 1px solid var(--rule); padding: 12px 16px; }
   .stage.picture.hunt { padding-top: 170px; max-width: 780px; }
-  .stage.hunt.scouting { --band: 178px; } .stage.picture.hunt.scouting { padding: calc(var(--band) + 12px) 24px 16px; max-width: 640px; } .scouting .sctop { position: absolute; left: 24px; right: 24px; top: 9px; text-shadow: 0 1px 4px #000; } .scouting .scbody { margin-top: 0; }
+  .stage.hunt.scouting { --band: 178px; } .stage.hunt.scouting.fighting { --band: 150px; } .stage.picture.hunt.scouting { padding: calc(var(--band) + 12px) 24px 16px; max-width: 640px; } .scouting .sctop { position: absolute; left: 24px; right: 24px; top: 9px; text-shadow: 0 1px 4px #000; } .scouting .scbody { margin-top: 0; }
   .scouting .wxpill { left: 24px; top: calc(var(--band) - 50px); } .scouting .poster { left: 26px; top: 38px; width: 104px; height: 128px; } .scouting .poster b { font-size: 27px; } .scouting .poster svg { width: 70px; } .scouting .wxpill.aside { left: auto; right: 24px; }
   .stage.scouting .scenery { top: 0; height: var(--band); -webkit-mask-image: none; mask-image: none; } .stage.scouting .scenery > svg { height: auto; min-height: 0; width: 100%; aspect-ratio: 820 / 800; top: auto; bottom: calc(36px - 39.5vw); }
   .stage.story .castcol.onphone { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px 18px; margin: 4px 0 14px; }
@@ -1328,6 +1350,7 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
   /* Two ships or more: a lower picture, so they still fit. */
   .stage.hunt.scouting:has(.sships) { --band: 118px; } .stage.hunt.scouting:has(.poster) { --band: 178px; }
   .lawful, .scue, .sfold > summary { font-size: 16.5px; } .sfold > summary { padding: 3px 0; min-height: 34px; } .scfoot { margin-top: auto; padding-top: 12px; gap: 2px; }
+  .stage.hunt.scouting.fighting { --band: 104px; } .stage.picture.hunt.scouting.fighting { padding-top: calc(var(--band) + 8px); } .fighting .scfoot { gap: 7px; margin-top: auto; padding-top: 10px; } .fighting .qm { display: none; } .vname { font-size: 23px; } .fighting .bothbig > button { font-size: 25px; min-height: 80px; } .fighting .bothbig.n3 > button { font-size: 24px; }
   .modal.sheet { align-items: flex-end; padding: 0; } .sheetbox { max-width: none; border-width: 2px 0 0; padding: 20px 14px calc(18px + var(--phonebar)); }
   .hunthead { flex-wrap: wrap; gap: 0 20px; } .hunthead h2.title { font-size: 34px; } .bigwx b { font-size: 26px; } .bigwx .wxi { width: 34px; height: 34px; }
   .hunthead > div { text-shadow: 0 0 5px var(--bg0), 0 0 10px var(--bg0); }

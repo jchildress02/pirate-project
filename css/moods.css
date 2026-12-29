@@ -33,7 +33,8 @@
   --text: "Spectral", Georgia, serif;
   --bg0: #050a12; --bg1: #0e2233; --bg2: #1f4a5e;
   --ink: #efe3c4; --head: #f2ecdc; --faded: #a9bcc4; --accent: #dcc79c;
-  --good: #93d488; --mid: #ecc65f; --bad: #ff9a86; --sea: #8fd0e2; --gilt: #d9a441;
+  --good: #93d488; --mid: #ecc65f; --bad: #ff9a86; --sea: #8fd0e2;
+  --mine: #8fd0e2; --hers: #ffb066; --lost: #8a2418; /* a battle's two sides, and what a hit took */ --gilt: #d9a441;
   --frisia: #f0a463; --avalon: #e8c25c; --pirates: #d3d6d2;
   --rule: rgba(169,188,196,.5); --rule-soft: rgba(169,188,196,.24); --frame: #8a7a58;
   --card: #0f2130; --card2: #15293a; --wash: #244658; --pick: #1b3a4c; --pickline: #9fb8c4;

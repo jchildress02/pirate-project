@@ -32,7 +32,7 @@
   }
 
   function stageKind(screen, art) {
-    return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && !art ? " game" : screen === "minigame" ? " picture hunt" + (UI.scouting() && !state.minigame.pending ? " scouting" : "") : art ? " story " + art.kind : "";
+    return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && !art ? " game" : screen === "minigame" ? " picture hunt" + (UI.fighting() ? " scouting fighting" : UI.scouting() && !state.minigame.pending ? " scouting" : "") : art ? " story " + art.kind : "";
   }
   // Every draw goes through here. A screen that can't be drawn gives way to
   // the recovery screen, never to dead buttons (Playtest Pins 0.13, 1-52).
@@ -242,7 +242,7 @@
       // Odds open and close in place, with no redraw (§38.6).
       if (name === "toggleodds") {
         el.addEventListener("click", function () {
-          var box = el.closest(".choice").querySelector(".odds");
+          var box = el.closest(".choice, .ask").querySelector(".odds");
           if (box) box.hidden = !box.hidden;
           el.querySelector(".caret").style.transform = box && !box.hidden ? "rotate(180deg)" : "";
           el.setAttribute("aria-expanded", String(!!box && !box.hidden));
