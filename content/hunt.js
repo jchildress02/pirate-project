@@ -209,6 +209,9 @@
     },
     // Running from the navy or a hunter costs less when the odds were this
     // bad (whole-fleet band) as the battle began (default; confirm).
+    // Fleet orders and boarding (build 0.14, PR 4).
+    ORDERS: { cutOff: 2, drawsFire: 0.25 },    // +2 to catch a runner; the chance her fire falls on the ship beside him
+    LEAD: { clean: 3, partial: 2, setback: 0 }, // Lead the Charge (default; confirm)
     FLEE_WISE: { atMost: -2, morale: -10 },
     // Balance-check knobs (Milestone 6; P12b, P13). The defaults keep the
     // rules as built; tools/hunt_sim.js tries the proposals before a ruling.
@@ -357,9 +360,10 @@
     sinking: "Your flagship is going down.",
     repair: { clean: "The crew patches her up well.", partial: "You stop the worst of the leaks.", setback: "The patches won't hold. She'll need a real shipwright." },
     treat: { clean: "The surgeon stitches you up properly. You'll live.", partial: "The surgeon does what he can. It'll hold until port.", setback: "The surgeon shakes his head. Your wound will have to heal on its own." }, // #5: the author rewords these
-    backgroundYou: "Your {ship} rakes the {enemy}.",
-    backgroundBoth: "Your {ship} and the {enemy} trade broadsides.",
-    backgroundThem: "The {enemy} hammers your {ship}.",
+    // Fill-In Sheet Part 5, 10O-10R: stand-ins, PLACEHOLDER.
+    orders: { with: "{ship} pours her fire into {target} alongside you.", take: "{ship} trades shots with {target}.", cut: "{ship} circles wide, waiting for someone to run." },
+    drawsFire: "{ship} takes the shot meant for you.",
+    cutLoose: "You call your men back and cut the ropes. She fires into you as you pull away.",
     home: "You bring her back across the sandbar into Ocracoke.",
     gameOver: {
       captured: "PLACEHOLDER: Irons, a dark hold and a long voyage to a gallows or a prison hulk. Your story ends here, for now.",

@@ -48,7 +48,7 @@
     var s = PC.huntGen.makeShip(state, { cls: t.cls, role: "Raider", flag: "Pirate", full: true, rating: t.rating, gunnery: t.gunnery, resolve: t.resolve }, r);
     s.name = t.ship; s.captain = t.name; s.title = null; s.captainNick = true;
     s.wanted = targetId(state); s.named = targetId(state); s.lootLevel = 0;
-    s.forceDuel = true; s.neverRuns = !!t.neverRuns; s.triesToRun = !!t.triesToRun;
+    s.forceDuel = true; s.neverRuns = !!t.neverRuns; s.triesToRun = !!t.triesToRun; s.clashBonus = t.clashBonus || 0;
     s.cue = t.cue;
     var w = rec(state); w.rumorFresh = false; w.met += 1;
     return { ships: [s], shape: "single", hunter: false, wanted: true };
