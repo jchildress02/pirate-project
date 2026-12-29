@@ -4872,7 +4872,7 @@ test("the tabs, tips and top bar: one of each (build 0.14, PR 1)", function () {
   ok(!/data-wxtip|skilltip|tipline/.test(ui), "every explanation is a UI.tip");
   ok(!/border-bottom:1px dotted/.test(ui), "no dotted word of its own making");
   var css = require("fs").readFileSync(require("path").join(__dirname, "..", "css", "style.css"), "utf8");
-  ok(!/background-attachment: fixed/.test(css), "nothing painted to the phone's changing height");
+  ok(!/background-attachment: fixed|\blvh|[0-9]lvh/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "nothing painted to the phone's changing height");
   ok(/viewport-fit=cover/.test(require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8")));
 });
 test("scenery: every port and place has a picture of its own, and a finished painting takes its spot", function () {
