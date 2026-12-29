@@ -62,6 +62,34 @@
     return s;
   }
 
+  // A fight stopped where stop(game) says (build 0.14, PR 3B). o: ships (the
+  // sighting), hands, fleet (a class), want (the range he picks), cond, order.
+  function fight(stop, o) {
+    o = o || {};
+    for (var k = 0; k < 200; k++) {
+      var s = base(); s.world.seed = (o.seed || "fight") + k; s.crew.tiers = { Seasoned: o.hands || 26 }; s.crew.count = o.hands || 26;
+      s.ship.hull = s.ship.hullMax; s.ship.guns = s.ship.gunsMax;
+      if (o.fleet) { PC.hunt.devFleetShip(s, o.fleet); s.fleet[0].name = "Thieving Magpie"; }
+      hunt(s); var g = s.minigame, B = function (f, a) { PC.hunt.battle(s, g, f, a); };
+      g.batch.condition = o.cond || "Fair"; g.phase = "scout"; g.attackFirst = null;
+      var r = PC.rng.fromKey("fight" + k), list = o.ships || [["Royal Sloop", "War", "Avalon"]];
+      g.sighting = { ships: list.map(function (x) { var e = PC.huntGen.makeShip(s, Object.assign({ cls: x[0], role: x[1], flag: x[2], shape: o.shape || "single" }, x[3] || {}), r); if (x[3] && x[3].escort) e.escort = true; return e; }).map(function (e, i) { e.name = e.role === "War" ? ["Vigilant", "Defiance"][i % 2] : ["Orkney Lass", "Scarlet Pasture", "Two Brothers"][i % 3]; return e; }), shape: o.shape || "single", hunter: !!o.hunter };
+      if (o.sighting) return s;
+      if (o.hunter) { g.phase = "hunter"; PC.hunt.meetHunter(s, g); } else PC.hunt.engage(s, g);
+      for (var i = 0; i < 90; i++) {
+        if (stop(g)) return s;
+        if (g.phase !== "battle") break;
+        if (g.pending) { PC.minigames.settle(s); PC.hunt.checkBattleOver(s, g); continue; }
+        var st = g.battle.step, close = g.battle.range === "close";
+        if (st === "setup") B("engage"); else if (st === "hunterChoice") B("hunterChoice", "fight"); else if (st === "chase") B("doChase"); else if (st === "press") B("press", false); else if (st === "position") B("doPosition", o.want || "close");
+        else if (st === "exchange") B("doExchange", close ? "grape" : "round"); else if (st === "decision") B("decide", close && o.want !== "far" ? "board" : "fire"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
+        else if (st === "grenade") B("grenade", false); else if (st === "clash") B("doAction", "hold"); else if (st === "retarget") B("retarget", g.battle.enemies.filter(function (e) { return !e.out; })[0].id); else break;
+      }
+    }
+    throw new Error("that fight never came");
+  }
+  function step(name, range, round) { return function (g) { return g.phase === "battle" && !g.pending && g.battle.step === name && (!range || g.battle.range === range) && (!round || g.battle.round >= round); }; }
+
   // A fight won: straight to the screens after it.
   function afterBattle() {
     for (var k = 0; k < 80; k++) {
@@ -163,17 +191,29 @@
     // The fleet's orders before a battle (Playtest Pins 0.13, 3-7), and a choice that costs an action (3-21).
     ["battle-orders", function () { var s = weather("Clear"); PC.hunt.devFleetShip(s, "Brig"); s.fleet.forEach(function (f) { f.kind = "fleet"; }); return s; }, ['[data-act="hengage"]'], "Support your flagship"],
     ["scene-apprentices", function () { return scene(norfolk(base()), "nor_appr", "norfolk"); }, [], "(1 action)"],
-    ["battle-storm", function () { return weather("Storm"); }, ['[data-act="hengage"]'], "Battle"],
+    ["battle-storm", function () { return weather("Storm"); }, ['[data-act="hengage"]'], "Storm"],
     ["battle-fair", function () { return weather("Fair"); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])'], null],
     ["land-woods", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "feigned", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
-    ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Battle"],
+    ["sea-range-far", function () { return fight(step("position", "far"), { want: "far" }); }, [], "Pick your range"],
+    ["sea-range-close", function () { return fight(step("position", "close", 2)); }, [], "Stay on her"],
+    ["sea-shot-far", function () { return fight(step("position", "far"), { want: "far", seed: "sf" }); }, ['[data-arg="far"]'], "Pick your shot"],
+    ["sea-shot-close", function () { return fight(step("position", "far"), { want: "far", seed: "sc" }); }, ['[data-arg="close"]'], "Pick your shot"],
+    ["sea-now-far", function () { return fight(step("exchange", "far"), { want: "far", seed: "nf" }); }, ['[data-arg="round"]'], "What now?"],
+    ["sea-now-close", function () { return fight(step("exchange", "close"), { seed: "nc" }); }, ['[data-arg="grape"]'], null],
+    ["sea-odds", function () { return fight(step("position", "far"), { want: "far" }); }, ['[data-act="toggleodds"]'], "Edge"],
+    ["sea-storm", function () { return fight(step("exchange", "far"), { want: "far", cond: "Storm" }); }, ['[data-arg="chain"]'], "What now?"],
+    ["sea-won", function () { return fight(function (g) { return g.phase === "after" && g.battle.captured.length && g.battle.lastStrike && g.battle.lastStrike.why === "close"; }, { ships: [["Barque", "Trade", "Avalon"]] }); }, [], "Take her"],
+    ["sea-fleet", function () { return fight(step("position", "far", 2), { want: "far", fleet: "Sloop", hands: 30, shape: "escort", ships: [["Merchantman", "Trade", "Avalon"], ["Royal Sloop", "War", "Avalon", { escort: true }]] }); }, [], "Thieving Magpie"],
+    ["sea-three", function () { return fight(step("position", "far", 1), { want: "far", hands: 30, shape: "convoy", ships: [["Sloop", "Trade", "Avalon"], ["Sloop", "Trade", "Avalon"], ["Sloop", "Trade", "Avalon"]] }); }, [], "Firing on you too"],
+    ["sea-run", function () { return fight(step("position", "far", 2), { want: "far", seed: "rn" }); }, ['[data-arg="far"]', '[data-arg="round"]', '[data-arg="flee"]'], null],
+    ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Hatteras"],
     ["battle-later", function () { return hunt(base()); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], null],
     ["rearguard", function () { var s = base(); s.time.season = 2; PC.seaScript.start(s, { mode: "1A", dev: true }); return s; }, [], "Rearguard"],
     // A wounded captain leads the charge: the warning, then "Do it anyway".
-    ["battle-prize", function () { return afterBattle(0); }, [], null],
-    ["battle-prize-settle", function () { return afterBattle(0); }, ['[data-act="hprize"]'], null],
+    ["battle-prize", function () { return afterBattle(0); }, ['[data-act="hwon"]'], null],
+    ["battle-prize-settle", function () { return afterBattle(0); }, ['[data-act="hwon"]', '[data-act="hprize"]'], null],
     // Few hands: what joins opens her hull's choices, or he leaves his own ship (Playtest Pins 0.13).
-    ["battle-prize-short", function () { var s = afterBattle(0); s.crew.tiers = { Green: 3 }; s.crew.count = 3; s.minigame.after.current && (s.minigame.after.current.volunteers = 8); return s; }, ['[data-act="hrepair"], [data-act="hprize"], input[value="recruit"]'], null],
+    ["battle-prize-short", function () { var s = afterBattle(0); s.crew.tiers = { Green: 3 }; s.crew.count = 3; s.minigame.after.current && (s.minigame.after.current.volunteers = 8); return s; }, ['[data-act="hwon"]', '[data-act="hrepair"], [data-act="hprize"], input[value="recruit"]'], null],
     ["adrift", function () { var s = base(); at(s, "hatteras"); s.crew.tiers = { Green: 2 }; s.crew.count = 2; return s; }, [], "Drift, and wait for a sail"],
     ["adrift-sail", function () { var s = base(); at(s, "hatteras"); s.crew.tiers = { Green: 2 }; s.crew.count = 2; return s; }, ['[data-act="jstrand"]'], "ask for a tow"],
     ["docks-share", function () { var s = base(); at(s, "ocracoke"); s.crew.tiers = { Green: 2 }; s.crew.count = 2; s.money.crew = 0; s.money.purse = 0; return s; }, [go("docks"), counter("hands")], "Offer them a share"],
@@ -194,7 +234,7 @@
         if (g.phase === "battle" && g.battle.step === "clash") { s.captain.tags.push("Wounded"); return s; }
       }
       throw new Error("no boarding fight found");
-    }, ['[data-act="hb"][data-warn]', '[data-act="confirmok"]'], "Battle"],
+    }, ['[data-act="hb"][data-warn]', '[data-act="confirmok"]'], null],
     ["rearguard-killed", function () {
       var s = base(); s.time.season = 2; var g = PC.seaScript.start(s, { mode: "1A" });
       g.script.cards = []; g.gameOver = { how: "died", line: "battle" }; g.battle.step = "over"; PC.seaScript.tick(s, g); g.phase = "scripted"; g.over = true; return s;

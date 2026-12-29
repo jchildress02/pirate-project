@@ -1435,7 +1435,7 @@
     var s = ship(state, b, id);
     if (!s) return null;
     var e = enemyRec(b, id);
-    return { id: id, cls: s.cls, name: s.name || null, flag: s.flag || null, hull: Math.round(s.hull), hullMax: s.hullMax, guns: s.guns, gunsMax: s.gunsMax,
+    return { id: id, cls: s.cls, name: s.name || null, flag: s.flag || null, hull: Math.round(s.hull), hullMax: s.hullMax, guns: s.guns, gunsMax: s.gunsMax, startGuns: s.startGuns || s.gunsMax,
       crew: s.crew, startCrew: s.startCrew, speed: s.speed, out: (e && e.out) || s.out || null, shaken: e ? e.shaken || 0 : 0, leaderless: e ? !!e.leaderless : false,
       captain: s.captain || null, title: s.title || null, mine: !!s.mine, kind: s.kind || null, escort: !!(e && e.escort), hunter: !!(e && e.hunter), role: s.role };
   }

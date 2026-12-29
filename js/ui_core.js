@@ -915,7 +915,7 @@
     placeInfo: placeInfo, npcName: npcName, castFrames: castFrames, signed: signed, INK: INK, apText: apText,
     nodeHead: nodeHead, sayFor: sayFor, qstep: qstep, totalSlot: totalSlot, val: val, joinQuotes: joinQuotes,
     dirtyName: dirtyName, nameCard: nameCard, who: who, castFrame: castFrame, afford: afford, rollBadge: rollBadge,
-    CARET: CARET, tierWord: tierWord, titleCase: titleCase, shape: shape, med: med, aOrAn: aOrAn,
+    CARET: CARET, tierWord: tierWord, oddsBox: oddsBox, titleCase: titleCase, shape: shape, med: med, aOrAn: aOrAn,
     alliesBlock: alliesBlock, scrollTop: scrollTop, markLog: markLog, freshRolls: freshRolls, qty: qty, confirmFirst: confirmFirst, leaveAsks: leaveAsks, say: say,
     firstName: firstName, goldChip: goldChip, textChip: textChip, enterPlace: enterPlace, bought: bought,
     moraleChip: moraleChip, seasonTurn: seasonTurn, holdAct: holdAct, saveSettings: saveSettings, act: act,

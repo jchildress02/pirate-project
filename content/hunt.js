@@ -389,6 +389,7 @@
       // A ship outside the letter, or under the issuer's own flag (2-24).
       uncovered: "\"Our letter doesn't cover her, Captain. Taking her is an act of piracy.\"",
       board: "\"We've the numbers for it. Get us alongside and we'll take her deck.\"",
+      closeNow: "\"She's lost half her guns, Captain. Now's the time to get in close.\"", // PLACEHOLDER (mockup 8l)
       fire: "\"Keep her at range and pound her. We don't have the men to board.\"",
       run: "\"We're taking a beating, Captain. It might be time to cut and run.\"",
       grape: "\"Grapeshot will thin her crew before we board.\"",
