@@ -303,6 +303,8 @@
   //  3. Back to the town menu returns to where the town menu was left.
   //  4. Menus: opening or closing one leaves the page where it was; inside a
   //     menu, a new line scrolls into view within the menu.
+  //  Build 0.14, PR 7: a story screen (a scene, an event, the cells, the mutiny, the split) lands
+  //     at its top, on the location line; what he said and what came of it are the first thing under it.
   // Four exceptions (playthrough 3 of the build 0.9 pins, ruled November 25):
   //  5. The creator never jumps inside a step: picks, the age slider and the
   //     mentor screen leave the page where it is, even when new text
@@ -483,6 +485,8 @@
     // 1. The story: the first new line of text, or stay put.
     var fresh = firstNewLine(UI.root.querySelector(".stage"), snap.lines);
     if (!fresh) return;
+    // A story screen lands on its location line, with nothing cut off (1-15).
+    if (state && state.current && /^(scene|event|jail|mutiny|split|shipless)$/.test(state.current.screen)) return scrollTop();
     // Pin 1-2: a new line inside someone's reply (the keeper's answers,
     // Bobby on the French) lands on the speaker's name card or box header,
     // so the name is never cut off above it.
@@ -497,7 +501,7 @@
       var box = findBox(snap.box);
       if (box) return scrollToAnchor(box);
     }
-    scrollToAnchor(withHeader(fresh));
+    scrollToAnchor(fresh);
   }
 
   // The box a click came from (rule 7): its name header and place among the
@@ -519,20 +523,6 @@
     var all = Array.prototype.slice.call(UI.root.querySelectorAll(".stage .svc, .stage .block"));
     if (b.head) { var m = all.filter(function (x) { var h = boxHead(x); return h && lineText(h) === b.head; })[0]; if (m) return m; }
     return all[b.i] || null;
-  }
-
-  // When the new text opens a scene step, its header comes with it: the
-  // quest ribbon and the scene's title ("Restless & Ruined · The Docks")
-  // sit just above it (the author's scrolling playtest, November 24).
-  function withHeader(el) {
-    var main = el.closest(".scene-main");
-    if (!main) return el;
-    var title = main.querySelector("h2.title");
-    if (!title || !(title.compareDocumentPosition(el) & 4)) return el; // the title comes before it
-    // Only the header and the woodcut stand between the title and the new text.
-    var before = lineEls(main).filter(function (x) { return x !== el && (x.compareDocumentPosition(el) & 4) && (title.compareDocumentPosition(x) & 4); });
-    if (before.length) return el;
-    return main.querySelector(".ribbon") || title;
   }
 
   function act(fn) {
@@ -603,7 +593,7 @@
     var check = o.check && !locked ? o.check : null;
     return '<li class="choice' + (locked ? " locked" : "") + (o.done ? " done" : "") + '"><div class="row">' +
       '<button class="pick" data-act="' + o.act + '" ' + (o.attrs || "") + (o.ap ? ' data-cost-ap="' + o.ap + '"' : "") + (locked ? " disabled" : "") + ">" +
-      "<span>" + manicule(o.opener) + (o.html || inline(o.label)) + "</span></button>" +
+      "<span>" + manicule(o.opener) + (o.html || inline(o.label)) + "</span>" + (o.cost && !locked ? '<span class="cost">' + o.cost + "</span>" : "") + "</button>" +
       (check ? '<button class="oddsbtn ' + (TIER_CLASS[check.tier] || "t-mid") + '" data-act="toggleodds" aria-expanded="false" aria-label="' + esc(check.tier) + '. How the odds add up"><span>' + tierWord(check.tier) + CARET + "</span></button>" : "") +
       "</div>" + (o.meta && !locked ? '<div class="meta">' + o.meta + "</div>" : "") + (locked ? '<div class="meta lock">' + esc(o.lock) + "</div>" : "") +
       (check ? oddsBox(check) : "") + "</li>";
@@ -630,11 +620,6 @@
     return '<div class="castframe' + (art.color ? " oil" : "") + (o.w ? " small" : "") + '"' + (o.w ? ' style="--fw:' + o.w + 'px"' : "") + ">" +
       (art.ready ? '<img class="frame" src="' + assetUrl(art.file) + '" alt="' + esc(known ? "Portrait of " + art.label : "Portrait") + '">' : artStand(name, art.size)) +
       (o.w ? "" : '<div class="cap">' + esc(known ? name : "") + "</div>") + "</div>";
-  }
-  // Everyone framed beside a scene: the art list's own cast, else its person.
-  function castFrames(sceneId, person) {
-    var ids = PC.data.art.sceneCast[sceneId] || (person ? [person] : []);
-    return ids.map(function (id) { return castFrame(id); }).join("");
   }
   // A picture that fails to load (a missing or misnamed file) becomes a
   // labeled box instead of a broken image.
@@ -912,7 +897,7 @@
     toast: toast, badge: badge, inline: inline, chips: chips, rbox: rbox, esc: esc, prose: prose,
     opts: opts, opt: opt, plural: plural, OUTCOME: OUTCOME, N: N, gold: gold, assetUrl: assetUrl, sil: sil,
     settings: settings, DIVIDER: DIVIDER, BUILD: BUILD, ic: ic, meters: meters, officerFace: officerFace,
-    placeInfo: placeInfo, npcName: npcName, castFrames: castFrames, signed: signed, INK: INK, apText: apText,
+    placeInfo: placeInfo, npcName: npcName, signed: signed, INK: INK, apText: apText,
     nodeHead: nodeHead, sayFor: sayFor, qstep: qstep, totalSlot: totalSlot, val: val, joinQuotes: joinQuotes,
     dirtyName: dirtyName, nameCard: nameCard, who: who, castFrame: castFrame, afford: afford, rollBadge: rollBadge,
     CARET: CARET, tierWord: tierWord, oddsBox: oddsBox, titleCase: titleCase, shape: shape, med: med, aOrAn: aOrAn,

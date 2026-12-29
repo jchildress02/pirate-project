@@ -216,6 +216,25 @@
     return null;
   }
 
+  function onlyNots(c) { return Array.isArray(c) ? c.every(onlyNots) : c.all ? onlyNots(c.all) : !!c && Object.keys(c).join() === "notFlag"; }
+
+  // The first screen of a quest or of a setpiece's part: the only ones with a
+  // big title and a large first letter (1-36). A quest's is the scene nothing
+  // else in it leads to; a setpiece's, the one that no scene of the same name
+  // leads to. The landing at Ocracoke opens the game; the wharf opens the
+  // Admiralty's attack (mockup 1a).
+  var OPENS = { ocr_sandbar: true, sp1_key_wharf: true }, opened = null;
+  function opens(id) {
+    if (OPENS[id]) return true;
+    if (!opened) {
+      opened = {};
+      var S = PC.data.scenes, group = function (k) { var m = sceneMeta(k); return m && m.quest ? "q:" + m.quest : /^sp1_(pir|key)_[a-z]/.test(k) && !/^sp1_key_close/.test(k) ? "s:" + S[k].title : null; };
+      for (var k in S) if (group(k)) opened[k] = true;
+      for (k in S) JSON.stringify((S[k].choices || []).map(function (c) { return [c.exit, c.result && c.result.exit, Object.keys(c.outcomes || {}).map(function (o) { return c.outcomes[o].exit; })]; })).replace(/"([a-z0-9_]+)"/g, function (all, to) { if (S[to] && to !== k && group(to) && group(to) === group(k)) opened[to] = false; return all; });
+    }
+    return !!opened[id];
+  }
+
   function choiceView(state, s, ch, index) {
     var v = { index: index, label: PC.text.render(textOf(state, ch.label), state), status: "open", reason: null, check: null, cost: ch.cost || null };
     // What it takes in actions, however it goes (Playtest Pins 0.13, 3-21).
@@ -224,6 +243,8 @@
       (o && Array.isArray(o.effects) ? o.effects : []).forEach(function (e) { if (e && e.ap < 0) v.ap = Math.max(v.ap, -e.ap); });
     });
     if (ch.hiddenUnless && !test(state, ch.hiddenUnless)) v.status = "hidden";
+    // Used up (locked only by something he's done): gone, not greyed out (Menu Design Rulings, a story scene).
+    else if (ch.lockedUnless && onlyNots(ch.lockedUnless) && !test(state, ch.lockedUnless)) v.status = "hidden";
     else if (ch.lockedUnless && !test(state, ch.lockedUnless)) { v.status = "locked"; v.reason = ch.lockedReason || "Locked"; }
     else {
       var cp = costProblem(state, ch.cost);
@@ -620,7 +641,7 @@
     endSeason: endSeason,
     applyEffect: applyEffect,
     effectChip: effectChip,
-    sceneMeta: sceneMeta, pageOf: pageOf,
+    sceneMeta: sceneMeta, pageOf: pageOf, opens: opens,
     peekExit: peekExit,
   };
 })();

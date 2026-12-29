@@ -32,7 +32,7 @@
   }
 
   function stageKind(screen, art) {
-    return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && !art ? " game" : screen === "minigame" ? " picture hunt" + (UI.fighting() ? " scouting fighting" : UI.scouting() && !state.minigame.pending ? " scouting" : UI.prizing() ? " scouting" + UI.prizing() : "") : art ? " story " + art.kind : "";
+    return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && !art ? " game" : screen === "minigame" ? " picture hunt" + (UI.fighting() ? " scouting fighting" : UI.scouting() && !state.minigame.pending ? " scouting" : UI.prizing() ? " scouting" + UI.prizing() : "") : art ? " story " + art.kind + (UI.storyOpens ? " opening" : "") : "";
   }
   // Every draw goes through here. A screen that can't be drawn gives way to
   // the recovery screen, never to dead buttons (Playtest Pins 0.13, 1-52).
@@ -63,10 +63,13 @@
     var screen = state.current.screen;
     if (screen !== UI.jailScreen) { if (UI.jailScreen === "jail" || UI.jailScreen === "shipless") UI.jailSay = null; UI.jailScreen = screen; }
     if (screen === "end") return drawEnd();
+    UI.storyOpens = false;
     var content = screen === "hub" ? hubPanel() : screen === "node" ? noActionsBanner() + UI.shortNotice() + nodePanel() : screen === "minigame" ? minigamePanel() :
       screen === "map" ? mapPanel() : screen === "landbattle" && PC.uiLand ? PC.uiLand.panel() : screen === "split" ? splitPanel() : screen === "jail" ? jailPanel() : screen === "shipless" ? shiplessPanel() : screen === "mutiny" && PC.mutiny ? mutinyPanel() : screen === "event" && PC.voyageEvents ? eventPanel() : scenePanel();
     // A story screen has something behind it: a picture beside a setpiece, a backdrop behind the rest.
     var art = /^(scene|event|jail|shipless|mutiny|split|landbattle)$/.test(screen) || (screen === "minigame" && state.minigame && state.minigame.kind === "hunt") ? UI.sceneArt() : null;
+    // Over a backdrop the words sit on a solid panel; beside a picture they need none.
+    if (art && art.kind === "backdrop" && screen !== "landbattle") content = '<div class="storypanel">' + content + "</div>";
     UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + stageKind(screen, art) + '">' + (screen === "node" ? UI.scenery(PC.node.here(state), state.location.place) : art ? art.html : screen === "minigame" ? UI.gameBack(state.minigame.kind, PC.minigames.view(state)) : "") + content + "</main>" + tabBar()) +
       popupHtml() + UI.huntSheetHtml() + UI.orderSheetHtml() + menuHtml();
     wire();

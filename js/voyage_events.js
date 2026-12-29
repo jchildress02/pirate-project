@@ -493,7 +493,7 @@
       if (c.needsPurse && state.money.purse < c.needsPurse) lock = "Needs " + c.needsPurse + " gold in your purse";
       if (c.needsAp && state.ap.left < c.needsAp) lock = "Needs an action";
       return { index: i, label: tokens(state, v, label, ctx), check: checkOf(state, v, c), lock: lock,
-        meta: (c.cost && c.cost.purse ? "Costs " + c.cost.purse + " gold from your purse" : "") + (c.breachIf && state.articles && state.articles.terms.discipline === c.breachIf ? " Breaks your Lenient Articles." : "") || null };
+        meta: (c.breachIf && state.articles && state.articles.terms.discipline === c.breachIf ? "Breaks your Lenient Articles." : null), cost: c.cost && c.cost.purse ? c.cost.purse + " purse gold" : null };
     }).filter(Boolean);
     return out;
   }

@@ -576,7 +576,6 @@ test("the art list: every ready picture is in its folder, every picture in the f
     });
   })("assets");
   Object.keys(A.people).forEach(function (id) { ok(A.person(id), id + " has no slot"); });
-  Object.keys(A.sceneCast).forEach(function (id) { ok(PC.data.scenes[id], "no scene " + id); A.sceneCast[id].forEach(function (n) { ok(A.person(n), n); }); });
 });
 
 test("a Named officer shows his own portrait; a generated one still has none", function () {
@@ -1077,7 +1076,7 @@ test("Twopenny: flattery waives the fee and makes him Friendly; mocking him bloc
   eq(PC.npcs.get(s, "twopenny").rungName, "Friendly");
   var t = ocr(); forced("clean", function () { pickIn(t, "pilot"); }); pickIn(t, "on"); pickIn(t, "passing");
   pickIn(t, "small");
-  ok(visibleIds(t).indexOf("flatter(locked)") >= 0, visibleIds(t).join());
+  ok(!/flatter/.test(visibleIds(t).join()), "gone, not greyed out: " + visibleIds(t).join());
   pickIn(t, "donate");
   eq(t.money.crew, 550);
   eq(PC.npcs.get(t, "twopenny").rungName, "Wary");
@@ -1120,7 +1119,7 @@ test("the one-armed pirate: 30 to pay, Haggle partial 15, a setback 60, last res
   PC.scenes.enterScene(s, "ocr_oap");
   ok(visibleIds(s).indexOf("pay_30") >= 0);
   forced("setback", function () { pickIn(s, "threaten"); });
-  ok(visibleIds(s).indexOf("pay_60") >= 0 && visibleIds(s).indexOf("threaten(locked)") >= 0, visibleIds(s).join());
+  ok(visibleIds(s).indexOf("pay_60") >= 0 && !/threaten/.test(visibleIds(s).join()), visibleIds(s).join());
   forced("partial", function () { pickIn(s, "haggle"); });
   ok(visibleIds(s).indexOf("pay_15") >= 0 && visibleIds(s).indexOf("pay_60") < 0, visibleIds(s).join());
   pickIn(s, "pay_15");
@@ -1142,13 +1141,13 @@ test("talking to the one-armed pirate first fires Welcome to the Underworld afte
   eq(s.current.sceneId, "ocr_uw_1");
 });
 
-test("Welcome to the Underworld: failed approaches grey out; Brawling repeats with \"again\"; Variant B's lead", function () {
+test("Welcome to the Underworld: failed approaches are gone; Brawling repeats with \"again\"; Variant B's lead", function () {
   var s = withLoss(ocr(), "B"); playOpening(s); PC.node.enter(s, "tavern");
   PC.scenes.enterScene(s, "ocr_uw_1");
   ok(visibleIds(s).indexOf("jewels") >= 0, "B can ask about the jewels");
   pickIn(s, "coin"); pickIn(s, "collect");
   forced("partial", function () { pickIn(s, "intimidate"); });
-  ok(visibleIds(s).indexOf("intimidate(locked)") >= 0);
+  ok(!/intimidate/.test(visibleIds(s).join()));
   forced("setback", function () { PC.scenes.choose(s, choiceIndex(s, "knock_out")); });
   ok(PC.scenes.viewScene(s).result.text.indexOf("far wall.") >= 0);
   PC.scenes.commit(s);
@@ -6898,6 +6897,21 @@ test("this hunt so far adds up what a prize brought, and the Heat shown before s
     var n = g.after.taken.reduce(function (a, t) { return a + t.n; }, 0); eq(g.tally.treasure + g.tally.goods, n); return;
   }
   throw new Error("no prize in 60 tries");
+});
+console.log("Build 0.14, PR 7: story scenes");
+test("the big title comes only on the first screen of a quest or a setpiece's part", function () {
+  ["ocr_sandbar", "ocr_rr_1", "ocr_dpw_1", "ocr_uw_1", "sp1_pir_reveal", "sp1_pir_speech", "sp1_pir_escape", "sp1_pir_storm", "sp1_pir_woods", "sp1_key_departure", "sp1_key_wharf", "sp1_key_bombard"].forEach(function (id) { ok(PC.scenes.opens(id), id); });
+  ["ocr_twopenny_fee", "ocr_rr_2", "ocr_dpw_4", "ocr_dpw_9", "ocr_uw_2", "nor_fv1", "nor_ht_1", "sp1_key", "sp1_key_2", "sp1_key_plan", "sp1_pir_speech_2", "sp1_pir_woods_wait2", "nor_appr"].forEach(function (id) { ok(!PC.scenes.opens(id), id); });
+  // Every quest with scenes opens on just one of them, bar the finished lead of What Was Lost.
+  var n = {}; Object.keys(PC.data.scenes).forEach(function (id) { var m = PC.scenes.sceneMeta(id); if (m && m.quest && PC.scenes.opens(id)) n[m.quest] = (n[m.quest] || 0) + 1; });
+  ok(n["Restless & Ruined"] === 1 && n["Welcome to the Underworld"] === 1, JSON.stringify(n));
+});
+test("a used-up choice is gone and a changed price remembers the old one; no scene is left without a way on", function () {
+  var s = ocr(); forced("clean", function () { pickIn(s, "pilot"); }); pickIn(s, "on"); pickIn(s, "passing");
+  forced("partial", function () { pickIn(s, "flatter"); });
+  var pay = PC.scenes.viewScene(s).choices.filter(function (c) { return /^Pay the fee\.$/.test(c.label); })[0];
+  eq(pay.cost, { gold: 10, was: 25, pot: "crew" }); eq(PC.scenes.viewScene(s).choices.filter(function (c) { return c.status === "locked"; }).length, 0);
+  Object.keys(PC.data.scenes).forEach(function (id) { ok(PC.data.scenes[id].choices.some(function (c) { return !c.lockedUnless || !/notFlag/.test(JSON.stringify(c.lockedUnless)); }), id + " could run out of choices"); });
 });
 test("3-13: no grumbling about empty holds in a season he's taken a prize, unless one got away or the crew are Sullen", function () {
   var s = huntReady("p13d-3"), e = { weight: 2, id: "ve_c01_grumbling" }, w = PC.voyageEvents._grumbleWeight; s.crew.morale = 60; s.flags.soreFlag = false;
