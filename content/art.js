@@ -61,17 +61,6 @@
     freddy: "freddy_kane", gauthier: "gauthier", key: "key", ollie: "ollie", geezer: "geezer", horace: "horace",
   };
 
-  // Scenes whose frames differ from the scene's own person: the setpiece's
-  // scenes name none, and Finch stands beside Key at the turn-in.
-  var SCENE_CAST = {
-    nor_wm_shared: ["key", "finch"], nor_wm_return: ["key", "finch"], nor_wm_plan: ["key", "finch"], nor_wm_turnin_after: ["howe"],
-    sp1_pir_reveal: ["twopenny"], sp1_pir_reveal_out: ["twopenny"], sp1_pir_speech: ["twopenny"], sp1_pir_speech_2: ["twopenny"],
-    sp1_pir_escape: ["twopenny"], sp1_pir_ra_beach: ["twopenny"], sp1_pir_ra_end: ["twopenny"], sp1_pir_council: ["twopenny"],
-    sp1_pir_prep: ["twopenny"], sp1_pir_barrage: ["twopenny"], sp1_pir_land_end: ["twopenny"],
-    sp1_key_departure: ["key", "finch"], sp1_key_departure_2: ["key", "finch"], sp1_key_plan: ["key", "finch"],
-    sp1_key_wharf: ["key"], sp1_key_report: ["key"],
-  };
-
   // Scenes with a picture beside the words (the overhaul handoff §4: mostly
   // the setpieces; everyday scenes are text over a backdrop). [scene, plate, rain].
   var SCENE_PLATE = [
@@ -92,7 +81,6 @@
     scenePlate: function (id) { for (var i = 0; i < SCENE_PLATE.length; i++) if (SCENE_PLATE[i][0].test(id)) return { key: SCENE_PLATE[i][1], wet: SCENE_PLATE[i][2] }; return null; },
     slots: slots,
     people: PEOPLE,
-    sceneCast: SCENE_CAST,
     slot: function (id) { return slots[id] || null; },
     // A slot's file, or null while the art is still to come.
     path: function (id) { return slots[id] && slots[id].ready ? slots[id].file : null; },

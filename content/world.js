@@ -121,7 +121,7 @@
 
     // ---- The Winter split (§26.9, §26.10). All text PLACEHOLDER (PH5).
     split: {
-      title: "The start of Winter",
+      title: "The Start of Winter",
       ask: "Winter is here, and the crew want to know if there'll be a split. A split shares out the crew's gold and takes the whole Winter: no voyages, no port business, all seven actions.",
       // The Quartermaster's reading (§26.9), by projected Pressure if the
       // captain holds. Three versions by his warmth are pinned for the

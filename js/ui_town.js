@@ -154,7 +154,7 @@
     var sp = state.split, S = PC.data.world.split;
     if (!sp) return "";
     var nd = N().nodeData(N().here(state));
-    var html = UI.storyHead((nd.title || nd.name) + " · Winter " + state.time.year, S.title);
+    var html = UI.turnHead(nd.title || nd.name, S.title, sp.step === "ask");
     if (sp.step === "ask") {
       html += '<div class="prose dropcap">' + prose(S.ask) + "</div>";
       var rd = PC.world.qmReading(state), share = PC.world.impliedShare(state);
@@ -203,7 +203,7 @@
     }
     if (sp.step === "done") {
       var w = sp.spent;
-      html += '<p class="you-chose">' + esc(w.label) + '</p><div class="prose">' + prose(w.line) + "</div>" + chips(w.chips) + '<div class="prose">' + prose(S.done) + "</div>";
+      html += UI.saidLine(w.label) + '<div class="prose">' + prose(w.line) + "</div>" + chips(w.chips) + '<div class="prose">' + prose(S.done) + "</div>";
       // The stash (split step 5, §20.8): purse to stash, free, only at the stash node.
       if (PC.stash && PC.stash.workable(state) && PC.stash.access(state).ok) {
         var cb = PC.stash.canBury(state, { split: true });

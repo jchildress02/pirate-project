@@ -220,8 +220,20 @@
       k = meta.place ? spotKey(node, meta.place) : /tavern/i.test(where) && !/outside/i.test(where) ? "tavern" : /Admiralty House/.test(where) ? "office" : /^At sea|^Off /.test(where) ? "sea" : spotKey(node, null);
       if (/Outside/.test(meta.heading || "")) k = spotKey(node, null);
     }
-    return { kind: "backdrop", html: backdrop(k, k === "storm" || (/^(beach|ruin|harbor|sea|grave)$/.test(k) && foul())) };
+    return { kind: "backdrop", html: backdrop(k, k === "storm" || (/^(beach|ruin|harbor|sea|grave)$/.test(k) && foul())) + strip(k, node, c.screen === "scene" && (PC.scenes.sceneMeta(c.sceneId || "") || {}).place) };
   };
+
+  // On a phone or in a narrow window the backdrop gives way to a thin strip of
+  // the place across the top: the town's own picture where there is one, the
+  // sea or the storm, or a slice of the backdrop.
+  var SLICE = { cell: "960 350 480 96", deck: "0 600 480 96", chest: "0 670 480 96", isle: "960 680 480 96" };
+  function strip(k, node, place) {
+    var html = k === "storm" ? picture("storm", true) : k === "sea" ? UI.scenery("hatteras", null) : k === "ruin" ? UI.scenery("ocracoke", null) :
+      SLICE[k] ? '<div class="scenery slice"' + clock() + '<svg viewBox="' + SLICE[k] + '" preserveAspectRatio="xMidYMid slice">' + K.LIGHTS + WIDE[k]() + "</svg></div>" :
+      UI.scenery(node, k === "tavern" ? "tavern" : k === "office" ? "admiralty" : k === "grave" ? "graveyard" : /^(docks|merchant|clerk)$/.test(place) ? place : null);
+    // The backdrop draws with the same names for its lights: these get their own.
+    return '<div class="storystrip st-' + k + '">' + html.replace(/\bid="(\w+)"/g, 'id="$1x"').replace(/url\(#(\w+)\)/g, "url(#$1x)") + "</div>";
+  }
   // Your cabin (§32.6), its display spots on the wall with what hangs there; and
   // your ships at anchor. Both are strips across the top of their page.
   function cabinArt(spots, held) {

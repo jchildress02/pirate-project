@@ -9,7 +9,7 @@
   var state; UI.follow(function (s) { state = s; });
   var badge = UI.badge, inline = UI.inline, chips = UI.chips, rbox = UI.rbox, esc = UI.esc,
     prose = UI.prose, opts = UI.opts, opt = UI.opt, lrow = UI.lrow, plural = UI.plural, OUTCOME = UI.OUTCOME,
-    N = UI.N, gold = UI.gold, placeInfo = UI.placeInfo, castFrames = UI.castFrames,
+    N = UI.N, gold = UI.gold, placeInfo = UI.placeInfo,
     DIVIDER = UI.DIVIDER, signed = UI.signed, aboard = UI.aboard, officerFace = UI.officerFace, INK = UI.INK,
     ic = UI.ic, apText = UI.apText, settings = UI.settings, confirmFirst = UI.confirmFirst;
 
@@ -24,13 +24,12 @@
   // the crew's verdict and the last stand. Lines are PLACEHOLDERs (PH33).
   function mutinyResult(r) {
     if (!r) return "";
-    var inner = badge(r.outcome) + '<div class="say">' + r.lines.map(function (l) { return inline(l); }).join("<br>") + "</div>" + chips(r.chips);
-    return rbox(r.outcome, inner, "mutiny-" + r.approach + "-" + r.outcome);
+    return saidLine(r.label, r.outcome, "mutiny-" + r.approach + "-" + r.outcome) + '<div class="prose">' + prose(r.lines.join("\n\n")) + "</div>" + chips(r.chips);
   }
   function mutinyPanel() {
     var v = PC.mutiny.view(state);
     if (!v) return "";
-    var html = storyHead(PC.state.seasonName(state) + " " + state.time.year + " · " + state.ship.name, "Mutiny") + '<div class="prose">' + prose(v.log.join("\n\n")) + "</div>";
+    var html = turnHead(state.ship.name || state.ship.type, "Mutiny", v.stage === "approach") + (v.result ? "" : '<div class="prose dropcap">' + prose(v.log.join("\n\n")) + "</div>");
     var side = '<p class="small">' + (v.loyal.length ? "With you: " + esc(v.loyal.join(", ")) + " (+" + Math.min(2, v.loyal.length) + " on your roll). " : "No officer stands with you. ") +
       (v.ringleader ? (v.ringleader.known ? "Leading them: <b>" + esc(v.ringleader.name) + "</b>." : "One of your officers is behind this, but you don't know which.") : "") + "</p>";
     if (v.stage === "approach") {
@@ -67,24 +66,24 @@
     if (!v) return "";
     var J = PC.data.prison, html;
     if (v.kind === "marooned") {
-      html = storyHead(PC.state.seasonName(state) + " " + state.time.year, v.tow ? "Adrift" : "Marooned") +
+      html = turnHead("", v.tow ? "Adrift" : "Marooned", !UI.jailSay) +
         // What just happened stands in its own box, not in the story above it too.
         (function () {
           var said = UI.jailSay ? (UI.jailSay.lines || []).concat((UI.jailSay.chips || []).map(function (c) { return c.text; })) : [];
           var told = v.log.slice(0, Math.max(0, v.log.length - said.length));
-          return (told.length ? '<div class="prose dropcap">' + prose(told.join("\n\n")) + "</div>" : "") + jailResult();
+          return UI.jailSay ? jailResult() : told.length ? '<div class="prose dropcap">' + prose(told.join("\n\n")) + "</div>" : "";
         })();
       if (v.stage === "drift") html += opts([opt({ act: "jdrift", label: "Wait for a sail", meta: J.MAROON_AP + " actions pass." })]);
       else html += opts([opt({ act: "jrescue", label: v.tow ? "Hail her and ask for a tow" : "Hail her and ask to be taken aboard", check: PC.checks.assess(state, v.rescueCheck, { conditions: [] }),
         meta: v.tow ? "Clean: towed in to Norfolk. Partial: they want paying first. Setback: they sail on, and you wait again." : "Clean: taken aboard and landed at Norfolk. Partial: they want paying first. Setback: they sail on, and you wait again." })]);
       return html;
     }
-    html = storyHead(PC.state.seasonName(state) + " " + state.time.year, v.name) +
+    html = storyHead((v.standIn ? "" : "Norfolk · ") + v.name) + jailResult() +
       (v.standIn ? '<p class="note">St. Augustine isn\'t built yet: this cell stands in for its castle dungeon, and you\'ll be let go at Ocracoke.</p>' : "") +
       '<table class="ledger" style="max-width:520px">' + lrow("The charge", esc(v.charge || "")) + lrow("Cell actions left this season", String(v.ap)) +
       lrow("Your ship", { port: "waiting in port with your Quartermaster" + (v.impoundIn != null ? ". The Admiralty impounds her in " + plural(v.impoundIn, "more cell action") : ""), lost: "lost", impounded: "impounded", sailed: "gone: your crew sailed without you" }[v.ship] || "") +
       (v.ashore ? lrow("Your crew", plural(v.ashore, "hand") + " waiting for you ashore") : "") + "</table>" +
-      (UI.jailSay ? jailResult() : '<div class="prose">' + prose(v.log.slice(-3).join("\n\n")) + "</div>");
+      (UI.jailSay ? "" : '<div class="prose">' + prose(v.log.slice(-3).join("\n\n")) + "</div>");
     var turn = opt({ act: "jseason", label: "Let the season turn", meta: "The world goes on without you." });
     if (v.stage === "interrogate") {
       html += '<div class="prose">' + prose(J.lines.interrogation) + "</div>";
@@ -177,11 +176,9 @@
   }
 
   function jailResult() {
-    if (!UI.jailSay) return "";
-    var h = (UI.jailSay.lines || []).length ? '<div class="say">' + (UI.jailSay.lines || []).map(inline).join("<br>") + "</div>" : "";
-    // 3-28 of the build 0.9 pins: a cell action's roll gets the same result box and chip as everywhere else.
-    if (OUTCOME[UI.jailSay.outcome]) return rbox(UI.jailSay.outcome, badge(UI.jailSay.outcome) + h + chips(UI.jailSay.chips), "jail-" + (jailSeq++));
-    return h + chips(UI.jailSay.chips);
+    var r = UI.jailSay;
+    if (!r) return "";
+    return saidLine(r.said, r.outcome, "jail-" + (jailSeq++)) + ((r.lines || []).length ? '<div class="prose">' + prose(r.lines.join("\n\n")) + "</div>" : "") + chips(r.chips);
   }
 
   function shiplessPanel() {
@@ -193,8 +190,8 @@
     if (waiting) meta.work = "A season of hard work for a shabby cutter.";
     if (waiting && state.crew.count > PC.data.hunt.CLASSES.Cutter.crewMax) meta.buy += " She has berths for " + PC.data.hunt.CLASSES.Cutter.crewMax + " of your crew.";
     if (PC.stash && PC.stash.isHere(state) && PC.stash.gold(state)) meta.buy += " Your stash here makes up the rest.";
-    return storyHead(nd.name + " · " + PC.state.seasonName(state) + " " + state.time.year, "Without a Ship") +
-      '<div class="prose dropcap">' + prose(L.shipless + (waiting ? "\n\n" + L.crewWaiting : "")) + "</div>" + jailResult() +
+    return turnHead(nd.name, "Without a Ship", !UI.jailSay) + jailResult() +
+      '<div class="prose' + (UI.jailSay ? "" : " dropcap") + '">' + prose(L.shipless + (waiting ? "\n\n" + L.crewWaiting : "")) + "</div>" +
       '<p class="small">' + gold(state.money.crew + state.money.purse) + " gold on hand · " + plural(state.crew.count, "hand") + (waiting ? " waiting for you on the docks" : " with you") + ".</p>" +
       opts(O.map(function (o) {
         if (o.id === "buyback") return opt({ act: "jship", attrs: 'data-id="buyback" data-index="' + o.index + '"', label: o.label, lock: o.ok ? null : o.why,
@@ -203,49 +200,51 @@
       }));
   }
 
-  // The top of a story screen: the place, the quest, the title and its rule.
-  function storyHead(line, title, o) {
-    o = o || {};
-    return '<div class="scenehead" data-anchor="scene"><div class="where">' + esc(line) + "</div>" + (o.ribbon || "") + '<h2 class="title">' + esc(title) + "</h2>" + DIVIDER + "</div>";
+  // The top of a story screen: a small line saying where you are, always. The
+  // big title and the large first letter come only on the first screen of a
+  // quest, a setpiece or another turn in the story (1-36). UI.storyOpens tells
+  // the page, so a phone can give an opening the taller picture.
+  UI.storyOpens = false;
+  function storyHead(line, title) {
+    UI.storyOpens = !!title;
+    return '<div class="scenehead" data-anchor="scene">' + (line ? '<div class="where">' + esc(line) + "</div>" : "") + (title ? '<h2 class="title">' + esc(title) + "</h2>" : "") + "</div>";
+  }
+  // For a screen with no place of its own: its name moves up into the line once it has opened.
+  function turnHead(line, title, opens) { return opens ? storyHead(line, title) : storyHead(line ? line + " · " + title : title); }
+
+  // "Norfolk, the military wharf" reads "Norfolk · The military wharf".
+  function whereLine(v) {
+    var meta = PC.scenes.sceneMeta(v.id) || {}, pl = placeInfo(meta.place), head = meta.heading || pl.heading;
+    if (meta.place) return pl.node + (head && head !== pl.node ? " · " + head : "");
+    return String(v.where || "").replace(/, (.)/, function (m, c) { return " · " + c.toUpperCase(); }).split(" · ").map(UI.titleCase).join(" · ");
   }
 
-  // The heading names the place until the person is met (§38.5, §41.1).
-  function sceneHead(v) {
-    var meta = PC.scenes.sceneMeta(v.id) || {};
-    var pl = placeInfo(meta.place);
-    var who = meta.person && PC.npcs.known(state, meta.person) ? PC.npcs.get(state, meta.person) : null;
-    var heading = meta.heading || (who ? (who.full || who.first + " " + who.last) : meta.place ? pl.heading : v.title);
-    var s = PC.scenes.sceneById(v.id);
-    var line = meta.place ? pl.node + (pl.heading && pl.heading !== heading ? " · " + pl.heading : "") : v.where;
-    return { line: line, heading: heading, quest: meta.quest || null, ap: s.ap || 0, person: meta.person || null };
+  // What a choice costs, on its right: gold (with the old price struck out if
+  // it has changed) and actions. A price the scene's own words end with, "Deal.
+  // (50 gold)", moves there too.
+  var PRICE = /\s*\(([\d,]+ (?:crew )?gold)\)(\.?)$/;
+  function costOf(c) {
+    var g = c.cost && c.cost.gold ? (c.cost.was ? "<s>" + gold(c.cost.was) + "</s> " : "") + gold(c.cost.gold) + (c.cost.pot === "purse" ? " purse gold" : " crew gold") : "", m = PRICE.exec(c.label);
+    return [c.ap ? plural(c.ap, "action") : "", g || (m ? esc(m[1]) : "")].filter(Boolean).join(" · ");
   }
+  var CONT = /^Continue\.?$/;
+  function bare(label) { return String(label || "").replace(PRICE, "$2"); }
 
   function scenePanel() {
-    var v = PC.scenes.viewScene(state);
-    var h = sceneHead(v);
-    // P7: a scene step lands with its heading at the top. The portraits
-    // hang beside the text on a wide screen, above it on a phone (§41.1).
-    var frames = castFrames(v.id, h.person), page = v.phase === "choosing" ? PC.scenes.pageOf(v.id) : null;
-    var html = storyHead(h.line, h.heading, { ribbon: h.quest ? '<div class="ribbon">' + esc(h.quest) + (h.ap ? '<span class="apnote">(' + plural(h.ap, "action") + ")</span>" : "") + "</div>" : "" }) +
-      (frames ? '<div class="castcol onphone">' + frames + "</div>" : "");
-    var body = "";
-    if (v.phase === "choosing") {
-      var lead = state.current.lead;
-      if (lead) body += resultBits(lead, true);
-      var fresh = state.current.again == null && !lead;
-      body += '<div class="prose' + (fresh ? " dropcap" : "") + '">' + prose(v.setup) + "</div>";
-      // An automatic check as the scene opened (M10 PR 5): Read People, Read Weather.
-      if (v.auto && state.current.again == null) body += '<p class="note autochk">' + esc(v.auto.type) + " (automatic): " + badge(v.auto.outcome) + "</p>";
-      body += opts(v.choices.map(function (c) {
-        return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: c.label, check: c.check, lock: c.status === "locked" ? c.reason : null, done: !!c.asked,
-          ap: c.ap || null,
-          meta: [c.ap ? apText(c.ap) : null, c.cost && c.cost.gold ? "Costs " + gold(c.cost.gold) + " gold from " + (c.cost.pot === "purse" ? "your purse" : "crew gold") : null].filter(Boolean).join(" ") || null, opener: c.opener });
-      }));
-      if (page) body += '<p class="pageno">' + page.n + " of " + page.of + "</p>";
-    } else {
-      body += resultPanel(v.result);
-    }
-    return '<div class="scene-cols"><div class="scene-main">' + html + body + "</div>" + (frames ? '<div class="castcol besides">' + frames + "</div>" : "") + "</div>";
+    var v = PC.scenes.viewScene(state), s = PC.scenes.sceneById(v.id), choosing = v.phase === "choosing", page = choosing ? PC.scenes.pageOf(v.id) : null;
+    var lead = choosing && state.current.lead, fresh = choosing && state.current.again == null && !lead, opening = fresh && PC.scenes.opens(v.id);
+    var html = storyHead(whereLine(v) + (s.ap && fresh ? " (" + plural(s.ap, "action") + ")" : ""), opening ? v.title : null);
+    if (!choosing) return html + resultPanel(v.result);
+    var said = lead ? resultBits(lead) : { head: "", tail: "" };
+    html += said.head + '<div class="prose' + (opening ? " dropcap" : "") + '">' + prose(v.setup) + "</div>" + said.tail;
+    // An automatic check as the scene opened (M10 PR 5): Read People, Read Weather.
+    if (v.auto && state.current.again == null) html += '<p class="note autochk">' + esc(v.auto.type) + " (automatic): " + badge(v.auto.outcome) + "</p>";
+    // A lone "Continue" is the page's main button, not a choice.
+    if (v.choices.length === 1 && CONT.test(v.choices[0].label) && v.choices[0].status === "open") html += '<div class="actions"><button class="primary" data-act="choose" data-i="' + v.choices[0].index + '" data-top="1">Continue</button></div>';
+    else html += opts(v.choices.map(function (c) {
+      return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: bare(c.label), check: c.check, lock: c.status === "locked" ? c.reason : null, done: !!c.asked, ap: c.ap || null, cost: costOf(c), opener: c.opener });
+    }));
+    return html + (page ? '<p class="pageno">' + page.n + " of " + page.of + "</p>" : "");
   }
 
   function diceLine(roll) {
@@ -253,13 +252,12 @@
     return '<div class="dice">Dice ' + roll.dice[0] + " + " + roll.dice[1] + ", edge " + signed(roll.edge) + " = " + roll.total + "</div>";
   }
 
-  // Officer approval (§38.6): one chip an officer, his face with a single
-  // up or down mark beside it, saying which trait or drive moved him
-  // (B4, B5 of the M5 playtest). The chip's own icon stays plain ink.
+  // Officer approval (§38.6): one line an officer, "Davey dislikes deceit", his
+  // name in green or red; a tap says which trait or drive moved him.
   // A fear or drive he hasn't told you of is named as such only the first
   // time it shows (Playtest Pins 0.13, 2-7); after that you know what he
   // likes, so it's just the like or dislike. `key` is the result it showed on.
-  function approvalChips(tags, key) {
+  function approvalLines(tags, key) {
     if (!tags || !tags.length) return [];
     return aboard().map(function (o) {
       var rx = PC.officers.reactions(o, tags);
@@ -271,17 +269,18 @@
       // and his hidden drive both like revelry).
       var known = shown.filter(function (r) { return !r.hidden; }).map(function (r) { return r.tag + "|" + r.dir; });
       shown = shown.filter(function (r) { return !r.hidden || known.indexOf(r.tag + "|" + r.dir) < 0; });
-      var why = shown.map(function (r) {
+      var words = [], why = shown.map(function (r) {
+        var what = (r.dir > 0 ? "likes " : "dislikes ") + String(r.tag).toLowerCase();
+        if (words.indexOf(what) < 0) words.push(what);
         if (r.hidden) {
           var told = o.hinted = o.hinted || {};
           if (!told[r.hidden]) told[r.hidden] = key;
-          if (told[r.hidden] !== key) return (r.dir > 0 ? "likes " : "dislikes ") + r.tag;
+          if (told[r.hidden] !== key) return "";
         }
-        var src = r.source || (r.hidden === "fear" ? "A fear " + (o.gender === "f" ? "she" : "he") + " hasn't told you" : r.hidden === "drive" ? "A drive " + (o.gender === "f" ? "she" : "he") + " hasn't told you" : "Their nature");
-        return src + ": " + (r.dir > 0 ? "likes " : "dislikes ") + r.tag;
-      }).join("; ");
-      return { icon: "person", ink: "ink", html: '<span class="appr" title="' + esc(o.first + (up > 0 ? " approves" : " disapproves")) + '">' + officerFace(o, 22, 32) +
-        '<span style="color:' + (up > 0 ? INK.good : INK.bad) + '">' + ic(up > 0 ? "up" : "down", "mark", 2) + "</span></span> " + esc(o.first) + " · " + esc(why) };
+        return r.source || (r.hidden === "fear" ? "A fear " + (o.gender === "f" ? "she" : "he") + " hasn't told you" : r.hidden === "drive" ? "A drive " + (o.gender === "f" ? "she" : "he") + " hasn't told you" : "Their nature");
+      }).filter(Boolean).join("; ");
+      var line = "<b" + (up > 0 ? ' class="good"' : ' class="bad"') + ">" + esc(o.first) + "</b> " + esc(words.join(", "));
+      return '<p class="appr">' + UI.tip(line, why, o.first + (up > 0 ? " approves" : " disapproves"), "plain") + "</p>";
     }).filter(Boolean);
   }
 
@@ -295,35 +294,32 @@
       (state.settings.showDice && sf.dice ? ' <span class="note">(Strike First: dice ' + sf.dice.join(" + ") + ", edge " + sf.edge + ")</span>" : "") + "</p>";
   }
 
-  // A scene's result (§38.6): what you chose, then a roll's result in its
-  // color-coded box (G4); the screen scrolls here after the choice (G1).
-  function resultBits(r, compact) {
-    var key = (compact ? "lead:" : "res:") + (state.current.sceneId || "") + ":" + (r.choiceLabel || r.label || "") + ":" + (r.outcome || "") + ":" + (r.roll && r.roll.dice ? r.roll.dice.join(",") : "");
-    var html = '<p class="you-chose">' + inline(r.choiceLabel || r.label) + "</p>";
-    if (r.firstRoll) html += '<p class="note">First roll: ' + OUTCOME[r.firstRoll.outcome][0] + ". Rerolled with " + esc(r.firstRoll.by) + ".</p>";
-    html += strikeFirstLine(r.strikeFirst);
-    var inner = badge(r.outcome) + diceLine(r.roll);
-    if (r.text) inner += '<div class="prose">' + prose(r.text) + "</div>";
-    var list = (r.chips || []).slice();
-    approvalChips(r.approval, r.choiceLabel || r.label || "").forEach(function (c) { list.push(c); });
-    // #9 of the build 0.9 pins: on a wide screen, what came of it (effects,
-    // officers' approval) sits beside the text instead of under it.
-    if (list.length) inner = '<div class="rcols"><div class="rmain">' + inner + '</div><div class="rside">' + (compact ? "" : '<div class="h4" style="max-width:680px">What came of it</div>') + chips(list) + "</div></div>";
-    html += OUTCOME[r.outcome] ? rbox(r.outcome, inner, key) : '<div data-result="' + esc(key) + '">' + inner + "</div>";
-    return html + (compact ? DIVIDER : "");
+  // After a choice: what he said and how it came out, on one line; then the
+  // text; then who minded, and what it did. { head, tail }, so a scene that
+  // goes straight on can put its own next words between them.
+  var WORD = { clean: "Clean", partial: "Partial", setback: "Setback" };
+  function outcomeWord(o) { return OUTCOME[o] ? '<b class="outword ' + OUTCOME[o][1] + '">' + UI.shape(OUTCOME[o][1]) + WORD[o] + "</b>" : ""; }
+  function saidLine(label, outcome, key) {
+    if (CONT.test(label || "")) label = "";
+    return label || OUTCOME[outcome] ? '<div class="saidline"' + (key ? ' data-result="' + esc(key) + '"' : "") + '><span>' + inline(bare(label)) + "</span>" + outcomeWord(outcome) + "</div>" : "";
+  }
+  function resultBits(r) {
+    var label = r.choiceLabel || r.label || "", key = "res:" + (state.current.sceneId || "") + ":" + label + ":" + (r.outcome || "") + ":" + (r.roll && r.roll.dice ? r.roll.dice.join(",") : "");
+    var head = saidLine(label, r.outcome, key);
+    if (r.firstRoll) head += '<p class="note">First roll: ' + OUTCOME[r.firstRoll.outcome][0] + ". Rerolled with " + esc(r.firstRoll.by) + ".</p>";
+    head += strikeFirstLine(r.strikeFirst) + diceLine(r.roll) + (r.text ? '<div class="prose">' + prose(r.text) + "</div>" : "");
+    return { head: head, tail: approvalLines(r.approval, label).join("") + chips(r.chips) };
   }
 
+  function allBits(r) { var b = resultBits(r); return b.head + b.tail; }
+
   function resultPanel(r) {
-    var html = resultBits(r, false) + '<div class="actions">';
-    if (r.reroll) html += '<button class="secondary" data-act="reroll">Reroll (' + esc(r.reroll.name) + ")</button>";
+    var b = resultBits(r), html = b.head + b.tail;
     if (r.needsPot) {
-      html += '</div><p style="font-size:20px;margin:16px 0 10px">Where does the ' + gold(r.potGold) + ' gold go?</p><div class="actions">' +
-        '<button data-act="commit" data-pot="purse" data-top="1" class="primary">Into your purse · ' + gold(r.potGold) + "</button>" +
-        '<button data-act="commit" data-pot="crew" data-top="1" class="secondary">Share it with the crew · ' + gold(r.potGold) + "</button>";
-    } else {
-      html += '<button data-act="commit" data-top="1" class="primary">Continue</button>';
-    }
-    return html + "</div>";
+      html += '<h3 class="potask">Where does the ' + gold(r.potGold) + ' gold go?</h3><div class="bothbig"><button data-act="commit" data-pot="purse" data-top="1" class="primary">Your purse</button>' +
+        '<button data-act="commit" data-pot="crew" data-top="1" class="second">The crew</button></div>';
+    } else html += '<div class="actions"><button data-act="commit" data-top="1" class="primary">Continue</button></div>';
+    return html + (r.reroll ? '<div class="actions"><button class="secondary" data-act="reroll">Reroll (' + esc(r.reroll.name) + ")</button></div>" : "");
   }
 
   // The engine's old test harbor (reachable from Developer only, §41.4).
@@ -340,30 +336,30 @@
   function eventPanel() {
     var v = PC.voyageEvents.view(state);
     if (!v) return '<div class="actions"><button class="primary" data-act="evnext">Continue</button></div>';
-    var html = storyHead(v.where, v.title);
+    var html = storyHead(v.where + " · " + v.title);
     if (settings.dev) html += '<p class="note">' + esc((v.reg || "") + (v.slots ? " · slot " + v.slot + " of " + v.slots : "")) + "</p>";
     var cont = '<div class="actions"><button class="primary" data-top="1" data-act="evnext">Continue</button></div>';
     if (v.encounter) {
-      html += '<div class="prose dropcap">' + prose(v.text) + "</div>";
-      return html + '<div class="actions"><button class="primary" data-act="evmeet">' + (v.encounter === "hunter" ? "Face her" : "Close and look her over") + "</button>" +
-        (v.encounter === "hunter" ? "" : '<button class="secondary" data-act="evpass">Let her pass</button>') + "</div>";
+      html += '<div class="prose">' + prose(v.text) + "</div>";
+      return html + '<div class="' + (v.encounter === "hunter" ? "actions" : "bothbig") + '"><button class="primary" data-act="evmeet">' + (v.encounter === "hunter" ? "Face her" : "Close and look her over") + "</button>" +
+        (v.encounter === "hunter" ? "" : '<button class="second" data-act="evpass">Let her pass</button>') + "</div>";
     }
-    if (v.phase === "placeholder") return html + '<div class="prose dropcap">' + prose(v.text) + "</div>" + cont;
+    if (v.phase === "placeholder") return html + '<div class="prose">' + prose(v.text) + "</div>" + cont;
     if (v.phase === "vote") {
-      html += '<div class="prose dropcap">' + prose(v.text) + "</div>";
+      html += '<div class="prose">' + prose(v.text) + "</div>";
       if (v.voteStep === "pre") {
         var bonus = PC.officers.speakBonus(state);
         return html + opts(v.candidates.map(function (c) { return opt({ act: "evvote", attrs: 'data-for-officer="' + esc(c.id) + '"', label: "Speak for " + c.name, meta: "Order · " + (bonus > 0 ? "+" + bonus : bonus) + " to the count" }); })
           .concat([opt({ act: "evvote", attrs: 'data-for-officer=""', label: "Stay out of it", meta: "The crew decide alone" })]));
       }
       if (v.voteStep === "result") return html + opts(v.reactions.map(function (r) { return opt({ act: "evreact", attrs: 'data-react="' + r.id + '"', label: r.label }); }));
-      return html + resultBits(v.result, false) + cont;
+      return html + allBits(v.result) + cont;
     }
-    html += '<div class="prose' + (v.phase === "choose" ? " dropcap" : "") + '">' + prose(v.text) + "</div>";
-    if (v.phase === "result") return html + resultBits(v.result, false) + cont;
+    if (v.phase === "result") return html + allBits(v.result) + cont;
+    html += '<div class="prose">' + prose(v.text) + "</div>";
     return html + opts(v.choices.map(function (c) {
       var check = c.check ? PC.checks.assess(state, c.check, { conditions: [] }) : null;
-      return opt({ act: "evchoose", attrs: 'data-i="' + c.index + '"', label: c.label, check: check, lock: c.lock, meta: c.meta ? esc(c.meta) : null });
+      return opt({ act: "evchoose", attrs: 'data-i="' + c.index + '"', label: c.label, check: check, lock: c.lock, meta: c.meta ? esc(c.meta) : null, cost: c.cost || null });
     }));
   }
 
@@ -386,7 +382,7 @@
     }).join("") + "</ul>";
   }
 
-  UI.storyHead = storyHead;
+  UI.storyHead = storyHead; UI.turnHead = turnHead; UI.saidLine = saidLine;
 
   // ---- What the buttons do ----
 
@@ -461,6 +457,16 @@
     "evmeet": function () { PC.voyageEvents.meet(state, false); },
     "evpass": function () { PC.voyageEvents.meet(state, true); },
   });
+  // In the cells, what he chose stands above what came of it, as in a scene.
+  Object.keys(UI.handlers).filter(function (k) { return /^j[a-z]/.test(k) && !/^jail/.test(k); }).forEach(function (k) {
+    var fn = UI.handlers[k];
+    UI.handlers[k] = function (el) {
+      var pick = el && el.querySelector && el.querySelector("span"), said = pick ? pick.textContent.replace(/ ✓$/, "") : "", was = UI.jailSay;
+      fn.apply(null, arguments);
+      if (UI.jailSay && UI.jailSay !== was && said) UI.jailSay.said = said;
+    };
+  });
+
 
   // For the files after this one.
   Object.assign(UI, { hubPanel: hubPanel, jailPanel: jailPanel, shiplessPanel: shiplessPanel,

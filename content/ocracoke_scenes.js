@@ -604,6 +604,7 @@
           },
           "cost": {
             "gold": 10,
+            "was": 25,
             "pot": "crew"
           },
           "result": {
@@ -828,6 +829,7 @@
           ],
           "cost": {
             "gold": 10,
+            "was": 25,
             "pot": "crew"
           },
           "result": {
@@ -2229,6 +2231,7 @@
           },
           "cost": {
             "gold": 15,
+            "was": 30,
             "pot": "crew"
           },
           "result": {
@@ -2253,6 +2256,7 @@
           },
           "cost": {
             "gold": 60,
+            "was": 30,
             "pot": "crew"
           },
           "result": {
