@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 26;
+  var SAVE_VERSION = 27;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -32,6 +32,7 @@
       captain: c.captain,
       money: c.money,           // { crew, purse } — §27
       provisions: c.provisions, // lots — §20.6
+      visits: {},               // how often he's walked into each place, "ocracoke/tavern" (its description shows once; build 0.14 PR 8)
       jail: null, shipless: false, secretsExposed: {}, fenceShut: {}, // §43, §30.12 (M8 PR 6)
       ship: c.ship,
       crew: c.crew,
@@ -389,6 +390,12 @@
         if (data.minigame.pending && data.minigame.pending.op === "show") data.minigame.pending = null;
       }
       data.saveVersion = 26;
+    }
+    if (data.saveVersion === 26) {
+      // Version 27 (build 0.14, PR 8): a place's description shows only on the
+      // first visit. An old save sees each one once more.
+      data.visits = data.visits || {};
+      data.saveVersion = 27;
     }
     return data;
   }

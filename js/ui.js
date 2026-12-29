@@ -336,7 +336,7 @@
       var pick = m.parentNode.querySelector(".pick");
       if (!pick || pick.disabled) return;
       m.classList.add("tappable");
-      m.addEventListener("click", function () { pick.click(); });
+      m.addEventListener("click", function (ev) { if (!ev.target.closest(".tip")) pick.click(); });
     });
     // Clicks inside a menu panel don't close it.
     UI.root.querySelectorAll("[data-stop]").forEach(function (p) { p.addEventListener("click", function (ev) { ev.stopPropagation(); }); });

@@ -35,8 +35,8 @@
     location: {
       name: "The Stash",
       heading: "Your Stash",
-      hint: "Bury or dig up your gold",
-      hintNew: "Bury some of your gold here",
+      brief: "bury or dig up gold",
+      briefNew: "bury your gold",
       blurb: "Your chest is buried beneath a gnarled tree, some distance away from the town. Right where you left it.",
       blurbNew: "There are many hidden places here where a man could bury his treasure.",
     },

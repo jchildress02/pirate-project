@@ -276,7 +276,7 @@
       var out = { id: p, name: loc.name, locked: false, why: null };
       if (loc.locked) { out.locked = true; out.why = loc.locked; }
       else if (split && p !== "ship") { out.locked = true; out.why = "The split takes the whole Winter"; }
-      else if (firstVisit && p !== "tavern" && p !== "ship") { out.locked = true; out.why = "Come back after your first visit"; }
+      else if (firstVisit && p !== "tavern" && p !== "ship") { out.locked = true; out.why = "Come back after your first visit to the Tavern"; }
       else if (ocr && p === "graveyard" && !flag(state, F.dyingWish) && !flag(state, "dpw_retry")) { out.locked = true; out.hidden = true; out.why = "Come back after A Dying Pirate's Wish"; }
       // Ocracoke after the battle (M10 PR 7): ruined for the rest of Hurricane,
       // or the foundered stand-in under the Admiralty (only a cutter and leaving).
@@ -298,10 +298,10 @@
     // there's none yet (the first burial starts it), just before the Ship.
     if (PC.stash && PC.stash.workable(state, id)) {
       var SL = PC.data.stash.location, has = PC.stash.isHere(state, id);
-      var st = { id: "stash", name: SL.name, locked: false, why: null, pres: { heading: SL.heading, hint: has ? SL.hint : SL.hintNew, banner: "your stash" } };
+      var st = { id: "stash", name: SL.name, locked: false, why: null, pres: { heading: SL.heading, brief: has ? SL.brief : SL.briefNew, banner: "your stash" } };
       if (split) { st.locked = true; st.why = "The split takes the whole Winter (bury from the split instead)"; }
       else if (ocr && PC.ocrAfter && PC.ocrAfter.placeLock(state, "stash")) { st.locked = true; st.why = PC.ocrAfter.placeLock(state, "stash"); }
-      else if (firstVisit) { st.locked = true; st.why = "Come back after your first visit"; }
+      else if (firstVisit) { st.locked = true; st.why = "Come back after your first visit to the Tavern"; }
       var at = list.map(function (x) { return x.id; }).indexOf("ship");
       list.splice(at < 0 ? list.length : at, 0, st);
     }
@@ -321,6 +321,12 @@
     // Each walk into a place is one visit (one action covers every officer
     // hire on a Tavern visit, §25.7).
     state.location.visit = (state.location.visit || 0) + 1;
+    // Its description shows on the first visit only; a Winter one, the first
+    // time each Winter (Menu Design Rulings, in town).
+    var vs = (state.visits = state.visits || {}), vk = here(state) + "/" + place, loc0 = (nodeData(here(state)).locations || {})[place] || {};
+    if (PC.state.seasonName(state) === "Winter" && loc0.winter) vk += "/winter " + state.time.year;
+    vs[vk] = (vs[vk] || 0) + 1;
+    state.location.firstLook = vs[vk] === 1;
     state.location.apAtEnter = state.ap.left; // port events come due by the AP spent here (§44.3)
     state.location.sales = {}; // this visit's sales by buyer (R6)
     state.location.cuts = {};  // and the issuer's cut on them (Playtest Pins 0.10, 2-28)

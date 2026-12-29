@@ -65,8 +65,8 @@
   A.locations.docks.blurb = "A new dock of freshly hewn timber juts out over the harbor.";
   A.locations.merchant.blurb = "A navy quartermaster's tent, stacked with barrels of salt pork and hardtack.";
   A.locations.clerk = { name: "The Admiralty Clerk's Tent", blurb: "The harbor clerk's old tent, now flying the gold flag." };
-  A.present.places.merchant = { heading: "The Merchant", banner: "the navy quartermaster's tent", hint: "Provisions and goods" };
-  A.present.places.clerk = { heading: "The Admiralty Clerk's Tent", banner: "the Admiralty clerk's tent", hint: "Property and holdings" };
+  A.present.places.merchant = { heading: "The Merchant", banner: "the navy quartermaster's tent", brief: "buy and sell" };
+  A.present.places.clerk = { heading: "The Admiralty Clerk's Tent", banner: "the Admiralty clerk's tent", short: "Admiralty Clerk", brief: "property and holdings" };
   A.present.places.tavern.banner = "the tavern tent";
   // New keeper, provisioner, shipwright and clerk: fresh Minors, fresh ladders.
   A.slots = O.slots.map(function (s) {
