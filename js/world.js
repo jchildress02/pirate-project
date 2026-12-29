@@ -188,10 +188,12 @@
     var lines = dep.lines.concat([fill(W().lines.sailFor, { Place: placeName(to) })]);
     var chips = dep.chips.slice();
     if (cost) { PC.crew.spendAP(state, cost); chips.push({ icon: "ap", text: plural(cost, "action") + " at sea" }); }
+    var food0 = PC.crew.food(state);
     var b = burn(state, Math.max(1, cost), {});
     lines = lines.concat(b.lines);
     chips = chips.concat(b.chips);
-    var voyage = { from: from, to: to, ap: cost, lines: lines, chips: chips, events: [], eaten: b.used };
+    // `quiet`: what the arrival's bill says in figures instead (PR 6 of build 0.14).
+    var voyage = { from: from, to: to, ap: cost, lines: lines, chips: chips, events: [], eaten: b.used, food0: food0, quiet: [fill(W().lines.sailFor, { Place: placeName(to) })] };
     // Voyage events: one slot per AP (§44; PR 4 hooks in here).
     if (PC.voyageEvents) PC.voyageEvents.voyage(state, voyage);
     PC.state.addLog(state, "Sailed from " + placeName(from) + " to " + placeName(to) + " (" + plural(cost, "action") + ").");
@@ -206,13 +208,19 @@
     state.voyage = null;
     if (state.gameOver) return null;
     // The provisions line on the arrival (P10 of the build 0.9 playtest pins).
-    if (voyage.eaten != null && PC.hunt && PC.hunt.provisionsLine) voyage.lines = voyage.lines.concat([PC.hunt.provisionsLine(state, voyage.eaten, null)]);
+    if (voyage.eaten != null && PC.hunt && PC.hunt.provisionsLine) {
+      var pl = PC.hunt.provisionsLine(state, voyage.eaten, null);
+      voyage.lines = voyage.lines.concat([pl]);
+      voyage.quiet = (voyage.quiet || []).concat([pl]);
+    }
     state.location = { node: to, place: null, queue: [] };
     state.current = { screen: "node" };
     PC.node.initNode(state, to);
     if (isOcean(to)) {
       var lines = voyage.lines.concat([fill(W().lines.reachOcean, { Place: placeName(to) })]);
-      state.location.popup = { title: PC.data.nodes[to].title || placeName(to), lines: lines, chips: placeRead(chipsFor(lines).concat(voyage.chips), voyage) };
+      state.location.popup = { title: PC.data.nodes[to].title || placeName(to), lines: lines, chips: placeRead(chipsFor(lines).concat(voyage.chips), voyage),
+        head: PC.data.nodes[to].title || placeName(to), tell: lines.filter(function (l) { return (voyage.quiet || []).indexOf(l) < 0; }), extra: voyageExtra(voyage),
+        bill: { sea: true, owe: [], from: { crew: 0, purse: 0, worth: 0, taken: [] }, food: voyage.eaten == null ? null : { before: voyage.food0 != null ? voyage.food0 : PC.crew.food(state) + voyage.eaten, after: PC.crew.food(state), ate: voyage.eaten } } };
       return state.location.popup;
     }
     return PC.node.arrive(state, to, { voyage: voyage });
@@ -228,6 +236,12 @@
     chips.splice(i, 1);
     chips.splice(Math.min(voyage.readAt, chips.length), 0, voyage.readChip);
     return chips;
+  }
+
+  // What the voyage's chips add to the arrival: not the Read Weather roll, the
+  // action it cost, or the names of events he has just played (4j).
+  function voyageExtra(voyage) {
+    return ((voyage && voyage.chips) || []).filter(function (c) { return c !== voyage.readChip && c.icon !== "ap" && !/^(At sea: |Read Weather: )/.test(c.text); });
   }
 
   // The destinations the map lists, with their cost and lock.
@@ -705,7 +719,7 @@
   }
 
   PC.world = {
-    placeRead: placeRead,
+    placeRead: placeRead, voyageExtra: voyageExtra,
     TRADE: TRADE,
     isLive: isLive, isOcean: isOcean, place: place, placeName: placeName, zoneOf: zoneOf, apCost: apCost,
     headsAtSea: headsAtSea, burn: burn, apOfFood: apOfFood,

@@ -32,7 +32,7 @@
   }
 
   function stageKind(screen, art) {
-    return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && !art ? " game" : screen === "minigame" ? " picture hunt" + (UI.fighting() ? " scouting fighting" : UI.scouting() && !state.minigame.pending ? " scouting" : "") : art ? " story " + art.kind : "";
+    return screen === "node" ? (UI.atBoard() ? " inside atboard" : state.location.place ? " inside" : " town") : screen === "landbattle" ? " backdrop land" : screen === "minigame" && !art ? " game" : screen === "minigame" ? " picture hunt" + (UI.fighting() ? " scouting fighting" : UI.scouting() && !state.minigame.pending ? " scouting" : UI.prizing() ? " scouting" + UI.prizing() : "") : art ? " story " + art.kind : "";
   }
   // Every draw goes through here. A screen that can't be drawn gives way to
   // the recovery screen, never to dead buttons (Playtest Pins 0.13, 1-52).
@@ -318,6 +318,14 @@
       b.addEventListener("click", function () {
         b.dataset.takeall.split(" ").forEach(function (id) { var box = document.getElementById(id); if (box) box.value = box.max; });
         refreshTotals();
+      });
+    });
+    // The rows of the prize screen open one at a time (build 0.14, PR 6).
+    UI.root.querySelectorAll("[data-prow]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var mine = b.parentNode, open = !mine.classList.contains("open");
+        UI.root.querySelectorAll(".prow").forEach(function (w) { var on = w === mine && open; w.classList.toggle("open", on); w.querySelector(".prowh").setAttribute("aria-expanded", on); });
+        UI.prow = open ? { id: mine.dataset.prize, key: b.dataset.prow } : null;
       });
     });
     // The italic line under a choice picks it too (the author's phone notes).
