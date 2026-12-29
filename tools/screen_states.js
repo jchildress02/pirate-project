@@ -72,9 +72,9 @@
       for (var i = 0; i < 90 && g.phase === "battle"; i++) {
         if (g.pending) { PC.minigames.settle(s); continue; }
         var st = g.battle.step;
-        if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition"); else if (st === "posChoice") B("choosePosition", "close");
-        else if (st === "exchange") B("doExchange", "grape"); else if (st === "decision") B("decide", "board"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
-        else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "showOfForce") B("showOfForce", false); else if (st === "clash") B("doAction", "hold"); else break;
+        if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition", "close");
+        else if (st === "exchange") B("doExchange", g.battle.range === "close" ? "grape" : "round"); else if (st === "decision") B("decide", g.battle.range === "close" ? "board" : "fire"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
+        else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "clash") B("doAction", "hold"); else break;
       }
       if (g.phase === "after" && (g.after.queue || []).length) return s;
     }
@@ -164,7 +164,7 @@
     ["battle-orders", function () { var s = weather("Clear"); PC.hunt.devFleetShip(s, "Brig"); s.fleet.forEach(function (f) { f.kind = "fleet"; }); return s; }, ['[data-act="hengage"]'], "Support your flagship"],
     ["scene-apprentices", function () { return scene(norfolk(base()), "nor_appr", "norfolk"); }, [], "(1 action)"],
     ["battle-storm", function () { return weather("Storm"); }, ['[data-act="hengage"]'], "Battle"],
-    ["battle-fair", function () { return weather("Fair"); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], "Battle"],
+    ["battle-fair", function () { return weather("Fair"); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])'], null],
     ["land-woods", function () { var s = base(); PC.landgame.begin(s, { dev: true, id: "test", side: "pirate", plan: "feigned", prep: "guns", readWeather: "partial" }); PC.landgame.deploy(s); return s; }, [], null],
     ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Battle"],
     ["battle-later", function () { return hunt(base()); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], null],
@@ -187,9 +187,9 @@
         for (var i = 0; i < 60 && g.phase === "battle" && g.battle.step !== "clash"; i++) {
           if (g.pending) { PC.minigames.settle(s); continue; }
           var st = g.battle.step;
-          if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition"); else if (st === "posChoice") B("choosePosition", "close");
-          else if (st === "exchange") B("doExchange", "round"); else if (st === "decision") B("decide", "board"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
-          else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "showOfForce") B("showOfForce", false); else break;
+          if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition", "close");
+          else if (st === "exchange") B("doExchange", "round"); else if (st === "decision") B("decide", g.battle.range === "close" ? "board" : "fire"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
+          else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else break;
         }
         if (g.phase === "battle" && g.battle.step === "clash") { s.captain.tags.push("Wounded"); return s; }
       }

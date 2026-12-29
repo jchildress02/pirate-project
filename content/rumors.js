@@ -36,6 +36,10 @@
       // Danger (they name a real danger spot this season, §30.9)
       { id: "danger_patrol", type: "Danger", spot: "Patrol", text: "\"They're saying the guards at [Node] are cracking down on smuggling. Best not to have any dirty goods in your hold when you dock there.\"" },
       { id: "danger_hunters", type: "Danger", spot: "Hunter's Waters", text: "\"[Faction] has their hunters out in force near [Waters].\"" },
+      // How bold a captain is (build 0.14, PR 3A; Fill-In Sheet Part 5, 10D-10F). 10D is the author's; the others are stand-ins, PLACEHOLDER.
+      { id: "danger_sicilians", type: "Danger", text: "\"Careful taking on the Sicilians, their ships are well-gunned and their captains are trained to fight hard.\"" },
+      { id: "danger_burgundians", type: "Danger", text: "\"A Burgundian captain won't let you near him if he can help it. He'd sooner shoot from a mile off.\"" },
+      { id: "danger_hunter_captains", type: "Danger", text: "\"Hunters don't trade shots all day. They come right at you, and they come to board.\"" },
 
       // World State: the posture, true about last season (two lines each), and the loyalists
       { id: "ws_distracted_1", type: "World State", posture: "Distracted", text: "\"Heard the Frisians lost a big battle in Sweden. Now they're putting out a call for more reinforcements.\"" },

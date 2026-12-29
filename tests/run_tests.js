@@ -2123,6 +2123,18 @@ function huntWith(s, grp) {
   g.sighting = grp; g.phase = grp.hunter ? "hunter" : "scout";
   return g;
 }
+// Close on a merchant with every roll going his way: she strikes as he gets
+// there (build 0.14, PR 3A; the roll at the outset is gone).
+function takeHer(s, g) {
+  forced("clean", function () { withDice([6, 6], function () {
+    PC.hunt.engage(s, g);
+    for (var i = 0; i < 12 && g.phase === "battle"; i++) {
+      if (g.pending) { PC.minigames.settle(s); PC.hunt.checkBattleOver(s, g); continue; }
+      var st = g.battle.step;
+      if (st === "chase") PC.hunt.battle(s, g, "doChase"); else if (st === "position") PC.hunt.battle(s, g, "doPosition", "close"); else break;
+    }
+  }); });
+}
 function aShip(s, cls, role, flag, extra) {
   var sh = PC.huntGen.makeShip(s, { cls: cls, role: role, flag: flag }, PC.rng.fromKey("t|" + cls + "|" + flag));
   return Object.assign(sh, extra || {});
@@ -2151,11 +2163,11 @@ test("a hunt costs an action a batch, burns provisions, and finds at least one s
   ok(found >= 1, "a ship in the batch");
 });
 
-test("the pre-battle strike: a clean roll takes her without a fight; her loot goes dirty into the hold", function () {
+test("a merchant strikes the first time he gets close: taken without a shot; her loot goes dirty into the hold", function () {
   var s = huntReady("strike");
   var bq = aShip(s, "Barque", "Trade", "Avalon");
   var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
-  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  takeHer(s, g);
   eq(g.phase, "after");
   var pr = PC.hunt.currentPrize(s, g); ok(pr, "a prize to settle");
   var heat = s.meters.heat.avalon;
@@ -2255,8 +2267,7 @@ test("a Developer fleet ship fights beside the flagship: her pairing rolls in th
   var hull = grp.ships[1].hull, before = g.log.length;
   withDice([5, 5], function () {
     if (g.battle.step === "chase") PC.hunt.battle(s, g, "doChase");
-    if (g.battle.step === "position") PC.hunt.battle(s, g, "doPosition");
-    if (g.battle.step === "posChoice") PC.hunt.battle(s, g, "choosePosition", "rake");
+    if (g.battle.step === "position") PC.hunt.battle(s, g, "doPosition", "close");
   });
   ok(g.log.slice(before).some(function (l) { return /^(Your .* (rakes|and)|The .* hammers)/.test(l); }), "a background line: " + g.battle.step + " " + JSON.stringify(g.log.slice(before)));
 });
@@ -2360,7 +2371,7 @@ test("the cargo picker loads what was picked, within what fits (A7); goods leave
   var s = huntReady("pick");
   var a = aShip(s, "Barque", "Trade", "Avalon");
   var g = huntWith(s, { ships: [a], shape: "single", hunter: false });
-  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  takeHer(s, g);
   eq(g.phase, "after");
   var pr = PC.hunt.currentPrize(s, g);
   var goods = Object.keys(pr.loot.goods);
@@ -2504,11 +2515,11 @@ test("N4: a battle lists every roll with its outcome word and what it did", func
   var s = huntReady("n4");
   var bq = aShip(s, "Barque", "Trade", "Avalon");
   var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
-  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  takeHer(s, g);
   var v = PC.minigames.view(s);
-  var r = v.rollList.filter(function (x) { return x.label === "Call on her to strike"; })[0];
-  ok(r, "the pre-battle strike roll is listed");
-  eq(r.outcome, "clean"); eq(r.effect, "she strikes without a fight");
+  var r = v.rollList.filter(function (x) { return x.label === "You're on top of her"; })[0];
+  ok(r, "her roll to surrender is listed");
+  eq(r.outcome, "clean"); eq(r.effect, "she strikes her colors");
 });
 
 test("N5: Variant A's drinking lead names a shipwright, not a carpenter", function () {
@@ -3460,7 +3471,7 @@ function takePrize(seed, flag, withLetter) {
   if (withLetter) PC.letters.take(s, "key", { force: true });
   var bq = aShip(s, "Barque", "Trade", flag);
   var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
-  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  takeHer(s, g);
   return { s: s, g: g };
 }
 
@@ -4209,13 +4220,13 @@ test("#46: Replace a prize ship: the old prize's crew move across, she's let go,
   var s = huntReady("rp"); s.crew.count = 40; s.crew.tiers = { Green: 10, Able: 20, Seasoned: 10, Veteran: 0 }; s.ship.crewMax = 60;
   // Spanish traders: a pirate now strikes at -2 at the outset (3-20).
   var first = aShip(s, "Sloop", "Trade", "Spain"), g = huntWith(s, { ships: [first], shape: "single", hunter: false });
-  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  takeHer(s, g);
   PC.hunt.settlePrize(s, g, { hull: "prize", crew: "release", captives: "free" });
   var old = s.fleet.filter(function (f) { return f.kind === "prize"; })[0]; ok(old, "a prize ship");
   var crewAll = s.crew.count + old.crew;
   var second = aShip(s, "Brig", "Trade", "Spain"); second.id = "brig2";
   var g2 = huntWith(s, { ships: [second], shape: "single", hunter: false });
-  withDice([6, 6], function () { PC.hunt.engage(s, g2); });
+  takeHer(s, g2);
   var opt = PC.hunt.hullOptions(s, g2).filter(function (o) { return o.id === "replace"; })[0];
   ok(opt && !opt.lock, "offered: " + (opt && opt.lock));
   PC.hunt.settlePrize(s, g2, { hull: "replace", replace: old.id, oldFate: "scuttle", crew: "release", captives: "free" });
@@ -4569,7 +4580,7 @@ test("a taken bounty: Deceased at 15% a season; its rumor guarantees him in the 
   } finally { PC.data.bounties.SPAWN = real; }
   var g = PC.bounties.targetShip(s, n, PC.rng.fromKey("t"));
   var sh = g.ships[0];
-  eq(sh.bounty, n.id); eq(sh.guns, sh.gunsMax); eq(sh.crew, sh.crewMax); eq(sh.resolve, 3); eq(sh.lootLevel, 0); eq(sh.strikePre, -1);
+  eq(sh.bounty, n.id); eq(sh.guns, sh.gunsMax); eq(sh.crew, sh.crewMax); eq(sh.resolve, 3); eq(sh.lootLevel, 0);
   ok(!n.rumorFresh, "the guarantee is spent once he's met");
   var t = bountyReady("bo3"); PC.bounties.devOpen(t); var m = t.bounties.notices[0]; PC.bounties.take(t, m.id);
   var dead = 0;
@@ -4668,8 +4679,7 @@ function toClash(s, g) {
     if (g.pending) { PC.minigames.settle(s); continue; }
     var st = g.battle.step;
     if (st === "setup") PC.hunt.battle(s, g, "engage");
-    else if (st === "position") PC.hunt.battle(s, g, "doPosition");
-    else if (st === "posChoice") PC.hunt.battle(s, g, "choosePosition", "close");
+    else if (st === "position") PC.hunt.battle(s, g, "doPosition", "close");
     else if (st === "exchange") PC.hunt.battle(s, g, "doExchange", "grape");
     else if (st === "decision") PC.hunt.battle(s, g, "decide", "board");
     else if (st === "grapple") PC.hunt.battle(s, g, "doGrapple");
@@ -4687,7 +4697,7 @@ test("Freddy: 50% a batch in the Hatteras Banks while he's at large, certain aft
   ok(r && /Freddy Fearless/.test(r.text), r && r.text);
   ok(PC.wanted.batchTarget(s, "north", function () { return 0.99; }), "the rumor guarantees him");
   var g = PC.wanted.ship(s, PC.rng.fromKey("t")), sh = g.ships[0];
-  eq(sh.name, "Deadly Delight"); eq(sh.guns, sh.gunsMax); eq(sh.resolve, 4); ok(sh.noStrikePre && sh.neverRuns && sh.forceDuel);
+  eq(sh.name, "Deadly Delight"); eq(sh.guns, sh.gunsMax); eq(sh.resolve, 4); ok(sh.neverRuns && sh.forceDuel);
 });
 
 test("2-28: Freddy is never the first ship of a hunt; another ship always comes before him", function () {
@@ -4714,7 +4724,7 @@ test("the fight: no strike-colors roll at the outset, he never runs, and the fir
   var g = PC.hunt.start(s); g.sighting = PC.wanted.ship(s, PC.rng.fromKey("t2")); g.phase = "scout";
   forced("clean", function () { withDice([6, 6], function () {
     PC.hunt.engage(s, g);
-    ok(!g.battle.preStrike, "no strike-colors roll at the outset");
+    ok(!g.battle.lastStrike, "no strike-colors roll at the outset");
     ok(g.log.some(function (l) { return /leave an impression/.test(l); }), "the hail");
     toClash(s, g);
   }); });
@@ -4931,9 +4941,9 @@ test("hunts and battles: the weather sets the mood and the picture, and every mo
         for (var i = 0; i < 60 && g.phase === "battle"; i++) {
           if (g.pending) { PC.minigames.settle(s); continue; }
           var st = g.battle.step, B = function (f, a) { PC.hunt.battle(s, g, f, a); };
-          if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition"); else if (st === "posChoice") B("choosePosition", "close");
-          else if (st === "exchange") B("doExchange", "grape"); else if (st === "decision") B("decide", "board"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
-          else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "showOfForce") B("showOfForce", false); else if (st === "clash") B("doAction", "hold"); else break;
+          if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition", "close");
+          else if (st === "exchange") B("doExchange", g.battle.range === "close" ? "grape" : "round"); else if (st === "decision") B("decide", g.battle.range === "close" ? "board" : "fire"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
+          else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "clash") B("doAction", "hold"); else break;
           draw();
         }
         draw();
@@ -5008,9 +5018,7 @@ function boardWith(s, seed) {
       if (g.pending) { PC.minigames.settle(s); continue; }
       var st = g.battle.step;
       if (st === "setup") PC.hunt.battle(s, g, "engage");
-      else if (st === "showOfForce") PC.hunt.battle(s, g, "showOfForce", false);
-      else if (st === "position") PC.hunt.battle(s, g, "doPosition");
-      else if (st === "posChoice") PC.hunt.battle(s, g, "choosePosition", "close");
+      else if (st === "position") PC.hunt.battle(s, g, "doPosition", "close");
       else if (st === "exchange") PC.hunt.battle(s, g, "doExchange", "grape");
       else if (st === "decision") PC.hunt.battle(s, g, "decide", "board");
       else if (st === "grapple") PC.hunt.battle(s, g, "doGrapple");
@@ -5501,12 +5509,12 @@ test("2-16: compensation is a flat sum per maimed hand, crew gold first", functi
     forcedDraw(0.99, function () { PC.node.arrive(s, "norfolk", { fromHunt: true }); });
     return crew0 - s.money.crew;
   }
-  ok(cost(5) - cost(0) === 1000, "5 maimed at Standard cost 1,000, got " + (cost(5) - cost(0)));
+  ok(cost(5) - cost(0) === 750, "5 maimed at Standard cost 750, got " + (cost(5) - cost(0)));
   var s = atNorfolk("bf216b");
   s.articles.terms.compensation = "stingy";
-  ok(PC.crew.articleOption(s, "compensation").amount === 100, "Stingy is 100");
+  ok(PC.crew.articleOption(s, "compensation").amount === 75, "Stingy is 75");
   s.articles.terms.compensation = "open_handed";
-  ok(PC.crew.articleOption(s, "compensation").amount === 350, "Open-Handed is 350");
+  ok(PC.crew.articleOption(s, "compensation").amount === 250, "Open-Handed is 250");
   ok(PC.crew.payOffEach(s) === 50, "paid-off hands are 50 each");
 });
 
@@ -5538,7 +5546,7 @@ test("3-15, 3-21: a prize ship made a fleet ship from the Fleet tab; the mentor 
   var s = huntReady("c315");
   var bq = aShip(s, "Sloop", "Trade", "Avalon");
   var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
-  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  takeHer(s, g);
   PC.hunt.settlePrize(s, g, { hull: "prize", crew: "release", captives: "free" });
   var f = s.fleet.filter(function (x) { return x.kind === "prize"; })[0];
   ok(f, "a prize ship");
@@ -5559,7 +5567,7 @@ test("3-22: her volunteers crew the new fleet ship first, then the flagship", fu
   var o = PC.officers.generate(s, "ocracoke", "t|c322", "off_c322"); o.aboard = "flagship"; s.officers.push(o);
   var bq = aShip(s, "Sloop", "Trade", "Avalon");
   var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
-  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  takeHer(s, g);
   var pr = PC.hunt.currentPrize(s, g); pr.volunteers = 6; pr.volTier = "Able";
   var flag0 = s.crew.count;
   PC.hunt.settlePrize(s, g, { hull: "fleet", officer: o.id, crew: "recruit", captives: "free" });
@@ -5638,7 +5646,7 @@ test("3-25: a ship striking at the outset raises the banner", function () {
   var s = huntReady("bf325");
   var bq = aShip(s, "Barque", "Trade", "Avalon");
   var g = huntWith(s, { ships: [bq], shape: "single", hunter: false });
-  withDice([6, 6], function () { PC.hunt.engage(s, g); });
+  takeHer(s, g);
   ok(g.winBanner && g.winBanner.how === "struck", "the banner is set");
 });
 
@@ -5785,18 +5793,71 @@ test("R2: a Storm halves a gun hit's damage", function () {
   eq(PC.combat.weatherParts(t.s, b, "exchange").length, 0, "no Storm Exchange modifier");
 });
 
-test("3-20 and 3-28: pirates strike at -2; the show of force rolls itself", function () {
-  var edgeFor = function (flag) {
-    var s = huntReady("b320"), e = aShip(s, "Sloop", "Trade", "Spain", { flag: flag }), g = huntWith(s, { ships: [e], shape: "single", hunter: false });
+test("only merchants give up as he gets close, once; the show of force rolls itself (3-28; Sea Combat Rulings)", function () {
+  var close = function (seed, ship_, tags) {
+    var s = huntReady(seed); s.captain.tags = s.captain.tags.concat(tags || []);
+    var g = huntWith(s, { ships: [ship_(s)], shape: "single", hunter: false }); g.batch.condition = "Fog"; // fog opens Close
     withDice([3, 3], function () { PC.hunt.engage(s, g); });
-    return g.battle.preStrike.edge;
+    return { s: s, g: g, b: g.battle };
   };
-  eq(edgeFor("Pirate"), edgeFor("Spain") - 2, "the same ship under a black flag: -2");
-  var s = huntReady("b328"); s.records = { prizes: 10, duels: 0 }; s.captain.tags.push("Prize Taker");
-  var e = aShip(s, "Sloop", "Trade", "Spain"), g = huntWith(s, { ships: [e], shape: "single", hunter: false });
-  withDice([3, 3], function () { PC.hunt.engage(s, g); });
-  ok(g.battle.step !== "showOfForce", "no button");
-  ok((g.rollList || []).some(function (r) { return r.label === "A show of force"; }), "rolled and listed");
+  var trade = function (s) { return aShip(s, "Merchantman", "Trade", "Spain", { resolve: 2 }); };
+  var a = close("mr1", trade); eq(a.b.range, "close"); eq(a.b.lastStrike.why, "close"); ok(a.b.enemies[0].closeRolled);
+  eq(PC.combat._merchantRoll(a.s, a.g), false, "once a battle");
+  eq(close("mr1", trade, ["Scourge of the Coast"]).b.lastStrike.edge - close("mr1", trade, ["Sea Wolf"]).b.lastStrike.edge, 1, "Prize Taker's third rung");
+  eq(close("mr1", trade, ["No Quarter"]).b.lastStrike.edge - a.b.lastStrike.edge, 1, "No Quarter");
+  ok((close("mr1", trade, ["Prize Taker"]).g.rollList || []).some(function (r) { return r.label === "A show of force"; }), "rolled and listed");
+  [["Sloop", "Raider", "Pirate"], ["Brig", "Hybrid", "Spain"], ["Royal Sloop", "War", "Avalon"]].forEach(function (x) {
+    ok(!close("mr2", function (s) { return aShip(s, x[0], x[1], x[2]); }).b.lastStrike, x[1] + " never gives up at the start");
+  });
+});
+
+// ---- Build 0.14, PR 3A: range and shots (Sea Combat Rulings, December 29) ----
+function seaFight(seed, cls, role, flag, extra) {
+  var s = huntReady(seed), g = huntWith(s, { ships: [aShip(s, cls, role, flag, extra)], shape: "single", hunter: false });
+  s.ship.guns = s.ship.gunsMax = 12; g.batch.condition = "Fair";
+  withDice([1, 1], function () { PC.hunt.engage(s, g); });
+  if (g.battle.step === "chase") { g.battle.chase = null; PC.combat.startRound(s, g); }
+  return { s: s, g: g, b: g.battle, en: g.battle.enemies[0] };
+}
+function moveTo(t, want, outcome) {
+  forced(outcome, function () { withDice([4, 4], function () { PC.hunt.battle(t.s, t.g, "doPosition", want); for (var i = 0; i < 4 && t.g.pending; i++) PC.minigames.settle(t.s); }); });
+}
+test("range: closing costs a volley unless it's clean, and it works both ways", function () {
+  var t = seaFight("rg-a", "Brig", "Hybrid", "Spain"), n = t.s.crew.count; eq(t.b.range, "far"); eq(t.b.step, "position");
+  moveTo(t, "close", "clean"); eq(t.b.range, "close"); eq(t.s.crew.count, n, "clean: no volley"); eq(t.b.exMod, 2); eq(t.b.closeBonus, 1);
+  t = seaFight("rg-b", "Brig", "Hybrid", "Spain"); n = t.s.crew.count;
+  moveTo(t, "close", "partial"); eq(t.b.range, "close"); ok(t.s.crew.count < n, "partial: her volley"); eq(t.b.exMod, 0);
+  t = seaFight("rg-c", "Brig", "Hybrid", "Spain"); t.b.rudder[t.en.id] = true;
+  moveTo(t, "close", "setback"); eq(t.b.range, "far", "her rudder's gone: she can't change it"); eq(t.b.exMod, -1);
+  t = seaFight("rg-d", "Brig", "Hybrid", "Spain", { bold: 5 }); var c = t.en.crew, w = PC.data.hunt.BOLD.wantsClose[5]; PC.data.hunt.BOLD.wantsClose[5] = 1;
+  moveTo(t, "far", "setback"); PC.data.hunt.BOLD.wantsClose[5] = w; eq(t.b.range, "close"); ok(t.en.crew < c, "she closes against his wishes: she takes his");
+});
+test("range: grape and boarding only at Close; each shot has its job, and no hit takes more than its cap", function () {
+  var t = seaFight("rg-e", "Brig", "Hybrid", "Spain"); moveTo(t, "far", "clean"); eq(t.b.step, "exchange");
+  var threw = 0; try { PC.hunt.battle(t.s, t.g, "doExchange", "grape"); } catch (e) { threw++; }
+  t.b.step = "decision"; try { PC.hunt.battle(t.s, t.g, "decide", "board"); } catch (e) { threw++; }
+  eq(threw, 2); ok(PC.combat.view(t.s, t.g).boardLock);
+  var H = PC.combat._hit, en = t.en, id = en.id, set = function (o) { Object.assign(en, { hull: 50, guns: 18, crew: 40 }, o); };
+  set(); var far = H(t.s, t.g, t.b, "flagship", id, true, "round", "far"); ok(en.guns < 18, "round silences guns");
+  set(); var near = H(t.s, t.g, t.b, "flagship", id, true, "round", "close"); eq(Math.round(100 * far / near), 67, "half against three quarters");
+  set(); H(t.s, t.g, t.b, "flagship", id, true, "grape", "close"); eq(en.guns, 18, "grape spares the guns"); ok(en.crew < 40);
+  set({ crew: 6 }); H(t.s, t.g, t.b, "flagship", id, true, "grape", "close"); ok(en.crew >= 4, "a third of her crew at most");
+  set({ guns: 2 }); H(t.s, t.g, t.b, "flagship", id, true, "round", "far"); eq(en.guns, 1, "half her guns at most");
+  set(); H(t.s, t.g, t.b, "flagship", id, false, "chain", "far"); ok(t.b.chained[id], "light chain: +1 on the next Position");
+  t.b.step = "position"; ok(PC.combat.view(t.s, t.g).check.extra.some(function (x) { return x.label === "Chain in her rigging"; }));
+});
+test("range: a captain's boldness; running from hopeless odds against the navy costs 10, not 15", function () {
+  var s = huntReady("bold"), of = function (role, flag, x) { return PC.combat.boldness(s, null, Object.assign({ id: "x", role: role, flag: flag, crew: 5, hull: 1, hullMax: 1 }, x || {})); };
+  eq([of("Trade", "Spain"), of("Hybrid", "Spain"), of("War", "Avalon"), of("Raider", "Pirate"), of("War", "Avalon", { hunter: true })], [1, 2, 4, 4, 5]);
+  eq([of("Hybrid", "Sicily"), of("War", "Burgundy"), of("War", "Avalon", { captainTraits: ["Timid"] }), of("Trade", "Spain", { crew: 900 })], [3, 3, 3, 2]);
+  var b = { startCA: -2, enemies: [{ role: "War", flag: "Avalon" }] }; eq(PC.combat.fleeMorale(b), -10);
+  b.startCA = -1; eq(PC.combat.fleeMorale(b), -15); b.startCA = -3; b.enemies[0].flag = "Pirate"; eq(PC.combat.fleeMorale(b), -15);
+});
+test("save 25 loads as 26: a battle on a step that's gone opens Far at the start of its round", function () {
+  var t = seaFight("sv25", "Brig", "Hybrid", "Spain"), old = JSON.parse(PC.state.serialize(t.s));
+  old.saveVersion = 25; delete old.minigame.battle.range; old.minigame.battle.step = "posChoice";
+  var back = PC.state.deserialize(JSON.stringify(old)); eq(back.saveVersion, PC.state.SAVE_VERSION);
+  eq([back.minigame.battle.range, back.minigame.battle.step], ["far", "position"]); ok(PC.combat.view(back, back.minigame).check);
 });
 
 
@@ -6125,7 +6186,7 @@ test("the Rearguard sets up: two royal sloops that won't strike or run, Twopenny
   var s = huntReady("rg1"), g = PC.seaScript.start(s, { mode: "1A" }), b = g.battle;
   eq(b.enemies.length, 2); ok(b.enemies.every(function (e) { return e.warFleet && e.cls === "Royal Sloop"; }));
   ok(s.fleet.some(function (f) { return f.id === "twopenny" && f.ally; })); eq(g.charge, "Condemned");
-  ok(b.script.keepDistance && b.script.noDeath && b.script.crewNeverStrikes); eq(b.condition, "Rough");
+  ok(b.range === "far" && b.script.noDeath && b.script.crewNeverStrikes); eq(b.condition, "Rough");
   eq(g.script.cards[0], "rgOpen", "the opening card waits");
 });
 test("the Rearguard's rounds: frigates, the storm, the window, the Resolute", function () {
@@ -6643,8 +6704,8 @@ test("1-51: alone, he's thrown back or taken on one lost clash, and the battle a
     for (var i = 0; i < 400 && g.phase === "battle"; i++) {
       if (g.pending) { PC.minigames.settle(s); PC.hunt.checkBattleOver(s, g); continue; }
       var st = g.battle.step, B = function (f, a) { PC.hunt.battle(s, g, f, a); };
-      if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition"); else if (st === "posChoice") B("choosePosition", "close");
-      else if (st === "exchange") B("doExchange", "grape"); else if (st === "decision") B("decide", "board"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
+      if (st === "setup") B("engage"); else if (st === "chase") B("doChase"); else if (st === "position") B("doPosition", "close");
+      else if (st === "exchange") B("doExchange", g.battle.range === "close" ? "grape" : "round"); else if (st === "decision") B("decide", g.battle.range === "close" ? "board" : "fire"); else if (st === "grapple") B("doGrapple"); else if (st === "repel") B("doRepel");
       else if (st === "grenade") B("grenade", false); else if (st === "press") B("press", false); else if (st === "clash") B("doAction", "hold"); else if (st === "endure") B("doEndure"); else if (st === "retarget") B("retarget", g.battle.enemies[0].id); else break;
     }
     ok(g.phase !== "battle", "still fighting: " + (g.battle || {}).step); ok(s.crew.count === s.crew.count && s.crew.morale === s.crew.morale, "no NaN");

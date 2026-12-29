@@ -120,6 +120,8 @@
 
   // Laying a ship up (§22.7, §20.4): 10% of hull value up front, 3% a season;
   // one slot a node (Norfolk sets its own two). Lines are PLACEHOLDERs.
+  // The wounded who recover at the next port, and with a Surgeon aboard (ruled December 29, 2026).
+  PC.data.economy.WOUNDED = { recover: 0.50, surgeon: 0.65 };
   PC.data.economy.LAYUP = {
     UP: 0.10, SEASON: 0.03, SLOTS: 1,
     lines: {

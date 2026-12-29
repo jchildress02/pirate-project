@@ -57,7 +57,7 @@
     var r = M().rand(state, game, "rg");
     var rs = function (lead) {
       var e = PC.huntGen.makeShip(state, { cls: "Royal Sloop", role: "War", flag: "Avalon", full: true, rating: N.rsRating, gunnery: N.rsGunnery, resolve: N.rsResolve }, r);
-      if (rear) { e.warFleet = true; e.noStrikePre = true; }
+      if (rear) { e.warFleet = true; }
       else { e.noFleePre = true; if (lead) e.flagship = true; }
       return e;
     };
@@ -85,8 +85,10 @@
     var b = game.battle;
     b.condition = "Rough";
     b.script = {
-      keepDistance: rear, boardOnlyAfterSetback: rear, crewNeverStrikes: true, noDeath: true,
+      crewNeverStrikes: true, noDeath: true,
       allyOncePerRound: true, allyLines: { clean: fill(state, D().LINES.tpClean), setback: fill(state, D().LINES.tpSetback) },
+      // The author's own lines for keeping away, and for being caught (1A).
+      posLines: rear ? { keepPartial: D().LINES.longRange, caught: D().LINES.caught } : null,
       posMod: 0, posModLabel: "Frigates closing", fleeBonus: 0, fleeBonusLabel: "The storm covers you", freddyBoard: false,
     };
     game.charge = "Condemned"; // captured here, Key wants them all hanged (§39.2)
@@ -107,11 +109,6 @@
     if (t) { t.hull = Math.max(t.hull, N.tpFloor * t.hullMax); t.crew = Math.max(t.crew, Math.ceil(N.tpFloor * 30)); t.out = null; } // S3's floor
     // Your brother's card: the first heavy hit on your ship.
     if (gs.brother && (b.heavyHitsTaken || 0) > gs.heavySeen) { gs.heavySeen = b.heavyHitsTaken; queue(gs, "rgBrother"); }
-    // Position lines (1A).
-    if (gs.rear && game.lastRoll && game.lastRoll.seq !== gs.lastSeq) {
-      gs.lastSeq = game.lastRoll.seq;
-      if (game.lastRoll.op === "position") say(state, game, { partial: D().LINES.longRange, setback: D().LINES.caught }[game.lastRoll.outcome]);
-    }
     // Royal sloops struck or sunk.
     b.enemies.forEach(function (e) {
       if (!e.out || gs.outSeen[e.id] || e.id === "resolute") return;
@@ -184,10 +181,6 @@
     gs.confirmedLeave = false; gs.confirmedBoard = false;
     PC.hunt.battle(state, game, "decide", what);
   }
-  function position(state, game, what) {
-    if (what === "keep") say(state, game, D().LINES.keep);
-    PC.hunt.battle(state, game, "choosePosition", what);
-  }
   // Switching targets (S13): at the start of a round, before the window,
   // you can go after the sloop fighting Twopenny; he takes yours.
   function canSwitch(state, game) {
@@ -197,7 +190,7 @@
   function switchTarget(state, game) {
     if (!canSwitch(state, game)) throw new Error("Not now.");
     var b = game.battle, mine = b.pairs.flagship, his = b.pairs.twopenny;
-    b.pairs.flagship = his; b.pairs.twopenny = mine; b.target = his;
+    b.pairs.flagship = his; b.pairs.twopenny = mine; b.target = his; b.range = "far"; // a new target starts Far again
     say(state, game, D().LINES.switchTarget);
   }
 
@@ -216,7 +209,11 @@
     var gs = gsOf(game), id = gs.cards.shift(), c = D().CARDS[id], btn = c.buttons[i] || c.buttons[0];
     if (btn && btn.after) say(state, game, btn.after);
     var b = game.battle;
-    if (id === "rgFreddy" && i === 0) { b.script.freddyBoard = true; gs.confirmedBoard = true; return decide(state, game, "board"); }
+    if (id === "rgFreddy" && i === 0) { 
+      // Close, he boards now; from Far he's ready, and leads whenever you do.
+      b.script.freddyBoard = true;
+      if (b.range === "close") { gs.confirmedBoard = true; return decide(state, game, "board"); }
+    }
     if (id === "rgLeave" && i === 0) { gs.confirmedLeave = true; return decide(state, game, "flee"); }
     if (id === "rgBoardWarn" && i === 0) { gs.confirmedBoard = true; return decide(state, game, "board"); }
     tick(state, game);
@@ -307,19 +304,20 @@
     var bat = function (fn, a) { PC.hunt.battle(state, game, fn, a); };
     switch (b.step) {
       case "setup": return bat("engage");
-      case "showOfForce": return bat("showOfForce", false);
       case "hunterChoice": return bat("hunterChoice", "fight");
       case "chase": return bat("doChase");
       case "press": return bat("press", false);
-      case "position": return bat("doPosition");
-      case "posChoice": return position(state, game, gs.rear && b.round < D().NUM.windowRound ? "keep" : "rake");
+      case "position":
+        // The Rearguard keeps away ("rush" closes in, for the numbers); 1B's captain closes when he has the men.
+        var foe = b.enemies.filter(function (e) { return e.id === b.pairs.flagship; })[0];
+        return bat("doPosition", policy === "rush" || (!gs.rear && policy !== "run" && foe && state.crew.count >= 0.9 * foe.crew) ? "close" : "far");
       case "exchange": return bat("doExchange", "round");
       case "decision":
         if (gs.rear) return decide(state, game, b.round >= D().NUM.windowRound ? "flee" : "fire");
         if (policy === "run") return decide(state, game, "flee");
         var en = b.enemies.filter(function (e) { return e.id === b.pairs.flagship; })[0];
         if (state.ship.hull < 0.5 * state.ship.hullMax) return decide(state, game, "flee");
-        return decide(state, game, en && state.crew.count >= 0.9 * en.crew ? "board" : "fire");
+        return decide(state, game, en && b.range === "close" && state.crew.count >= 0.9 * en.crew ? "board" : "fire");
       case "grapple": return bat("doGrapple");
       case "repel": return bat("doRepel");
       case "grenade": return bat("grenade", false);
@@ -334,6 +332,6 @@
     throw new Error("autoplay stuck at " + b.step);
   }
 
-  PC.seaScript = { start: start, tick: tick, decide: decide, position: position, canSwitch: canSwitch, switchTarget: switchTarget,
+  PC.seaScript = { start: start, tick: tick, decide: decide, canSwitch: canSwitch, switchTarget: switchTarget,
     cardView: cardView, cardChoice: cardChoice, finish: finish, autoStep: autoStep, outcome: outcome };
 })();

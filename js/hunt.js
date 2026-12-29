@@ -340,7 +340,7 @@
     // damage counts as a whole one).
     state.ship.hull = Math.max(0, Math.floor(state.ship.hull + 1e-9));
     fleet(state).forEach(function (f) { f.hull = Math.max(0, Math.floor(f.hull + 1e-9)); });
-    var fought = b.round > 0;
+    var fought = b.round > 0 && b.fired !== false;
     // Morale: −1 for every 2% of the crew killed (§24.2).
     var killed = b.killed.flagship || 0;
     var start = b.startCrew.flagship || 1;
@@ -376,7 +376,7 @@
     var rungUp = prizeLadder(state);
     if (rungUp) { chips.push({ icon: "tag", text: "New tag: " + rungUp.tag, ink: "oxblood" }); battleChips.push({ icon: "tag", text: "New tag: " + rungUp.tag + " (" + rec.prizes + " ships taken)", ink: "oxblood" }); }
     if (rec.duels >= H().DUELIST_AT && state.captain.tags.indexOf("Duelist") < 0) { state.captain.tags.push("Duelist"); chips.push({ icon: "tag", text: "New tag: Duelist", ink: "oxblood" }); }
-    if (b.over === "fled") { battleChips.push({ icon: "morale", text: "Morale −15 for running", ink: "bad" }); chips.push(Object.assign(mchip("morale", "morale", H().FLEE_MORALE, "Crew morale {+n}"), { why: "for running" })); }
+    if (b.over === "fled") { battleChips.push({ icon: "morale", text: "Morale −" + Math.abs(b.fleeMorale || H().FLEE_MORALE) + " for running", ink: "bad" }); chips.push(Object.assign(mchip("morale", "morale", b.fleeMorale || H().FLEE_MORALE, "Crew morale {+n}"), { why: "for running" })); }
     var hpLost = Math.max(0, b.startHull.flagship - state.ship.hull);
     // battleChips show once, on the first screen after the battle; chips
     // add up into the summary (A10).
@@ -1004,6 +1004,12 @@
 
   // ---- The view ----------------------------------------------------------------------
 
+  // The lookout's second line: how bold her captain looks (10A-10C).
+  function boldLine(state, s) {
+    var n = C().boldness(state, null, s), B = PC.data.huntLines.bold;
+    return n <= 2 ? B.cautious : n === 3 ? B.steady : B.bold;
+  }
+
   function scoutView(state, game) {
     var g = game.sighting;
     if (!g) return null;
@@ -1031,7 +1037,7 @@
           speed: sp.hers > sp.mine ? "faster than you" : sp.hers === sp.mine ? "your equal" : "slower than you",
           ca: C().caBand(me / Math.max(1, C().br(s))),
           handling: s.handling > (C().ship(state, null, "flagship").handling) ? "nimbler" : s.handling < C().ship(state, null, "flagship").handling ? "clumsier" : "as nimble",
-          draft: s.draft, cue: s.cue, bounty: s.bounty ? (PC.bounties.notice(state, s.bounty) || {}).name || null : null, wanted: s.wanted ? s.captain : null,
+          draft: s.draft, cue: s.cue, boldLine: boldLine(state, s), bounty: s.bounty ? (PC.bounties.notice(state, s.bounty) || {}).name || null : null, wanted: s.wanted ? s.captain : null,
           // The straggler line waits until the notice board has been read (3-19).
           rating: PC.items.has(state, "Key's Spyglass") ? s.rating : null, french: !!s.french && !!(state.bounties && state.bounties.seen > 0), lootTypes: lt, loot: H().LEVELS[s.lootLevel], warship: s.role === "War" || s.hunter,
           legit: legitLine(state, s), legitKind: legitKind(state, s), legitShort: legitShort(state, s) };

@@ -162,7 +162,7 @@
     else html += '<p class="lawful ' + (kind === "covered" || kind === "pirate" ? "t-good" : "t-bad") + '">' + (kind === "covered" || kind === "pirate" ? "" : '<svg class="bspot" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#050505" stroke="currentColor" stroke-width="2"/></svg>') +
       "<span>" + UI.tip("<b>" + esc(short.lead) + "</b>", lead.legit) + " " + esc(short.text) + "</span></p>";
     if (sv.ships.some(function (s) { return s.french; })) html += '<p class="lawful t-good"><b>A French straggler:</b> Lieutenant Howe pays ' + PC.data.bounties.STRAGGLER_REWARD + " for her captain.</p>";
-    html += '<p class="scue">' + inline(noPh(PC.text.render(lead.cue, state))) + "</p>";
+    html += '<p class="scue">' + inline(noPh(PC.text.render(lead.cue, state))) + (lead.boldLine ? " " + esc(lead.boldLine) : "") + "</p>";
     return html + '<details class="sfold" data-keep="scoutfold"' + (UI.keepOpen.scoutfold ? " open" : "") + "><summary>Guns, crew and hull</summary><div>" + sv.ships.map(function (s) { return "<p>" + (sv.ships.length > 1 ? "<b>" + esc(s.name || s.cls) + ":</b> " : "") + esc(strengths(s)) + "</p>"; }).join("") + "</div></details>";
   }
 
@@ -333,7 +333,7 @@
     var mine = b.mine.slice().sort(function (x, y) { return (order[x.id === "flagship" ? "flagship" : x.kind] || 1) - (order[y.id === "flagship" ? "flagship" : y.kind] || 1); });
     var html = '<div class="battle" data-land="battle"><div class="bside"><div class="h4">Your side</div>' + mine.map(function (s) { return shipRow(s, false, false); }).join("") + "</div>" +
       '<div class="bside"><div class="h4">Theirs' + (b.enemies[0] ? " · " + flagTag(b.enemies[0].flag, b.enemies[0].role) : "") + '</div>' + b.enemies.filter(function (s) { return s.out !== "offstage"; }).map(function (s) { return shipRow(s, true, s.id === b.target); }).join("") + "</div></div>";
-    if (b.ca != null) html += '<p class="sc" style="margin:6px 0">' + "Round " + Math.max(1, b.round) + " · the odds: " + caWord(b.ca) + (b.enemies.length > 1 ? " · whole fleet " + caWord(b.fleetCA) : "") + "</p>";
+    if (b.ca != null) html += '<p class="sc" style="margin:6px 0">' + "Round " + Math.max(1, b.round) + (b.round ? " · " + (b.range === "close" ? "Close" : "Far") : "") + " · the odds: " + caWord(b.ca) + (b.enemies.length > 1 ? " · whole fleet " + caWord(b.fleetCA) : "") + "</p>";
     return html;
   }
 
@@ -406,44 +406,36 @@
           '<p class="small">Fleet order: ' + B("setFleetOrder", "take", "Take Prizes", "toggle" + (b.fleetOrder === "take" ? " on" : "")) + " " + B("setFleetOrder", "sink", "Sink Them", "toggle" + (b.fleetOrder === "sink" ? " on" : "")) + "</p></div>" +
           '<div class="actions">' + B("engage", null, "Close and call on her to strike", "primary") + "</div>";
         break;
-      case "showOfForce":
-        html += bopts([O("showOfForce", "yes", "A show of force (optional)", chk(b.check), PC.combat.prizeRung(state) >= 2 ? "Sea Wolf. Clean or partial: +1 on the strike roll. A setback: no harm done." : "Prize Taker. Clean: +1 on the strike roll. Anything else: no harm done."), O("showOfForce", "no", "Just call on her to strike", null, "No roll")]);
-        break;
       case "hunterChoice":
         qm = qmSays(A.hunter, H); html += bopts([O("hunterChoice", "fight", "Fight her", null, "She won't strike or run before the battle."),
-          O("hunterChoice", "flee", "Run for it", chk({ type: "Outrun", dr: en ? 3 : 3 }), "Clean: escaped. Partial: escaped with a parting hit. Setback: she catches you, +1 to her Position. Morale −15 if you get away.")]);
+          O("hunterChoice", "flee", "Run for it", chk(b.runCheck), "−" + Math.abs(b.fleeMorale) + " morale if you get away")]);
         break;
       case "chase": case "press":
         var fleeing = b.chaseMode === "flee";
         html += b.step === "press" ? '<p>She\'s pulling away. You\'re faster: you can keep after her, giving up your next sighting this action.</p>' + '<div class="actions">' + B("press", "yes", "Press the chase", "primary") + B("press", "no", "Let her go") + "</div>" :
-          bopts([O("doChase", null, fleeing ? "Run for it" : "Give chase", chk(b.check), fleeing ? "Clean: escaped. Partial: escaped, with a parting hit. Setback: caught; she gets +1 to Position." : "Clean: caught, +1 to your first Position. Partial: caught. Setback: she gets away (unless you're faster and press the chase).")]);
+          bopts([O("doChase", null, fleeing ? "Run for it" : "Give chase", chk(b.check), fleeing ? "Clean: escaped. Partial: escaped, with a parting hit. Setback: caught; she gets +1 to Position." : "Clean: caught, right up close. Partial: caught. Setback: she gets away (unless you're faster and press the chase).")]);
         break;
       case "position":
-        html += bopts([O("doPosition", null, "Work for position", chk(b.check), "Maneuver against her captain. Clean lets you Rake, Close or Open the range; partial +1 on the Exchange, setback −1.")]);
+        var far = b.range !== "close";
+        html += '<p class="sc">Pick your range</p>' + bopts([
+          far ? O("doPosition", "close", "Close in", chk(b.check), "the enemy may sweep your deck") : O("doPosition", "close", "Stay on her", chk(b.check), "keep her where you want her"),
+          far ? O("doPosition", "far", "Keep your distance", chk(b.check), "trade shots from here") : O("doPosition", "far", "Open the range", chk(b.check), "get clear of her grape")]);
         // S13: before the window you can take on the sloop fighting Twopenny.
         if (rs && PC.seaScript.canSwitch(state, state.minigame)) html += '<div class="actions"><button class="secondary" data-act="rgswitch">Go after the sloop on Twopenny</button></div>';
         break;
-      case "posChoice":
-        html += '<p class="sc">You have the position. What now?</p>' + bopts([
-          O("choosePosition", "rake", "Rake her", null, "+2 on this round's Exchange."),
-          O("choosePosition", "close", "Close for boarding", chk(b.grappleCheck), "Skip the Exchange: the grapple rolls at once, +1."),
-          O("choosePosition", "open", "Open the range", null, "Your next attempt to flee needs no roll.")].concat(
-          // The Rearguard (S6): keep the wind and the range, no Exchange this round.
-          rs && rs.keepDistance ? [O("choosePosition", "keep", "Keep your distance", null, "No Exchange this round: they can't hurt you, and you don't hurt them.")] : []));
-        break;
       case "exchange":
         var ex = b.exchange, rc = rawCheck("Exchange", ex.edge, ex.parts);
-        var shots = [["round", "Round shot", "Full damage. Sink or cripple her."], ["chain", "Chain shot", "Half damage; a heavy hit costs her 1 Speed. Stops a runner."], ["grape", "Grapeshot", "Quarter damage, double crew losses. Thins her crew before boarding and keeps the prize whole."]];
-        if (b.gunnersEye) { shots.push(["rigging", "Called shot: her rigging", "Gunner's Eye. Half damage; a heavy hit costs her 1 Speed."]); shots.push(["rudder", "Called shot: her rudder", "Gunner's Eye. Half damage; a heavy hit costs her −1 on her next Position."]); }
-        html += '<p class="sc" style="margin:4px 0">The Exchange · pick your shot</p>' + bopts(shots.map(function (x) { return O("doExchange", x[0], x[1], rc, x[2]); }));
-        qm = qmSays(me && en && me.crew >= 0.75 * en.crew ? A.grape : en && en.speed >= me.speed ? A.chain : A.fire, H);
+        var shots = [["round", "Round", "breaks guns and hull"], ["chain", "Chain", "slows her down"], ["grape", "Grape", "cuts down her crew", b.grapeLock]];
+        if (b.gunnersEye) { shots.push(["rigging", "Her rigging", "Gunner's Eye: slows her down"]); shots.push(["rudder", "Her rudder", "Gunner's Eye: a heavy hit, and she can't change the range"]); }
+        html += '<p class="sc" style="margin:4px 0">Pick your shot</p>' + bopts(shots.map(function (x) { return O("doExchange", x[0], x[1], rc, x[2], x[3]); }));
+        qm = qmSays(!b.grapeLock && me && en && me.crew >= 0.75 * en.crew ? A.grape : en && en.speed >= me.speed ? A.chain : A.fire, H);
         break;
       case "decision":
         var hurt = me.hull < 0.6 * me.hullMax;
-        qm = qmSays(hurt ? A.run : me.crew >= 0.75 * (en ? en.crew : 1) ? A.board : A.fire, H); html += bopts([
-          O("decide", "fire", rs ? "Next round" : "Fire again", null, "A new round, starting with Position."),
-          O("decide", "board", "Board her", chk(b.grappleCheck), "The grapple rolls at once. Clean: you're aboard. Partial: aboard, but she sweeps your deck with grape. Setback: they cut your grapples. Then up to three clashes."),
-          O("decide", "flee", "Break off and run", null, (b.openRange ? "You opened the range: no roll needed." : "A chase: Outrun.") + " Morale −15 if you get away.")]) +
+        qm = qmSays(hurt ? A.run : !b.boardLock && me.crew >= 0.75 * (en ? en.crew : 1) ? A.board : A.fire, H); html += bopts([
+          O("decide", "fire", "Fight on", null, "a new round"),
+          O("decide", "board", "Board her", chk(b.grappleCheck), "The grapple rolls at once. Clean: you're aboard. Partial: aboard, but she sweeps your deck with grape. Setback: they cut your grapples. Then up to three clashes.", b.boardLock),
+          O("decide", "flee", "Break off and run", chk(b.runCheck), "−" + Math.abs(b.fleeMorale) + " morale if you get away")]) +
           // Strike your colors sits apart, smaller and muted: it ends the game (#26).
           '<div class="bstrike">' + opts([O("decide", "strike", "Strike your colors", null, "The battle is lost, and your story ends here.")]) + "</div>";
         break;
@@ -614,11 +606,10 @@
       if (el.dataset.warn && confirmFirst(el, el.textContent.trim(), el.dataset.warn, "Do it anyway")) return;
       markLog();
       var a = el.dataset.arg, fn = el.dataset.fn;
-      if (fn === "showOfForce" || fn === "press" || fn === "grenade") a = a === "yes";
-      // A scripted setpiece battle's Decision and Position go through its
-      // controller (the Rearguard's confirms, Keep your distance; M10 PR 4).
+      if (fn === "press" || fn === "grenade") a = a === "yes";
+      // A scripted setpiece battle's Decision goes through its
+      // controller (the Rearguard's confirms; M10 PR 4).
       if (state.minigame.script && fn === "decide") return PC.seaScript.decide(state, state.minigame, a);
-      if (state.minigame.script && fn === "choosePosition") return PC.seaScript.position(state, state.minigame, a);
       PC.hunt.battle(state, state.minigame, fn, a);
     },
     "rgcard": function (el) { markLog(); PC.seaScript.cardChoice(state, state.minigame, +el.dataset.i); },

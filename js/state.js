@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 25;
+  var SAVE_VERSION = 26;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -376,6 +376,19 @@
       data.world.ocracoke = data.world.ocracoke || null;
       data.world.sp1Key = data.world.sp1Key || null;
       data.saveVersion = 25;
+    }
+    if (data.saveVersion === 25) {
+      // Build 0.14, PR 3A: a sea battle has a range. One already being fought
+      // opens Far, and a step the new rules dropped goes back to the start
+      // of its round.
+      var sb = data.minigame && data.minigame.kind === "hunt" && data.minigame.battle;
+      if (sb && !sb.range) {
+        sb.range = sb.condition === "Fog" ? "close" : "far";
+        if (/^(posChoice|strikePre|showOfForce)$/.test(sb.step)) { sb.step = "position"; sb.round = Math.max(1, sb.round || 0); }
+        if (sb.step === "grapple" || sb.step === "repel" || sb.board) sb.range = "close";
+        if (data.minigame.pending && data.minigame.pending.op === "show") data.minigame.pending = null;
+      }
+      data.saveVersion = 26;
     }
     return data;
   }

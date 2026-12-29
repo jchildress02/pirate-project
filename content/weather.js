@@ -49,8 +49,8 @@
       Foul: "Foul outlook: storms and rough seas are common; a real chance of a hurricane. Make port before it hits.",
       Calm: "Calm: every ship's Speed counts as 1, except those with sweeps (cutters, sloops, royal sloops, schooners). Fewer ships about.",
       Rough: "Rough: the smaller ship takes −1 on the Exchange; grappling −1; boarders coming at you −1. Fewer ships about.",
-      Fog: "Fog: you see only her class until the battle opens; no flee roll before the battle; the faster ship +1 to Position; breaking off +1. Fewer ships about.",
-      Storm: "Storm: a Ride Out Storm check before the batch (hull and morale at risk); every gun hit does half damage and kills half as many, both ways; firearms −1; running away means riding out the storm. Far fewer ships about.",
+      Fog: "Fog: you see only her class until the battle opens; the battle opens up close, and she can't run before it; far shots often go wide; the faster ship +1 to get her range; breaking off +1. Fewer ships about.",
+      Storm: "Storm: a Ride Out Storm check before the batch (hull and morale at risk); every gun hit does half damage and kills half as many, both ways; far shots often go wide; firearms −1; running away means riding out the storm. Far fewer ships about.",
     },
     BADGE: { Fair: "☀ Fair", Unsettled: "☁ Unsettled", Foul: "⛈ Foul", Calm: "≈ Calm", Rough: "〰 Rough", Fog: "▒ Fog", Storm: "⛈ Storm" },
 

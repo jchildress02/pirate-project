@@ -91,7 +91,7 @@
       { id: "Explorer", text: "Reroll Wilderness Survival, and Navigate when charting unknown waters. Unmarked landings and hidden coves." },
       { id: "Surgeon's Hands", text: "Reroll Treat Wounds. You can treat yourself." },
       { id: "Healer", text: "Medical costs −15%. “Tend the sick” scenes." },
-      { id: "Gunner's Eye", text: "+1 Gunnery on the opening broadside of every battle. Called shots at her rigging or rudder." },
+      { id: "Gunner's Eye", text: "+1 Gunnery on the opening broadside of every battle. Called shots: her rigging, or her rudder, so she can't change the range." },
       { id: "Sharpshooter", text: "Reroll Marksmanship. Long shots and the boarding shot." },
       { id: "Eagle Eyed", text: "Reroll Keep Watch. An extra hook on the destination screen.", excludes: ["Failing Eyes"] },
       { id: "Calligrapher", text: "Reroll Forge. Forged letters and commissions." },
@@ -185,7 +185,7 @@
   var OFFICER_TYPES = [
     { id: "Gunner", perk: "+1 Gunnery", lessons: "the Exchange; Marksmanship" },
     { id: "Raider", perk: "+1 to boarding clashes", lessons: "boarding clashes; Lead the Charge" },
-    { id: "Surgeon", perk: "Treat Wounds after battle; crew recovery 45%", lessons: "Treat Wounds; Immune System" },
+    { id: "Surgeon", perk: "Treat Wounds after battle; crew recovery 65%", lessons: "Treat Wounds; Immune System" },
     { id: "Cooper", perk: "Provisions burn -15%", lessons: "Ration Stores; Go Without; Haggle" },
     { id: "Navigator", perk: "+1 Position and +1 Outrun", lessons: "Position; Outrun; Navigate" },
     { id: "Carpenter", perk: "+1 Repair & Refit after battle; better repairs", lessons: "Repair & Refit" },
