@@ -98,7 +98,8 @@
   function fitout(cls, role, r) {
     var c = H().CLASSES[cls], F = H().FITOUT[role];
     var guns = Math.max(1, Math.round(c.guns * between(r, F.guns[0], F.guns[1])));
-    var crew = F.crew === "minToDouble" ? intBetween(r, c.crewMin, c.crewMin * 2) : Math.round(c.crewMax * between(r, F.crew[0], F.crew[1]));
+    var few = (H().MANNED_FROM || {})[cls] || c.crewMin;
+    var crew = F.crew === "minToDouble" ? intBetween(r, few, few * 2) : Math.round(c.crewMax * between(r, F.crew[0], F.crew[1]));
     crew = Math.max(c.crewMin, crew);
     var hull = Math.round(c.hull * between(r, F.hull[0], F.hull[1]));
     return { guns: guns, crew: crew, hull: hull };

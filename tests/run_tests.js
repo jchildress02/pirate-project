@@ -5642,12 +5642,12 @@ test("2-16: compensation is a flat sum per maimed hand, crew gold first", functi
     forcedDraw(0.99, function () { PC.node.arrive(s, "norfolk", { fromHunt: true }); });
     return crew0 - s.money.crew;
   }
-  ok(cost(5) - cost(0) === 750, "5 maimed at Standard cost 750, got " + (cost(5) - cost(0)));
+  ok(cost(5) - cost(0) === 500, "5 maimed at Standard cost 500, got " + (cost(5) - cost(0)));
   var s = atNorfolk("bf216b");
   s.articles.terms.compensation = "stingy";
-  ok(PC.crew.articleOption(s, "compensation").amount === 75, "Stingy is 75");
+  ok(PC.crew.articleOption(s, "compensation").amount === 50, "Stingy is 50");
   s.articles.terms.compensation = "open_handed";
-  ok(PC.crew.articleOption(s, "compensation").amount === 250, "Open-Handed is 250");
+  ok(PC.crew.articleOption(s, "compensation").amount === 150, "Open-Handed is 150");
   ok(PC.crew.payOffEach(s) === 50, "paid-off hands are 50 each");
 });
 
@@ -5956,15 +5956,51 @@ function seaFight(seed, cls, role, flag, extra) {
 function moveTo(t, want, outcome) {
   forced(outcome, function () { withDice([4, 4], function () { PC.hunt.battle(t.s, t.g, "doPosition", want); for (var i = 0; i < 4 && t.g.pending; i++) PC.minigames.settle(t.s); }); });
 }
-test("range: closing costs a volley unless it's clean, and it works both ways", function () {
+test("range: nobody fires while it changes; the roll is worth something to the shot, the boarding or the run instead", function () {
   var t = seaFight("rg-a", "Brig", "Hybrid", "Spain"), n = t.s.crew.count; eq(t.b.range, "far"); eq(t.b.step, "position");
-  moveTo(t, "close", "clean"); eq(t.b.range, "close"); eq(t.s.crew.count, n, "clean: no volley"); eq(t.b.exMod, 2); eq(t.b.closeBonus, 1);
+  moveTo(t, "close", "clean"); eq(t.b.range, "close"); eq(t.s.crew.count, n); eq([t.b.exMod, t.b.closeBonus, t.b.runBonus], [1, 2, 0]);
   t = seaFight("rg-b", "Brig", "Hybrid", "Spain"); n = t.s.crew.count;
-  moveTo(t, "close", "partial"); eq(t.b.range, "close"); ok(t.s.crew.count < n, "partial: her volley"); eq(t.b.exMod, 0);
+  moveTo(t, "close", "partial"); eq(t.b.range, "close"); eq(t.s.crew.count, n, "no volley"); eq([t.b.exMod, t.b.closeBonus, t.b.runBonus], [0, 0, 0]);
   t = seaFight("rg-c", "Brig", "Hybrid", "Spain"); t.b.rudder[t.en.id] = true;
   moveTo(t, "close", "setback"); eq(t.b.range, "far", "her rudder's gone: she can't change it"); eq(t.b.exMod, -1);
   t = seaFight("rg-d", "Brig", "Hybrid", "Spain", { bold: 5 }); var c = t.en.crew, w = PC.data.hunt.BOLD.wantsClose[5]; PC.data.hunt.BOLD.wantsClose[5] = 1;
-  moveTo(t, "far", "setback"); PC.data.hunt.BOLD.wantsClose[5] = w; eq(t.b.range, "close"); ok(t.en.crew < c, "she closes against his wishes: she takes his");
+  moveTo(t, "far", "setback"); eq(t.b.range, "close"); eq(t.en.crew, c, "nor his at her"); PC.data.hunt.BOLD.wantsClose[5] = w;
+  t = seaFight("rg-d2", "Brig", "Hybrid", "Spain"); moveTo(t, "far", "clean"); eq([t.b.exMod, t.b.closeBonus, t.b.runBonus], [2, 0, 2]);
+  var run = function () { t.b.step = "decision"; return PC.checks.assess(t.s, PC.combat.view(t.s, t.g).runCheck).edge; }, with2 = run(); t.b.runBonus = 0; eq(with2 - run(), 2, "+2 to run");
+});
+test("1-50: opening the range is +1, and +1 more for each try in a row that failed, up to +3", function () {
+  var t = seaFight("rg-op", "Brig", "Hybrid", "Spain"); moveTo(t, "close", "clean"); var W = PC.data.hunt.BOLD.wantsClose, was = Object.assign({}, W); Object.keys(W).forEach(function (k) { W[k] = 1; });
+  var edge = function (want) { t.b.step = "position"; t.b.chained = {}; t.b.posBonus = 0; var v = PC.combat.view(t.s, t.g); return PC.checks.assess(t.s, want === "far" ? v.openCheck : v.check).rawEdge; };
+  var sum = function (c) { return c.extra.reduce(function (a, x) { return a + x.value; }, 0); }, gap = function () { t.b.step = "position"; var v = PC.combat.view(t.s, t.g); return sum(v.openCheck) - sum(v.check); };
+  eq(gap(), 1);
+  for (var i = 1; i <= 4; i++) { t.b.step = "position"; moveTo(t, "far", "setback"); eq(t.b.range, "close"); eq(gap(), 1 + Math.min(3, i)); }
+  t.b.step = "position"; moveTo(t, "close", "partial"); eq(gap(), 1, "staying on her starts the count again"); Object.assign(W, was);
+});
+test("1-30: when one of two ships is beaten he turns on the other himself; the scripted battles run on", function () {
+  var s = crewOf(huntReady("p15b-1"), 60), a = aShip(s, "Barque", "Trade", "Avalon", { name: "Siren" }), c = aShip(s, "Barque", "Trade", "Avalon", { name: "Fortuna" }); c.id = a.id + "b"; a.resolve = c.resolve = 12;
+  var g = huntWith(s, { ships: [a, c], shape: "single", hunter: false }); PC.hunt.engage(s, g); if (g.battle.step === "setup") PC.hunt.battle(s, g, "engage"); if (g.battle.step === "chase") { g.battle.chase = null; PC.combat.startRound(s, g); }
+  var b = g.battle, first = b.pairs.flagship, r = b.round, e = b.enemies.filter(function (x) { return x.id === first; })[0]; e.out = "struck"; PC.combat.startRound(s, g);
+  eq(b.step, "retarget"); eq(b.round, r); PC.hunt.battle(s, g, "retarget", b.enemies.filter(function (x) { return !x.out; })[0].id); eq(b.step, "position"); eq(b.range, "far");
+});
+test("1-34b, 1-36, 1-38: a merchantman sails with 8 but puts to sea with 12 to 24; the lock says who can be spared; the maimed get 50, 100 or 150", function () {
+  eq(PC.data.hunt.CLASSES.Merchantman.crewMin, 8); var s = huntReady("p15b-2"), lo = 99, hi = 0;
+  for (var i = 0; i < 80; i++) { var m = PC.huntGen.makeShip(s, { cls: "Merchantman", role: "Trade", flag: "Avalon" }, PC.rng.fromKey("mm" + i)); lo = Math.min(lo, m.crew); hi = Math.max(hi, m.crew); eq(m.crewMin, 8); }
+  ok(lo >= 12 && lo <= 13 && hi >= 22 && hi <= 24, lo + "-" + hi);
+  var pay = JSON.stringify(PC.data).match(/"id":"compensation".*?"id":"quarter"/)[0].match(/"amount":\d+/g); eq(pay, ['"amount":100', '"amount":50', '"amount":150']);
+  // A save's merchantmen come down to 8 as well.
+  var o = JSON.parse(PC.state.serialize(s)); o.saveVersion = 28; o.fleet = [{ id: "p", kind: "prize", cls: "Merchantman", crewMin: 12, crew: 12 }]; eq(PC.state.deserialize(JSON.stringify(o)).fleet[0].crewMin, 8);
+});
+test("L-1, L-2: Twopenny's card makes the run itself, and once he's signaled running costs no morale", function () {
+  var kinds = {};
+  for (var i = 0; i < 40 && !(kinds.away && kinds.caught); i++) {
+    var s = huntReady("p15b-rg" + i); s.time.season = 2; s.crew.morale = 60; var g = PC.seaScript.start(s, { mode: "1A" }), k = 0;
+    while (g.phase === "battle" && g.script.cards[0] !== "rgBreak" && k++ < 200) PC.seaScript.autoStep(s, g);
+    if (g.script.cards[0] !== "rgBreak") continue;
+    var v = PC.seaScript.cardView(s, g), m = s.crew.morale; eq(v.buttons, ["Break off and run", "Stay and fight"]); eq(v.run[0].bonus, 2); eq(v.run[0].morale, 0); ok(v.run[0].check.extra.some(function (x) { return x.value === 2; }));
+    PC.seaScript.cardChoice(s, g, 0); while (g.pending) PC.minigames.settle(s);
+    if (g.battle.over === "fled") { kinds.away = true; eq(g.script.outcome.kind, "escaped"); eq(s.crew.morale, m, "no morale lost"); } else if (!g.battle.over) { kinds.caught = true; eq(g.battle.round, 7); eq(PC.combat.fleeMorale(g.battle), 0); }
+  }
+  ok(kinds.away && kinds.caught, JSON.stringify(kinds));
 });
 test("range: grape and boarding only at Close; each shot has its job, and no hit takes more than its cap", function () {
   var t = seaFight("rg-e", "Brig", "Hybrid", "Spain"); moveTo(t, "far", "clean"); eq(t.b.step, "exchange");

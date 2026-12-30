@@ -20,7 +20,7 @@
     "Brigantine": ["Hybrid", 2, 40, 14, 10, 50, 150, 3, 3, "Medium"],
     "Barque": ["Trade", 2, 45, 10, 8, 40, 250, 2, 2, "Medium"],
     "Brig": ["Hybrid", 2, 50, 18, 12, 60, 180, 3, 2, "Medium"],
-    "Merchantman": ["Trade", 3, 70, 16, 12, 60, 450, 2, 1, "Deep"],
+    "Merchantman": ["Trade", 3, 70, 16, 8, 60, 450, 2, 1, "Deep"],
     "Frigate": ["War", 3, 110, 36, 25, 120, 300, 3, 2, "Deep"],
     "Galleon": ["War", 4, 150, 50, 30, 150, 750, 1, 0, "Deep"],
     "West Indiaman": ["Trade", 4, 120, 30, 20, 110, 1000, 1, 1, "Deep"],
@@ -37,6 +37,9 @@
 
   PC.data.hunt = {
     CLASSES: CLASSES,
+    // Her own crew, when it isn't her minimum to double it: a merchantman can
+    // be sailed by 8 (ruled December 30, 1-36) but still puts to sea with 12-24.
+    MANNED_FROM: { "Merchantman": 12 },
 
     // §22.7: hull value = 150 × full BR + 10 × cargo − 100 × max guns.
     HULL_VALUE: {
@@ -195,7 +198,12 @@
     // ---- Range (build 0.14, PR 3A; Sea Combat Rulings, December 29) ----
     RANGE: {
       HULL: { far: 0.5, close: 0.75 },           // the share of a hit's hull damage that lands
-      POS: { clean: 2, partial: 0, setback: -1 }, // the Position roll, on this round's Exchange
+      // What the Position roll gives, for this round only (ruled December 30,
+      // Playtest Pins 0.14, 1-28; nobody fires while the range changes): on the
+      // shot, on the grapple when he wants her Close, on running when he wants her Far.
+      POS: { close: { clean: 1, partial: 0, setback: -1 }, far: { clean: 2, partial: 0, setback: -1 } },
+      CLOSE_BOARD: 2, OPEN_RUN: 2,
+      OPEN: 1, OPEN_TRY: 1, OPEN_TRY_CAP: 3,     // opening the range from Close: easier, and easier again for each try in a row that failed (1-50)
       WIDE: 0.5, WIDE_IN: ["Fog", "Storm"],      // at Far, each hit's chance to go wide in these
       MERCHANT_STRIKE: 2,                        // a merchant's strike roll the first time he gets Close
       SIGHT_DREAD: 70,                           // Dreaded: from this Dread, she also rolls on sight, without that bonus
@@ -317,11 +325,10 @@
     pressed: "You stay close behind, giving up time you could spend searching.",
     position: {
       closeClean: "You're on her before her gunners can swing their guns around.",
-      closeIn: "You close in, and she sweeps your deck on the way.",
+      closeIn: "You close in until you can see the whites of their eyes.", // PLACEHOLDER (no volley any more, 1-28)
       slips: "You try to close in, but she slips away from you.",
       keep: "You take the wind and keep her at a distance.",
       caught: "You try to pull away, but she cuts across your bow.",
-      sweep: "Your guns sweep her deck as she comes in.",
       stay: "She twists and turns, but you stay right beside her.",
       slipsClose: "You try to stay on her, but she breaks away.",
       open: "You break away, and the gap between you grows.",

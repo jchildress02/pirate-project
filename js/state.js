@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 28;
+  var SAVE_VERSION = 29;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -408,6 +408,16 @@
       if (!(data.flags || {}).ocr_opening_done && been.ocracoke) been.ocracoke = 1;
       data.towns = { at: (data.location || {}).node || null, n: been };
       data.saveVersion = 28;
+    }
+    if (data.saveVersion === 28) {
+      // Version 29 (build 0.15, PR 2): a merchantman can be sailed by 8 (was 12),
+      // wherever the save keeps one.
+      (function walk(x) {
+        if (!x || typeof x !== "object") return;
+        if ((x.cls === "Merchantman" || x.type === "Merchantman") && x.crewMin === 12) x.crewMin = 8;
+        Object.keys(x).forEach(function (k) { walk(x[k]); });
+      })(data);
+      data.saveVersion = 29;
     }
     return data;
   }

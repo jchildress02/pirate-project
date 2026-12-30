@@ -304,6 +304,12 @@
       }
       throw new Error("Twopenny never hit her");
     }, [], "the silhouettes of several men"],
+    ["rearguard-away", function () {
+      var s = base(); s.time.season = 2; var g = PC.seaScript.start(s, { mode: "1A", dev: true });
+      for (var k = 0; k < 30; k++) { s = base(); s.world.seed = "aw" + k; s.time.season = 2; s.ship.hull = s.ship.hullMax = 60; g = PC.seaScript.start(s, { mode: "1A", dev: true }); for (var i = 0; i < 90 && g.phase === "battle" && g.script.cards[0] !== "rgBreak"; i++) PC.seaScript.autoStep(s, g); if (g.script.cards[0] === "rgBreak") return s; }
+      throw new Error("never got to the signal");
+    }, [], "Stay and fight"],
+    ["sea-turn", function () { return fight(function (g) { return g.phase === "battle" && g.battle.step === "retarget"; }, { shape: "escort", hands: 60, ships: ESC }); }, [], "still fighting"],
     ["sea-won-two", function () { return fight(function (g) { return g.phase === "after" && g.battle.captured.length > 1; }, { shape: "convoy", hands: 30, ships: [["Barque", "Trade", "Avalon", { name: "Siren" }], ["Barque", "Trade", "Avalon", { name: "Fortuna" }]] }); }, [], "Take them"],
     // A wounded captain leads the charge: the warning, then "Do it anyway".
     ["battle-prize", function () { return afterBattle(0); }, ['[data-act="hwon"]'], null],

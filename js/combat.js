@@ -614,7 +614,7 @@
     if (!fightingEnemies(b).length) return endBattle(state, game);
     if (!lead(b) || lead(b).out) { if (pickNextTarget(state, game)) return; }
     b.round += 1;
-    b.pos = null; b.exMod = 0; b.closeBonus = 0; b.wide = null;
+    b.pos = null; b.exMod = 0; b.closeBonus = 0; b.runBonus = 0; b.wide = null;
     b.step = "position";
     // A battle that opens Close (fog, a clean chase): a merchant may give up now.
     if (merchantRoll(state, game)) afterEnemyOut(state, game);
@@ -624,7 +624,9 @@
   function pickNextTarget(state, game) {
     var b = game.battle, foes = fightingEnemies(b);
     if (!foes.length) { endBattle(state, game); return true; }
-    if (foes.length === 1) { setTarget(state, game, foes[0].id); return false; }
+    // One more: he turns on her himself, so it's clear who he's facing now
+    // (Playtest Pins 0.14, 1-30). The scripted battles run on.
+    if (foes.length === 1 && b.script) { setTarget(state, game, foes[0].id); return false; }
     b.step = "retarget";
     return true;
   }
@@ -684,7 +686,8 @@
 
   // Beat 1: Position (Maneuver). The captain picks his range, then rolls
   // against her captain's rating: Speed counts at Far, Handling at Close.
-  function positionCheck(state, b) {
+  // want: opening the range from Close is its own, easier roll (1-50).
+  function positionCheck(state, b, want) {
     var me = ship(state, b, "flagship"), en = ship(state, b, b.pairs.flagship);
     var far = b.range !== "close";
     var extra = [far ? { label: "Speed", value: clamp(me.speed - en.speed, -2, 2) } : { label: "Handling", value: clamp(me.handling - en.handling, -2, 2) }];
@@ -694,6 +697,11 @@
     if (b.posBonus) extra.push({ label: b.posBonus > 0 ? "Caught on your terms" : "They caught you", value: b.posBonus });
     if (b.chained && b.chained[en.id]) extra.push({ label: "Chain in her rigging", value: 1 });
     if (b.chained && b.chained.flagship) extra.push({ label: "Chain in your rigging", value: -1 });
+    if (!far && want === "far") {
+      var R = H().RANGE;
+      extra.push({ label: "Opening the range", value: R.OPEN });
+      extra.push({ label: "Pulling away", value: Math.min(R.OPEN_TRY_CAP, (b.openTries || 0) * R.OPEN_TRY) });
+    }
     if (b.script && b.script.posMod) extra.push({ label: b.script.posModLabel || "Pressure", value: b.script.posMod }); // the frigates (S4)
     extra = extra.concat(weatherParts(state, b, "position"));
     return { type: "Maneuver", dr: clamp(en.rating, 0, 8), extra: extra.filter(function (x) { return x.value; }) };
@@ -705,7 +713,7 @@
     if (b.step !== "position") throw new Error("Not the moment for that.");
     if (want !== "close" && want !== "far") throw new Error("Pick your range.");
     b.want = want;
-    return M().roll(state, game, positionCheck(state, b), "position", {}, ["Battle"]);
+    return M().roll(state, game, positionCheck(state, b, want), "position", {}, ["Battle"]);
   }
 
   function settlePosition(state, game, p) {
@@ -713,21 +721,19 @@
     var hers = herRange(state, game, b, e), agreed = hers === want;
     b.posBonus = 0; b.chained = {}; delete b.rudder[e.id];
     b.pos = p.outcome;
-    b.exMod = H().RANGE.POS[p.outcome] || 0;
-    b.closeBonus = p.outcome === "clean" ? 1 : 0;
+    // Nobody fires while the range changes: the roll is worth something to
+    // what he means to do there instead (ruled December 30, 1-28).
+    b.exMod = H().RANGE.POS[want][p.outcome] || 0;
+    b.closeBonus = p.outcome === "clean" && want === "close" ? H().RANGE.CLOSE_BOARD : 0;
+    b.runBonus = p.outcome === "clean" && want === "far" ? H().RANGE.OPEN_RUN : 0;
     b.range = p.outcome === "setback" ? hers : want;
+    b.openTries = want === "far" && was === "close" && b.range === "close" ? (b.openTries || 0) + 1 : 0;
     b.lastWant = want; b.lastRange = { from: was, to: b.range };
     if (want === "close" && was === "far") {
       say(state, game, b.range === "far" ? P.slips : p.outcome === "clean" ? P.closeClean : P.closeIn);
-      // Closing costs a full volley of grape, unless the roll is clean.
-      if (b.range === "close" && p.outcome !== "clean") hitShown(state, game, b, e.id, "flagship", true, "grape");
     } else if (want === "far" && was === "far") {
       if (b.range === "far") say(state, game, p.outcome === "setback" ? P.shaken : (p.outcome === "partial" && P.keepPartial) || P.keep);
-      else {
-        // She closes against his wishes, and takes his volley.
-        say(state, game, P.caught); say(state, game, P.sweep);
-        hitShown(state, game, b, "flagship", e.id, true, "grape");
-      }
+      else say(state, game, P.caught);
     } else if (want === "close") say(state, game, b.range === "far" ? P.slipsClose : p.outcome === "setback" ? P.shaken : P.stay);
     else say(state, game, b.range === "far" ? (p.outcome === "setback" ? P.shaken : P.open) : P.caught);
     b.agreed = agreed;
@@ -738,7 +744,9 @@
     b.step = "exchange";
   }
   function rangeEffect(b, want, outcome) {
-    return (b.range === want ? "your range" : "her range") + ({ clean: ", +2 to this shot", partial: "", setback: ", −1 to this shot" }[outcome]);
+    var n = H().RANGE.POS[want][outcome] || 0;
+    return (b.range === want ? "your range" : "her range") + (n ? ", " + (n > 0 ? "+" : "−") + Math.abs(n) + " to this shot" : "") +
+      (b.closeBonus ? ", +" + b.closeBonus + " to board" : b.runBonus ? ", +" + b.runBonus + " to run" : "");
   }
 
   // Beat 2: the Exchange. Each side picks a shot; the player rolls.
@@ -974,6 +982,7 @@
       var cutter = myFighters(state).filter(function (id) { return id !== "flagship" && ((b.orders || {})[id] || {}).kind === "cut"; })[0];
       if (cutter) extra.push({ label: (fleetShip(state, cutter).name || "Your fleet ship") + " cuts her off", value: H().ORDERS.cutOff });
     }
+    if (fleeing && b.runBonus) extra.push({ label: "The wind and the range", value: b.runBonus });
     if (fleeing) extra = extra.concat(weatherParts(state, b, "flee"));
     if (fleeing && b.script && b.script.fleeBonus) extra.push({ label: b.script.fleeBonusLabel || "The window", value: b.script.fleeBonus }); // S7
     // A fleeing ship may run into the storm (§42.4): Ride Out Storm in
@@ -1047,6 +1056,7 @@
   // What running costs: less from the navy or a hunter when the odds were
   // Outgunned or worse as the battle began (ruled December 29).
   function fleeMorale(b) {
+    if (b.script && b.script.freeRun) return 0; // Twopenny has signaled: this is the plan (Playtest Pins 0.14, L-2)
     var R = H().FLEE_WISE, navy = b.enemies.some(function (e) { return e.hunter || (e.role === "War" && e.flag !== "Pirate"); });
     return navy && b.startCA != null && b.startCA <= R.atMost ? R.morale : H().FLEE_MORALE;
   }
@@ -1076,7 +1086,7 @@
     return M().roll(state, game, grappleCheck(state, b), "grapple", {}, ["Battle"]);
   }
   function grappleCheck(state, b) {
-    return { type: "Board", dr: clamp(lead(b).rating, 0, 8), extra: (b.closeBonus ? [{ label: "Your range", value: 1 }] : []).concat(weatherParts(state, b, "grapple")) };
+    return { type: "Board", dr: clamp(lead(b).rating, 0, 8), extra: (b.closeBonus ? [{ label: "Your range", value: b.closeBonus }] : []).concat(weatherParts(state, b, "grapple")) };
   }
   function repelCheck(state, b) { return { type: "Board", dr: clamp(lead(b).rating, 0, 8), extra: weatherParts(state, b, "repel") }; }
   // The chase he'd roll if he ran now.
@@ -1524,18 +1534,19 @@
       mine: ["flagship"].concat(fleet(state).filter(function (f) { return !f.out || b.startCrew[f.id] != null; }).map(function (f) { return f.id; })).map(function (id) { return shipLine(state, b, id); }),
       target: b.pairs.flagship || null, pairs: b.pairs, support: b.support, enemySupport: b.enemySupport,
       ca: en && !en.out ? pairCA(state, b, "flagship", en.id) : null, fleetCA: fightingEnemies(b).length ? fleetCA(state, b) : null,
-      fleetSpeed: fleetSpeed(state, b), range: b.range, lastRange: b.lastRange || null, fleeMorale: fleeMorale(b), grapeLock: rangeLock(b, "grape"), boardLock: rangeLock(b, "board"), exMod: b.exMod || 0, gunnersEye: hasTag(state, "Gunner's Eye"),
+      fleetSpeed: fleetSpeed(state, b), range: b.range, lastRange: b.lastRange || null, fleeMorale: fleeMorale(b), grapeLock: rangeLock(b, "grape"), boardLock: rangeLock(b, "board"), exMod: b.exMod || 0, closeBonus: b.closeBonus || 0, runBonus: b.runBonus || 0, gunnersEye: hasTag(state, "Gunner's Eye"),
       lastExchange: b.lastExchange || null, lastClash: b.lastClash || null, lastStrike: b.lastStrike || null,
       board: b.board ? { clash: b.board.clash, meBoarding: b.board.meBoarding, sf: b.board.sfOutcome || null } : null,
       fleetOrder: b.fleetOrder, chaseMode: b.chase ? b.chase.mode : null,
       canPress: b.step === "press",
       orders: b.over ? [] : myFighters(state).filter(function (id) { return id !== "flagship"; }).map(function (id) { return orderChoices(state, b, id); }).filter(Boolean),
     };
-    if (b.step === "position") v.check = positionCheck(state, b);
+    if (b.step === "position") v.check = positionCheck(state, b), v.openCheck = positionCheck(state, b, "far");
     if (b.step === "exchange") v.exchange = exchangeEdge(state, b);
     if (b.step === "grapple") v.check = grappleCheck(state, b);
     // The Decision's Board her shows the grapple's odds (B37), and Run its chase's.
     if (b.step === "decision" && en) { v.grappleCheck = grappleCheck(state, b); v.runCheck = runCheck(state, b); }
+    if (b.script && en && !en.out) v.fleeNow = runCheck(state, b); // for a card that runs (the Rearguard's way out)
     if (b.step === "hunterChoice" && en) v.runCheck = runCheck(state, b);
     if (b.step === "repel") v.check = repelCheck(state, b);
     if (b.step === "chase" || b.step === "press") v.check = chaseCheck(state, b);
