@@ -360,7 +360,7 @@ test("the mentor's portraits are old and never the captain's set", function () {
 test("every portrait file exists", function () {
   var fs = require("fs");
   C.allPortraitPaths().forEach(function (p) { ok(fs.existsSync(path.join(root, p)), "missing " + p); });
-  eq(C.allPortraitPaths().length, 48);
+  eq(C.allPortraitPaths().length, 96, "each with a small copy");
 });
 
 test("stats: 3 points, cap 2, three at 2 and three at 1 (§12.6)", function () {
@@ -4116,13 +4116,13 @@ function jailedAt(seed, heat, how) {
 
 test("the escape clock: +2 clean, +1 partial, -1 setback; three segments make a point, capped at 3", function () {
   var s = jailedAt("pe1", 50);
-  withDice([6, 6], function () { PC.escape.plan(s, "study"); });
+  s.jail.done = {}; withDice([6, 6], function () { PC.escape.plan(s, "study"); });
   eq(s.jail.clock, 2); ok(s.jail.plans.study, "Study the Guards unlocks the sneak");
-  withDice([6, 6], function () { PC.escape.plan(s, "study"); });
+  s.jail.done = {}; withDice([6, 6], function () { PC.escape.plan(s, "study"); });
   eq(s.jail.points, 1); eq(s.jail.clock, 1);
-  withDice([1, 1], function () { PC.escape.plan(s, "lock"); });
+  s.jail.done = {}; withDice([1, 1], function () { PC.escape.plan(s, "lock"); });
   eq(s.jail.clock, 0);
-  s.jail.points = 3; s.jail.clock = 2; s.ap.left = 3; withDice([6, 6], function () { PC.escape.plan(s, "study"); }); eq(s.jail.points, 3, "capped");
+  s.jail.points = 3; s.jail.clock = 2; s.ap.left = 3; s.jail.done = {}; withDice([6, 6], function () { PC.escape.plan(s, "study"); }); eq(s.jail.points, 3, "capped");
   eq(PC.escape.planList(s).map(function (p) { return p.id; }).join(","), "study,lock,grease", "no dog at Norfolk");
 });
 
@@ -7186,6 +7186,31 @@ test("1-18, 1-37: What You Took covers every ship, and the morale is one sum wit
   var v = t.v(); ok(!v.prize); eq(v.settled.map(function (x) { return [x.name, x.word]; }), [["Fortuna", "prize ship"], ["Santa Lucía", "sunk"]]);
   var m = v.totals.morale; ok(m.why.indexOf("−4 for the dead") >= 0 && /^\+\d+ for the prizes?$/.test(m.why[1]), m.why.join()); eq(m.why.length, 2); eq(m.now, t.s.crew.morale);
   ok(v.totals.rows.some(function (r) { return r.label === "Dread" && r.n > 0; })); eq(v.totals.dead, 2);
+});
+
+
+console.log("Build 0.15, PR 4: the jail and the smaller screens");
+test("1-51: a capture at sea has its way in; an arrest in port doesn't", function () {
+  var s = m7("p15d-1"); PC.prison.captureAtSea(s, seaGame("Avalon")); ok(PC.prison.view(s).arrive); PC.prison.arrive(s); ok(!PC.prison.view(s).arrive); eq(s.jail.stage, "held");
+  var t = atNorfolk("p15d-2"); t.meters.heat.avalon = 50; PC.prison.enter(t, { node: "norfolk", faction: "avalon", how: "port" }); ok(!PC.prison.view(t).arrive);
+});
+test("1-52b, 1-53, 1-54: a plan is worth part of an escape point, a clean one is done, and the party is counted in people", function () {
+  var s = jailed15("p15d-3"), o; withDice([6, 6], function () { o = PC.escape.plan(s, "study"); });
+  ok(o.chips.some(function (c) { return c.text === "Two thirds of an escape point"; })); ok(!o.chips.some(function (c) { return /clock/.test(c.text); })); ok(PC.escape.view(s).done.study);
+  var threw = null; try { PC.escape.plan(s, "study"); } catch (e) { threw = e.message; } ok(/rounds/.test(threw)); eq(s.ap.left, 2, "and costs nothing");
+  s.jail.clock = 2; s.jail.points = 0; s.jail.plans = {}; withDice([4, 4], function () { o = PC.escape.plan(s, "grease"); }); if (o.outcome === "partial") ok(!PC.escape.view(s).done.grease, "a partial can be tried again");
+  ok(o.chips.some(function (c) { return /^An escape point \(1 of 3\)$/.test(c.text); }), o.outcome);
+  s.jail.cell = { officers: [], tiers: { Green: 6, Able: 4 } }; s.jail.recruits = { tiers: { Seasoned: 3 }, officers: [{ first: "Bram" }] };
+  eq(PC.escape.view(s).party, { officers: 1, crew: 10, cellmates: 3 });
+});
+test("1-20: the Fancy Spyglass is +1 to catch a ship that runs, and nothing when he runs himself", function () {
+  var t = seaFight("p15d-4", "Barque", "Trade", "Avalon"), C = PC.combat, sum = function () { return (PC.minigames.view(t.s).battle.check || {}).extra.filter(function (x) { return x.label === "Fancy Spyglass"; }).length; };
+  t.b.step = "chase"; t.b.chase = { mode: "chase", then: "round" }; eq(sum(), 0); PC.items.gain(t.s, "Fancy Spyglass"); if (!PC.items.has(t.s, "Fancy Spyglass")) { t.s.captain.equip = t.s.captain.equip || {}; t.s.captain.equip.trinket1 = "Fancy Spyglass"; }
+  ok(PC.items.has(t.s, "Fancy Spyglass"), "worn"); eq(sum(), 1); t.b.chase.mode = "flee"; eq(sum(), 0);
+});
+test("1-21: every small face comes from its own small picture", function () {
+  var S = PC.creator.smallPortrait; eq(S("assets/portraits/captains/anne_old.webp"), "assets/portraits/small/captains/anne_old.webp"); eq(S(PC.creator.officerPortrait({ id: "davey", named: true })), "assets/portraits/small/davey_dell.webp");
+  eq(S("assets/portraits/characters/key.webp"), "assets/portraits/characters/key.webp", "no small copy yet: the full one"); eq(S(null), null);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

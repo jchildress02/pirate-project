@@ -977,6 +977,8 @@ h2.title.town { font-size: 74px; line-height: 1; margin: 2px 0 0; text-shadow: 0
 .storystrip { display: none; }
 /* What he said, and how it came out, on one line; then what followed. */
 .saidline { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin: 0 0 12px; } .saidline > span { font-style: italic; color: var(--faded); font-size: 18px; line-height: 1.3; }
+.saidbox { margin: 0 0 18px; padding: 12px 18px 10px; } .saidbox .saidline { padding-bottom: 8px; margin-bottom: 9px; } .saidbox .prose p:last-child { margin-bottom: 0; } .saidbox .prose, .saidbox .appr { font-size: 18.5px; } .saidbox .effects { margin: 9px 0 0; } .saidbox .appr { margin: 8px 0 0; }
+.escplan .eprow { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 4px 0; font-size: 18px; } .escplan .eprow b { text-align: right; font-weight: 600; } .epips { display: inline-flex; gap: 6px; color: var(--accent); } .epip { width: 20px; height: 20px; }
 .outword { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 18px; } .outword svg { width: 12px; height: 12px; } .outword.t-good { color: var(--good); } .outword.t-mid { color: var(--mid); } .outword.t-bad { color: var(--bad); }
 .appr { margin: 6px 0; font-size: 17px; color: var(--faded); } .appr .good { color: var(--good); } .appr .bad { color: var(--bad); } .potask { font: 400 26px/1.1 var(--title); margin: 18px 0 10px; }
 .stage.story .actions .primary { min-width: 260px; }
@@ -1243,6 +1245,9 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
 .gamegrid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; grid-template-rows: auto 1fr; gap: 0 38px; margin-top: 10px; } .gamegrid.right { grid-template-columns: 420px minmax(0, 1fr); }
 .gknow { grid-column: 2; grid-row: 1; } .gdo { grid-column: 2; grid-row: 2; } .gamegrid > .gamescene { grid-column: 1; grid-row: 1 / 3; align-self: start; }
 .gamegrid.right .gknow, .gamegrid.right .gdo { grid-column: 1; } .gamegrid.right > .gamescene { grid-column: 2; }
+/* The picture stays in sight while the words beside it scroll, and never stands taller than the window (Playtest Pins 0.14, 1-25). */
+@media (min-width: 1001px) { .gamegrid > .gamescene, .gside { position: sticky; top: 100px; } .dicescene { justify-self: center; width: min(100%, calc((100vh - 200px) * 1.1875)); } }
+.gside { grid-column: 2; grid-row: 1 / 3; align-self: start; } .gres { min-height: 112px; margin-bottom: 10px; } .gres .rbox { margin: 0; max-width: none; font-size: 18px; }
 .gknow, .gdo { padding: 14px 20px; background: var(--solid); border: 1px solid var(--rule); } .gknow { border-bottom: 0; } .gdo { border-top: 0; padding-top: 0; }
 .gmeta { margin: 0 0 6px; } .stage.game .lbl { display: block; font-variant-caps: small-caps; letter-spacing: .12em; font-size: 16.5px; color: var(--accent); } .arms { margin: 8px 0; font-size: 18px; }
 .stage.game .mglog { max-width: none; } .stage.game .gauges { gap: 8px 26px; }
@@ -1327,6 +1332,7 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
   .mcols, .shipcols { grid-template-columns: minmax(0, 1fr); }
   .shipface { max-width: 340px; } .modal.full { padding-top: 150px; }
   .portraitstep { grid-template-columns: minmax(0, 1fr); }
+  .gside { display: contents; } .gres { order: 1; min-height: 0; margin: 10px 0 0; } .gres:empty { display: none; } .gside > .gamescene { order: 2; width: 100%; max-width: 760px; align-self: center; margin: 12px 0; } .gamegrid:has(.gside) > .gdo { order: 3; }
   .gamegrid, .gamegrid.right { display: flex; flex-direction: column; gap: 0; } .gamegrid > .gamescene { width: 100%; max-width: 760px; align-self: center; margin: 12px 0; } .gknow, .gdo { border: 1px solid var(--rule); padding: 12px 16px; }
   .stage.picture.hunt { padding-top: 170px; max-width: 780px; }
   .stage.hunt.scouting { --band: 178px; } .stage.hunt.scouting.fighting { --band: 150px; } .stage.picture.hunt.scouting { padding: calc(var(--band) + 12px) 24px 16px; max-width: 640px; } .scouting .sctop { position: absolute; left: 24px; right: 24px; top: 9px; text-shadow: 0 1px 4px #000; } .scouting .scbody { margin-top: 0; }

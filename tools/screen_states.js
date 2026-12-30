@@ -388,6 +388,10 @@
 
     ["winter-split", function () { var s = base(); s.time.season = 2; s.ap.left = 0; s.flags.sp1_done = true; PC.world.endSeason(s); return s; }, [], null],
     ["jail", function () { var s = norfolk(base()); PC.devtools.jail(s, "Imprisoned"); return s; }, [], null],
+    // Build 0.15, PR 4: the way in from a lost battle, and the plans' escape points and party.
+    ["jail-arrive", function () { var s = norfolk(base()); PC.prison.captureAtSea(s, { battle: { enemies: [{ id: "x", flag: "Avalon" }], target: "x" }, charge: "Condemned" }); return s; }, [], "the hatch opens"],
+    ["jail-plans", function () { var s = norfolk(base()); PC.devtools.jail(s, "Imprisoned"); s.jail.stage = "serving"; s.jail.sentence = 3; s.jail.cell = { officers: s.officers.map(function (o) { return o.id; }), tiers: { Green: 7, Able: 3 } }; s.jail.points = 1; s.jail.clock = 2; s.jail.plans = { study: true, grease: true }; s.jail.done = { study: true }; s.jail.recruits = { tiers: { Seasoned: 3 }, officers: [] }; return s; }, [], "You know their rounds"],
+    ["scene-lead", function () { var s = base(); s.officers.forEach(function (o) { o.likes = (o.likes || []).concat(["Glory", "Risk"]); }); return scene(s, "ocr_sandbar"); }, ['.pick:has-text("Pilot her through ")'], "likes glory"],
     ["jail-held", function () { var s = norfolk(base()); s.money.crew = 5000; PC.devtools.jail(s, "Held"); return s; }, [], "and you're out"],
     ["jail-held-broke", function () { var s = norfolk(base()); s.money.crew = 0; s.money.purse = 0; PC.devtools.jail(s, "Held"); return s; }, ['[data-act="jwait"]', '[data-act="jwait"]', '[data-act="jwait"]'], "rises to Imprisoned"],
     ["jail-impounded", function () { return impounded(); }, [], "waiting for you ashore"],

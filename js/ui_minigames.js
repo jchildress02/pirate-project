@@ -80,8 +80,9 @@
 
   // Every game is laid out the same (build plan PR 10): the picture you play in
   // beside its words. On a phone: what you know, the picture, what you can do.
-  function layout(side, know, scene, act) {
-    return '<div class="gamegrid ' + side + '"><div class="gknow">' + know + "</div>" + scene + '<div class="gdo">' + act + "</div></div>";
+  // res: what came of the last move, above the picture (the dive, 1-24).
+  function layout(side, know, scene, act, res) {
+    return '<div class="gamegrid ' + side + '"><div class="gknow">' + know + "</div>" + (res != null ? '<div class="gside"><div class="gres">' + res + "</div>" + scene + "</div>" : scene) + '<div class="gdo">' + act + "</div></div>";
   }
   function minigamePanel() {
     var v = PC.minigames.view(state);
@@ -105,7 +106,7 @@
         '<div class="actions"><button class="primary" data-act="mgdive" data-op="surface">Surface</button>' + (v.canQuick ? '<button class="secondary" data-act="mgquick">Quick Dive instead</button>' : "") + "</div></div>";
     }
     if (!v.over) know += '<p class="arms"><span class="lbl">In your arms</span>' + (v.haul && v.haul.length ? (v.haulSum || v.haul).map(esc).join(", ") : '<i class="faded">Nothing yet</i>') + "</p>";
-    know += mgLatest(v.log, v);
+    var res = mgLatest(v.log, v);
     var scene = UI.wreckScene(v, sel ? sel.id : null), act = "";
     if (v.pending) act = mgPending(v.pending);
     else if (v.over) {
@@ -117,10 +118,10 @@
       if (v.needsPot) act += '<p style="font-size:20px;margin:16px 0 10px">Where does the ' + gold(v.gold) + ' gold go?</p><div class="actions"><button class="primary" data-act="mgbank" data-pot="purse">Into your purse · ' + gold(v.gold) + "</button>" +
         '<button class="secondary" data-act="mgbank" data-pot="crew">Share it with the crew · ' + gold(v.gold) + "</button></div>";
       else if (v.beach) act += beachPicker(v.beach);
-      else return head + layout("right", know, scene, act + '<div class="actions"><button class="primary" data-top="1" data-act="mgleave">Continue</button></div>');
-      return head + layout("right", know, scene, act);
+      else return head + layout("right", know, scene, act + '<div class="actions"><button class="primary" data-top="1" data-act="mgleave">Continue</button></div>', res);
+      return head + layout("right", know, scene, act, res);
     }
-    return head + layout("right", know, scene, act + mgLog(v.log));
+    return head + layout("right", know, scene, act + mgLog(v.log), res);
   }
 
   // A full hold after a dive (ruled November 18): the player picks what

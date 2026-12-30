@@ -78,12 +78,15 @@
         meta: v.tow ? "Clean: towed in to Norfolk. Partial: they want paying first. Setback: they sail on, and you wait again." : "Clean: taken aboard and landed at Norfolk. Partial: they want paying first. Setback: they sail on, and you wait again." })]);
       return html;
     }
+    // The way there from a lost battle: a page of its own (1-51).
+    if (v.arrive) return storyHead("In irons", v.node === "norfolk" ? "The Norfolk Cells" : v.name) + '<div class="prose dropcap">' + prose(v.node === "norfolk" ? J.lines.arrive.join("\n\n") : J.lines.arrive[0] + "\n\n" + J.lines.arriveElsewhere) + "</div>" +
+      '<div class="actions"><button class="primary" data-act="jarrive" data-top="1">Continue</button></div>';
     html = storyHead((v.standIn ? "" : "Norfolk · ") + v.name) + jailResult() +
       (v.standIn ? '<p class="note">St. Augustine isn\'t built yet: this cell stands in for its castle dungeon, and you\'ll be let go at Ocracoke.</p>' : "") +
       '<table class="ledger" style="max-width:520px">' + lrow("The charge", esc(v.charge || "")) + lrow("Cell actions left this season", String(v.ap)) +
       lrow("Your ship", { port: "waiting in port with your Quartermaster" + (v.impoundIn != null ? ". The Admiralty impounds her in " + plural(v.impoundIn, "more cell action") : ""), lost: "lost", impounded: "impounded", sailed: "gone: your crew sailed without you" }[v.ship] || "") +
       (v.ashore ? lrow("Your crew", plural(v.ashore, "hand") + " waiting for you ashore") : "") + "</table>" +
-      (UI.jailSay ? "" : '<div class="prose">' + prose(v.log.slice(-3).join("\n\n")) + "</div>");
+      (UI.jailSay ? "" : '<div class="prose">' + prose(v.log.slice(-3).filter(function (l) { return l !== J.lines.capturedSea; }).join("\n\n")) + "</div>");
     var turn = opt({ act: "jseason", label: "Let the season turn", meta: "The world goes on without you." });
     if (v.stage === "interrogate") {
       html += '<div class="prose">' + prose(J.lines.interrogation) + "</div>";
@@ -129,13 +132,17 @@
   function escapeBlock(ev) {
     var lock = ev.canAct.ok ? null : ev.canAct.why, late = lock || ev.noTime; // 2-15: no time left on a Held stay
     var rec = ev.recruits, recN = Object.keys(rec.tiers).reduce(function (a, k) { return a + rec.tiers[k]; }, 0);
-    var dots = function (n, max) { var o = ""; for (var i = 0; i < max; i++) o += i < n ? "●" : "○"; return o; };
-    return '<div class="svc"><h4>Planning an escape</h4><p class="small">The escape clock ' + dots(ev.clock, ev.clockMax) + " · escape points " + (ev.points < 0 ? "−1 (the guards are watching you)" : dots(ev.points, ev.pointsCap)) +
-      " · " + plural(ev.escapees, "escapee") + " (each officer counts two)" + (recN || rec.officers.length ? " · cellmates waiting to come: " + [recN ? plural(recN, "hand") : null].concat(rec.officers.map(function (o) { return o.first + " (" + o.type + ")"; })).filter(Boolean).join(", ") : "") + ".</p>" +
-      '<p class="note">Each plan fills the clock: +2 clean, +1 partial, −1 setback. A full clock is an escape point; spend one before a beat of the break-out for +1.</p></div>' +
+    // Escape points alone, part-filled as plans come off (1-52b); then who
+    // comes with him, counted as people (1-54).
+    var pip = function (part) { var a = 2 * Math.PI * part, x = (9 + 7 * Math.sin(a)).toFixed(2), y = (9 - 7 * Math.cos(a)).toFixed(2); return '<svg class="epip" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/>' + (part >= 1 ? '<circle cx="9" cy="9" r="7" fill="currentColor"/>' : part > 0 ? '<path d="M9 9V2A7 7 0 ' + (part > 0.5 ? 1 : 0) + " 1 " + x + " " + y + 'Z" fill="currentColor"/>' : "") + "</svg>"; };
+    var pips = ""; for (var i = 0; i < ev.pointsCap; i++) pips += pip(i < ev.points ? 1 : i === Math.max(0, ev.points) ? ev.clock / ev.clockMax : 0);
+    var P_ = ev.party, who_ = ["You"].concat(P_.officers ? [plural(P_.officers, "officer")] : [], P_.crew ? [P_.crew + " of your crew"] : [], P_.cellmates ? [plural(P_.cellmates, "cellmate")] : []);
+    var total = 1 + P_.officers + P_.crew + P_.cellmates;
+    return '<div class="svc escplan"><h4>Planning an escape</h4><p class="eprow"><span>' + UI.tip("Escape points", "Spend one for +1 on any part of the break-out. A clean plan earns two thirds of a point, a partial a third, and a setback loses a third.", "Escape points") + '</span><span class="epips" role="img" aria-label="' + Math.max(0, ev.points) + " of " + ev.pointsCap + (ev.clock ? ", and " + ev.clock + " thirds" : "") + '">' + pips + "</span></p>" + (ev.points < 0 ? '<p class="note">The guards are watching you: −1 on the way out of the cell.</p>' : "") +
+      '<p class="eprow"><span>' + UI.tip("Going with you", ev.escapees >= 8 ? "A party this big fights better (+1) and sneaks worse (−1)." : ev.escapees <= 3 ? "A party this small sneaks better (+1)." : "Neither few enough to sneak well nor enough to win a fight.", "Your party") + "</span><b>" + (total > 1 ? total + ": " : "") + who_.join(", ") + "</b></p></div>" +
       opts(ev.planList.map(function (p) {
-        return opt({ act: "jplan", attrs: 'data-id="' + p.id + '"', label: p.label + (ev.plans[p.id] ? " ✓" : ""), check: p.assess, lock: late,
-          meta: "One cell action. Unlocks " + esc(p.unlocks) + (p.note ? ". " + esc(p.note) : "") + "." });
+        return opt({ act: "jplan", attrs: 'data-id="' + p.id + '"', label: p.label + (ev.plans[p.id] ? " ✓" : ""), check: p.assess, lock: ev.done[p.id] ? ev.doneWords[p.id] : late,
+          meta: "One cell action. " + (ev.plans[p.id] ? "Again, for more of an escape point" : "Unlocks " + esc(p.unlocks)) + (p.note ? ". " + esc(p.note) : "") + "." });
       }).concat([
         opt({ act: "jrecruit", attrs: 'data-what="crew"', label: "Work the cellmates: a few hands", lock: late || (ev.usedCrew ? "Once a season" : null), meta: "One cell action. Seasoned and Veteran hands who join for free, if they get out with you." }),
         opt({ act: "jrecruit", attrs: 'data-what="officer"', label: "Work the cellmates: an officer", lock: late || (rec.officers.length ? "One a stay" : null), meta: "One cell action. An officer who joins for free, if he gets out with you." }),
@@ -178,7 +185,8 @@
   function jailResult() {
     var r = UI.jailSay;
     if (!r) return "";
-    return saidLine(r.said, r.outcome, "jail-" + (jailSeq++)) + ((r.lines || []).length ? '<div class="prose">' + prose(r.lines.join("\n\n")) + "</div>" : "") + chips(r.chips);
+    var head = saidLine(r.said, r.outcome, "jail-" + (jailSeq++)), lines = (r.lines || []).length ? '<div class="prose">' + prose(r.lines.join("\n\n")) + "</div>" : "";
+    return !lines && !(r.chips || []).length ? head : rbox(OUTCOME[r.outcome] ? r.outcome : null, head + lines + chips(r.chips), null, "saidbox");
   }
 
   function shiplessPanel() {
@@ -236,7 +244,8 @@
     var html = storyHead(whereLine(v) + (s.ap && fresh ? " (" + plural(s.ap, "action") + ")" : ""), opening ? v.title : null);
     if (!choosing) return html + resultPanel(v.result);
     var said = lead ? resultBits(lead) : { head: "", tail: "" };
-    html += said.head + '<div class="prose' + (opening ? " dropcap" : "") + '">' + prose(v.setup) + "</div>" + said.tail;
+    // What came of his last choice, all of it, in a box above the new words (1-3, 1-4).
+    html += saidBox(said, lead) + '<div class="prose' + (opening ? " dropcap" : "") + '">' + prose(v.setup) + "</div>";
     // An automatic check as the scene opened (M10 PR 5): Read People, Read Weather.
     if (v.auto && state.current.again == null) html += '<p class="note autochk">' + esc(v.auto.type) + " (automatic): " + badge(v.auto.outcome) + "</p>";
     // A lone "Continue" is the page's main button, not a choice.
@@ -311,6 +320,12 @@
     return { head: head, tail: approvalLines(r.approval, label).join("") + chips(r.chips) };
   }
 
+  // The result, its effects and who minded, together. With nothing but the
+  // words he chose there's nothing to box.
+  function saidBox(b, r) {
+    if (!r) return "";
+    return !r.text && !b.tail && !r.outcome ? b.head : rbox(OUTCOME[r.outcome] ? r.outcome : null, b.head + b.tail, null, "saidbox");
+  }
   function allBits(r) { var b = resultBits(r); return b.head + b.tail; }
 
   function resultPanel(r) {
@@ -402,6 +417,7 @@
     },
     "jgive": function (el) { UI.jailSay = PC.prison.giveUp(state, el.dataset.id); },
     "jwait": function () { UI.jailSay = PC.prison.wait(state); },
+    "jarrive": function () { PC.prison.arrive(state); UI.jailSay = null; },
     "jseason": function () { var t = PC.prison.seasonTurn(state); UI.jailSay = { lines: (t.turn && t.turn.lines || []).concat(t.lines || []), chips: t.chips }; },
     "jtrial": function () { UI.jailSay = PC.prison.trial(state); },
     "jserve": function () { UI.jailSay = PC.prison.serve(state); },

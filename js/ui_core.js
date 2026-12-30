@@ -203,7 +203,7 @@
       '<ellipse cx="22" cy="27" rx="9" ry="11" fill="url(#' + id + ')"/><path d="M4 66Q4 46 22 43Q40 46 40 66Z" fill="url(#' + id + ')"/></svg>';
   }
   function officerFace(o, w, h) {
-    var pic = PC.creator.officerPortrait(o);
+    var pic = PC.creator.smallPortrait(PC.creator.officerPortrait(o));
     return pic ? '<img src="' + assetUrl(pic) + '" alt="" style="width:' + w + "px;height:" + h + 'px">' : sil(w, h);
   }
 
@@ -426,7 +426,7 @@
     if (state && state.current && state.current.screen === "map") return snap.scr === "map" ? scrollToY(snap.y) : scrollTop();
     var same = landKey() === snap.land;
     // A minigame beside its picture (PR 10): it all fits on a wide screen, so the page stays at the top.
-    if (state && state.current && state.current.screen === "minigame" && state.minigame && state.minigame.kind !== "hunt" && (globalThis.innerWidth || 0) > 1000) return scrollTop();
+    if (state && state.current && state.current.screen === "minigame" && state.minigame && state.minigame.kind !== "hunt" && ((globalThis.innerWidth || 0) > 1000 || state.minigame.kind === "dice")) return same ? scrollToY(snap.y) : scrollTop(); // a move never jumps the page (1-25)
     // 5. The creator, inside a step: stay exactly where it was.
     if (same && !state && UI.creating) return scrollToY(snap.y);
     // 6. Minigames: the game's header.
@@ -607,7 +607,7 @@
     var known = o.known || PC.npcs.known(state, id);
     var name = known ? art.label : (n && n.label ? titleCase(n.label.replace(/^the /, "")) : "A stranger");
     return '<div class="castframe' + (art.color ? " oil" : "") + (o.w ? " small" : "") + '"' + (o.w ? ' style="--fw:' + o.w + 'px"' : "") + ">" +
-      (art.ready ? '<img class="frame" src="' + assetUrl(art.file) + '" alt="' + esc(known ? "Portrait of " + art.label : "Portrait") + '">' : artStand(name, art.size)) +
+      (art.ready ? '<img class="frame" src="' + assetUrl(o.w ? PC.creator.smallPortrait(art.file) : art.file) + '" alt="' + esc(known ? "Portrait of " + art.label : "Portrait") + '">' : artStand(name, art.size)) +
       (o.w ? "" : '<div class="cap">' + esc(known ? name : "") + "</div>") + "</div>";
   }
   // A picture that fails to load (a missing or misnamed file) becomes a

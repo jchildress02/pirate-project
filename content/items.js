@@ -93,7 +93,7 @@
     ["Bosun's Pipe", "Uncommon", 600, "trinket", "Reroll Leadership", { reroll: R(["Leadership"]) }],
     ["Lockpicks", "Uncommon", 600, "trinket", "Reroll Rescue & Breakout; unlocks lock-picking options", { reroll: R(["Rescue & Breakout"]) }, { concealable: true }],
     ["Loaded Dice", "Uncommon", 700, "trinket", "One reroll of the Cheat roll per Liar's Dice session", {}],
-    ["Fancy Spyglass", "Uncommon", 900, "trinket", "Reroll Keep Watch; one extra detail per prize on the scouting screen", { reroll: R(["Keep Watch"]) }, { salvage: true, inert: "the extra scouting detail comes later" }],
+    ["Fancy Spyglass", "Uncommon", 900, "trinket", "Reroll Keep Watch; +1 to catch a ship that runs", { reroll: R(["Keep Watch"]) }, { salvage: true }],
     ["Forger's Kit", "Uncommon", 900, "trinket", "Reroll Forge and +5 units on Forge a Clearance", { reroll: R(["Forge"]), forgeUnits: 5 }],
     ["Engraver's Seal Matrices", "Rare", 3000, "trinket", "+1 Forge and +10 units on Forge a Clearance", { edge: P(["Forge"], 1), forgeUnits: 10 }],
     ["Key's Spyglass", "Rare", 3000, "trinket", "+1 Keep Watch; the scouting card shows the enemy captain's rating", { edge: P(["Keep Watch"], 1) }, { unique: true, notSold: true, line: "A battered brass spyglass that once belonged to Admiral James Key. Through it, you can get a good measure of every captain." }],

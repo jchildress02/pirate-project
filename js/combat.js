@@ -978,6 +978,8 @@
     // It's easier to run from Far, for either side (ruled December 29).
     var far = b.range !== "close", rm = (far ? 1 : -1) * (fleeing ? 1 : -1);
     extra.push({ label: far ? "From far off" : "From close by", value: rm });
+    // The Fancy Spyglass keeps her in sight (Playtest Pins 0.14, 1-20).
+    if (!fleeing && PC.items && PC.items.has(state, "Fancy Spyglass")) extra.push({ label: "Fancy Spyglass", value: 1 });
     if (!fleeing) {
       var cutter = myFighters(state).filter(function (id) { return id !== "flagship" && ((b.orders || {})[id] || {}).kind === "cut"; })[0];
       if (cutter) extra.push({ label: (fleetShip(state, cutter).name || "Your fleet ship") + " cuts her off", value: H().ORDERS.cutOff });

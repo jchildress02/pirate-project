@@ -54,8 +54,10 @@
     return !!(j && j.stage === "held" && !j.breakout && j.served >= PC.data.prison.HELD_AP - 1 && PC.prison.canPayFine(state)); // who can't pay isn't going anywhere
   }
 
-  // A plan fills the clock: +2 clean, +1 partial, -1 setback; a full clock
-  // (3) is an escape point, capped at 3 (§43.8).
+  // A plan is worth part of an escape point: two thirds clean, one third
+  // partial, and a setback loses a third (§43.8; the clock, j.clock, counts
+  // the thirds, but only escape points show: Playtest Pins 0.14, 1-52b). At
+  // most 3 points. A plan that comes off clean is done (1-53).
   function plan(state, id) {
     var c = canAct(state);
     if (!c.ok) throw new Error(c.why);
@@ -63,24 +65,33 @@
     var p = planList(state).filter(function (x) { return x.id === id; })[0];
     if (!p) throw new Error("Not a plan here.");
     var j = state.jail;
+    if ((j.done || {})[id]) throw new Error(DONE[id] + ".");
     PC.prison.cellAction(state);
     var r = PC.checks.resolve(state, p.check, key(state, "plan-" + id), { conditions: id === "grease" ? ["Official"] : [] });
     var out = { lines: [E().lines.plan[id][r.outcome]], chips: [], outcome: r.outcome };
     if (r.outcome !== "setback") { j.plans = j.plans || {}; if (!j.plans[id]) out.chips.push({ icon: "rumor", text: "Unlocked: " + p.unlocks, ink: "good" }); j.plans[id] = true; }
+    if (r.outcome === "clean") (j.done = j.done || {})[id] = true;
     tick(state, r.outcome === "clean" ? 2 : r.outcome === "partial" ? 1 : -1, out);
     return PC.prison.afterCellAction(state, out);
   }
 
+  // What a plan that's come off says in place of its odds (PLACEHOLDER lines).
+  var DONE = { study: "You know their rounds", lock: "The lock is ready", grease: "He's told you all he knows", dog: "The dog knows you" };
+  var THIRDS = { 1: "A third of an escape point", 2: "Two thirds of an escape point" };
+
   function tick(state, n, out) {
-    var j = state.jail;
+    var j = state.jail, was = (j.points || 0) * E().CLOCK + (j.clock || 0), p0 = j.points || 0;
     j.clock = Math.max(0, (j.clock || 0) + n);
     j.points = j.points || 0;
     while (j.clock >= E().CLOCK) {
       j.clock -= E().CLOCK;
-      if (j.points < E().POINTS_CAP) { j.points += 1; out.chips.push({ icon: "ap", text: "An escape point (" + j.points + " of " + E().POINTS_CAP + ")", ink: "good" }); }
+      if (j.points < E().POINTS_CAP) j.points += 1;
     }
     if (j.points >= E().POINTS_CAP) j.clock = Math.min(j.clock, E().CLOCK - 1);
-    out.chips.push({ icon: "ap", text: "The escape clock: " + j.clock + " of " + E().CLOCK, ink: n < 0 ? "bad" : "mid" });
+    var got = j.points * E().CLOCK + j.clock - was;
+    if (j.points > p0) out.chips.push({ icon: "ap", text: "An escape point (" + j.points + " of " + E().POINTS_CAP + ")", ink: "good" });
+    else if (got > 0) out.chips.push({ icon: "ap", text: THIRDS[got] || THIRDS[1], ink: "good" });
+    else if (got < 0) out.chips.push({ icon: "ap", text: "You lose a third of an escape point", ink: "bad" });
   }
 
   // ---- Work the Cellmates (§43.7) ------------------------------------------------------
@@ -116,6 +127,12 @@
 
   // ---- The break-out (§43.9) ---------------------------------------------------------------
 
+  // Who comes with him, counted as people, for the screen (1-54). The odds
+  // go by escapees(), where an officer counts two.
+  function party(state) {
+    var j = state.jail, rec = j.recruits || { tiers: {}, officers: [] };
+    return { officers: cellOfficers(state).length + rec.officers.length, crew: sum(j.cell.tiers), cellmates: sum(rec.tiers) };
+  }
   // Escapees: the captain 1, each officer 2, each hand 1.
   function escapees(state) {
     var j = state.jail, rec = j.recruits || { tiers: {}, officers: [] };
@@ -258,7 +275,7 @@
   // Condemned, the gallows date stands. Points clear.
   function caught(state, out) {
     var j = state.jail;
-    j.breakout = null; j.points = 0; j.clock = 0;
+    j.breakout = null; j.points = 0; j.clock = 0; j.done = {}; // they change the rounds and the lock: every plan can be tried again
     out.lines.push(E().lines.caught);
     if (j.stage === "awaitTrial" || j.stage === "trial") { j.trialDR = (j.trialDR || 0) + 1; out.chips.push({ icon: "person", text: "Your trial: DR +1", ink: "bad" }); }
     else if (j.stage === "serving") { j.sentence += 1; out.chips.push({ icon: "person", text: "A season longer in prison", ink: "bad" }); }
@@ -490,7 +507,7 @@
     return {
       inCell: inCell(state), clock: j.clock || 0, clockMax: E().CLOCK, points: j.points || 0, pointsCap: E().POINTS_CAP, plans: j.plans || {},
       planList: planList(state).map(function (p) { return Object.assign({}, p, { assess: PC.checks.assess(state, p.check, { conditions: p.id === "grease" ? ["Official"] : [] }) }); }),
-      canAct: canAct(state), noTime: noTime(state) ? NO_TIME : null, escapees: escapees(state), recruits: j.recruits || { tiers: {}, officers: [] }, usedCrew: (j.used || {}).crew === stamp(state),
+      canAct: canAct(state), noTime: noTime(state) ? NO_TIME : null, escapees: escapees(state), party: party(state), done: j.done || {}, doneWords: DONE, recruits: j.recruits || { tiers: {}, officers: [] }, usedCrew: (j.used || {}).crew === stamp(state),
       breakout: b ? { beat: b.beat, mode: b.mode, spent: b.spent, modes: modes(state).map(function (m) { return { id: m, check: beatCheck(state, m) }; }), check: b.beat === 1 ? beatCheck(state, null) : null } : null,
       freedom: freedomOfficer(state), captivity: j.captivity ? off(state, j.captivity) : null,
     };

@@ -39,6 +39,8 @@
   ]);
   // Freddy's face for the notice board, already small: scaled down by the browser, the woodcut's lines turn to grain (1-42).
   add("small", "portraits/small", [258, 320], [["freddy_kane", "Freddy Fearless, small", true]]);
+  // Named officers and captured captains, cut to the face for the crew page and the like (Playtest Pins 0.14, 1-21).
+  add("small", "portraits/small", [160, 200], [["davey_dell", "Davey Dell, small", true], ["gauthier", "Philippe Gauthier, small", true]]);
   // The overhaul's art, by the build plan's §9. The objects (the top bar, the table) and the chart are in.
   add("object", "objects", [1024, 1024], [
     ["journal", "Logbook (Journal)", true], ["rumors", "Spyglass (Rumors)", true], ["captain", "Skull in a tricorn (Captain)", true], ["notes", "Inkwell and quill (Notes)", true],
@@ -89,7 +91,7 @@
     // A slot's file, or null while the art is still to come.
     path: function (id) { return slots[id] && slots[id].ready ? slots[id].file : null; },
     person: function (npc) { return PEOPLE[npc] ? slots["character/" + PEOPLE[npc]] : null; },
-    captain: function (set, band, patch) { return "assets/portraits/captains/" + set + "_" + band + (patch ? "_patch" : "") + ".webp"; },
+    captain: function (set, band, patch, small) { return "assets/portraits/" + (small ? "small/" : "") + "captains/" + set + "_" + band + (patch ? "_patch" : "") + ".webp"; },
     ship: function (art) { return "assets/ships/" + art + ".webp"; },
   };
 })();
