@@ -68,7 +68,7 @@
   // Scenes with a picture beside the words (the overhaul handoff §4: mostly
   // the setpieces; everyday scenes are text over a backdrop). [scene, plate, rain].
   var SCENE_PLATE = [
-    [/^sp1_pir_(escape|prep|position|ra_beach)$/, "ocracoke_rearguard", true],
+    [/^sp1_pir_(escape|prep|position|ra_beach|ra_ship|ra_sea)$/, "ocracoke_rearguard", true],
     [/^sp1_pir_barrage/, "ocracoke_barrage", true],
     [/^sp1_pir_land_end$|^sp1_key_tide_end$/, "ocracoke_landing", true],
     [/^sp1_pir_woods|^sp1_key_island$/, "ocracoke_woods", true],

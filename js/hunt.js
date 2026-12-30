@@ -214,6 +214,7 @@
     else if (r() < G().density(state, b.condition) || (i === b.n - 1 && !b.found) || (b.wanted && i === firstFree && !b.found)) grp = G().sighting(state, game.waters, r);
     if (grp) {
       b.found += 1; game.sighting = grp; game.phase = grp.hunter ? "hunter" : "scout";
+      if (PC.runlog && PC.runlog.on) PC.runlog.note("Sighted · " + grp.ships.map(function (s) { return (s.name ? s.name + ", " : "") + s.flag + " " + s.cls + " (" + s.role + ", hull " + s.hull + ", guns " + s.guns + ", crew " + s.crew + ")"; }).join(" + ") + " · " + game.phase);
       // A navy ship at Heat 50+, or a pirate at black -70, may attack first (§28.1, §28.4).
       var first = PC.meters.attacksFirst(state, grp, r);
       if (first) { game.phase = "hunter"; game.attackFirst = first; M().say(state, game, PC.data.meterRules.lines[first === "navy" ? "navyAttacks" : "pirateAttacks"]); }

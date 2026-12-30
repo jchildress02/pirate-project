@@ -205,6 +205,7 @@
       ocr_dpw_2: { place: "outside", quest: "A Dying Pirate's Wish", person: "ollie" },
       ocr_dpw_3: { place: "outside", quest: "A Dying Pirate's Wish", person: "ollie" },
       ocr_dpw_4: { place: "beach", quest: "A Dying Pirate's Wish", person: "ollie", namedIn: true },
+      ocr_dpw_4b: { place: "graveyard", quest: "A Dying Pirate's Wish", person: "ollie" }, // the wrecks come into view (Playtest Pins 0.14, 1-7)
       ocr_dpw_5: { place: "graveyard", quest: "A Dying Pirate's Wish", person: "geezer" },
       ocr_dpw_6: { place: "graveyard", quest: "A Dying Pirate's Wish", person: "geezer", namedIn: true },
       ocr_dpw_7: { place: "graveyard", quest: "A Dying Pirate's Wish", person: "ollie" },

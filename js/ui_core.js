@@ -27,7 +27,7 @@
   UI.handle = function (more) { Object.keys(more).forEach(function (k) { UI.handlers[k] = more[k]; }); };
 
   UI.root = null;
-  var BUILD = "Build 0.14";
+  var BUILD = "Build 0.15";
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -65,7 +65,7 @@
     closeTip();
     var box = document.createElement("div"), home = el.closest("[class*='mood-']"), mood = home && /mood-\w+/.exec(home.className);
     box.className = "tipbox " + (mood ? mood[0] : ""); box.setAttribute("role", "tooltip");
-    box.innerHTML = (el.dataset.tiptitle ? "<b>" + esc(smart(el.dataset.tiptitle)) + "</b>" : "") + esc(smart(el.dataset.tip));
+    box.innerHTML = (el.dataset.tiptitle ? "<b>" + esc(smart(el.dataset.tiptitle)) + "</b>" : "") + esc(smart(el.dataset.tip || el.dataset.hovertip));
     document.body.appendChild(box);
     var r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = globalThis.innerHeight;
     box.style.left = Math.round(Math.max(10, Math.min(vw - b.width - 10, r.left + r.width / 2 - b.width / 2))) + "px";
@@ -78,6 +78,8 @@
     if (tipsWired) return;
     tipsWired = true;
     var at = function (ev) { var t = ev.target.closest && ev.target.closest("[data-tip]"); return t && !t.parentNode.closest("button, label, a") ? t : null; };
+    // A whole button that explains itself when the mouse rests on it.
+    var hov = function (ev) { return ev.target.closest && ev.target.closest("[data-hovertip]"); };
     // Caught on the way down, so a panel that stops its clicks can't hide one.
     document.addEventListener("click", function (ev) {
       var t = at(ev);
@@ -91,8 +93,8 @@
       var t = (ev.key === "Enter" || ev.key === " ") && at(ev);
       if (t && ev.target === t) { ev.preventDefault(); if (tipFor === t) closeTip(); else { openTip(t); tipHeld = true; } }
     });
-    document.addEventListener("pointerover", function (ev) { var t = ev.pointerType === "mouse" && at(ev); if (t && tipFor !== t) openTip(t); });
-    document.addEventListener("pointerout", function (ev) { if (ev.pointerType === "mouse" && tipFor && !tipHeld && at(ev) === tipFor && !tipFor.contains(ev.relatedTarget)) closeTip(); });
+    document.addEventListener("pointerover", function (ev) { var t = ev.pointerType === "mouse" && (at(ev) || hov(ev)); if (t && tipFor !== t) openTip(t); });
+    document.addEventListener("pointerout", function (ev) { if (ev.pointerType === "mouse" && tipFor && !tipHeld && (at(ev) || hov(ev)) === tipFor && !tipFor.contains(ev.relatedTarget)) closeTip(); });
     document.addEventListener("scroll", function () { if (tipFor) closeTip(); }, { passive: true, capture: true });
   }
 
@@ -577,9 +579,11 @@
     var locked = !!o.lock;
     var check = o.check && !locked ? o.check : null;
     return '<li class="choice' + (locked ? " locked" : "") + (o.done ? " done" : "") + '"><div class="row">' +
-      '<button class="pick" data-act="' + o.act + '" ' + (o.attrs || "") + (o.ap ? ' data-cost-ap="' + o.ap + '"' : "") + (locked ? " disabled" : "") + ">" +
+      '<button class="pick" data-act="' + o.act + '" ' + (o.info && !locked ? 'data-hovertip="' + esc(o.info) + '" ' : "") + (o.attrs || "") + (o.ap ? ' data-cost-ap="' + o.ap + '"' : "") + (locked ? " disabled" : "") + ">" +
       "<span>" + manicule(o.opener) + (o.html || inline(o.label)) + "</span>" + (o.cost && !locked ? '<span class="cost">' + o.cost + "</span>" : "") + "</button>" +
       (check ? '<button class="oddsbtn ' + (TIER_CLASS[check.tier] || "t-mid") + '" data-act="toggleodds" aria-expanded="false" aria-label="' + esc(check.tier) + '. How the odds add up"><span>' + tierWord(check.tier) + CARET + "</span></button>" : "") +
+      // What it does, for a hover, or a tap on the mark (Playtest Pins 0.14, 1-14).
+      (o.info && !locked ? '<span class="infobtn" tabindex="0" role="button" aria-label="What it does" data-tip="' + esc(o.info) + '">i</span>' : "") +
       "</div>" + (o.meta && !locked ? '<div class="meta">' + o.meta + "</div>" : "") + (locked ? '<div class="meta lock">' + esc(o.lock) + "</div>" : "") +
       (check ? oddsBox(check, o.odds) : "") + "</li>";
   }

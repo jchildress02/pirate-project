@@ -18,18 +18,21 @@
  *   --glow   hover glow
  */
 
-/* Every number is Spectral's (1-24: Pirata One's 0 and 8 look alike): Pirata One is
-   loaded without its figures, so the browser takes them from the next font in --title.
+/* Pirata One's 0 and 8 look alike (1-24), so it's loaded without its figures and the
+   browser takes them from the next font in --title: New Rocker, which has only its figures
+   loaded, a little smaller to match (Playtest Pins 0.14, 1-6). Numbers in the running text
+   are Spectral's.
    "Pirata Figures" is the whole font, for the prologue's 1754 card alone. */
 @font-face { font-family: "Pirata One"; src: url("../assets/fonts/PirataOne.woff") format("woff"); font-display: swap; unicode-range: U+0-2F, U+3A-10FFFF; }
 @font-face { font-family: "Pirata Figures"; src: url("../assets/fonts/PirataOne.woff") format("woff"); font-display: swap; }
+@font-face { font-family: "New Rocker"; src: url("../assets/fonts/NewRocker.woff") format("woff"); font-display: swap; unicode-range: U+30-39; size-adjust: 86%; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Regular.woff") format("woff"); font-style: normal; font-weight: 400; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-Italic.woff") format("woff"); font-style: italic; font-weight: 400; font-display: swap; }
 @font-face { font-family: "Spectral"; src: url("../assets/fonts/Spectral-SemiBold.woff") format("woff"); font-style: normal; font-weight: 600; font-display: swap; }
 
 /* What the dark moods share. Moonlit Shore is the base state. */
 :root, .mood-shore {
-  --title: "Pirata One", "Spectral", Georgia, serif;
+  --title: "Pirata One", "New Rocker", "Spectral", Georgia, serif;
   --text: "Spectral", Georgia, serif;
   --bg0: #050a12; --bg1: #0e2233; --bg2: #1f4a5e;
   --ink: #efe3c4; --head: #f2ecdc; --faded: #a9bcc4; --accent: #dcc79c;

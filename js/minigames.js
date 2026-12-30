@@ -95,6 +95,7 @@
   function noteRoll(game, entry) {
     var list = (game.rollList = game.rollList || []);
     entry.logAt = game.log.length;
+    if (game.battle && game.battle.board) entry.deck = true; // rolled while boarding: its name shows (Playtest Pins 0.14, 1-15)
     if (entry.seq == null) { game.rollSeq = (game.rollSeq || 0) + 1; entry.seq = game.rollSeq; }
     list.push(entry);
     if (list.length > 40) list.splice(0, list.length - 40);
@@ -157,6 +158,7 @@
     v.log = game.log.slice();
     v.lastRoll = game.lastRoll || null;
     v.rollList = (game.rollList || []).slice();
+    v.winBanners = (game.winBanners || (game.winBanner ? [game.winBanner] : [])).slice();
     v.winBanner = game.winBanner || null; // #31 of the build 0.9 pins
     return v;
   }

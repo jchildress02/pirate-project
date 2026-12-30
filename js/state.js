@@ -426,6 +426,14 @@
     (st.officers || []).forEach(function (o) { if (!o.gone && o.aboard && o.aboard !== "flagship" && afloat.indexOf(o.aboard) < 0) o.aboard = "flagship"; });
     var c = st.current, k = c && NEEDS[c.screen];
     if (!st.location || !st.location.node) return false;
+    // Loose in a town while the game still holds him in a cell (Playtest Pins
+    // 0.14, 1-55: playing on past the year's end): back inside, his season cut
+    // to the cell's.
+    if (!force && c && c.screen === "node" && st.jail && !st.ended) {
+      st.current = { screen: "jail" }; st.location.place = null; st.location.popup = null;
+      if (st.ap && st.jail.kind === "cell" && st.jail.charge !== "Held") st.ap.left = Math.min(st.ap.left, PC.data.prison.CELL_AP);
+      return true;
+    }
     if (!force && c && !(k && !st[k])) return false;
     if (force) {
       ["minigame", "voyage", "split", "mutiny", "landBattle"].forEach(function (x) { if (st[x]) st[x] = null; });

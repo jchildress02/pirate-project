@@ -431,7 +431,10 @@
       // the scene keeps its Continue, so it can be read.
       if (r && !r.reroll && !r.needsPot) {
         var ex = PC.scenes.peekExit(state);
-        if (ex && ex.to && PC.data.scenes[ex.to] && !ex.leaves) {
+        // Words in the middle of the page to words beside a picture, or back:
+        // the answer would jump sideways, so it's read first (Playtest Pins 0.14, 1-8).
+        var art = PC.data.art.scenePlate, jumps = r.text && ex && ex.to && !art(state.current.sceneId) !== !art(ex.to);
+        if (ex && ex.to && PC.data.scenes[ex.to] && !ex.leaves && !jumps) {
           var lead = { label: r.choiceLabel, outcome: r.outcome, roll: r.roll, strikeFirst: r.strikeFirst, text: ex.carry || ex.same ? null : r.text, chips: r.chips, approval: r.approval };
           PC.scenes.commit(state);
           if (state.current.screen === "scene") state.current.lead = lead;

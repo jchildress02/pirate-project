@@ -85,6 +85,13 @@
     return PC.npcs.weighted(r, weights);
   }
 
+  // The fears an officer can roll. One who lives for risk or blood doesn't
+  // also fear what makes a man dislike risk (Playtest Pins 0.14, 1-5).
+  function fearsFor(traits) {
+    var bold = traits.some(function (t) { return t === "Bloodthirsty" || t === "Daredevil"; });
+    return PC.data.creator.FEARS.filter(function (f) { return !bold || PC.data.fearDislikes[f] !== "Risk"; });
+  }
+
   function generate(state, node, key, id) {
     var rec = PC.npcs.generate(state, { id: id, role: "Officer", pool: "master", node: null, key: key, persistent: false });
     var r = PC.rng.fromKey(key + "|officer");
@@ -101,7 +108,7 @@
       age: 20 + Math.floor(r() * 41), // 20-60 (§25.1)
       type: officerType(node, r, one), level: 1,
       voice: voice, secondary: secondary,
-      drive: one(C().DRIVES), fear: one(C().FEARS),
+      drive: one(C().DRIVES), fear: one(fearsFor([voice, secondary])),
       approval: 0, aboard: "flagship", wounded: false, sacrificeUsed: false,
     };
     o.rung = leaning(state, o); // Neutral, shifted by the leaning (§25.5)
@@ -471,6 +478,7 @@
   }
 
   PC.officers = {
+    fearsFor: fearsFor,
     commission: commission, canCommission: canCommission, makeFleetShip: makeFleetShip,
     ensureQuartermaster: ensureQuartermaster, restoreQuartermaster: restoreQuartermaster, freeCaptains: freeCaptains, qmWarning: qmWarning,
     vacate: vacate,

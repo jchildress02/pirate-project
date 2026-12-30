@@ -217,9 +217,6 @@ h2.title { font-family: var(--title); font-size: 42px; margin: 0 0 6px; line-hei
 .fx s { color: var(--faded); }
 .med { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--frame); background: var(--solid); flex: 0 0 26px; }
 .med svg { width: 16px; height: 16px; }
-.appr { display: inline-flex; align-items: center; gap: 3px; }
-.appr img, .appr .sil { width: 22px; height: 32px; object-fit: cover; border: 1px solid var(--frame); }
-.appr svg.mark { width: 14px; height: 14px; }
 .bark { position: absolute; right: 26px; top: 24px; width: 230px; display: flex; gap: 9px; align-items: center; padding: 8px 10px; background: var(--solid); border: 1px solid var(--rule); box-shadow: 2px 3px 0 rgba(0,0,0,.35); font-size: 16px; line-height: 1.3; z-index: 2; }
 
 /* Locations and blocks (the people-block pattern, §41.1) */
@@ -555,7 +552,7 @@ button.big { font-size: 22px; padding: 12px 30px; }
 .modal.popup { z-index: 40; }
 /* Dirty goods and hulls (B44): oxblood name, a black spot after it. */
 .dirty { color: var(--accent); cursor: help; }
-.dirty .spot { color: var(--ink); font-size: .8em; }
+.dirty .spot { position: static; cursor: inherit; color: var(--ink); font-size: .7em; vertical-align: .08em; } /* static: the chart's .spot floats, which put the circle on the next comma (Playtest Pins 0.14, 1-19) */
 /* The stacked hold bar (A7, A8). */
 .holdbar { display: flex; height: 18px; max-width: 680px; border: 1px solid var(--frame); background: var(--card2); margin: 6px 0 4px; overflow: hidden; }
 .holdbar i { display: block; height: 100%; }
@@ -712,6 +709,9 @@ button.toggle.on::before { content: "✓ "; }
 /* #31: the win, unmistakable. */
 .winbanner { font-family: var(--title); font-size: 34px; line-height: 1.15; color: var(--good); text-align: center; padding: 10px 8px 12px; margin: 0 0 10px;
   border-top: 2px solid var(--good); border-bottom: 2px solid var(--good); background: var(--wash); letter-spacing: .02em; }
+.winbanner small { display: block; font: 600 17px/1.3 var(--text); color: var(--ink); letter-spacing: 0; } .winbanner + .winbanner { margin-top: -6px; }
+.rbox.mglatest.ally p { margin: 0; } .allyname { display: block; font-size: 16px; color: var(--faded); }
+.taken > span { white-space: nowrap; }
 /* #39: prize ships are drawn smaller. */
 .bship.prizeship { opacity: .85; }
 @media (max-width: 760px) {
@@ -997,6 +997,9 @@ div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; di
    their own beside it; locked, a dashed outline with the reason in place of what it does. */
 .choice { background: var(--pick); border: 2px solid var(--pickline); border-radius: 5px; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
 .choice .pick { font-weight: 600; font-size: 18.5px; line-height: 1.3; padding: 11px 14px; min-height: 50px; align-items: center; }
+/* What a choice does, behind a small mark: a hover on a computer, a tap on a phone. */
+.choice .infobtn { flex: none; align-self: stretch; min-width: 40px; display: inline-flex; align-items: center; justify-content: center; cursor: help; border-left: 1px solid var(--pickline); }
+.choice .infobtn { font: italic 600 17px/1 var(--text); color: var(--faded); } .choice .infobtn:hover, .choice .infobtn:focus-visible { background: var(--wash); color: var(--ink); }
 .choice .oddsbtn { min-width: 104px; justify-content: center; border-left: 1px solid var(--pickline); }
 .choice .oddsbtn > span { border-bottom: 0; } .choice .oddsbtn .tier { font: 600 17px/1.2 var(--text); letter-spacing: 0; }
 .choice .oddsbtn:hover { background: var(--wash); }
@@ -1081,7 +1084,7 @@ div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; di
 .orders { display: flex; flex-direction: column; gap: 6px; } .orow { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; padding: 7px 12px; min-height: 52px; border: 1px solid var(--rule); border-radius: 4px; background: var(--solid); color: var(--ink); font: 400 17px/1.25 var(--text); } .orow:hover { background: var(--wash); } .orow > i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--pickline); } .orow.on { background: var(--pick); border-color: var(--accent); } .orow.on > i { background: radial-gradient(circle, var(--accent) 45%, transparent 50%); } .orow b { font-weight: 600; } .orow small { display: block; font-size: 15px; color: var(--faded); }
 .bq { font: 600 17.5px/1.2 var(--text); color: var(--ink); margin: 4px 0 -3px; } .fighting .sname1 { font-size: 36px; margin: 0; } .bothbig.pick2 > button { min-height: 52px !important; font: 600 18px/1.15 var(--text) !important; background: var(--solid); border: 1px solid var(--rule); color: var(--ink); } .bothbig.pick2 > .on { background: var(--pick); border: 2px solid var(--accent); }
 .neworder { flex: none; } .hrow { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 17px; } .hrow .tier { font: 400 17px/1.3 var(--text); letter-spacing: 0; } .hrow.all { border-top: 1px solid var(--rule); margin-top: 4px; padding-top: 8px; } .hunters p { margin: 0 0 4px; }
-.acts .choices { max-width: none; margin: 0; gap: 7px; } .acts .choice .pick { font: 400 22px/1.1 var(--title); min-height: 0; padding: 7px 10px 0 12px; } .acts .choice .bicon { width: 24px; height: 24px; color: inherit; } .acts .choice .oddsbtn { min-width: 0; padding: 6px 11px; } .acts .choice .meta { margin: 0; padding: 0 6px 6px 50px; font-size: 15px; line-height: 1.2; } .acts .tier { font: 600 16px/1.2 var(--text); letter-spacing: 0; }
+.acts .choices { max-width: none; margin: 0; gap: 7px; } .acts .choice .pick { font: 400 22px/1.1 var(--title); min-height: 44px; padding: 6px 10px 6px 12px; } .acts .choice .bicon { width: 24px; height: 24px; color: inherit; } .acts .choice .oddsbtn { min-width: 0; padding: 6px 11px; } .acts .choice .meta { margin: 0; padding: 0 6px 6px 50px; font-size: 15px; line-height: 1.2; } .acts .tier { font: 600 16px/1.2 var(--text); letter-spacing: 0; }
 .fighting .rgcard { margin: 0; } .fighting .scfoot .actions { margin-top: 4px; } .fighting .qm { margin: 0; } .fighting .winbanner { padding: 0 0 6px; margin: 0; }
 /* ---- The prize, and between two actions (build 0.14, PR 6; Prize hunting 3a-3c, 4a) ---- */
 .redbox { background: #3a120d; color: #f5e4cc; border: 2px solid #ff9a86; border-radius: 4px; padding: 9px 12px; font-size: 17px; line-height: 1.4; margin: 0; }
@@ -1191,7 +1194,7 @@ html:has(.modal.full) { overflow: hidden; } .modal.full { overscroll-behavior: c
 .pips { letter-spacing: 2px; color: var(--accent); } .pips i { font-style: normal; color: var(--faded); }
 .tools { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; } .tools > span { flex: 1; color: var(--faded); font-size: 16px; } .tools .secondary, .stashnum .secondary { background: var(--pick); min-height: 42px; }
 .twotabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0 8px; } .twotabs button { min-height: 46px; font: 400 25px/1 var(--title); color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-bottom: 3px solid var(--rule); } .twotabs button.on { color: var(--head); background: var(--pick); border-bottom-color: var(--accent); }
-.after { display: flex; justify-content: space-between; gap: 12px; font-size: 17px; padding: 3px 0; } .aftertrade { margin: 8px 0 0; } .aftertrade .hbar { display: block; height: 12px; margin: 3px 0 0; } .hbar i { background: var(--accent); } .aftertrade .full { color: var(--ink); font-size: 16px; }
+.after { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 17px; padding: 3px 0; } .aftertrade { margin: 8px 0 0; } .aftertrade .hbar { display: block; height: 12px; margin: 3px 0 0; } .hbar i { background: var(--accent); } .aftertrade .full { color: var(--ink); font-size: 16px; }
 .tradefoot { margin: 12px 0 0; } .tradefoot .primary, .primary.wide { display: block; width: 100%; min-height: 60px; font-size: 27px; } .tradefoot small { display: inline !important; margin: 0 0 0 9px !important; } .primary.wide { margin: 10px 0 0; }
 .yardship { display: flex; gap: 14px; align-items: center; margin: 8px 0; } .yardship img { width: 78px; height: 86px; object-fit: cover; border: 1px solid var(--frame); flex: none; } .yardship > div { flex: 1; min-width: 0; } .yardship b { display: block; font: 400 27px/1.1 var(--title); color: var(--head); } .yardship .hbar { display: block; height: 12px; margin: 5px 0; } .yardship small { font-size: 16px; color: var(--faded); }
 h3.trade { font: 400 25px/1.1 var(--title); color: var(--head); margin: 16px 0 4px; }

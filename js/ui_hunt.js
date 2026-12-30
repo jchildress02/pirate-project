@@ -25,13 +25,16 @@
     var from = Math.min(UI.mgMark, lines.length);
     var rs = UI.freshRolls(v.rollList, lines);
     var lr = UI.freshRolls([v.lastRoll], lines)[0] || null;
-    var wb = v.winBanner && v.winBanner.at >= from && v.winBanner.at < lines.length ? v.winBanner : null;
+    var won = (v.winBanners || []).filter(function (x) { return x.at >= from && x.at < lines.length; }), wb = won[0] || null; // one a ship (1-33)
     var hasLine = false;
     for (var k = from; k < lines.length; k++) if (lines[k]) hasLine = true;
     if (!hasLine && !rs.length && !lr && !wb) return "";
     var fight = UI.fighting(); // the numbers float over the ships there, so the box keeps to the words
+    // In a boarding every roll says its name (Playtest Pins 0.14, 1-15).
+    var named = function (r) { return r.deck || /^(grapple|repel|strikeFirst)$/.test(r.op); };
     var tag = function (r) {
       var o = OUTCOME[r.outcome];
+      if (fight && named(r)) return ' <span class="rtag plain ' + (o ? o[1] : "t-mid") + '">' + shape(o ? o[1] : "t-mid") + esc(tagName(r)) + ": " + esc(OUT_WORD[r.outcome] || r.outcome) + "</span>";
       if (fight) return ' <span class="rtag plain ' + (o ? o[1] : "t-mid") + '">' + shape(o ? o[1] : "t-mid") + esc(OUT_WORD[r.outcome] || r.outcome) + "</span>";
       return ' <span class="rtag ' + (o ? o[1] : "t-mid") + '">' + shape(o ? o[1] : "t-mid") + esc(OUT_WORD[r.outcome] || r.outcome) + " " + esc(tagName(r)) + "</span>";
     };
@@ -43,7 +46,12 @@
     var isStrike = function (r) { return /^Strike roll/.test(r.label || ""); };
     var lastStrike = null;
     rs.forEach(function (r) { if (isStrike(r)) lastStrike = r; });
-    rs = rs.filter(function (r) { return !isStrike(r) || (r === lastStrike && !(fight && r.outcome === "setback")); }); // "she fights on" goes without saying in a battle
+    rs = rs.filter(function (r) { return !isStrike(r) || (r === lastStrike && !(fight && !r.deck && r.outcome === "setback")); }); // "she fights on" goes without saying in a battle
+    // An ally's guns (Twopenny's, in the Rearguard) stand in a box of their
+    // own, or they read as yours (Playtest Pins 0.14, 1-46).
+    var allied = rs.filter(function (r) { return r.ally; }), theirs = {};
+    rs = rs.filter(function (r) { return !r.ally; });
+    allied.forEach(function (r) { theirs[r.logAt] = r; });
     var byAt = {};
     rs.forEach(function (r) { (byAt[r.logAt] = byAt[r.logAt] || []).push(r); });
     // 3-11 (Playtest Pins 0.10): the player's own roll's tag goes first on its
@@ -53,22 +61,23 @@
     var lastLineAt = -1;
     for (var j = from; j <= lines.length; j++) {
       var hasText = j < lines.length && lines[j];
-      if (hasText) lastLineAt = j;
+      if (hasText && !theirs[j]) lastLineAt = j;
       else if (byAt[j] && lastLineAt >= 0) {
         var orphans = byAt[j].filter(function (r) { return r.mine; });
         if (orphans.length) { byAt[lastLineAt] = (byAt[lastLineAt] || []).concat(orphans); byAt[j] = byAt[j].filter(function (r) { return !r.mine; }); }
       }
     }
-    var out = wb ? '<div class="winbanner">' + esc(PC.data.huntLines.winBanner[wb.how] || "She's yours!") + "</div>" : "";
+    var out = won.map(function (x) { return '<div class="winbanner">' + (x.who ? "<small>" + esc(x.who) + "</small>" : "") + esc(PC.data.huntLines.winBanner[x.how] || "She's yours!") + "</div>"; }).join("");
     for (var i = from; i <= lines.length; i++) {
       var here = byAt[i] || [], line = i < lines.length ? lines[i] : null;
-      if (wb && i === wb.at) { line = null; } // the banner says it
+      if (theirs[i] || won.some(function (x) { return x.at === i; })) line = null; // its own box, or the banner, says it
       if (line) out += "<p>" + (/^Fear deed: /.test(line) ? med("dfear", "bad") + " " : "") + inline(noPh(line)) + here.map(tag).join("") + "</p>" +
         (!fight && state.minigame && state.minigame.lineChips || []).filter(function (c) { return c.at === i; }).map(function (c) { return chips(c.chips); }).join("");
       else here.forEach(function (r) {
         if (strikeEnd(r)) { out += "<p>She strikes her colors." + tag(r) + "</p>"; return; }
         // Pin 1-10: a convoy's strike roll names the ship that rolled it.
         var who = isStrike(r) && /^Strike roll, /.test(r.label || "") ? "Strike roll (the " + r.label.replace(/^Strike roll, /, "") + ")" : tagName(r);
+        if (r.deck && isStrike(r) && r.effect) { out += "<p>" + esc(cap1(r.effect)) + "." + tag(r) + "</p>"; return; }
         out += '<p class="small">' + esc(who + (r.effect ? ": " + r.effect : "")) + tag(r) + "</p>";
       });
     }
@@ -77,7 +86,8 @@
     var sb = fight && state.minigame.battle;
     if (sb && sb.step === "exchange" && sb.exMod) out += '<p><span class="shotmod ' + (sb.exMod > 0 ? "t-good" : "t-bad") + '">' + signed(sb.exMod) + " to this shot</span></p>";
     var key = "mg:hunt:" + lines.length + ":" + (lr ? lr.seq : 0);
-    return rbox(wb ? "clean" : lr ? lr.outcome : null, out, key, "mglatest" + (wb ? " won" : ""));
+    return (out ? rbox(wb ? "clean" : lr ? lr.outcome : null, out, key, "mglatest" + (wb ? " won" : "")) : "") +
+      allied.map(function (r) { return rbox(r.outcome, '<b class="allyname">' + esc(r.ally) + "</b><p>" + inline(noPh(lines[r.logAt] || r.effect || "")) + "</p>", key + ":ally" + r.logAt, "mglatest ally"); }).join("");
   }
 
   function shipArtHtml(cls, faded, scale) {
@@ -354,13 +364,19 @@
     return '<button class="slimbtn" data-act="hb" data-fn="' + o.fn + '" data-arg="' + esc(o.arg) + '"' + (o.warn ? ' data-warn="' + esc(o.warn) + '"' : "") + "><b>" + esc(o.label) + "</b><span>" + (o.check ? UI.tierWord(o.check.tier) + " · " : "") + o.note + "</span></button>";
   }
 
+  // The battle's over: the ships' numbers go, and who's his stays (1-33).
+  function wonHead(b) {
+    var took = state.minigame.battle.captured || [], names = b.enemies.filter(function (e) { return took.indexOf(e.id) >= 0; }).map(function (e) { return e.name ? "The " + esc(e.name) : cap1(anA(e.cls)); });
+    return '<h2 class="sname1">' + names.map(function (n, i) { return i ? n.replace(/^(The|An?) /, function (m) { return m.toLowerCase(); }) : n; }).join(names.length > 2 ? ", " : " and ") + "</h2>";
+  }
+
   function fightPanel(v, H) {
     var g = state.minigame, won = H.phase === "after", b = won ? PC.combat.view(state, g) : H.battle, sg = g.script;
     var me = b.mine[0], en = b.enemies.filter(function (e) { return e.id === b.target; })[0] || b.enemies[0], w = UI.seaCondition(g), fx = (PC.data.weather.EFFECTS || {})[w];
     // Straight from a save, the last few lines are enough.
     if (!UI.mgMark || UI.mgMark < g.battle.log0) UI.mgMark = Math.max(g.battle.log0, v.log.length - 3);
     var token = v.log.length + "|" + (g.rollSeq || 0), play = fightPlayed !== token; fightPlayed = token;
-    var deck = b.board && /^(clash|grenade|strikeFirst)$/.test(b.step), body = b.step === "setup" && b.enemies.length > 1 ? setupBody(b) : b.step === "hunterChoice" ? huntersBody(b, H) : deck ? crewCard(b, en) : b.step === "setup" && b.condition === "Fog" ? '<h2 class="sname1">' + cap1(anA(en.cls)) + '</h2><p class="scempty">You can\'t make out more than that until you\'re on top of her.</p>' : versus(b, me, en) + (b.step === "setup" ? "" : fleetCards(b, en));
+    var deck = b.board && /^(clash|grenade|strikeFirst)$/.test(b.step), body = won ? wonHead(b) : b.step === "setup" && b.enemies.length > 1 ? setupBody(b) : b.step === "hunterChoice" ? huntersBody(b, H) : deck ? crewCard(b, en) : b.step === "setup" && b.condition === "Fog" ? '<h2 class="sname1">' + cap1(anA(en.cls)) + '</h2><p class="scempty">You can\'t make out more than that until you\'re on top of her.</p>' : versus(b, me, en) + (b.step === "setup" ? "" : fleetCards(b, en));
     var html = '<div class="sctop" data-land="battle"><span class="scwhere">' + esc(deck ? (b.board.meBoarding ? "On her deck" : "On your deck") : sg ? (sg.rear ? "The Rearguard" : "Off Ocracoke") : titled(H.waters)) + '</span><span class="scchip"><span class="fwx" tabindex="0" role="button" data-tip="' + esc(fx || "") + '">' + UI.wxIcon(w, 16) + esc(w) + "</span>" + (deck ? " · Clash " + (b.board.clash + 1) + " of 3" : b.round ? " · Round " + b.round : "") + "</span></div>" +
       '<div class="scbody' + (play ? " fresh" : "") + '">';
     html += body + '</div><div class="scfoot">';
@@ -486,9 +502,9 @@
   function battlePanel(b, H) {
     var html = "", qm = "";
     var B = function (fn, arg, label, cls, extra) { return '<button class="' + (cls || "secondary") + '" data-act="hb" data-fn="' + fn + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : "") + (extra || "") + ">" + label + "</button>"; };
-    var O = function (fn, arg, label, check, meta, lock, extra) {
+    var O = function (fn, arg, label, check, meta, lock, extra, info) {
       var ic = BICON[fn + ":" + arg];
-      return opt({ act: "hb", attrs: 'data-fn="' + fn + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : "") + (extra || ""), label: label, html: ic ? ic + inline(label) : null, check: check, meta: meta || null, lock: lock || null });
+      return opt({ act: "hb", attrs: 'data-fn="' + fn + '"' + (arg != null ? ' data-arg="' + esc(arg) + '"' : "") + (extra || ""), label: label, html: ic ? ic + inline(label) : null, check: check, meta: meta || null, lock: lock || null, info: info || null });
     };
     var A = PC.data.huntLines.advice, me = b.mine[0], en = b.enemies.filter(function (e) { return e.id === b.target; })[0];
     var rs = state.minigame.battle && state.minigame.battle.script; // a scripted setpiece (M10 PR 4)
@@ -509,7 +525,7 @@
         var far = b.range !== "close";
         html += ask("Pick your range", chk(b.check)) + bigs(far ? [
           { fn: "doPosition", arg: "close", label: "Close in", note: "the enemy may sweep your deck", kind: "primary" }, { fn: "doPosition", arg: "far", label: "Keep your distance", note: "trade shots from here" }] : [
-          { fn: "doPosition", arg: "close", label: "Stay on her", note: "keep her where you want her", kind: "primary" }, { fn: "doPosition", arg: "far", label: "Open the range", note: "get clear of her grape" }]);
+          { fn: "doPosition", arg: "close", label: "Stay on her", kind: "primary" }, { fn: "doPosition", arg: "far", label: "Open the range" }]);
         qm = en && en.guns * 2 <= en.startGuns && far ? qmSays(A.closeNow, H) : "";
         // S13: before the window you can take on the sloop fighting Twopenny.
         if (rs && PC.seaScript.canSwitch(state, state.minigame)) html += '<button class="slimbtn" data-act="rgswitch"><b>Go after the sloop on Twopenny</b><span>he takes yours</span></button>';
@@ -535,7 +551,7 @@
         html += ask("She's boarding you", chk(b.check)) + bigs([{ fn: "doRepel", label: "Repel boarders", kind: "primary", note: "clean, and you cut her loose" }], 1);
         break;
       case "clash":
-        html += ask("What do you do?") + '<div class="acts">' + opts(b.actions.filter(function (a) { return a.id !== "back"; }).map(function (a) { return O("doAction", a.id, a.label, chk(a.check), a.note + (a.warn ? ' <span class="lock">' + esc(a.warn) + "</span>" : ""), a.lock, a.warn ? ' data-warn="' + esc(a.warn) + '"' : ""); })) + "</div>";
+        html += ask("What do you do?") + '<div class="acts">' + opts(b.actions.filter(function (a) { return a.id !== "back"; }).map(function (a) { return O("doAction", a.id, a.label, chk(a.check), a.warn ? '<span class="lock">' + esc(a.warn) + "</span>" : null, a.lock, a.warn ? ' data-warn="' + esc(a.warn) + '"' : "", cap1(a.note) + "."); })) + "</div>";
         b.actions.forEach(function (a) { if (a.id === "back" && !a.lock) html += slim({ fn: "doAction", arg: "back", label: a.label, note: esc(a.note) }); });
         break;
       case "grenade":
@@ -564,7 +580,7 @@
     var html = '<div class="sctop" data-land="after"><span class="scwhere">' + esc(afterWhere(H)) + '</span><span class="scchip">After the battle</span></div><div class="scbody"><h2 class="sname1">' + (a.names.length || a.taken.length ? "What you took" : "After the fight") + "</h2>" +
       mgLatest(v.log, v);
     if (a.names.length) html += "<p>" + esc(a.names.map(function (n) { return n.charAt(0).toUpperCase() + n.slice(1); }).join(", ")) + ".</p>";
-    if (a.taken.length) html += "<p><b>Into the hold:</b> " + a.taken.map(function (t) { return t.n + " " + dirtyName(t.what, t.dirty); }).join(", ") + "</p>";
+    if (a.taken.length) html += "<p><b>Into the hold:</b> " + '<span class="taken">' + a.taken.map(function (t, i) { return "<span>" + t.n + " " + dirtyName(t.what, t.dirty) + (i < a.taken.length - 1 ? "," : "") + "</span>"; }).join(" ") + "</span></p>";
     // The battle's own (the dead, the hurt) when there was no prize screen to say it.
     html += chips((a.battleChips || []).filter(function (c) { return !/^(Morale|New tag)/.test(c.text); }).concat(a.summary || [])) + "</div>" + '<div class="scfoot">';
     if (!a.repairDone) return html + opts([opt({ act: "hrepair", label: "Repairs at sea", check: chk(a.repairCheck), meta: (function () { var sh = PC.hunt.repairShares(state); return "Repair & Refit on the " + Math.round(a.hpLost) + " hull lost. Clean restores " + Math.round(sh.clean * 100) + "% of it, partial " + Math.round(sh.partial * 100) + "%."; })() })]) + "</div>";
@@ -599,7 +615,7 @@
       (rows.length ? rows.map(function (r, i) {
         var id = "pk-" + i;
         pickRows.push({ id: id, what: r.what });
-        return '<div class="pgood"><span>' + esc(r.label) + (r.what === "treasure" ? ' <span class="note">five to a slot</span>' : "") + "</span>" +
+        return '<div class="pgood"><span>' + esc(r.label) + (r.what === "treasure" ? ' <span class="note">five to a cargo slot</span>' : "") + "</span>" +
           '<span class="stepper"><button type="button" data-step="' + id + '" data-d="-1" aria-label="Fewer">−</button><span class="ofn"><input id="' + id + '" type="number" inputmode="numeric" min="0" max="' + r.have + '" step="1" value="' + r.def + '" aria-label="' + esc(r.label) + ' to take"> of ' + r.have + '</span><button type="button" data-step="' + id + '" data-d="1" aria-label="More">+</button></span></div>';
       }).join("") + totalSlot(function () { return pickBar(p); }, "pbar") : "<p>Nothing in her hold worth taking.</p>") + "</section>";
 

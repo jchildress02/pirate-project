@@ -225,7 +225,7 @@
 
   UI.handle({
     "endgameover": function () { PC.minigames.leave(state); UI.menu = null; PC.summary.end(state); },
-    "keepplaying": function () { PC.summary.keepPlaying(state); },
+    "keepplaying": function () { var t = PC.summary.keepPlaying(state); if (t) UI.jailSay = t; },
   });
 
   // For the files after this one.
