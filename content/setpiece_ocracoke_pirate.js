@@ -221,23 +221,25 @@
   };
 
   // ==== P3: Variant 1, Escaping Ocracoke ===============================================
-  function info(id, label, text) { return { id: id, label: label, info: true, result: { text: text, exit: "sp1_pir_escape" } }; }
-  S.sp1_pir_escape = {
-    id: "sp1_pir_escape", kind: "choice", title: "Escaping Ocracoke", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
-    setup: [
+  function info(id, label, text) { return { id: id, label: label, info: true, result: { text: text, exit: "sp1_pir_escape_3" } }; }
+  // Three pages (the author's page breaks: Playtest Pins 0.15, 2-20).
+  function escPage(id, setup, choices) { return { id: id, kind: "choice", title: "Escaping Ocracoke", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true, setup: setup, choices: choices }; }
+  S.sp1_pir_escape = escPage("sp1_pir_escape", [
       P("You and the crowd of pirates stop in your tracks just outside the tavern as you look out at the sea. The navy is already here.",
-        "Approaching from the northeast are several large sets of white sails under a sheet of dark clouds. There look to be around a dozen ships in all, and they’re heading toward you, small in the distance for now, but soon to be pouring cannonfire into the harbor and any ships attempting to leave it.",
-        "Panic immediately sets in as the pirates run to their ships, desperate to leave before the enemy arrives. The chaotic mass of pirates careens down the beach, stumbling over and crashing into each other like a herd of trapped buffalo.",
+        "Approaching from the northeast are several large sets of white sails under a sheet of dark clouds. There look to be around a dozen ships in all, and they’re heading toward you, small in the distance for now, but soon to be pouring cannonfire into the harbor and any ships attempting to leave it."),
+    ], [{ id: "on", label: "Continue", result: { text: "", effects: [], exit: "sp1_pir_escape_2" } }]);
+  S.sp1_pir_escape_2 = escPage("sp1_pir_escape_2", [
+      P("Panic immediately sets in as the pirates run to their ships, desperate to leave before the enemy arrives. The chaotic mass of pirates careens down the beach, stumbling over and crashing into each other like a herd of trapped buffalo.",
         "In the commotion, you turn and see that Twopenny has run out onto the beach next to you. He’s seeing what everyone else is seeing, but if he’s afraid, he doesn’t show it. Instead, his face is fixed in steely determination as he stares at the ships on the horizon and a light rain begins to fall."),
       "\n\n",
       W(fl("sided_with_twopenny"), P("“Thanks for your help in there,” he says gently. His anger appears to have evaporated, replaced by an eerie calm.",
         "He scans the panicked herd of pirates scattering across the beach. “Look at them. They may appear pathetic now, but you should have seen them when Jack was around.” A note of sadness enters his voice. “When they had a purpose, they were fearsome. Now, they’re hopeless.”")),
       W(nf("sided_with_twopenny"), "“Too late to run now,” he says through gritted teeth, before turning to look at you. “You should join those gutless cowards running down the beach. You’d fit right in.”"),
-      "\n\n",
+    ], [{ id: "on", label: "Continue", result: { text: "", effects: [], exit: "sp1_pir_escape_3" } }]);
+  S.sp1_pir_escape_3 = escPage("sp1_pir_escape_3", [
       P("“They’re not going to make it far,” he says coldly. “By the time they make it out of the shoals, the fastest of those warships will be pouring fire on them. Then the heavy ships will arrive and rip apart any of our boys who haven’t made it out. They don’t stand a chance.”",
         "“Unless I lead the fleet away.”"),
-    ],
-    choices: [
+    ], [
       info("why", "Why would they go after you?", "He starts to speak, then stops himself. “They have orders to take me alive. I’m sure of it,” he says carefully."),
       info("help", "None of them listened to you. Why would you help them?", "“It’s something Jack said to me once. ‘Take care of them when I’m gone,’ he told me. He loved those boys, and they’re in my care now. So I’m going to do everything I can to keep ‘em alive, even if they don’t deserve it.”"),
       info("alone", "You’re going to take on that fleet by yourself?", "“There are still a few men who’d listen to me. Not enough to make a difference back there in the tavern, but enough to crew my sloop.”"),
@@ -247,8 +249,7 @@
           effects: [{ flag: "ocr_rearguard_agreed" }, { flag: "freddy_aboard", when: FREDDY }, { hook: "sp1_wm_fail", when: { all: [FREDDY, fn("sp1_bountyHeld")] } }], exit: "sp1_pir_ra_beach" } },
       { id: "goodluck", label: "Good luck with that, then.",
         result: { text: "He nods solemnly as you run back down the beach to rejoin your crew.", exit: "sp1_pir_or_ship" } },
-    ],
-  };
+    ]);
 
   var RUN_SOUTH = P("A strong northerly wind immediately catches in your sails and drives you south. Unfortunately, the navy is using that same wind to close in.",
     "As you and the other pirates sail in the opposite direction, you see a single, small sloop sailing directly past the fleet. The two-coin flag atop its mast indicates that it’s Arthur Twopenny’s ship, heading into the teeth of the Scottish navy. You see several of the largest ships turn away from you to chase him.",

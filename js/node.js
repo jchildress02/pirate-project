@@ -1556,6 +1556,13 @@
     if (!id || (t.at === id && !again)) return;
     t.at = id; t.n[id] = (t.n[id] || 0) + 1;
   }
+  // Fair weather in the picture, whatever the season's is doing: Ocracoke's
+  // first day, and Norfolk's first arrival, where the fleet lies in the sun
+  // (Playtest Pins 0.15, 2-31). Only for show too.
+  function sunny(state, id) {
+    id = id || here(state);
+    return firstDay(state, id) || (id === "norfolk" && !!state.location && (((state.towns || {}).n || {})[id] || 0) <= 1);
+  }
   // Ocracoke's first visit is in daylight (Menu Design Rulings, "Day and
   // weather"); it's night there from the next arrival on. Only for show: the
   // sailing weather is what it is.
@@ -1713,7 +1720,7 @@
   PC.node = {
     sellProvisions: sellProvisions,
     provisionsSellPrice: provisionsSellPrice,
-    sellAll: sellAll, trackTown: trackTown, firstDay: firstDay,
+    sellAll: sellAll, trackTown: trackTown, firstDay: firstDay, sunny: sunny,
     sellPlan: sellPlan, sellable: sellable, sellEverything: sellEverything, sellBasket: sellBasket,
     buyPlan: buyPlan, buyBasket: buyBasket, fillPlan: fillPlan,
     visitSales: visitSales,

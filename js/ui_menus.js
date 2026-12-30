@@ -52,7 +52,7 @@
     if (state.shipless || state.jail) return "<h2>The Ship</h2><p class=\"note\">" + (state.jail ? "You're in no position to give orders." : "You have no ship.") + "</p>";
     var lock = shipLock(false), tab = shipTabNow(), fl = myFleet();
     var away = lock ? " · " + esc(lock) + ": you can look, but nothing changes." : state.current.screen !== "node" ? " · Away from port: what takes an action waits until you're back." : "";
-    return (tab === "fleet" ? pageHead("Your Fleet", plural(1 + fl.length, "ship") + " · hold " + PC.crew.slotsUsed(state) + " of " + PC.crew.holdCapacity(state) + away)
+    return (tab === "fleet" ? pageHead("Your Fleet", plural(1 + fl.length, "ship") + (fl.length ? " · Speed " + PC.combat.speedsIn(state, "Fair", state.ship).mine + " together" : "") + " · hold " + PC.crew.slotsUsed(state) + " of " + PC.crew.holdCapacity(state) + away)
       : pageHead(state.ship.name, "Your " + esc(state.ship.type.toLowerCase()) + (tab === "cargo" && !lock ? ' · <button class="link" data-act="fold" data-k="rename:flagship">rename her</button>' : "") + away)) + shipMenu();
   }
   function myFleet() { return (state.fleet || []).filter(function (f) { return !f.out && !f.ally; }); }
@@ -138,7 +138,7 @@
   function crewTab() {
     var c = state.crew, C = PC.crew, sh = state.ship, food = C.food(state), L = shipLock(true), F = shipLock(false), noAp = !state.ap.left ? "No actions left this season" : null;
     var fig = function (label, n, sub) { return '<div class="fig"><span>' + label + "</span><b>" + n + "</b> <small>" + sub + "</small></div>"; };
-    var left = '<div class="figs">' + fig("Hands", c.count, "of " + sh.crewMax + (c.wounded ? ", " + c.wounded + " wounded" : ", " + UI.sailWords("", " to sail").replace("you can sail her alone", "none needed"))) + fig("Morale", c.morale, esc(C.band(c.morale).toLowerCase())) +
+    var left = '<div class="figs">' + fig("Hands", c.count, "of " + sh.crewMax + (c.wounded ? ", " + c.wounded + " wounded" : ", " + UI.sailWords("min ", "").replace("you can sail her alone", "none needed"))) + fig("Morale", c.morale, esc(C.band(c.morale).toLowerCase())) +
       fig("Crew gold", gold(state.money.crew), gold(Math.round(C.oneShare(state))) + " a share") + fig("Provisions", food, esc(state.location && PC.world.apOfFood ? UI.wholeActions(PC.world.apOfFood(state)) : seaTime(food))) + "</div>" +
       "<h3>Officers</h3>" + officersRow();
     // Prisoners and captives (§17.4.4; M9 PR 3): listed together; a prisoner can be released or killed.
@@ -183,18 +183,23 @@
   // The fleet (4d; redone in build 0.15, PR 3, mockups 9g-9i): the flagship,
   // then every other ship. Each opens to all he can do with her: carry the
   // flag, a captain, a new name, and the hands and guns moving both ways.
+  // Her figures, without opening her (Playtest Pins 0.15, 2-15, 2-18).
+  function figures(crew, most, hurt, min, speed, hold) {
+    return crew + " of " + (most || crew) + " hands" + (hurt ? ", " + hurt + " wounded" : "") + (min ? " (min " + min + ")" : "") + " · Speed " + speed + " · hold " + (hold || 0);
+  }
   var fleetSel = null, captPick = null;
   function fleetTab() {
     var fl = myFleet(), sh = state.ship, lk = shipLock(false);
     var name = function (o) { return esc((o.first + " " + (o.last || "")).trim()); };
     var on = aboard().filter(function (o) { return (o.aboard || "flagship") === "flagship"; });
-    var flag = UI.yardShip(sh.type, esc(sh.name), sh, "your flagship · " + esc(sh.type.toLowerCase()) + (on.length ? " · " + plural(on.length, "officer") + " aboard" : ""));
+    var flag = UI.yardShip(sh.type, esc(sh.name), sh, "your flagship · " + esc(sh.type.toLowerCase()) + (on.length ? " · " + plural(on.length, "officer") + " aboard" : ""),
+      figures(state.crew.count, sh.crewMax, state.crew.wounded, PC.crew.sailMin(state), sh.speed, sh.cargo));
     if (!fl.length) return sayFor("ship:fleet") + '<div class="shipcards">' + flag + '</div><p class="note">No other ships yet. After a battle you can keep a captured ship as a prize ship (her hold joins yours) or a fleet ship (an officer captains her and she fights beside you).</p>';
     var f = fleetSel === "none" ? null : fl.filter(function (x) { return x.id === fleetSel; })[0] || fl[0];
     return sayFor("ship:fleet") + '<div class="fleetcols"><div>' + flag + '<p class="note flead">Open a ship to see what you can do with her. Moving hands and guns is free, any time but in a battle.</p></div><div class="fships">' + fl.map(function (x) {
       var capt = x.officer ? (state.officers || []).filter(function (o) { return o.id === x.officer && !o.gone; })[0] : null, open = x === f;
       return '<section class="fship' + (open ? " open" : "") + '"><button type="button" class="fhead_" data-act="fleetsel" data-ship="' + esc(x.id) + '" aria-expanded="' + open + '">' +
-        UI.yardShip(x.cls, dirtyName(x.name || x.cls, x.dirty, false, true), x, (x.kind === "fleet" ? "fleet ship · " + (capt ? name(capt) + ", " + esc(capt.type) : "no captain") : "prize ship") + (x.name ? " · " + esc(x.cls.toLowerCase()) : "") + " · " + (x.cargo || 0) + " hold" + (x.wounded ? " · " + x.wounded + " wounded" : "")) + UI.CARET + "</button>" + (open ? shipOrders(x, lk, name) : "") + "</section>";
+        UI.yardShip(x.cls, dirtyName(x.name || x.cls, x.dirty, false, true), x, (x.kind === "fleet" ? "fleet ship · " + (capt ? name(capt) + ", " + esc(capt.type) : "no captain") : "prize ship") + (x.name ? " · " + esc(x.cls.toLowerCase()) : "") + "", figures(x.crew || 0, x.crewMax, x.wounded, x.crewMin, x.speed, x.cargo)) + UI.CARET + "</button>" + (open ? shipOrders(x, lk, name) : "") + "</section>";
     }).join("") + "</div></div>";
   }
   function shipOrders(f, lk, name) {

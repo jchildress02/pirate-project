@@ -220,7 +220,7 @@
     if (first) return "beach_day";
     return node === "norfolk" || k === "tent" || (node === "ocracoke" && A && A.admiralty(state)) ? "harbor" : "beach";
   }
-  function foul() { return PC.weather && state.location && PC.weather.outlook(state, PC.weather.zoneHere(state)) === "Foul"; }
+  function foul() { return PC.weather && state.location && !PC.node.sunny(state) && PC.weather.outlook(state, PC.weather.zoneHere(state)) === "Foul"; }
 
   UI.sceneArt = function () {
     var c = state.current, node = state.location ? PC.node.here(state) : "ocracoke", k, ev;

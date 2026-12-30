@@ -81,7 +81,7 @@
   // lines (Fill-In Sheet Part 4): the scene after the battle
   // (PR 5's storm, the cells at Norfolk) tells the rest.
   D.OUTCOMES = {
-    escaped: { title: "Clear of the Fleet", text: "The storm swallows you whole. When it spits you out, your [Ship or Fleet] is alone at sea." },
+    escaped: { title: "Clear of the Fleet", text: "The storm swallows you whole." },
     fledEarly: { title: "You Left Him", text: "You turn and flee at full sail, leaving Twopenny to his fate. Nobody aboard says a word about it, but the men seem to speak more quietly when you're around." },
     won: { title: "Clear of the Fleet", text: "The last warship falls away behind you as the storm engulfs you." },
     struck: { title: "Colors Down", text: "There's nothing left to fight with. Defeated, your colors come down and the warships close in." },
