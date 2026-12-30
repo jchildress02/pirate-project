@@ -466,12 +466,27 @@
     else a.chips.push({ icon: "wound", text: "Still Wounded until the season ends", ink: "bad" });
   }
 
-  // The next captured ship to settle, with her loot rolled.
+  // The captured ship he's looking at, with her loot rolled. Every ship's is
+  // rolled the first time any of them shows, so he can go back and forth
+  // between them before he settles one (Playtest Pins 0.14, 1-35) and the
+  // order he looks in changes nothing.
   function currentPrize(state, game) {
     var a = game.after;
     if (!a) return null;
-    if (!a.current && a.queue.length) {
-      var id = a.queue.shift();
+    a.rolled = a.rolled || {};
+    if (a.current) a.rolled[a.current.id] = a.current;
+    a.queue.forEach(function (id) { if (!a.rolled[id]) a.rolled[id] = rollPrize(state, game, id); });
+    if (!a.current && a.queue.length) a.current = a.rolled[a.queue.shift()];
+    return a.current;
+  }
+  // Look at another of them; the one he leaves waits, unsettled.
+  function lookAt(state, game, id) {
+    var a = game.after, cur = currentPrize(state, game);
+    if (!cur || a.queue.indexOf(id) < 0) throw new Error("She's settled already.");
+    a.queue = a.queue.filter(function (x) { return x !== id; }).concat([cur.id]);
+    a.current = a.rolled[id];
+  }
+  function rollPrize(state, game, id) {
       var e = game.battle.enemies.filter(function (x) { return x.id === id; })[0];
       var loot = G().rollLoot(state, e, M().rand(state, game, "loot"));
       // A bounty target: Poor loot, and a 10% chance of an Uncommon item (§17.4.8).
@@ -490,10 +505,11 @@
         if (C().dreadBonus(state) >= 2) vol += 1;
         vol = Math.min(vol, e.crew);
       }
-      a.current = { id: id, loot: loot, volunteers: vol, volTier: V ? V[1] : "Green" };
-    }
-    return a.current;
+      return { id: id, loot: loot, volunteers: vol, volTier: V ? V[1] : "Green" };
   }
+  // Her guns for his own ship, whatever becomes of her (1-39): as many as he
+  // has empty ports for.
+  function gunsFor(state, e) { return Math.max(0, Math.min(e.guns || 0, (state.ship.gunsMax || 0) - (state.ship.guns || 0))); }
 
   function capturedShip(game, id) { return game.battle.enemies.filter(function (x) { return x.id === id; })[0]; }
 
@@ -504,12 +520,9 @@
     var cur = currentPrize(state, game);
     return !cur || !ch ? 0 : (ch.crew === "recruit" ? cur.volunteers || 0 : 0) + (ch.captives === "recruit" ? cur.loot.captives || 0 : 0);
   }
-  // Why he can't man her, in full (Playtest Pins 0.14, 1-34b): "Needs 12 hands.
-  // You can spare 8: 18 fit, less 10 to sail the Siren".
-  function spareWords(state, need, spare, joining) {
-    var fit = state.crew.count, min = PC.crew.sailMin(state), her = "the " + (state.ship.name || state.ship.type.toLowerCase());
-    return "Needs " + need + " hands. You can spare " + Math.max(0, spare) + ": " + fit + " fit" + (joining ? ", " + joining + " joining" : "") + (min ? ", less " + min + " to sail " + her : "") + (state.crew.wounded ? " (" + state.crew.wounded + " wounded can't)" : "");
-  }
+  // Why he can't man her (Playtest Pins 0.14, 1-34b); the sum itself is at the
+  // top of the page ("18 fit: Siren 10").
+  function spareWords(state, need, spare) { return "Needs " + need + " hands; you can spare " + Math.max(0, spare); }
   function hullOptions(state, game, ch) {
     var cur = currentPrize(state, game);
     if (!cur) return [];
@@ -520,10 +533,10 @@
     // The mentor can captain a fleet ship too (3-21, §25.11).
     var freeOfficers = PC.officers.freeCaptains(state);
     var out = [];
-    var lockPrize = e.hull <= 0 ? "She's sinking" : prizes >= H().PRIZE_SHIP_CAP ? "At most " + H().PRIZE_SHIP_CAP + " prize ships" : spare < e.crewMin ? spareWords(state, e.crewMin, spare, extra) : null;
+    var lockPrize = e.hull <= 0 ? "She's sinking" : prizes >= H().PRIZE_SHIP_CAP ? "At most " + H().PRIZE_SHIP_CAP + " prize ships" : spare < e.crewMin ? spareWords(state, e.crewMin, spare) : null;
     out.push({ id: "prize", label: "Keep her as a prize", note: e.crewMin + " of your hands sail her. She never fights, and the fleet keeps to her Speed (" + e.speed + ")", lock: lockPrize });
     var cap = fleetCap(state);
-    var lockFleet = e.hull <= 0 ? "She's sinking" : fleets >= cap ? "Your fleet is at its cap (" + cap + " ship" + (cap === 1 ? "" : "s") + ")" : !freeOfficers.length ? "Needs an officer to captain her" : spare < e.crewMin ? spareWords(state, e.crewMin, spare, extra) : null;
+    var lockFleet = e.hull <= 0 ? "She's sinking" : fleets >= cap ? "Your fleet is at its cap (" + cap + " ship" + (cap === 1 ? "" : "s") + ")" : !freeOfficers.length ? "Needs an officer to captain her" : spare < e.crewMin ? spareWords(state, e.crewMin, spare) : null;
     out.push({ id: "fleet", label: "Make her a fleet ship", note: "An officer captains her, and she fights beside you", lock: lockFleet, officers: freeOfficers.map(function (o) { return { id: o.id, name: o.first + " " + (o.last || ""), type: o.type, qm: PC.officers.qmWarning(o, "her") }; }) });
     var lockFlag = e.hull <= 0 ? "She's sinking" : state.crew.count + extra < PC.crew.minAsFlagship(e.cls, e.crewMin) + (state.ship.crewMin || 5) ? "Not enough hands to crew both" : null;
     out.push({ id: "flagship", label: "Make her your flagship", note: "Your " + state.ship.type.toLowerCase() + " becomes the prize", lock: lockFlag });
@@ -601,6 +614,9 @@
     if (!opt) throw new Error("Choose what to do with her.");
     if (opt.lock) throw new Error(opt.lock);
     var name = e.name ? "the " + e.name : "the " + e.cls;
+    // Her guns first, across to the ship he fought in (1-39).
+    var gunsTaken = Math.max(0, Math.min(gunsFor(state, e), Math.floor(ch.guns || 0)));
+    if (gunsTaken) { e.guns -= gunsTaken; state.ship.guns += gunsTaken; game.after.guns = (game.after.guns || 0) + gunsTaken; game.after.gunsTo = state.ship.name; PC.state.addLog(state, "Took " + plural(gunsTaken, "gun") + " from " + name + "."); }
     // Her crew (§22.7).
     var crewChoice = ch.crew || "release";
     if (crewChoice === "execute") {
@@ -706,6 +722,9 @@
     game.after.chips = game.after.chips.concat(chips);
     game.after.battleSeen = true;
     if (kept) game.after.names = (game.after.names || []).concat([name]);
+    // What became of her, for the tabs and What You Took (1-37).
+    game.after.settled = (game.after.settled || []).concat([{ id: e.id, name: e.name || null, cls: e.cls, flag: e.flag, hull: ch.hull }]);
+    taken.forEach(function (t) { if (t.prov) game.after.prov = (game.after.prov || 0) + t.prov; });
     game.after.lastPrize = { name: name, chips: chips };
     game.after.current = null;
     return chips;
@@ -1181,6 +1200,7 @@
         taken: mergeTaken(game.after.taken || []), names: game.after.names || [],
         repairDone: game.after.repairDone, hpLost: game.after.hpLost, repairCheck: repairCheck(state),
         prize: cur ? prizeView(state, game, cur) : null, lastPrize: game.after.lastPrize || null, left: game.after.queue.length,
+        prizes: prizeList(state, game), settled: (game.after.settled || []).map(function (x) { return settledView(state, game, x); }), guns: game.after.guns || 0, gunsTo: game.after.gunsTo || null, prov: game.after.prov || 0, totals: afterTotals(state, game),
       } : null,
       encounter: !!game.encounter, pirateFirst: !!game.pirateFirst,
       canContinue: canContinue(state, game), prizesTaken: game.prizesTaken, gameOver: game.gameOver || null,
@@ -1218,11 +1238,54 @@
       return o;
     });
   }
-  var HULL_ORDER = ["prize", "fleet", "flagship", "swap", "replace", "release", "scuttle"];
+  var HULL_ORDER = ["release", "prize", "fleet", "flagship", "swap", "replace", "scuttle"];
+
+  // Every ship taken in this battle, in the order she was taken: the tabs.
+  function prizeList(state, game) {
+    var a = game.after, done = {}, cur = a.current && a.current.id;
+    (a.settled || []).forEach(function (x) { done[x.id] = settledView(state, game, x); });
+    return game.battle.captured.map(function (id) { var e = capturedShip(game, id); return e && { id: id, name: e.name, cls: e.cls, flag: e.flag, on: id === cur, done: done[id] ? done[id].word : null }; }).filter(Boolean);
+  }
+  // What a settled ship is to him now. A later choice can change it: the
+  // flagship he moved off is a prize ship, one he replaced is gone.
+  function settledView(state, game, x) {
+    var f = fleet(state).filter(function (y) { return y.id === x.id && !y.out; })[0], out = { id: x.id, name: x.name, cls: x.cls };
+    if (f) { out.word = f.kind === "fleet" ? "fleet ship" : "prize ship"; out.hands = f.crew || 0; out.hold = f.cargo || 0; }
+    else if (x.hull === "scuttle") out.word = "sunk";
+    else if (x.hull === "release" || x.hull === "prize" || x.hull === "fleet" || x.hull === "replace") out.word = "let go";
+    else { out.word = "your flagship"; out.hands = state.crew.count; out.hold = state.ship.cargo || 0; }
+    return out;
+  }
+  // The battle and its prizes added up (1-18, 1-37): one line for each thing
+  // that moved, and why where more than one thing moved it.
+  function afterTotals(state, game) {
+    var b = game.battle, a = game.after, m = { n: 0, why: [], now: state.crew.morale }, rows = [], by = {};
+    (a.chips || []).forEach(function (c) {
+      if (c.k === "morale") { m.n += c.n; m.why.push((c.n > 0 ? "+" : "−") + Math.abs(c.n) + " " + (c.why || "other")); return; }
+      if (!/^(heat|standing|dread|pressure)/.test(c.k || "")) return;
+      var label = c.k === "dread" ? "Dread" : c.k === "pressure" ? "Pressure" : c.tpl.split(" {+n}")[0];
+      if (!by[c.k]) rows.push(by[c.k] = { k: c.k, label: label, n: 0 });
+      by[c.k].n += c.n;
+    });
+    // Two prizes' "for the prize" read as one reason.
+    var pr = (a.chips || []).filter(function (c) { return c.k === "morale" && c.why === "for the prize"; });
+    if (pr.length > 1) { m.why = m.why.filter(function (w) { return !/ for the prize$/.test(w); }).concat(["+" + pr.reduce(function (n, c) { return n + c.n; }, 0) + " for the prizes"]); }
+    var chest = (a.chips || []).filter(function (c) { return /^chest:/.test(c.k || ""); });
+    return { dead: b && b.killed.flagship || 0, hurt: b ? Object.keys(b.woundedTiers).reduce(function (n, k) { return n + b.woundedTiers[k]; }, 0) : 0, morale: m,
+      gold: chest.reduce(function (n, c) { return n + c.n; }, 0), pot: chest[0] ? chest[0].k.slice(6) : null, rows: rows.filter(function (r) { return r.n; }),
+      // What no line above says: a tag, a wound, who joined, what went over the side.
+      other: mergeChips((a.battleChips || []).filter(function (c) { return /^(tag|wound|hull)$/.test(c.icon) || / seasoned a step$/.test(c.text); }).concat(a.chips.filter(function (c) { return !/^(morale|heat|standing|dread|pressure|chest)/.test(c.k || "") && !/^(ship|prov|tag|wound)$/.test(c.icon) && !/^New flagship|^Prize ship/.test(c.text || ""); }))) };
+  }
+  // Who can be spared, at the top of the page: "18 fit: Siren 10, Fortuna 8".
+  function handsView(state, game) {
+    var min = PC.crew.sailMin(state), kept = ((game.after || {}).newShips || []).map(function (id) { return fleet(state).filter(function (f) { return f.id === id && !f.out; })[0]; }).filter(Boolean);
+    return { fit: state.crew.count + kept.reduce(function (n, f) { return n + (f.crew || 0); }, 0), spare: Math.max(0, state.crew.count - min), ship: state.ship.name || state.ship.type, min: min, kept: kept.map(function (f) { return { name: f.name || f.cls, n: f.crew || 0 }; }) };
+  }
 
   function prizeView(state, game, cur) {
     var e = capturedShip(game, cur.id), l = cur.loot;
     return {
+      hands: handsView(state, game), gunRoom: gunsFor(state, e), gunsMax: e.gunsMax, myGuns: state.ship.guns, myGunsMax: state.ship.gunsMax, myShip: state.ship.name || state.ship.type,
       id: e.id, cls: e.cls, name: e.name, flag: e.flag, role: e.role, captain: e.captain, title: e.title, level: H().LEVELS[l.level],
       hull: Math.round(e.hull), hullMax: e.hullMax, guns: e.guns, crew: e.crew, crewMin: e.crewMin, cargo: e.cargo,
       treasure: l.treasure, goods: l.goods, provisions: l.provisions, chest: l.chest, captives: l.captives,
@@ -1328,6 +1391,7 @@
   }
 
   PC.hunt = {
+    lookAt: lookAt, gunsFor: gunsFor,
     _mergeChips: mergeChips, _advice: advice, scoutView: scoutView, // for the tests
     seasonPrizeMorale: seasonPrizeMorale,
     prizeLadder: prizeLadder,

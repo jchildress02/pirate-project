@@ -109,6 +109,13 @@
   var ESC = [["Merchantman", "Trade", "Avalon"], ["Royal Sloop", "War", "Avalon", { escort: true }]], HUN = [["Royal Sloop", "War", "Avalon", { hunter: true, full: true }], ["Royal Sloop", "War", "Avalon", { hunter: true, full: true }]];
   function step(name, range, round) { return function (g) { return g.phase === "battle" && !g.pending && g.battle.step === name && (!range || g.battle.range === range) && (!round || g.battle.round >= round); }; }
 
+  // A merchantman and her escort both taken, some of his own guns and hands lost.
+  function twoPrizes() {
+    var s = fight(function (g) { return g.phase === "after" && g.battle.captured.length > 1 && g.battle.killed.flagship; }, { shape: "escort", hands: 34, ships: [["Merchantman", "Trade", "Spain", { name: "Fortuna" }], ["Royal Sloop", "War", "Spain", { escort: true, name: "Santa Lucía" }]] });
+    s.ship.name = "Siren"; s.ship.type = "Brigantine"; s.ship.gunsMax = 14; s.ship.guns = 11; s.ship.crewMin = 10; s.ship.crewMax = 50; s.crew.count = 18; s.crew.tiers = { Green: 10, Able: 8 };
+    return s;
+  }
+
   // A fight won: straight to the screens after it.
   function afterBattle() {
     for (var k = 0; k < 80; k++) {
@@ -310,10 +317,17 @@
       throw new Error("never got to the signal");
     }, [], "Stay and fight"],
     ["sea-turn", function () { return fight(function (g) { return g.phase === "battle" && g.battle.step === "retarget"; }, { shape: "escort", hands: 60, ships: ESC }); }, [], "still fighting"],
+    // Two ships to settle (build 0.15, PR 3; mockups 9a-9f).
+    ["prizes-two", function () { return twoPrizes(); }, ['[data-act="hwon"]'], "Both ships are yours"],
+    ["prizes-guns", function () { return twoPrizes(); }, ['[data-act="hwon"]', '[data-prow="guns"]:visible, h3:has-text("Her guns")', '[data-step="pk-guns"][data-d="max"]'], "Take max"],
+    ["prizes-second", function () { return twoPrizes(); }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")', 'label:has([value="prize"])', '[data-act="hprize"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")'], "prize ship"],
+    // What he'd picked on her is still there when he comes back from the other.
+    ["prizes-back", function () { return twoPrizes(); }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")', 'label:has([value="prize"])', '.ptab:not(.on)', '.ptab:not(.on)'], "Siren 10, Orkney Lass 8"],
+    ["prizes-took", function () { return twoPrizes(); }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")', 'label:has([value="prize"])', '[data-prow="guns"]:visible, h3:has-text("Her guns")', '[data-step="pk-guns"][data-d="max"]', '[data-act="hprize"]', '[data-act="hprize"]'], "What you took"],
     ["sea-won-two", function () { return fight(function (g) { return g.phase === "after" && g.battle.captured.length > 1; }, { shape: "convoy", hands: 30, ships: [["Barque", "Trade", "Avalon", { name: "Siren" }], ["Barque", "Trade", "Avalon", { name: "Fortuna" }]] }); }, [], "Take them"],
     // A wounded captain leads the charge: the warning, then "Do it anyway".
     ["battle-prize", function () { return afterBattle(0); }, ['[data-act="hwon"]'], null],
-    ["prize-crew", function () { return afterBattle(0); }, ['[data-act="hwon"]', '[data-prow="crew"]:visible, h3:has-text("Her crew")'], "Settle her"],
+    ["prize-crew", function () { return afterBattle(0); }, ['[data-act="hwon"]', '[data-prow="crew"]:visible, h3:has-text("Her crew")'], "Settle the"],
     ["prize-ship", function () { return afterBattle(0); }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")'], "Make her your flagship"],
     ["prize-busy", function () { var s = afterBattle(0), g = s.minigame; PC.hunt.devFleetShip(s, "Brig"); s.fleet[0].kind = "prize"; PC.minigames.view(s); g.after.current.loot.captives = 3; g.after.battleSeen = false; s.crew.tiers = { Green: 60 }; s.crew.count = 60; s.ship.crewMax = 90; return s; }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")'], "captives aboard"],
     ["prize-freddy", function () { var s = afterBattle(0), b = s.minigame.battle; s.minigame.battle.captured.forEach(function (id) { b.enemies.filter(function (e) { return e.id === id; })[0].wanted = Object.keys(PC.data.wantedMan.targets)[0]; }); return s; }, ['[data-act="hwon"]'], "Her captain"],
@@ -326,7 +340,7 @@
     ["adrift", function () { var s = base(); at(s, "hatteras"); s.crew.tiers = { Green: 2 }; s.crew.count = 2; return s; }, [], "Drift, and wait for a sail"],
     ["adrift-sail", function () { var s = base(); at(s, "hatteras"); s.crew.tiers = { Green: 2 }; s.crew.count = 2; return s; }, ['[data-act="jstrand"]'], "ask for a tow"],
     ["docks-share", function () { var s = base(); at(s, "ocracoke"); s.crew.tiers = { Green: 2 }; s.crew.count = 2; s.money.crew = 0; s.money.purse = 0; return s; }, [go("docks"), counter("hands")], "Offer them a share"],
-    ["fleet-quartermaster", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); s.fleet[0].kind = "prize"; s.fleet[0].officer = null; s.officers.forEach(function (o) { o.aboard = "flagship"; }); s.officers = s.officers.slice(0, 1); s.officers[0].quartermaster = true; return s; }, [menu("ship"), tab("fleet"), '[data-act="makefleet"]'], "Give up your Quartermaster"],
+    ["fleet-quartermaster", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); s.fleet[0].kind = "prize"; s.fleet[0].officer = null; s.officers.forEach(function (o) { o.aboard = "flagship"; }); s.officers = s.officers.slice(0, 1); s.officers[0].quartermaster = true; return s; }, [menu("ship"), tab("fleet"), '[data-k^="captain:"]'], "Who captains her"],
     ["battle-wounded-charge", function () {
       for (var k = 0; k < 40; k++) {
         var s = base(); s.world.seed = "charge" + k; s.crew.tiers = { Seasoned: 30 }; s.crew.count = 30; hunt(s);

@@ -7156,5 +7156,37 @@ test("1-7, 1-43, 1-45: the new page breaks, each page leading on to the next", f
   ["sp1_pir_ra_ship", "sp1_pir_ra_sea"].forEach(function (id) { ok(!PC.scenes.opens(id), id); eq(PC.data.art.scenePlate(id).key, "ocracoke_rearguard"); });
 });
 
+
+console.log("Build 0.15, PR 3: prizes and the fleet");
+function twoTaken(seed) {
+  var s = crewOf(huntReady(seed), 24), a = aShip(s, "Merchantman", "Trade", "Spain", { name: "Fortuna" }), c = aShip(s, "Royal Sloop", "War", "Spain", { name: "Santa Lucía" }); c.id = a.id + "b";
+  s.ship.gunsMax = 10; s.ship.guns = 4; s.ship.crewMin = 5; a.guns = 9; c.guns = 9;
+  var g = huntWith(s, { ships: [a, c], shape: "single", hunter: false }); PC.hunt.engage(s, g);
+  g.battle.killed.flagship = 2; g.battle.captured = [a.id, c.id]; g.battle.enemies.forEach(function (e) { e.out = "struck"; }); g.phase = "after"; g.after = { chips: [], battleChips: [], battleSeen: false, queue: [a.id, c.id], current: null, repairDone: true, treatDone: true, hpLost: 0, taken: [] };
+  return { s: s, g: g, a: a.id, c: c.id, v: function () { return PC.minigames.view(s).after; } };
+}
+test("1-35: he can go back and forth between two prizes, their loot doesn't change, and a settled one is closed", function () {
+  var t = twoTaken("p15c-1"), v = t.v(); eq(v.prize.id, t.a); eq(v.prizes.map(function (x) { return [x.name, x.on, x.done]; }), [["Fortuna", true, null], ["Santa Lucía", false, null]]);
+  var gold0 = [v.prize.treasure, v.prize.chest, JSON.stringify(v.prize.goods)]; PC.hunt.lookAt(t.s, t.g, t.c); eq(t.v().prize.id, t.c); eq(t.v().left, 1);
+  PC.hunt.lookAt(t.s, t.g, t.a); v = t.v(); eq([v.prize.treasure, v.prize.chest, JSON.stringify(v.prize.goods)], gold0);
+  // The order he looks in changes nothing.
+  var u = twoTaken("p15c-1"); u.v(); PC.hunt.lookAt(u.s, u.g, u.c); PC.hunt.lookAt(u.s, u.g, u.a); eq(u.v().prize.treasure, gold0[0]);
+  PC.hunt.settlePrize(t.s, t.g, { hull: "prize", crew: "release", captives: "free" }); v = t.v(); eq(v.prize.id, t.c); eq(v.prizes[0].done, "prize ship");
+  eq(v.prize.hands, { fit: 24, spare: 24 - 8 - 5, ship: t.s.ship.name, min: 5, kept: [{ name: "Fortuna", n: 8 }] });
+  var threw = false; try { PC.hunt.lookAt(t.s, t.g, t.a); } catch (e) { threw = true; } ok(threw);
+});
+test("1-39: her guns cross to his ship, up to his empty ports, whatever becomes of her", function () {
+  var t = twoTaken("p15c-2"); t.v(); eq(t.v().prize.gunRoom, 6); PC.hunt.settlePrize(t.s, t.g, { hull: "release", crew: "release", captives: "free", guns: 4 });
+  eq(t.s.ship.guns, 8); eq(t.g.battle.enemies[0].guns, 5); eq(t.v().prize.gunRoom, 2); PC.hunt.settlePrize(t.s, t.g, { hull: "prize", crew: "release", captives: "free", guns: 99 });
+  eq(t.s.ship.guns, 10, "never more than his ports"); eq(t.s.fleet[0].guns, 7); eq(t.v().guns, 6); eq(t.v().gunsTo, t.s.ship.name);
+});
+test("1-18, 1-37: What You Took covers every ship, and the morale is one sum with its reasons", function () {
+  var t = twoTaken("p15c-3"); t.v(); t.g.after.chips.push({ icon: "morale", k: "morale", n: -4, tpl: "Crew morale {+n}", why: "for the dead" });
+  PC.hunt.settlePrize(t.s, t.g, { hull: "prize", crew: "release", captives: "free" }); PC.hunt.settlePrize(t.s, t.g, { hull: "scuttle", crew: "release", captives: "free" });
+  var v = t.v(); ok(!v.prize); eq(v.settled.map(function (x) { return [x.name, x.word]; }), [["Fortuna", "prize ship"], ["Santa Lucía", "sunk"]]);
+  var m = v.totals.morale; ok(m.why.indexOf("−4 for the dead") >= 0 && /^\+\d+ for the prizes?$/.test(m.why[1]), m.why.join()); eq(m.why.length, 2); eq(m.now, t.s.crew.morale);
+  ok(v.totals.rows.some(function (r) { return r.label === "Dread" && r.n > 0; })); eq(v.totals.dead, 2);
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

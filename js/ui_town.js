@@ -482,7 +482,7 @@
   function each(n) { return UI.COIN + gold(n) + " each"; }
   function trow(o) {
     return '<div class="trow"><span class="tn"><b>' + o.name + "</b>" + (o.tag || "") + "<small><span>" + o.price + "</span> <span>" + esc(o.left) + "</span></small></span>" +
-      (o.lock ? '<span class="note">' + esc(o.lock) + "</span>" : qstep(o.id, o.n, o.max, 0)) + (o.after || "") + "</div>";
+      (o.lock ? '<span class="note">' + esc(o.lock) + "</span>" : '<span class="withmax">' + qstep(o.id, o.n, o.max, 0) + '<button type="button" class="maxin" data-step="' + o.id + '" data-d="max">Max</button></span>') + (o.after || "") + "</div>";
   }
   // Fills several boxes in one tap: Sell all, Clear, Fill every berth.
   function fillBtn(label, map) { return '<button type="button" class="secondary" data-fill="' + esc(JSON.stringify(map)) + '">' + label + "</button>"; }

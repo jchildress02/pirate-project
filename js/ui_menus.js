@@ -180,36 +180,38 @@
       '<button class="secondary" data-act="renameship" data-ship="' + esc(id) + '">Rename her</button></div><p class="note">No "the": the log adds its own.</p></div>';
   }
 
-  // The fleet (4d): every ship, then the one he's looking at: her orders, and
-  // the hands and guns moving between her and the flagship, both ways at once.
-  var fleetSel = null;
+  // The fleet (4d; redone in build 0.15, PR 3, mockups 9g-9i): the flagship,
+  // then every other ship. Each opens to all he can do with her: carry the
+  // flag, a captain, a new name, and the hands and guns moving both ways.
+  var fleetSel = null, captPick = null;
   function fleetTab() {
-    var fl = myFleet(), sh = state.ship, c = state.crew, lk = shipLock(false);
+    var fl = myFleet(), sh = state.ship, lk = shipLock(false);
     var name = function (o) { return esc((o.first + " " + (o.last || "")).trim()); };
     var on = aboard().filter(function (o) { return (o.aboard || "flagship") === "flagship"; });
-    var html = sayFor("ship:fleet") + '<div class="shipcards">' + UI.yardShip(sh.type, esc(sh.name), sh, "your flagship" + (on.length ? " · " + name(on[0]) + (on.length > 1 ? " and " + plural(on.length - 1, "other officer") : "") : ""));
-    if (!fl.length) return html + '</div><p class="note">No other ships yet. After a battle you can keep a captured ship as a prize ship (her hold joins yours) or a fleet ship (an officer captains her and she fights beside you).</p>';
-    var f = fl.filter(function (x) { return x.id === fleetSel; })[0] || fl[0], many = fl.length > 1;
-    html += fl.map(function (x) {
-      var capt = x.officer ? (state.officers || []).filter(function (o) { return o.id === x.officer && !o.gone; })[0] : null;
-      var card = UI.yardShip(x.cls, dirtyName(x.name || x.cls, x.dirty, false, true), x, (x.name ? esc(x.cls.toLowerCase()) + ", " : "") + (x.kind === "fleet" ? "fleet ship · " + (capt ? name(capt) + ", " + esc(capt.type) : "no captain") : "prize ship") + " · " + (x.cargo || 0) + " hold" + (x.wounded ? " · " + x.wounded + " wounded" : ""));
-      return many ? '<button class="shipcard' + (x === f ? " on" : "") + '" data-act="fleetsel" data-ship="' + esc(x.id) + '"' + (x === f ? ' aria-current="true"' : "") + ">" + card + "</button>" : card;
-    }).join("") + "</div>";
-    var her = dirtyName(f.name || f.cls, false, false, true);
-    if (many) html += "<h3>" + her + "</h3>";
+    var flag = UI.yardShip(sh.type, esc(sh.name), sh, "your flagship · " + esc(sh.type.toLowerCase()) + (on.length ? " · " + plural(on.length, "officer") + " aboard" : ""));
+    if (!fl.length) return sayFor("ship:fleet") + '<div class="shipcards">' + flag + '</div><p class="note">No other ships yet. After a battle you can keep a captured ship as a prize ship (her hold joins yours) or a fleet ship (an officer captains her and she fights beside you).</p>';
+    var f = fleetSel === "none" ? null : fl.filter(function (x) { return x.id === fleetSel; })[0] || fl[0];
+    return sayFor("ship:fleet") + '<div class="fleetcols"><div>' + flag + '<p class="note flead">Open a ship to see what you can do with her. Moving hands and guns is free, any time but in a battle.</p></div><div class="fships">' + fl.map(function (x) {
+      var capt = x.officer ? (state.officers || []).filter(function (o) { return o.id === x.officer && !o.gone; })[0] : null, open = x === f;
+      return '<section class="fship' + (open ? " open" : "") + '"><button type="button" class="fhead_" data-act="fleetsel" data-ship="' + esc(x.id) + '" aria-expanded="' + open + '">' +
+        UI.yardShip(x.cls, dirtyName(x.name || x.cls, x.dirty, false, true), x, (x.kind === "fleet" ? "fleet ship · " + (capt ? name(capt) + ", " + esc(capt.type) : "no captain") : "prize ship") + (x.name ? " · " + esc(x.cls.toLowerCase()) : "") + " · " + (x.cargo || 0) + " hold" + (x.wounded ? " · " + x.wounded + " wounded" : "")) + UI.CARET + "</button>" + (open ? shipOrders(x, lk, name) : "") + "</section>";
+    }).join("") + "</div></div>";
+  }
+  function shipOrders(f, lk, name) {
     // Any ship can carry the flag (1-30).
-    var fg = PC.hunt.canMakeFlagship(state, f.id), why = lk || (fg.ok ? null : fg.why);
-    html += '<div class="bothbig small2"><button class="second" data-act="makeflag" data-ship="' + esc(f.id) + '"' + (why ? " disabled" : "") + ">Make her your flagship" + (why ? "<small>" + esc(why) + "</small>" : "") + "</button>" +
+    var fg = PC.hunt.canMakeFlagship(state, f.id), why = lk || (fg.ok ? null : fg.why), prize = f.kind !== "fleet", cc = prize ? PC.officers.canCommission(state, f.id) : null, noC = prize ? lk || (cc.ok ? null : cc.why) : null, asking = prize && !noC && fold === "captain:" + f.id;
+    var html = '<div class="fbody"><div class="fbtns' + (prize ? " odd" : "") + '"><button class="second" data-act="makeflag" data-ship="' + esc(f.id) + '"' + (why ? " disabled" : "") + ">Make her your flagship" + (why ? "<small>" + esc(why) + "</small>" : "") + "</button>" +
+      (prize ? '<button class="second' + (asking ? " on" : "") + '" data-act="fold" data-k="captain:' + esc(f.id) + '" aria-expanded="' + asking + '"' + (noC ? " disabled" : "") + ">Make her a fleet ship" + (noC ? "<small>" + esc(noC) + "</small>" : "") + "</button>" : "") +
       '<button class="second" data-act="fold" data-k="rename:' + esc(f.id) + '"' + (lk ? " disabled" : "") + ">Rename her</button></div>" + renameRow(f.id, f.name || "");
-    if (f.kind !== "fleet") {
-      // Make her a fleet ship (3-15): an officer from the flagship captains her.
-      var cc = PC.officers.canCommission(state, f.id);
-      html += cc.ok && !lk ? '<div class="commission"><h3>Give Her a Captain</h3><div class="buyrow"><select id="fc-' + esc(f.id) + '" aria-label="Her captain">' + cc.officers.map(function (o) {
-        return '<option value="' + esc(o.id) + '">' + name(o) + " (" + esc(o.type) + (o.mentor ? ", your mentor" : "") + (o.quartermaster ? ", Quartermaster" : "") + ")</option>"; }).join("") + "</select>" +
-        '<button class="secondary" data-act="makefleet" data-ship="' + esc(f.id) + '">Make her a fleet ship</button></div><p class="note">She fights beside you then. Her captain gains a rung, and his berth on your flagship opens.</p></div>'
-        : '<p class="note">Make her a fleet ship: ' + esc(lk || cc.why) + ".</p>";
+    if (asking) {
+      // An officer from the flagship captains her (3-15). The Quartermaster is said to give up his post right here (1-34).
+      var o = cc.officers.filter(function (x) { return x.id === captPick; })[0] || cc.officers[0], warn = PC.officers.qmWarning(o, "the " + (f.name || f.cls));
+      html += '<div class="whocapt"><h3>Who captains her?</h3>' + cc.officers.map(function (x) {
+        return '<button type="button" class="captopt' + (x === o ? " on" : "") + '" data-act="captpick" data-officer="' + esc(x.id) + '" aria-pressed="' + (x === o) + '"><span><b>' + name(x) + "</b><small>" + esc(x.type) + (x.mentor ? ", your mentor" : "") + (x.quartermaster ? ", your Quartermaster" : "") + "</small></span></button>";
+      }).join("") + (warn ? '<p class="warn">' + esc(warn) + "</p>" : "") + '<p class="note">She fights beside you then. Her captain gains a rung, and his berth on your flagship opens.</p>' +
+        '<button class="primary" data-act="makefleet" data-ship="' + esc(f.id) + '" data-officer="' + esc(o.id) + '">Give ' + name(o) + " the " + esc(f.name || f.cls.toLowerCase()) + "</button></div>";
     }
-    return html + movePanel(f, her, lk);
+    return html + movePanel(f, dirtyName(f.name || f.cls, false, false, true), lk) + "</div>";
   }
 
   // Hands and guns in one place (4d). The arrow points at the ship that gets
@@ -217,13 +219,15 @@
   function movePanel(f, her, lk) {
     var C = PC.crew, both = function (can) { return { to: can(state, "flagship", f.id), back: can(state, f.id, "flagship") }; };
     var hands = both(C.canMoveHands), guns = both(C.canMoveGuns), g = C.shipGuns(state, f.id), sh = state.ship, count = state.crew.count;
-    var row = function (what, id, have, mine, myMax, herMax, can) {
+    // The hands each needs just to sail, under her count (ruled December 30, 2026).
+    var needs = function (n) { return n ? '<small class="needs">min ' + n + "</small>" : ""; };
+    var row = function (what, id, have, mine, myMax, herMax, can, myMin, herMin) {
       var ok = !lk && (can.to.ok || can.back.ok);
       var whyNot = can.to.why === can.back.why ? can.to.why : "To her: " + (can.to.why || "").toLowerCase() + ". Back: " + (can.back.why || "").toLowerCase();
       var arrow = function (d, label, glyph) { return ok ? '<button type="button" class="arr" data-step="' + id + '" data-d="' + d + '" aria-label="' + label + '">' + glyph + "</button>" : '<span class="arr off" aria-hidden="true">' + glyph + "</span>"; };
-      return '<div class="mvrow"><span class="mvw">' + what + '</span><span class="mvn">' + totalSlot(function () { return "<b>" + (mine + have - (ok ? val(id) : have)) + "</b>"; }, "") + "<small>of " + myMax + "</small></span>" +
+      return '<div class="mvrow"><span class="mvw">' + what + '</span><span class="mvn">' + totalSlot(function () { return "<b>" + (mine + have - (ok ? val(id) : have)) + "</b>"; }, "") + "<small>of " + myMax + "</small>" + needs(myMin) + "</span>" +
         arrow(-1, "Bring one to your flagship", "◂") + '<span class="mvto">move</span>' + arrow(1, "Send one to her", "▸") +
-        '<span class="mvn">' + (ok ? '<input id="' + id + '" type="number" inputmode="numeric" aria-label="' + what + ' aboard her" min="' + (have - can.back.max) + '" max="' + (have + can.to.max) + '" value="' + have + '">' : "<b>" + have + "</b>") + "<small>of " + herMax + "</small></span></div>" +
+        '<span class="mvn">' + (ok ? '<input id="' + id + '" type="number" inputmode="numeric" aria-label="' + what + ' aboard her" min="' + (have - can.back.max) + '" max="' + (have + can.to.max) + '" value="' + have + '">' : "<b>" + have + "</b>") + "<small>of " + herMax + "</small>" + needs(herMin) + "</span></div>" +
         (ok || lk ? "" : '<p class="note">' + esc(whyNot) + ".</p>");
     };
     var hid = "q-mv-" + f.id, gid = "q-gn-" + f.id;
@@ -234,10 +238,10 @@
       if (h && n && (h > 0) === (n > 0)) return "Move " + plural(Math.abs(h), "hand") + " and " + plural(Math.abs(n), "gun") + to(h);
       return "Move " + [h ? plural(Math.abs(h), "hand") + to(h) : "", n ? plural(Math.abs(n), "gun") + to(n) : ""].filter(Boolean).join(" and ");
     };
-    return '<h3>Move Hands and Guns</h3><div class="mvbox stepper"><div class="mvhead"><b>Your flagship</b><b>' + her + "</b></div>" +
-      row("Hands", hid, f.crew, count, sh.crewMax, f.crewMax, hands) + row("Guns", gid, g.guns, sh.guns, sh.gunsMax, g.max, guns) +
+    return '<div class="mvbox stepper"><div class="mvhead"><b>' + esc(sh.name) + "</b><b>" + her + "</b></div>" +
+      row("Hands", hid, f.crew, count, sh.crewMax, f.crewMax, hands, C.sailMin(state), f.crewMin || 0) + row("Guns", gid, g.guns, sh.guns, sh.gunsMax, g.max, guns) +
       '<button class="primary wide" data-act="movefleet" data-ship="' + esc(f.id) + '"' + (lk ? " disabled" : "") + ">" + (lk ? esc(lk) : totalSlot(say_, "")) + "</button></div>" +
-      '<p class="note">Free, any time but in a battle.' + (hands.to.ok || hands.back.ok ? " Your greenest hands go first. She needs at least " + (f.crewMin || 0) + (C.sailMin(state) ? ", and your flagship " + C.sailMin(state) : "") + "." : "") + "</p>";
+(hands.to.ok || hands.back.ok ? '<p class="note">Your greenest hands go first.</p>' : "");
   }
 
   function officerCard(o, full) {
@@ -700,11 +704,8 @@
       say("ship:fleet", null, "You move your flag to the *" + r.ship.name + "*.", null, null, { chips: [textChip("ship", "New flagship: " + r.ship.name, "good"), textChip("ship", r.old.name + (r.captain ? ": " + r.captain + " commands her now" : " is a prize ship now"))] });
     },
     "makefleet": function (el) {
-      var sel = document.getElementById("fc-" + el.dataset.ship), pick = el.dataset.officer || (sel ? sel.value : null);
-      // The Quartermaster gives up his post for a ship: said first (1-34).
-      var o = aboard().filter(function (x) { return x.id === pick; })[0], ship = (state.fleet || []).filter(function (x) { return x.id === el.dataset.ship; })[0];
-      var warn = o && ship ? PC.officers.qmWarning(o, "the *" + (ship.name || ship.cls) + "*") : null;
-      if (warn) { el.dataset.officer = pick; if (UI.confirmFirst(el, "Give up your Quartermaster?", warn, "Give " + (o.gender === "f" ? "her" : "him") + " the ship")) return; }
+      var pick = el.dataset.officer || null;
+      fold = null; captPick = null;
       var r = PC.officers.makeFleetShip(state, el.dataset.ship, pick);
       say("ship:fleet", null, r.line, null, null, { chips: [textChip("ship", "Fleet ship: " + (function (f) { return f ? f.name || f.cls : ""; })((state.fleet || []).filter(function (x) { return x.id === el.dataset.ship; })[0])),
         textChip("officer", (r.officer.first + " " + (r.officer.last || "")).trim() + " +1 rung"),
@@ -721,7 +722,8 @@
       if (n) { C.moveGuns(state, way(n)[0], way(n)[1], Math.abs(n)); told.push(plural(Math.abs(n), "gun") + (n > 0 ? " to " + name : " to your flagship")); ch.push(textChip("hull", plural(Math.abs(n), "gun") + " moved")); }
       say("ship:fleet", null, "Moved " + told.join(", and ") + ".", null, null, { chips: ch });
     },
-    "fleetsel": function (el) { fleetSel = el.dataset.ship; fold = null; },
+    "fleetsel": function (el) { var fl = myFleet(), open = fleetSel === "none" ? null : fl.some(function (x) { return x.id === fleetSel; }) ? fleetSel : (fl[0] || {}).id; fleetSel = open === el.dataset.ship ? "none" : el.dataset.ship; fold = null; captPick = null; },
+    "captpick": function (el) { captPick = el.dataset.officer; },
     // From the Docks: the same place, with her picked.
     "fleetopen": function (el) { UI.menuReturn = null; UI.menu = "ship"; state.location.tab = "fleet"; fleetSel = el.dataset.ship; fold = null; },
     "fold": function (el) { fold = fold === el.dataset.k ? null : el.dataset.k; },
