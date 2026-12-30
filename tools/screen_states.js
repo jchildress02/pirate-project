@@ -285,6 +285,10 @@
     ["sea-won", function () { return fight(function (g) { return g.phase === "after" && g.battle.captured.length && g.battle.lastStrike && g.battle.lastStrike.why === "close"; }, { ships: [["Barque", "Trade", "Avalon"]] }); }, [], "Take her"],
     ["sea-fleet", function () { return fight(step("position", "far", 2), { want: "far", fleet: "Sloop", hands: 30, shape: "escort", ships: [["Merchantman", "Trade", "Avalon"], ["Royal Sloop", "War", "Avalon", { escort: true }]] }); }, [], "Thieving Magpie"],
     ["sea-three", function () { return fight(step("position", "far", 1), { want: "far", hands: 30, shape: "convoy", ships: [["Sloop", "Trade", "Avalon"], ["Sloop", "Trade", "Avalon"], ["Sloop", "Trade", "Avalon"]] }); }, [], "Firing on you too"],
+    // Playtest Pins 0.15: a line a shot with a fleet, a fleet ship lost, Twopenny's top-up.
+    ["sea-fleet-shots", function () { return fight(step("decision", "far", 2), { want: "far", fleet: "Sloop", hands: 30, shape: "escort", ships: ESC }); }, [], "Thieving Magpie →"],
+    ["sea-fleet-lost", function () { var s = fight(step("decision", "far", 2), { want: "far", fleet: "Sloop", hands: 30, shape: "escort", ships: ESC }); s.fleet[0].crew = 1; PC.combat._crewLines(s, s.minigame, s.minigame.battle); return s; }, [], "Thieving Magpie Is"],
+    ["set-topup", function () { var s = met(base(), "twopenny"); s.time.season = 2; s.flags.rearguard = true; s.crew.count = 2; s.crew.tiers = { Green: 2 }; return scene(s, "sp1_pir_ra_end"); }, [], "climb aboard"],
     ["sea-orders", function () { return fight(step("setup"), { fleet: "Sloop", hands: 30, shape: "escort", ships: ESC }); }, [], "Before you attack"],
     ["sea-orders-pick", function () { return fight(step("setup"), { fleet: "Sloop", hands: 30, shape: "escort", ships: ESC }); }, ['[data-kind="cut"]', '[data-act="hb"][data-fn="setTarget"]'], "Cut them off"],
     ["sea-orders-one", function () { return fight(step("setup"), { fleet: "Sloop", hands: 30, ships: [["Barque", "Trade", "Avalon"]] }); }, [], "When she's beaten?"],

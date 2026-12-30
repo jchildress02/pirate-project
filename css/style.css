@@ -1461,3 +1461,6 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
 /* Playtest Pins 0.15: Ear to the Ground's kinds, the Fleet page's figures, the small way up from a dive. */
 .earcard { background: var(--solid); border: 1px solid var(--pickline); border-radius: 4px; padding: 10px 12px; } .earcard .meta { padding: 0; margin: 2px 0 8px; } .kinds { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .kinds span { width: 100%; } .kinds button { min-height: 44px; padding: 5px 12px; }
 .shipstats { display: block; color: var(--ink); } .surface { min-width: 0; }
+/* Who fired on whom, when more than two ships fight (2-24). */
+.shots { border-top: 1px solid var(--rule); margin-top: 7px; padding-top: 5px; } .shot { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; line-height: 1.4; } .shot > span:last-child { text-align: right; flex: none; max-width: 52%; } .shot.ours > span:last-child { color: var(--good); } .shot.theirs > span:last-child { color: var(--bad); } .shot.miss { color: var(--faded); }
+.wayoff .primary .tier { color: inherit; } @media (max-width: 760px) { .shot { font-size: 15px; line-height: 1.35; } }

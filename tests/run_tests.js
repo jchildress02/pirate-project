@@ -2268,7 +2268,7 @@ test("fleet orders: with me, take that one, cut them off; one change a round; sh
   C.order(s, g, f.id, "take", grp.ships[1].id);
   withDice([1, 1], function () { PC.hunt.battle(s, g, "engage"); }); if (b.step === "chase") C.startRound(s, g);
   C.order(s, g, f.id, "with"); var threw = false; try { C.order(s, g, f.id, "cut"); } catch (e) { threw = true; } ok(threw, "one new order a round");
-  var acts = function () { return g.log.filter(function (l) { return /alongside you|trades shots|circles wide/.test(l); }).length; }, n = acts();
+  var acts = function () { return g.log.filter(function (l) { return /alongside you|from end to end|her shots miss|trades shots|circles wide/.test(l); }).length; }, n = acts();
   forced("clean", function () { withDice([4, 4], function () { PC.hunt.battle(s, g, "doPosition", "far"); for (var i = 0; i < 4 && g.pending; i++) PC.minigames.settle(s); PC.hunt.battle(s, g, "doExchange", "round"); }); });
   eq(acts(), n + 1, "once a round");
   b.orders[f.id] = { kind: "cut" }; b.chase = { mode: "chase", then: "round" }; b.step = "chase";
@@ -5579,7 +5579,7 @@ test("B1: Hurricane at Sea's DRs come down and She's Breaking Up loses the small
 
 test("B2, B4, B7, B8: the uncovered Heat, the French grudge cap, density and Bobby's cap", function () {
   var H = PC.data.hunt;
-  eq(H.UNCOVERED["own merchant"].join(), "3,-2"); eq(H.UNCOVERED["own navy"].join(), "8,-10");
+  eq(H.UNCOVERED["own merchant"].join(), "3,-2"); eq(H.UNCOVERED["own navy"].join(), "8,-5");
   eq(H.UNCOVERED["ally merchant"].join(), "1,-1"); eq(H.UNCOVERED["ally navy"].join(), "1,-1");
   eq(H.GRUDGE.France.cap, 0.10); eq(H.DENSITY.base, 65);
   eq(PC.data.nodes.ocracoke.fence.cap, 3000);
@@ -7221,6 +7221,37 @@ test("2-20: Escaping Ocracoke is three pages, and a question comes back to the l
 });
 test("2-31: Norfolk's first arrival is sunny, and only the first", function () {
   var s = atNorfolk("p16a-2"); s.towns = { at: "norfolk", n: { norfolk: 1 } }; ok(PC.node.sunny(s)); s.towns.n.norfolk = 2; ok(!PC.node.sunny(s));
+});
+
+console.log("Build 0.16, PR 2: battles and the Rearguard (Playtest Pins 0.15)");
+test("2-24: with a fleet, every shot says who fired on whom, and another ship's miss isn't laid at the enemy's door", function () {
+  var t = seaFight("p16b-1", "Brig", "Hybrid", "Spain"), f = PC.hunt.devFleetShip(t.s, "Sloop"), id = t.s.fleet[0].id; t.s.fleet[0].kind = "fleet"; t.b.startCrew[id] = t.s.fleet[0].crew; t.b.startHull[id] = t.s.fleet[0].hull; t.b.orders[id] = { kind: "with" }; PC.combat.setTarget(t.s, t.g, t.en.id);
+  t.g.shots = []; PC.combat._hit(t.s, t.g, t.b, id, t.en.id, true, "round", "close"); PC.combat._hit(t.s, t.g, t.b, t.en.id, "flagship", false, "grape", "close");
+  eq(t.g.shots.length, 2); eq(t.g.shots[0].to, t.en.name || t.en.cls); eq(t.g.shots[1].to, "you"); ok(t.g.shots[0].mine && !t.g.shots[1].mine);
+  t.b.step = "exchange"; t.b.wide = null; t.b.condition = "Storm"; var from = t.g.log.length, spread = {};
+  for (var i = 0; i < 30; i++) { t.b.step = "exchange"; t.b.range = "far"; t.b.round = i + 2; t.en.hull = t.en.hullMax; t.en.guns = 14; t.en.crew = 40; t.en.out = null; t.s.fleet[0].hull = 20; t.s.fleet[0].out = null; t.s.ship.hull = t.s.ship.hullMax; t.b.over = null; var at = t.g.log.length; t.g.shots = []; PC.hunt.battle(t.s, t.g, "doExchange", "round");
+    var said = t.g.log.slice(at).join(" "), hers = t.g.shots.some(function (x) { return !x.mine; });
+    if (/Her shots go wide|wide on both sides/.test(said)) { spread.hers = 1; ok(hers, "she did fire on him"); } }
+  ok(spread.hers, "it happened");
+});
+test("2-29: a fleet ship lost is a popup naming her and her officer, a line in the log, and a record for the rescue", function () {
+  var t = seaFight("p16b-2", "Brig", "Hybrid", "Avalon"); PC.hunt.devFleetShip(t.s, "Sloop"); var f = t.s.fleet[0]; f.kind = "fleet"; f.name = "Lightning Rod";
+  t.s.officers = [{ id: "x", first: "Flinty", last: "Beard", type: "Gunner", aboard: f.id, rung: 2 }]; f.officer = "x"; t.b.startCrew[f.id] = 40; f.crew = 3;
+  PC.combat._crewLines(t.s, t.g, t.b); var p = t.s.location.popup;
+  ok(p && /Lightning Rod/.test(p.title) && !/\*/.test(p.title)); ok(/Flinty Beard/.test(p.text) && !/PLACEHOLDER|\[/.test(p.text)); ok(t.s.officers[0].gone);
+  ok(t.s.log.some(function (l) { return /Lightning Rod was (taken|sunk)/.test(l); })); if (f.out === "taken") { eq(t.s.world.fleetTaken[0].officer, "x"); eq(t.s.world.fleetTaken[0].by, "Avalon"); }
+});
+test("running: a storm takes no account of a slow ship, and in the Rearguard each try that failed helps the next, up to +3", function () {
+  var t = seaFight("p16b-3", "Royal Sloop", "War", "Avalon"); t.s.ship.speed = 1; t.b.chase = { mode: "flee", then: "round" }; t.b.step = "chase";
+  var part = function (l) { var x = PC.combat._chaseCheck(t.s, t.b).extra.filter(function (y) { return y.label === l; })[0]; return x ? x.value : 0; };
+  eq(part("Speed"), -2); t.b.condition = "Storm"; eq(part("Speed"), 0); t.b.chase.mode = "chase"; eq(part("Speed"), -2, "chasing still counts it");
+  t.b.chase.mode = "flee"; t.b.fleeTries = 2; eq(part("They're losing you"), 0, "only in the scripted battles"); t.b.script = {}; eq(part("They're losing you"), 2); t.b.fleeTries = 9; eq(part("They're losing you"), 3);
+});
+test("2-28: Twopenny's men fill his ships to what they need to sail, and nothing is said when they aren't needed", function () {
+  var s = fresh("p16b-4"); s.ship.crewMin = 30; s.ship.crewMax = 150; s.crew.count = 4; s.crew.tiers = { Green: 4 };
+  s.current = { screen: "scene", sceneId: "sp1_pir_ra_end", phase: "choosing" }; s.flags.rearguard = true;
+  ok(/his own men climb aboard/.test(PC.scenes.viewScene(s).setup)); PC.scenes.choose(s, 0); PC.scenes.commit(s); eq(s.crew.count, 30); ok(!PC.prison.isStranded(s));
+  var t = fresh("p16b-5"); t.crew.count = 12; t.crew.tiers = { Green: 12 }; t.current = { screen: "scene", sceneId: "sp1_pir_ra_end", phase: "choosing" }; ok(!/climb aboard/.test(PC.scenes.viewScene(t).setup));
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

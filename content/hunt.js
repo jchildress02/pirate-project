@@ -203,14 +203,15 @@
       // shot, on the grapple when he wants her Close, on running when he wants her Far.
       POS: { close: { clean: 1, partial: 0, setback: -1 }, far: { clean: 2, partial: 0, setback: -1 } },
       CLOSE_BOARD: 2, OPEN_RUN: 2,
-      OPEN: 1, OPEN_TRY: 1, OPEN_TRY_CAP: 3,     // opening the range from Close: easier, and easier again for each try in a row that failed (1-50)
+      OPEN: 1, OPEN_TRY: 1, OPEN_TRY_CAP: 3, FLEE_TRY_CAP: 3,     // opening the range from Close: easier, and easier again for each try in a row that failed (1-50)
       WIDE: 0.5, WIDE_IN: ["Fog", "Storm"],      // at Far, each hit's chance to go wide in these
       MERCHANT_STRIKE: 2,                        // a merchant's strike roll the first time he gets Close
       SIGHT_DREAD: 70,                           // Dreaded: from this Dread, she also rolls on sight, without that bonus
     },
     // Round shot silences guns: per manned gun, by the hit. From Far a heavy
     // hit silences one more for each point of Gunnery.
-    ROUND_GUNS: { heavy: 1 / 4, light: 1 / 8 },
+    // A third fewer than they were (Playtest Pins 0.15, 2-17).
+    ROUND_GUNS: { heavy: 1 / 6, light: 1 / 12 },
     HIT_CAP: { guns: 1 / 2, crew: 1 / 3 },       // no single hit takes more of a ship than this
     // Her captain's boldness, 1-5: whether he closes and boards.
     BOLD: {
@@ -284,7 +285,7 @@
     EXECUTE_DREAD: 3,
     SINK_DREAD: { fight: 3, after: 1 }, // sunk in the fight, or after it with her crew in the boats (ruled December 29)
     // Standing and Heat per prize (§28.3, §28.6), as the simulator: [Heat, Standing]
-    UNCOVERED: { "own merchant": [3, -2], "own navy": [8, -10], "ally merchant": [1, -1], "ally navy": [1, -1] }, // S31 R2 (B2)
+    UNCOVERED: { "own merchant": [3, -2], "own navy": [8, -5], "ally merchant": [1, -1], "ally navy": [1, -1] }, // S31 R2 (B2)
     HUNTER_TAKEN_HEAT: 10,
     SIDES: { Avalon: { Avalon: "own", Burgundy: "ally", Sweden: "ally" }, Frisia: { Frisia: "own", Ireland: "ally" } },
     CAPTIVE_REWARD: 20, // DEFAULT: crew gold a head, freed at a free port (§20.9 gives no figure)
@@ -378,8 +379,10 @@
     sinkHer: "Her crew row clear as she goes down. By nightfall there's nothing left of her.",
     struckSight: "Somebody aboard knows your flag. Hers comes down before you've fired a shot.",
     // Fill-In Sheet Part 5, 10O-10R: stand-ins, PLACEHOLDER.
-    orders: { with: "{ship} pours her fire into {target} alongside you.", take: "{ship} trades shots with {target}.", cut: "{ship} circles wide, waiting for someone to run." },
-    drawsFire: "{ship} takes the shot meant for you.",
+    // By how her shot went (Playtest Pins 0.15, 2-16; PLACEHOLDER but for the partials).
+    orders: { with: { clean: "{ship} rakes {target} from end to end.", partial: "{ship} pours her fire into {target} alongside you.", setback: "{ship} fires on {target}, but her shots miss." },
+      take: { clean: "{ship} lands a full broadside on {target}.", partial: "{ship} trades shots with {target}.", setback: "{ship} fires on {target} and misses, and takes a broadside in return." }, cut: "{ship} circles wide, waiting for someone to run." },
+    drawsFire: "The enemy's shot slams into {ship} instead.",
     cutLoose: "You call your men back and cut the ropes. She fires into you as you pull away.",
     home: "You bring her back across the sandbar into Ocracoke.",
     gameOver: {
@@ -428,6 +431,14 @@
 
   // The pirates left at Ocracoke who sign on after a win there, up to every
   // ship's minimum. They join as the greenest tier (DEFAULT).
+  // A fleet ship lost in a battle (Playtest Pins 0.15, 2-29; PLACEHOLDER, the author's to write).
+  PC.data.fleetLost = {
+    takenTitle: "The [Ship] Is Taken", sunkTitle: "The [Ship] Is Sunk", manyTitle: "Your Fleet Is Broken",
+    taken: "PLACEHOLDER: The [Ship] has nothing left to fight with. Her colors come down, and the enemy's boats are already pulling toward her.",
+    sunk: "PLACEHOLDER: The [Ship] rolls onto her side, and the sea closes over her.",
+    officerTaken: "PLACEHOLDER: [Officer] was in command of her. The last you see of him, he's on her deck with his hands up. They've taken him alive.",
+    officerLost: "PLACEHOLDER: [Officer] was in command of her. You don't see him in the water.",
+  };
   PC.data.volunteers = {
     title: "New Hands",
     tier: "Green",
