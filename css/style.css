@@ -630,17 +630,20 @@ details.stats > summary { cursor: pointer; color: var(--faded); font-style: ital
 .band-avalon { fill: #d9a92a; } .band-frisia { fill: #d9742a; } .band-pirates { fill: #77716c; }
 /* A place: a clear button over its drawing and its printed name. */
 .spot { all: unset; position: absolute; box-sizing: border-box; cursor: pointer; z-index: 2; border-radius: 50%; transition: box-shadow .2s, background .2s; -webkit-tap-highlight-color: transparent; }
-.spot.live::before { content: ""; position: absolute; inset: -7% -9%; border-radius: 50%; border: 1.5px dashed rgba(122,36,22,.55); }
-.spot.live:hover, .spot.live:focus-visible, .spot.sel { background: rgba(255,214,120,.28); box-shadow: 0 0 22px 8px rgba(255,205,110,.5); }
-.spot.sel::before, .spot.live:hover::before { border: 2.5px solid #8a2a1f; }
+.spot.ocean.live::before { content: ""; position: absolute; inset: -7% -9%; border-radius: 50%; border: 1.5px dashed rgba(122,36,22,.55); }
+.spot.ocean.live:hover, .spot.ocean.live:focus-visible, .spot.ocean.sel { background: rgba(255,214,120,.28); box-shadow: 0 0 22px 8px rgba(255,205,110,.5); }
+.spot.ocean.sel::before, .spot.ocean.live:hover::before { border: 2.5px solid #8a2a1f; }
+/* A town's landmark: 6 in 100 of the chart, and faded while it can't be reached. */
+.ticon { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid transparent; box-sizing: border-box; transition: background .2s, border-color .2s; } .townicon { width: 92%; height: 92%; overflow: visible; }
+.spot.uncharted .ticon svg { opacity: .6; } .spot.sel .ticon { border-color: #8a2a1f; background: rgba(255,214,120,.55); } .spot.live:hover .ticon, .spot:focus-visible .ticon { background: rgba(255,214,120,.45); }
 .spot.uncharted { cursor: help; }
 .sealab { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; font: italic 400 max(11px, 1.85cqw)/1.1 var(--text); letter-spacing: .05em; color: #3a2a18; }
 .spot.ocean { border-radius: 40%; }
 /* The towns' names, larger, over the chart's own small print. */
 .portlab { position: absolute; left: 50%; transform: translate(-50%, -50%); padding: .1em .7em; white-space: nowrap; font: italic 600 max(12.5px, 1.62cqw)/1.15 var(--text); color: #2a1a0c; background: radial-gradient(closest-side, #ebdcb2 62%, rgba(235,220,178,0)); }
-.spot.water .portlab { background: radial-gradient(closest-side, #f0e5cb 62%, rgba(240,229,203,0)); }
-.spot.uncharted .portlab { font-weight: 400; font-size: max(11.5px, 1.4cqw); color: #5a432a; }
-.token { position: absolute; left: -46%; bottom: 46%; width: max(22px, 3.1cqw); filter: drop-shadow(2px 5px 3px rgba(0,0,0,.5)); animation: bobbing 3.2s ease-in-out infinite; z-index: 1; pointer-events: none; }
+.spot:not(.ocean) .portlab { font-style: normal; } .spot.water .portlab { background: radial-gradient(closest-side, #f0e5cb 62%, rgba(240,229,203,0)); }
+.spot.uncharted .portlab { font-weight: 600; font-size: max(12px, 1.45cqw); color: #5a432a; }
+.token { position: absolute; left: -26%; bottom: 42%; width: max(22px, 3.1cqw); filter: drop-shadow(2px 5px 3px rgba(0,0,0,.5)); animation: bobbing 3.2s ease-in-out infinite; z-index: 1; pointer-events: none; }
 .spot.ocean .token { left: 50%; bottom: 88%; margin-left: -14px; }
 @keyframes bobbing { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 .spottip { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 260px; padding: 7px 12px 8px; background: #1c0f07; color: #f3e6c4; border: 1px solid #b8862b; font-size: 15px; line-height: 1.35; text-align: center; box-shadow: 0 8px 20px rgba(0,0,0,.5); opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; z-index: 9; }
@@ -655,8 +658,12 @@ details.stats > summary { cursor: pointer; color: var(--faded); font-style: ital
 .stashchest { display: inline-flex; vertical-align: -3px; margin-left: 4px; color: var(--accent); }
 .stashchest .placeicon { width: 20px; height: 20px; margin: 0; }
 .stashchest.locked { opacity: .55; }
-.spot .stashchest { position: absolute; right: -30%; top: -14%; margin: 0; padding: 2px; background: #f4e6c4; border: 1px solid #6b5030; border-radius: 3px; }
+.spot .stashchest { position: absolute; right: -12%; top: 4%; margin: 0; padding: 2px; background: #f4e6c4; border: 1px solid #6b5030; border-radius: 3px; }
 .spot .stashchest .placeicon { width: 15px; height: 15px; }
+/* The season's weather, sealed on the water it's for; two plates under a phone's chart. */
+.sealat { position: absolute; transform: translate(-50%, -50%); z-index: 3; } .wxseal { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 8px; background: #f6ecd0; border: 2px solid #5b3f22; border-radius: 16px; color: #3a2414; font-size: 15px; line-height: 1; cursor: help; } .wxseal:hover { background: #fff6dc; }
+.wxplates { display: none; } .wxplate { display: flex; align-items: center; gap: 12px; padding: 7px 14px; min-height: 56px; background: var(--card2); border: 1px solid var(--pickline); border-radius: 4px; color: var(--ink); cursor: help; } .wxplate .wxi { flex: none; color: var(--accent); } .wxplate small { display: block; font-size: 15px; color: var(--faded); line-height: 1.2; } .wxplate b { font-size: 18px; line-height: 1.2; }
+.maphead { display: none; } .towndraw { display: block; width: 100%; aspect-ratio: 420 / 200; object-fit: cover; border: 1px solid #6b5030; margin: 0 0 9px; } .sailcard .primary.wide { margin-top: 9px; font-size: 25px; min-height: 54px; } .sailcard .primary small { display: block; margin-top: 2px; }
 /* The sailing card lies over the chart's title corner. */
 .sailcard { position: absolute; left: 2.5%; bottom: 3%; z-index: 4; width: min(340px, 40%); color: var(--ink); background: linear-gradient(160deg, #f6e9c9, #e6d2a6) #efe0bc; border: 1px solid #6b5030; outline: 1px solid rgba(107,80,48,.5); outline-offset: -5px; padding: 14px 18px; box-shadow: 0 10px 24px rgba(0,0,0,.45); transform: rotate(.5deg); }
 .sailcard.idle { display: none; }
@@ -683,11 +690,14 @@ details.stats > summary { cursor: pointer; color: var(--faded); font-style: ital
   .chartframe { padding: 8px; transform: none; }
   .iron { width: 40px; height: 40px; }
   .mapwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .mapbox { height: min(56vh, 480px); width: auto; }
+  .scr-map .stage { padding-top: 0; } .maphead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px 8px; } .maphead h2.title { font-size: 34px; margin: 0; line-height: 1; } .maphead .wayout { margin: 0; }
+  /* The frame shows the middle of the chart: the border and the empty sea go off the top. */
+  .mapwrap { height: 336px; } .mapbox { height: 530px; width: 795px; margin-top: -96px; } .sealat { display: none; } .wxplates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 0; } .wxplate { gap: 9px; padding: 5px 10px; min-height: 50px; } .wxplate small { font-size: 14px; } .wxplate small i { font-style: normal; } @media (max-width: 379px) { .wxplate small i { display: none; } }
+  .sailcard:has(.towndraw) { display: grid !important; grid-template-columns: 132px minmax(0, 1fr); gap: 0 14px; align-items: start; } .towndraw { margin: 0; aspect-ratio: 132 / 96; } .sailcard .primary.wide { grid-column: 1 / -1; }
   .spottip { display: none; }
-  .sailcard, .sailcard.idle { display: block; position: relative; left: 0; right: 0; bottom: 0; width: auto; margin: 14px 0 12px; transform: none; box-shadow: none; }
-  .tablefoot { display: flex; flex-direction: column-reverse; gap: 12px; align-items: stretch; }
-  .plaque { padding: 8px 12px; } .plaque b { font-size: 21px; } .plaque span { font-size: 14.5px; }
+  .sailcard, .sailcard.right, .sailcard.idle { display: block; position: relative; left: 0; right: 0; bottom: 0; width: auto; margin: 10px 0 12px; padding: 12px 14px; transform: none; box-shadow: none; }
+  .tablefoot { display: none; } /* the way out is at the top, and the bar says the rest */
+  @media (max-height: 800px) { .maphead { padding: 6px 12px 5px; } .maphead h2.title { font-size: 30px; } .mapwrap { height: 252px; } .mapbox { height: 430px; width: 645px; margin-top: -84px; } }
   .token { width: 30px; }
 }
 

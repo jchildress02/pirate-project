@@ -32,39 +32,51 @@
     return { ink: c[1], line: flagSvg(c[1]) + esc(c[0]) + (n.freePort ? " · Free Port" : "") + " · " + esc((n.present || {}).prosperityWord || n.tier) };
   }
 
-  // The bands of color along the coast. Ocracoke turns gold with the Admiralty.
+  // Whose colors a stretch of coast, and the flag on its town, are: Ocracoke
+  // turns gold with the Admiralty, and back.
+  function colors(id) { return id === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state) ? "avalon" : (PC.data.world.coast[id] || {}).holder; }
+  // The bands of color along the coast.
   function bands() {
     var W = PC.data.world, C = W.chart;
     return '<svg class="bands" viewBox="0 0 ' + C.w + " " + C.h + '" aria-hidden="true">' + Object.keys(W.coast).map(function (id) {
-      var h = id === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state) ? "avalon" : W.coast[id].holder;
-      return '<path class="band-' + h + '" d="' + W.coast[id].band + '"/>';
+      return '<path class="band-' + colors(id) + '" d="' + W.coast[id].band + '"/>';
     }).join("") + "</svg>";
   }
   var TOKEN = '<svg class="token" viewBox="0 0 24 24" role="img" aria-label="You are here"><circle cx="12" cy="12" r="11" fill="#9e2a22" stroke="#5e140f" stroke-width="1.5"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#d9877d" stroke-width=".8"/>' +
     '<path d="M12 6v11M8.500 9h7M7.500 14c1 3 8 3 9 0" fill="none" stroke="#f0c9b8" stroke-width="1.600" stroke-linecap="round"/></svg>';
 
-  // One place on the chart: a hotspot over its drawing and printed name.
+  // One place on the chart: its landmark, flying the flag of whoever holds it, over its name.
   function spot(d) {
-    var n = d.live ? PC.data.nodes[d.id] : null, top = d.y - d.h / 2, bottom = Math.max(d.y + d.h / 2, d.ly + 0.016);
+    var n = d.live ? PC.data.nodes[d.id] : null, top = d.y - d.h / 2, bottom = Math.max(d.y + d.h / 2, d.ly + 0.018);
     if (d.ly < d.y - d.h / 2) { top = d.ly - 0.016; bottom = d.y + d.h / 2; }
     var pct = function (v) { return (v * 100).toFixed(2) + "%"; };
     var tip = d.live ? (n.kind === "ocean" ? "Open water · hunting grounds" : holder(n).line) + '<span class="tcost">' + (d.here ? "You are here" : plural(d.cost, "action") + " away") + "</span>" : esc(PC.data.world.lines.uncharted);
-    return '<button class="spot' + (d.ocean ? " ocean" : "") + (d.live ? " live" : " uncharted") + (d.here ? " here" : "") + (mapSel === d.id ? " sel" : "") + (d.x > 0.8 ? " east" : d.x < 0.2 ? " west" : "") + (top < 0.2 ? " high" : "") + (d.id === "ocracoke" || d.id === "nassau" ? " water" : "") +
+    return '<button class="spot' + (d.ocean ? " ocean" : "") + (d.live ? " live" : " uncharted") + (d.here ? " here" : "") + (mapSel === d.id ? " sel" : "") + (d.x > 0.8 ? " east" : d.x < 0.2 ? " west" : "") + (top < 0.2 ? " high" : "") + (d.id === "nassau" ? " water" : "") +
       '" style="left:' + pct(d.x - d.w / 2) + ";top:" + pct(top) + ";width:" + pct(d.w) + ";height:" + pct(bottom - top) + '" data-act="mapsel" data-node="' + esc(d.id) + '" aria-label="' + esc(d.label + (d.live ? "" : ", uncharted")) + '">' +
-      (d.ocean ? '<span class="sealab">' + esc(d.label) + "</span>" : '<span class="portlab" style="top:' + pct((d.ly - top) / (bottom - top)) + '">' + esc(d.label) + "</span>") + (d.here ? TOKEN : "") + stashChest(d.id) +
+      (d.ocean ? '<span class="sealab">' + esc(d.label) + "</span>" : '<span class="ticon" style="top:' + pct((d.y - d.h / 2 - top) / (bottom - top)) + ";height:" + pct(d.h / (bottom - top)) + '">' + UI.townIcon(d.id, colors(d.id)) + '</span><span class="portlab" style="top:' + pct((d.ly - top) / (bottom - top)) + '">' + esc(d.label) + "</span>") + (d.here ? TOKEN : "") + stashChest(d.id) +
       '<span class="spottip"><b>' + esc(d.label) + "</b>" + tip + "</span></button>";
   }
+
+  // This season's weather, a seal on each stretch of water; under the chart, two
+  // plates, on a phone, where the south is off the edge. A tap says what it means.
+  function weatherWord(z, plate) {
+    var W = PC.weather, o = W.outlook(state, z.zone), T = PC.data.weather.EFFECTS[o].replace(/^\w+ outlook: /, "");
+    var next = (state.captain.items || []).indexOf("Pirate's Almanac") >= 0 ? " Next season, by your almanac: " + W.nextOutlook(state, z.zone) + "." : "";
+    return UI.tip(UI.wxIcon(o, plate ? 26 : 18) + (plate ? "<span><small>" + esc(z.name) + "<i> this season</i></small><b>" + o + "</b></span>" : "<b>" + o + "</b>"), T.charAt(0).toUpperCase() + T.slice(1) + " " + z.where + next, o + " in the " + z.name.toLowerCase(), "plain " + (plate ? "wxplate" : "wxseal"));
+  }
+  function seals() { return PC.data.world.seals.map(function (z) { return '<span class="sealat" style="left:' + (z.x * 100) + "%;top:" + (z.y * 100) + '%">' + weatherWord(z) + "</span>"; }).join(""); }
 
   function mapPanel() {
     var here = N().here(state), nd = N().nodeData(here), W = PC.data.world;
     var dests = PC.world.destinations(state), art = PC.data.art.path(W.chart.slot);
     var sel = mapSel && dests.filter(function (d) { return d.id === mapSel; })[0];
     var name = nd.kind === "ocean" ? nd.title : nd.name, c = state.captain, sh = state.ship;
-    return '<h2 class="sronly">The Chart</h2><div class="table">' + clutter() +
+    return '<div class="maphead"><h2 class="title">Set Sail</h2><button class="secondary wayout" data-act="closemap">‹ ' + esc(nd.kind === "ocean" ? "Back" : name) + '</button></div><div class="table">' + clutter() +
       '<nav class="things left" aria-label="On the table">' + UI.tableObjects(["journal", "articles", "captain"]) + "</nav>" +
       '<div class="chartspot"><div class="chartframe mood-paper"><div class="mapwrap"><div class="mapbox">' +
         (art ? '<img class="mapimg" src="' + assetUrl(art) + '" alt="A chart of the Carolina coast, from the Chesapeake to St. Augustine and the Bahamas">' : "") +
-        bands() + dests.map(spot).join("") + "</div></div>" + CORNER.map(function (k) { return '<svg class="iron ' + k + '" viewBox="0 0 70 70" aria-hidden="true"><path d="M5 66C5 30 34 30 34 50C34 61 20 61 20 52M66 5C30 5 30 34 50 34C61 34 61 20 52 20M5 5L26 26" /><circle cx="27" cy="27" r="3.500"/></svg>'; }).join("") + "</div>" +
+        bands() + dests.map(spot).join("") + seals() + "</div></div>" + CORNER.map(function (k) { return '<svg class="iron ' + k + '" viewBox="0 0 70 70" aria-hidden="true"><path d="M5 66C5 30 34 30 34 50C34 61 20 61 20 52M66 5C30 5 30 34 50 34C61 34 61 20 52 20M5 5L26 26" /><circle cx="27" cy="27" r="3.500"/></svg>'; }).join("") + "</div>" +
+        '<div class="wxplates">' + W.seals.map(function (z) { return weatherWord(z, true); }).join("") + "</div>" +
         '<div class="sailcard mood-paper' + (sel ? (sel.x < 0.4 ? " right" : "") : " idle") + '">' + (sel ? destCard(sel) : '<p class="note">Pick where to sail. A voyage costs actions by distance, and the crew eat on the way.</p>') + "</div></div>" +
       '<nav class="things right" aria-label="On the table">' + UI.tableObjects(["rumors", "notes", "ship", "menu"]) + "</nav>" +
       '<div class="tablefoot"><button class="secondary" data-act="closemap">‹ Back to ' + esc(name) + "</button>" +
@@ -84,18 +96,16 @@
       '<svg class="coins" viewBox="0 0 90 50" aria-hidden="true"><g fill="#d9a441" stroke="#6b4a10" stroke-width="1.500"><ellipse cx="26" cy="32" rx="15" ry="7"/><ellipse cx="26" cy="27" rx="15" ry="7"/><ellipse cx="26" cy="22" rx="15" ry="7"/><ellipse cx="54" cy="38" rx="15" ry="7"/><ellipse cx="72" cy="26" rx="13" ry="6"/></g><path d="M22 21h8M50 37h8M69 25h7" stroke="#8a6420" stroke-width="1.500"/></svg>';
   }
 
-  // The sailing card: what the town screen's top line says, the cost from
-  // here, and the weather outlook (weather, PR 3).
+  // The sailing card: the town as the author drew it, who holds it, what the
+  // voyage costs. The weather is on the chart's own seals.
   function destCard(d) {
-    var html = "<h3>" + esc(d.label) + stashChest(d.id) + "</h3>";
-    if (!d.live) return html + '<p class="small">' + esc(PC.data.world.lines.uncharted) + "</p>";
-    var n = PC.data.nodes[d.id], h = n.kind === "ocean" ? null : holder(n);
+    var pic = PC.data.art.slot("town/" + d.id) && PC.data.art.path("town/" + d.id), n = d.live ? PC.data.nodes[d.id] : null, ocean = n && n.kind === "ocean", h = n && !ocean ? holder(n) : null;
+    var html = (pic ? '<img class="towndraw" src="' + assetUrl(pic) + '" alt="' + esc(d.label) + ', drawn in full">' : "") + '<div class="sailwords"><h3>' + esc(d.label) + stashChest(d.id) + "</h3>";
+    if (!d.live) return html + '<p class="small">' + esc(PC.data.world.lines.uncharted) + "</p></div>";
     html += h ? '<p class="small" style="color:' + INK[h.ink] + '">' + h.line + "</p>" : '<p class="small" style="color:' + INK.sea + '">Open water · hunting grounds · no port fee, no merchant, no crew</p>';
-    if (PC.weather && PC.weather.outlookLine) html += '<p class="small">' + PC.weather.outlookLine(state, d.zone) + "</p>";
-    if (d.here) return html + '<p class="small">You are here.</p>';
-    html += '<p class="small">' + plural(d.cost, "action") + " from here · about " + plural(Math.ceil(PC.world.headsAtSea(state) / 5 * d.cost), "lot") + " of provisions" + (PC.state.seasonName(state) === "Winter" ? " (more in Winter)" : "") + "</p>";
-    return html + '<div class="actions"><button class="primary" data-act="sail" data-node="' + esc(d.id) + '"' + (d.ok ? ' data-cost-ap="' + d.cost + '"' : " disabled") + ">Sail here" + (UI.devFreeSail ? " (free)" : "") + "</button>" +
-      (d.ok ? "" : '<span class="lock">' + esc(d.why) + "</span>") + "</div>";
+    if (d.here) return html + '<p class="small">You are here.</p></div>';
+    html += '<p class="small">' + plural(d.cost, "action") + " · the crew will eat about " + Math.ceil(PC.world.headsAtSea(state) / 5 * d.cost) + " provisions" + (PC.state.seasonName(state) === "Winter" ? ", more in Winter" : "") + "</p></div>";
+    return html + '<button class="primary wide" data-act="sail" data-node="' + esc(d.id) + '"' + (d.ok ? ' data-cost-ap="' + d.cost + '"' : " disabled") + ">Sail to " + esc(d.label.replace(/^The /, "the ")) + (UI.devFreeSail ? "<small>free</small>" : "") + (d.ok ? "" : "<small>" + esc(d.why) + "</small>") + "</button>";
   }
 
   // After the redraw: a phone's chart goes back to where it was scrolled, or
@@ -103,7 +113,9 @@
   UI.mapMounted = function () {
     var w = UI.root.querySelector(".mapwrap"), at = UI.root.querySelector(".spot.here");
     if (!w) return;
-    w.scrollLeft = scrollX != null ? scrollX : at ? at.offsetLeft + at.offsetWidth / 2 - w.clientWidth / 2 : 0;
+    // Near the left edge, start at the edge, so Norfolk isn't cut in half.
+    var mid = at ? at.offsetLeft + at.offsetWidth / 2 - w.clientWidth / 2 : 0;
+    w.scrollLeft = scrollX != null ? scrollX : mid < 60 ? 0 : mid;
     scrollX = w.scrollLeft;
     w.addEventListener("scroll", function () { scrollX = w.scrollLeft; }, { passive: true });
   };

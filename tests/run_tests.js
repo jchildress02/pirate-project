@@ -5078,8 +5078,19 @@ test("the sea chart: every place has a spot on it, nothing secret does, and each
   ok(ids.indexOf("haven") < 0 && !/islet|haven/i.test(W.places.map(function (p) { return p.label; }).join()));
   W.places.forEach(function (p) {
     ok(p.x - p.w / 2 > 0 && p.x + p.w / 2 < 1 && p.y - p.h / 2 > 0 && p.y + p.h / 2 < 1 && p.ly > 0 && p.ly < 1, p.id);
+    if (!p.ocean) ok(PC.data.art.path("town/" + p.id), "a drawing for " + p.id);
     if (!p.ocean && p.id !== "talanee") ok(/^M/.test(W.coast[p.id].band) && ["avalon", "frisia", "pirates"].indexOf(W.coast[p.id].holder) >= 0, p.id);
   });
+});
+test("the towns' icons: one for each port, and the flag is whoever holds it", function () {
+  var fs = require("fs"), path = require("path"), ui = globalThis.PC.ui; globalThis.PC.ui = {};
+  try {
+    (0, eval)(fs.readFileSync(path.join(__dirname, "..", "js", "ui_icons.js"), "utf8")); var U = globalThis.PC.ui;
+    PC.data.world.places.forEach(function (p) { if (!p.ocean) ok(U.townIcons.indexOf(p.id) >= 0, p.id); });
+    U.townIcons.forEach(function (id) { ["avalon", "frisia", "pirates", undefined].forEach(function (f) { var h = U.townIcon(id, f); ok(h.length > 400 && !/undefined|NaN/.test(h), id + " " + f); }); });
+    var gold = /#d9a21c/, orange = /#cf6a22/;
+    ok(gold.test(U.townIcon("norfolk", "avalon")) && orange.test(U.townIcon("nassau", "frisia"))); ok(!gold.test(U.townIcon("ocracoke", "pirates")) && gold.test(U.townIcon("ocracoke", "avalon"))); ok(!gold.test(U.townIcon("talanee", "avalon")), "Talanee flies none");
+  } finally { globalThis.PC.ui = ui; }
 });
 test("scouting: a calm counts in her speed, fog keeps her secrets, and the weather speaks only when it matters (build 0.14, PR 2)", function () {
   var s = m7("scout14"); PC.hunt.start(s, { force: { kind: "ship", flag: "Avalon", cls: "Barque" } }); var g = s.minigame;
