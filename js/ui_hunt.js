@@ -17,6 +17,16 @@
     goldChip = UI.goldChip, textChip = UI.textChip, toast = UI.toast;
 
 
+  // "Lightning Rod → Valiant   1 gun, 1 man": green for his side's hits, red for theirs.
+  function shotRows(list) {
+    var did = function (x) {
+      return x.missed ? "missed" : [x.guns ? plural(x.guns, "gun") : "", x.crew ? x.crew + (x.crew === 1 ? " man" : " men") : "", x.hull ? x.hull + " hull" : ""].filter(Boolean).join(", ") || "barely a scratch";
+    };
+    return '<div class="shots">' + list.map(function (x) {
+      return '<div class="shot' + (x.missed ? " miss" : x.mine ? " ours" : " theirs") + '"><span><b>' + esc(x.from) + "</b> → " + esc(x.to) + "</span><span>" + did(x) + "</span></div>";
+    }).join("") + "</div>";
+  }
+
   // The hunt's result box (#24, #29, #30, #31): each line of text with the
   // check it came from beside it ("You fire your pistol, but the shot goes
   // wide. · ◆ Partial Marksmanship"); no header over the box and no roll list
@@ -49,6 +59,12 @@
     rs = rs.filter(function (r) { return !isStrike(r) || (r === lastStrike && !(fight && !r.deck && r.outcome === "setback")); }); // "she fights on" goes without saying in a battle
     // An ally's guns (Twopenny's, in the Rearguard) stand in a box of their
     // own, or they read as yours (Playtest Pins 0.14, 1-46).
+    // With more than two ships in it, who fired on whom is a line a shot (2-24);
+    // the fleet ships' own sentences give way to it, but for the author's.
+    var shots = fight && (state.minigame.shots || []).filter(function (x) { return x.at >= from && x.at <= lines.length; }) || [];
+    var melee = shots.some(function (x) { return x.from !== "You" && x.to !== "you"; }), spoken = {};
+    if (melee) rs.forEach(function (r) { if (r.fleet && !r.own) spoken[r.logAt] = 1; });
+    if (melee) rs = rs.filter(function (r) { return !r.fleet || r.own; });
     var allied = rs.filter(function (r) { return r.ally; }), theirs = {};
     rs = rs.filter(function (r) { return !r.ally; });
     allied.forEach(function (r) { theirs[r.logAt] = r; });
@@ -61,7 +77,7 @@
     var lastLineAt = -1;
     for (var j = from; j <= lines.length; j++) {
       var hasText = j < lines.length && lines[j];
-      if (hasText && !theirs[j]) lastLineAt = j;
+      if (hasText && !theirs[j] && !spoken[j]) lastLineAt = j;
       else if (byAt[j] && lastLineAt >= 0) {
         var orphans = byAt[j].filter(function (r) { return r.mine; });
         if (orphans.length) { byAt[lastLineAt] = (byAt[lastLineAt] || []).concat(orphans); byAt[j] = byAt[j].filter(function (r) { return !r.mine; }); }
@@ -70,7 +86,7 @@
     var out = won.map(function (x) { return '<div class="winbanner">' + (x.who ? "<small>" + esc(x.who) + "</small>" : "") + esc(PC.data.huntLines.winBanner[x.how] || "She's yours!") + "</div>"; }).join("");
     for (var i = from; i <= lines.length; i++) {
       var here = byAt[i] || [], line = i < lines.length ? lines[i] : null;
-      if (theirs[i] || won.some(function (x) { return x.at === i; })) line = null; // its own box, or the banner, says it
+      if (theirs[i] || spoken[i] || won.some(function (x) { return x.at === i; })) line = null; // its own box, or the banner, says it
       if (line) out += "<p>" + (/^Fear deed: /.test(line) ? med("dfear", "bad") + " " : "") + inline(noPh(line)) + here.map(tag).join("") + "</p>" +
         (!fight && state.minigame && state.minigame.lineChips || []).filter(function (c) { return c.at === i; }).map(function (c) { return chips(c.chips); }).join("");
       else here.forEach(function (r) {
@@ -87,6 +103,7 @@
     // What the range roll is worth this round (ruled December 30, 1-28).
     var worth = !sb || sb.step !== "exchange" ? [] : [sb.exMod ? signed(sb.exMod) + " to this shot" : "", sb.closeBonus ? signed(sb.closeBonus) + " to board her" : "", sb.runBonus ? signed(sb.runBonus) + " to run" : ""].filter(Boolean);
     if (worth.length) out += '<p><span class="shotmod ' + (sb.exMod > 0 ? "t-good" : "t-bad") + '">' + worth.join(" · ") + "</span></p>";
+    if (melee) out += shotRows(shots);
     var key = "mg:hunt:" + lines.length + ":" + (lr ? lr.seq : 0);
     return (out ? rbox(wb ? "clean" : lr ? lr.outcome : null, out, key, "mglatest" + (wb ? " won" : "")) : "") +
       allied.map(function (r) { return rbox(r.outcome, '<b class="allyname">' + esc(r.ally) + "</b><p>" + inline(noPh(lines[r.logAt] || r.effect || "")) + "</p>", key + ":ally" + r.logAt, "mglatest ally"); }).join("");
@@ -554,7 +571,7 @@
       case "decision":
         var hurt = me.hull < 0.6 * me.hullMax;
         qm = qmSays(hurt ? A.run : !b.boardLock && me.crew >= 0.75 * (en ? en.crew : 1) ? A.board : A.fire, H);
-        var fight = { fn: "decide", arg: "fire", label: "Fight on", note: "a new round", kind: b.boardLock ? "primary" : "second" }, board = { fn: "decide", arg: "board", label: "Board her", check: chk(b.grappleCheck), lock: b.boardLock, kind: "primary" };
+        var fight = { fn: "decide", arg: "fire", label: "Fight on", note: "a new round", kind: b.boardLock ? "primary" : "second" }, board = { fn: "decide", arg: "board", label: "Board her", check: chk(b.grappleCheck), lock: b.boardLock, kind: "primary", note: en ? "to get across · " + me.crew + " of yours against " + en.crew : null };
         html += ask("What now?", null, '<button class="line" data-act="hb" data-fn="decide" data-arg="strike" data-warn="The battle is lost if you do. They\'ll take your ship, and you with her.">Strike your colors</button>') +
           bigs(b.boardLock ? [fight, board] : [board, fight]) + slim({ fn: "decide", arg: "flee", label: "Break off and run", check: chk(b.runCheck), note: runCost(b.fleeMorale, " if you get away") });
         break;

@@ -326,7 +326,7 @@
   };
   // "She's breaking up" (§44.7, VE-W02's step): a second roll, three approaches.
   function breakingUp(id, label, type, small) {
-    var survived = { text: STORM_PARA1.concat([W(fn("sp1_shortHanded"), "\n\n" + STRANDED)]),
+    var survived = { text: STORM_PARA1.concat([W({ all: [fn("sp1_shortHanded"), { not: fl("rearguard") }] }, "\n\n" + STRANDED)]),
       effects: [{ hook: "sp1_hull", lo: 0.15, hi: 0.25 }, { hook: "sp1_hands", min: 2, max: 5 }], exit: AFTER_STORM };
     return { id: id, label: label, check: { type: type, dr: 3, smallShipDr: small ? 1 : 0, bonusWhen: [{ when: fl("freddy_aboard"), label: "Freddy Fearless", value: 1 }] },
       outcomes: { clean: survived, partial: survived, setback: { text: "", exit: [{ when: fn("sp1_hasFleet"), to: "sp1_pir_founder_fleet" }, "sp1_pir_founder"] } } };
@@ -372,12 +372,14 @@
     id: "sp1_pir_ra_end", kind: "choice", title: "Rearguard Action", where: "At sea, off the Hatteras Banks", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
     setup: [
       P("When the storm finally clears and the water calms, the [Ship Name] is intact, and you’ve survived. Off in the distance, you spot Twopenny’s two-coin flag still flying strong atop his sloop. You let out the sail and close the distance.",
-        "His crew is as battered as yours, but they’ve survived. Twopenny is all smiles as he rows over to the [Ship Name] in his ship’s boat.",
-        "“We made it! Of course we did!” He slaps you hard on the shoulder. “I couldn’t have done it without you. Well, I could have. But I’m glad I didn’t!”",
+        "His crew is as battered as yours, but they’ve survived. Twopenny is all smiles as he rows over to the [Ship Name] in his ship’s boat.") + "\n\n",
+      // PLACEHOLDER (Playtest Pins 0.15, 2-28): his crew make up the hands, before anything about being short of them.
+      W(fn("sp1_anyShort"), "He looks along your deck, counting what’s left of your crew, and for a moment the smile slips. “You can’t sail her with that.” He whistles, and a boatload of his own men climb aboard.\n\n"),
+      P("“We made it! Of course we did!” He slaps you hard on the shoulder. “I couldn’t have done it without you. Well, I could have. But I’m glad I didn’t!”",
         "“I’ll never forget this, Captain {captain.last}. I’ll pay you back in full one day, but for now, I’d like you to have this.”",
         "He hands you a magnificent jeweled necklace, glittering with diamonds, with a large ruby inlaid in its center.", RUBY_GIVE) + "\n\n",
     ].concat(RUBY_STAMMER),
-    choices: thanks([{ item: "The New Orleans Ruby" }, { flag: "freddy_with_twopenny", when: fl("freddy_aboard") }, TO_BANKS], RA_GOODBYE, "hub"),
+    choices: thanks([{ item: "The New Orleans Ruby" }, { hook: "sp1_topup" }, { flag: "freddy_with_twopenny", when: fl("freddy_aboard") }, TO_BANKS], RA_GOODBYE, "hub"),
   };
   // Outrunning the fleet (or leaving Twopenny early): the run's end.
   S.sp1_pir_or_end = {

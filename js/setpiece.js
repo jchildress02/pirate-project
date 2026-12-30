@@ -61,6 +61,7 @@
     sp1_won: function (state) { var lb = state.world.lastLandBattle; return !!(lb && lb.won); },
     sp1_woods: function (state) { var lb = state.world.lastLandBattle; return !!(lb && (lb.plan === "ambush" || lb.plan === "feigned")); },
     sp1_hasFleet: function (state) { return (state.fleet || []).some(function (f) { return f.kind === "fleet" && !f.out && !f.ally; }); },
+    sp1_anyShort: function (state) { return PC.node.topUp(JSON.parse(JSON.stringify(state)), "Able").n > 0; },
     sp1_shortHanded: function (state) { return state.crew.count < PC.crew.sailMin(state); },
     // Key's side (PR 6).
     sp1_ownsWarehouse: function (state) { var h = PC.holdings && PC.holdings.find(state, "ocracoke", "warehouse"); return !!(h && !h.destroyed); },
@@ -178,6 +179,11 @@
         return null;
       },
       chip: function (state, e) { return { icon: "person", text: "Twopenny " + (e.delta > 0 ? "warms to you" : "cools toward you"), ink: e.delta > 0 ? "good" : "bad" }; },
+    });
+    // Twopenny's men fill his ships to what they need to sail (Playtest Pins 0.15, 2-28).
+    F_.addHook("sp1_topup", {
+      apply: function (state) { var up = PC.node.topUp(state, "Able"); return up.n ? up.n + " of Twopenny's men came aboard." : null; },
+      chip: function (state) { var up = PC.node.topUp(JSON.parse(JSON.stringify(state)), "Able"); return up.n ? { icon: "officer", text: "+" + up.n + " hand" + (up.n === 1 ? "" : "s") + " from Twopenny's crew", ink: "good" } : null; },
     });
     // Out to the Hatteras Banks (the exits at sea).
     F_.addHook("sp1_to", {

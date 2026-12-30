@@ -205,6 +205,15 @@
   // shot: round, chain, grape, rigging, rudder. attacker and target are ids.
   // range: "far" or "close"; left out (a scripted broadside) the hull takes
   // it whole and the weather doesn't throw it wide.
+  // Who fired on whom, and what it did: a line a shot, shown when more than two
+  // ships are fighting (Playtest Pins 0.15, 2-24). at: the log line it goes with.
+  function shotNote(state, game, b, attId, tgtId, shot, did) {
+    var a = ship(state, b, attId), t = ship(state, b, tgtId), list = (game.shots = game.shots || []);
+    if (!a || !t) return;
+    var who = function (s, id, you) { return id === "flagship" ? you : s.name || s.cls; };
+    list.push({ at: game.log.length, from: who(a, attId, "You"), to: who(t, tgtId, "you"), mine: !!a.mine, onMine: !!t.mine, shot: shot, hull: did ? did.hull : 0, guns: did ? did.guns : 0, crew: did ? did.crew : 0, missed: !did });
+    if (list.length > 24) list.splice(0, list.length - 24);
+  }
   function hit(state, game, b, attId, tgtId, heavy, shot, range) {
     var a = ship(state, b, attId), t = ship(state, b, tgtId), R = H().RANGE;
     if (!a || !t || a.guns <= 0) return 0;
@@ -212,7 +221,7 @@
     // a light one, and a light one misses.
     if (range === "far" && R.WIDE_IN.indexOf(b.condition) >= 0 && chance(state, game, "wide", R.WIDE)) {
       b.wide = b.wide || {}; b.wide[attId] = true;
-      if (!heavy) return 0;
+      if (!heavy) { shotNote(state, game, b, attId, tgtId, shot, null); return 0; }
       heavy = false;
     }
     b.fired = true;
@@ -221,7 +230,7 @@
     var storm = b.condition === "Storm" ? (H().STORM_DMG || 0.5) : 1;
     var guns = manned(a);
     var dmg = (heavy ? H().HEAVY : H().LIGHT) * guns * (H().SHOT_MULT[shot] || 1) * storm * (range ? R.HULL[range] : 1);
-    var was = logging() ? { hull: t.hull, guns: t.guns, crew: t.crew } : null;
+    var was = { hull: t.hull, guns: t.guns, crew: t.crew };
     setHull(state, b, tgtId, t.hull - dmg);
     var cl = heavy ? H().CREW_HIT.heavy : H().CREW_HIT.light;
     var want = t.crew * cl;
@@ -249,8 +258,9 @@
       if (tgtId === "flagship") { breakPorcelain(state); b.heavyHitsTaken = (b.heavyHitsTaken || 0) + 1; } // cards read it (S3 appendix: your brother)
       else { var e = enemyRec(b, tgtId); if (e) e.heavyHits = (e.heavyHits || 0) + 1; }
     }
-    if (was) {
-      var is = ship(state, b, tgtId);
+    var is = ship(state, b, tgtId);
+    shotNote(state, game, b, attId, tgtId, shot, { hull: Math.round(was.hull) - Math.round(is.hull), guns: was.guns - is.guns, crew: was.crew - is.crew });
+    if (logging()) {
       runNote("Hit · " + runName(a) + " → " + runName(t) + " · " + (heavy ? "heavy " : "light ") + shot + (range ? " · " + range : "") + " · " + guns + " guns · hull −" + Math.round(was.hull - is.hull) + ", guns −" + (was.guns - is.guns) + ", crew −" + (was.crew - is.crew));
     }
     return dmg;
@@ -419,6 +429,7 @@
     if (f) {
       f.out = how === "sunk" ? "sunk" : "taken";
       say(state, game, "Your " + f.cls + (f.name ? " " + f.name : "") + (how === "sunk" ? " goes down." : " strikes her colors."));
+      fleetLost(state, game, b, f, how);
       // Her officer-captain is lost with her (DEFAULT: the imprisonment chat).
       (state.officers || []).forEach(function (o) { if (o.aboard === id) { o.gone = true; o.goneWhy = how === "sunk" ? "lost with her ship" : "captured"; } });
       delete b.pairs[id]; delete b.support[id];
@@ -426,6 +437,24 @@
       return how;
     }
     return null;
+  }
+
+  // A fleet ship lost stops the battle for a page of its own (Playtest Pins 0.15,
+  // 2-29), and the save remembers who was taken, where and when, for the
+  // rescue still to be written (pinned: the rumor comes with it).
+  function fleetLost(state, game, b, f, how) {
+    var F = PC.data.fleetLost, off = (state.officers || []).filter(function (o) { return o.aboard === f.id && !o.gone; })[0], sunk = how === "sunk";
+    var foe = lead(b) || b.enemies[0] || {}, name = f.name || f.cls, man = off ? (off.first + " " + (off.last || "")).trim() : null;
+    var put = function (t) { return t.replace(/^PLACEHOLDER: /, "").replace(/\[Ship\]/g, "*" + name + "*").replace(/\[Officer\]/g, man || ""); };
+    var text = put(sunk ? F.sunk : F.taken) + (off ? "\n\n" + put(sunk ? F.officerLost : F.officerTaken) : ""), chips = [{ icon: "ship", text: (sunk ? "Sunk: the " : "Taken: the ") + name, ink: "bad" }];
+    if (off) chips.push({ icon: "officer", text: (sunk ? "Lost: " : "Captured: ") + man, ink: "bad" });
+    PC.state.addLog(state, "The " + name + (sunk ? " was sunk" : " was taken") + (off ? ", and " + man + (sunk ? " was lost with her" : " with her") : "") + ".");
+    runNote("Fleet ship lost · " + name + " · " + how + (man ? " · " + man : ""));
+    if (!sunk && state.world) (state.world.fleetTaken = state.world.fleetTaken || []).push({ ship: name, cls: f.cls, officer: off ? off.id : null, by: foe.flag || null, year: state.time.year, season: state.time.season });
+    if (!state.location) return;
+    var p = state.location.popup, title = (sunk ? F.sunkTitle : F.takenTitle).replace("[Ship]", name);
+    if (p && p.lost) { p.title = F.manyTitle; p.text += "\n\n" + text; p.chips = p.chips.concat(chips); }
+    else state.location.popup = { title: title, text: text, chips: chips, lost: true };
   }
 
   // The 25% crew line (§21.11), checked at the end of every beat.
@@ -820,17 +849,20 @@
     M().setRollEffect(game, { clean: "your heavy hit lands", partial: "light hits both ways", setback: "her heavy hit lands" }[r.outcome]);
     say(state, game, L().exchange[r.outcome] + " (" + L().theirShot[theirs] + ")");
     var before = { me: sideSnap(state, b, "flagship"), her: sideSnap(state, b, en.id) };
-    if (r.outcome === "clean") hit(state, game, b, "flagship", en.id, true, shot, rg);
+    if (r.outcome === "clean") { hit(state, game, b, "flagship", en.id, true, shot, rg); shotNote(state, game, b, en.id, "flagship", theirs, null); }
     else {
       // A fleet ship fighting beside him can draw her fire.
       var at = "flagship", near = supportersOf(b, "mine", "flagship").filter(function (id) { var f = fleetShip(state, id); return f && !f.out && !f.ally; });
       if (near.length && chance(state, game, "drawsfire", H().ORDERS.drawsFire)) at = near[0];
       if (r.outcome === "partial") hit(state, game, b, "flagship", en.id, false, shot, rg);
+      else shotNote(state, game, b, "flagship", en.id, shot, null);
       hit(state, game, b, en.id, at, r.outcome === "setback", theirs, rg);
-      if (at !== "flagship") say(state, game, fill(L().drawsFire, { ship: shipSaid(fleetShip(state, at)) }));
+      if (at !== "flagship") say(state, game, fill(L().drawsFire, { ship: shipSaid(fleetShip(state, at)).replace(/^(The|Your) /, function (m) { return m.toLowerCase(); }) }));
     }
+    // Only these two: another ship's shot going wide is hers to answer for (2-24).
+    var wy = b.wide && b.wide.flagship, wh = b.wide && b.wide[en.id];
+    if (wy || wh) say(state, game, wy && wh ? L().wide.both : wy ? L().wide.yours : L().wide.hers);
     fleetActs(state, game);
-    if (b.wide) say(state, game, b.wide.flagship && b.wide[en.id] ? L().wide.both : b.wide.flagship ? L().wide.yours : L().wide.hers);
     // P14: what the Exchange did, both sides, as chips under the result.
     if (game.lastRoll) game.lastRoll.chips = exchangeChips(before.her, sideSnap(state, b, en.id), "Her", "good")
       .concat(exchangeChips(before.me, sideSnap(state, b, "flagship"), "Your", "bad"));
@@ -877,11 +909,14 @@
       if (!/^(round|chain|grape)$/.test(mine)) mine = "round";
       var r = rawRoll(state, game, "background", gunsBand(state, b, myId, e.id) + sc);
       var nr = noteRaw(game, (f.name || f.cls) + " against the " + (e.name || e.cls), r, beside ? { clean: "a heavy hit on her", partial: "a light hit on her", setback: "she misses" }[r.outcome] : { clean: "a heavy hit on her", partial: "light hits both ways", setback: "a heavy hit on your ship" }[r.outcome]);
+      nr.fleet = true; // her line is one of the shots' lines (2-24)
       if (f.ally) nr.ally = f.name || f.cls; // a scripted ally's guns get a box of their own (1-46)
       if (r.outcome !== "setback") hit(state, game, b, myId, e.id, r.outcome === "clean", mine, rg);
-      if (!beside && r.outcome !== "clean") hit(state, game, b, e.id, myId, r.outcome === "setback", "round", rg);
+      else shotNote(state, game, b, myId, e.id, mine, null);
+      if (!beside) { if (r.outcome !== "clean") hit(state, game, b, e.id, myId, r.outcome === "setback", "round", rg); else shotNote(state, game, b, e.id, myId, "round", null); }
       var AL = (f.ally && b.script && b.script.allyLines) || {};
-      say(state, game, AL[r.outcome] || fill(beside ? L().orders.with : L().orders.take, { ship: shipSaid(f), target: "the " + (e.name ? "*" + e.name + "*" : e.cls.toLowerCase()) }));
+      nr.own = !!AL[r.outcome]; // the author's own words for her
+      say(state, game, AL[r.outcome] || fill((beside ? L().orders.with : L().orders.take)[r.outcome], { ship: shipSaid(f), target: "the " + (e.name ? "*" + e.name + "*" : e.cls.toLowerCase()) }));
     });
   }
 
@@ -970,11 +1005,14 @@
 
   function chaseCheck(state, b) {
     var en = ship(state, b, b.pairs.flagship);
-    var extra = [{ label: "Speed", value: clamp(fleetSpeed(state, b) - en.speed, -2, 2) }];
+    var fleeing = b.chaseMode === "flee" || (b.chase && b.chase.mode === "flee");
+    var sp = clamp(fleetSpeed(state, b) - en.speed, -2, 2);
+    // Running through a storm is seamanship: a slow ship is no worse off (Playtest Pins 0.15).
+    if (fleeing && b.condition === "Storm") sp = Math.max(0, sp);
+    var extra = [{ label: "Speed", value: sp }];
     if (onFlagship(state, "Navigator")) extra.push({ label: "Navigator", value: 1 });
     // Rigging level 2 or better: +1 on the chase, chasing or fleeing (build 0.12 pin 1-12).
     if (((state.ship.upgrades || {}).rigging || 1) >= 2) extra.push({ label: "Rigging", value: 1 });
-    var fleeing = b.chaseMode === "flee" || (b.chase && b.chase.mode === "flee");
     // It's easier to run from Far, for either side (ruled December 29).
     var far = b.range !== "close", rm = (far ? 1 : -1) * (fleeing ? 1 : -1);
     extra.push({ label: far ? "From far off" : "From close by", value: rm });
@@ -984,6 +1022,8 @@
       var cutter = myFighters(state).filter(function (id) { return id !== "flagship" && ((b.orders || {})[id] || {}).kind === "cut"; })[0];
       if (cutter) extra.push({ label: (fleetShip(state, cutter).name || "Your fleet ship") + " cuts her off", value: H().ORDERS.cutOff });
     }
+    // In the scripted battles every run that failed makes the next one easier.
+    if (fleeing && b.script && b.fleeTries) extra.push({ label: "They're losing you", value: Math.min(H().RANGE.FLEE_TRY_CAP, b.fleeTries) });
     if (fleeing && b.runBonus) extra.push({ label: "The wind and the range", value: b.runBonus });
     if (fleeing) extra = extra.concat(weatherParts(state, b, "flee"));
     if (fleeing && b.script && b.script.fleeBonus) extra.push({ label: b.script.fleeBonusLabel || "The window", value: b.script.fleeBonus }); // S7
@@ -1040,7 +1080,7 @@
   function escape(state, game, outcome) {
     var b = game.battle, en = lead(b);
     say(state, game, L().fled[outcome]);
-    if (outcome === "setback") { b.posBonus = -1; startRound(state, game); return; }
+    if (outcome === "setback") { b.fleeTries = (b.fleeTries || 0) + 1; b.posBonus = -1; startRound(state, game); return; }
     if (outcome === "partial" && en) hitShown(state, game, b, en.id, "flagship", false, "round", b.range);
     // Fleet ships flee by the speed table; those that fail are taken (DEFAULT).
     fleet(state).forEach(function (f) {
@@ -1572,6 +1612,6 @@
     setFleetOrder: function (state, game, o) { game.battle.fleetOrder = o === "sink" ? "sink" : "take"; },
     retarget: function (state, game, id) { var b = game.battle; if (b.step !== "retarget") throw new Error("Not the moment for that."); setTarget(state, game, id); startRound(state, game); },
     // exposed for tests
-    _hit: hit, _loseCrew: loseCrew, _strikeRoll: strikeRoll, _enemyIntent: enemyIntent, _clash: clash, _lead: lead,
+    _hit: hit, _crewLines: crewLines, _loseCrew: loseCrew, _strikeRoll: strikeRoll, _enemyIntent: enemyIntent, _clash: clash, _lead: lead,
   };
 })();

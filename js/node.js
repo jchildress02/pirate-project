@@ -998,21 +998,26 @@
   // the survivors bring every ship of his back up to her minimum (ruled
   // December 26). Once, the first time he stands in the ruined town: the
   // docks are closed until next season, so there's nobody else to hire.
+  // Every ship of the captain's filled to her minimum, for nothing: the
+  // volunteers here, and Twopenny's men after the Rearguard (Playtest Pins 0.15, 2-28).
+  function topUp(state, tier) {
+    var out = { n: 0, chips: [] };
+    ["flagship"].concat((state.fleet || []).filter(function (f) { return !f.out && !f.ally; }).map(function (f) { return f.id; })).forEach(function (id) {
+      // A cutter gets her usual hands too, though he could sail her alone.
+      var c = PC.crew.shipCrew(state, id), n = (id === "flagship" ? state.ship.crewMin || 5 : c.min) - c.crew;
+      if (n <= 0) return;
+      if (id === "flagship") PC.crew.addHands(state, tier, n);
+      else { c.tiers[tier] = (c.tiers[tier] || 0) + n; c.rec.crew += n; }
+      out.n += n;
+      out.chips.push({ icon: "officer", text: "+" + n + " hand" + (n === 1 ? "" : "s") + ": the " + (c.rec ? c.rec.name || c.rec.cls : state.ship.name), ink: "good" });
+    });
+    return out;
+  }
   function ocracokeVolunteers(state) {
     var A = PC.ocrAfter, rec = state.world && state.world.ocracoke;
     if (!A || here(state) !== "ocracoke" || !rec || rec.why !== "pirate_win" || rec.volunteers || !A.ruined(state)) return null;
     rec.volunteers = true;
-    var L = PC.data.volunteers, ids = ["flagship"].concat((state.fleet || []).filter(function (f) { return !f.out && !f.ally; }).map(function (f) { return f.id; }));
-    var chips = [], total = 0;
-    ids.forEach(function (id) {
-      // A cutter gets her usual hands too, though he could sail her alone.
-      var c = PC.crew.shipCrew(state, id), n = (id === "flagship" ? state.ship.crewMin || 5 : c.min) - c.crew;
-      if (n <= 0) return;
-      if (id === "flagship") PC.crew.addHands(state, L.tier, n);
-      else { c.tiers[L.tier] = (c.tiers[L.tier] || 0) + n; c.rec.crew += n; }
-      total += n;
-      chips.push({ icon: "officer", text: "+" + n + " hand" + (n === 1 ? "" : "s") + ": the " + (c.rec ? c.rec.name || c.rec.cls : state.ship.name), ink: "good" });
-    });
+    var L = PC.data.volunteers, up = topUp(state, L.tier), chips = up.chips, total = up.n;
     if (!total) return null;
     PC.state.addLog(state, total + " of the pirates left at Ocracoke signed on after the battle.");
     var text = L.text.replace(/^PLACEHOLDER: /, "");
@@ -1720,7 +1725,7 @@
   PC.node = {
     sellProvisions: sellProvisions,
     provisionsSellPrice: provisionsSellPrice,
-    sellAll: sellAll, trackTown: trackTown, firstDay: firstDay, sunny: sunny,
+    sellAll: sellAll, trackTown: trackTown, firstDay: firstDay, sunny: sunny, topUp: topUp,
     sellPlan: sellPlan, sellable: sellable, sellEverything: sellEverything, sellBasket: sellBasket,
     buyPlan: buyPlan, buyBasket: buyBasket, fillPlan: fillPlan,
     visitSales: visitSales,
