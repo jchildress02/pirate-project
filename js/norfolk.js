@@ -56,7 +56,7 @@
     if (!r) return "contraband";
     return r.what === "treasure" ? "stolen silver" : r.what.toLowerCase();
   }
-  function bribeBefore(state) { return D().BRIBE_BEFORE * portFee(state); }
+  function bribeBefore(state) { return D().BRIBE_BEFORE * PC.node.portFee(state, "norfolk", 1); }
   function bribeFound(state) { return Math.max(D().BRIBE_FOUND_MIN, Math.round(D().BRIBE_FOUND * riskValue(state))); }
   // The price after a Haggle (×1.5 clean, ×1.75 partial, ×2 otherwise).
   function priceOf(state, what) {
@@ -220,13 +220,12 @@
     var txt = p && c ? "Paid " + p + " from your purse and " + c + " from crew gold" : p ? "Paid " + p + " from your purse" : "Paid " + c + " from crew gold";
     return { icon: "gold", text: txt, ink: "mid" };
   };
-  // Bribes come from the purse first, crew gold second (the author's ruling;
-  // port fees are the other way round).
+  // Bribes come from crew gold first, then the purse, as port fees do (ruled December 30).
   function pay(state, amt) {
     amt = Math.round(amt);
-    var fromPurse = Math.min(state.money.purse, amt); state.money.purse -= fromPurse;
-    var fromCrew = Math.min(state.money.crew, amt - fromPurse); state.money.crew -= fromCrew;
-    return (fromPurse ? fromPurse + " purse gold" : "") + (fromPurse && fromCrew ? ", " : "") + (fromCrew ? fromCrew + " crew gold" : "");
+    var fromCrew = Math.min(state.money.crew, amt); state.money.crew -= fromCrew;
+    var fromPurse = Math.min(state.money.purse, amt - fromCrew); state.money.purse -= fromPurse;
+    return (fromCrew ? fromCrew + " crew gold" : "") + (fromPurse && fromCrew ? ", " : "") + (fromPurse ? fromPurse + " purse gold" : "");
   }
 
   F.addHook("nor_port_fee", {

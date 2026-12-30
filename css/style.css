@@ -1464,3 +1464,4 @@ div.backdrop.game { -webkit-mask-image: none; mask-image: none; opacity: 1; } .b
 /* Who fired on whom, when more than two ships fight (2-24). */
 .shots { border-top: 1px solid var(--rule); margin-top: 7px; padding-top: 5px; } .shot { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; line-height: 1.4; } .shot > span:last-child { text-align: right; flex: none; max-width: 52%; } .shot.ours > span:last-child { color: var(--good); } .shot.theirs > span:last-child { color: var(--bad); } .shot.miss { color: var(--faded); }
 .wayoff .primary .tier { color: inherit; } @media (max-width: 760px) { .shot { font-size: 15px; line-height: 1.35; } }
+.flagcmp table { width: 100%; margin-bottom: 10px; } .flagcmp td:not(:first-child), .flagcmp th:not(:first-child) { text-align: right; } .flagcmp .good { color: var(--good); } .flagcmp .bad { color: var(--bad); } .flagcmp .primary { width: 100%; }

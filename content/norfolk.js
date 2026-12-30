@@ -54,7 +54,7 @@
     hullSales: "clean",            // clean hulls only (§17.4.4)
     provisionerCap: 20000,
     fence: null,                   // no fence at Norfolk
-    crewGate: { faction: "avalon", min: 0 },  // the pool is closed below Avalon 0
+    openPool: true,  // hands sign on whatever his Standing, until more ports have them to hire (ruled December 30; it was closed below Avalon 0)
     closedAt: "Enemy",             // turned away at Enemy (§17.4.1)
     officerTypeWeights: { Gunner: 2, Navigator: 2 }, // candidates lean ex-navy (§17.4.4)
     blurb: "A bustling navy town at the mouth of the Elizabeth River.",

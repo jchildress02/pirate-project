@@ -60,7 +60,7 @@
     return Math.round(dirtyStacks(state).reduce(function (a, s) { return a + s.n * unitValue(state, id, s.what) * E().FENCE_RATE; }, 0));
   }
   function k(state) { return kind(here(state)) || "admiralty"; }
-  function bribeBefore(state) { return R().BRIBE_BEFORE[k(state)] * PC.node.portFee(state, here(state)); }
+  function bribeBefore(state) { return R().BRIBE_BEFORE[k(state)] * PC.node.portFee(state, here(state), 1); }
   function bribeFound(state) { return Math.max(R().BRIBE_FOUND_MIN, Math.round(R().BRIBE_FOUND[k(state)] * foundValue(state))); }
   function threshold(state) { return R().JAIL_ABOVE[k(state)]; }
   // Above the threshold "Take it, then" is locked: the captain has to roll.
@@ -81,14 +81,14 @@
     return gone;
   }
 
-  // Bribes come from the purse (§27.1); crew gold covers what it can't.
+  // Bribes come from crew gold, and the purse covers what it can't (ruled December 30: getting caught is the whole crew's trouble).
   function pay(state, amt) {
     amt = Math.round(amt);
-    var fromPurse = Math.min(state.money.purse, amt);
-    state.money.purse -= fromPurse;
-    var fromCrew = Math.min(state.money.crew, amt - fromPurse);
+    var fromCrew = Math.min(state.money.crew, amt);
     state.money.crew -= fromCrew;
-    return (fromPurse ? fromPurse + " purse gold" : "") + (fromPurse && fromCrew ? ", " : "") + (fromCrew ? fromCrew + " crew gold" : "");
+    var fromPurse = Math.min(state.money.purse, amt - fromCrew);
+    state.money.purse -= fromPurse;
+    return (fromCrew ? fromCrew + " crew gold" : "") + (fromPurse && fromCrew ? ", " : "") + (fromPurse ? fromPurse + " purse gold" : "");
   }
   function canPay(state, amt) { return state.money.purse + state.money.crew >= Math.round(amt); }
 
@@ -116,7 +116,7 @@
   F.addHook("insp_pay", {
     amount: function (state, e) { return Math.round((e.what === "found" ? bribeFound(state) : bribeBefore(state)) * (e.mult || 1)); },
     apply: function (state, e) { return "Paid " + pay(state, this.amount(state, e)) + "."; },
-    chip: function (state, e) { return { icon: "gold", text: "−" + this.amount(state, e) + " gold (your purse first)", ink: "mid" }; },
+    chip: function (state, e) { return { icon: "gold", text: "−" + this.amount(state, e) + " gold (crew gold first)", ink: "mid" }; },
   });
   // "Take it, then" (§28.5): confiscation and Heat +5, never jail.
   F.addHook("insp_take", {

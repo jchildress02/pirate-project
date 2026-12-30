@@ -826,12 +826,13 @@
   // up only on the captain's word (P-1). True while he's being asked.
   // "at least 5 to sail", or that the captain can sail her alone (1-51).
   UI.sailWords = function (before, after) { var n = PC.crew.sailMin(state); return n ? before + n + after : "you can sail her alone"; };
-  function leaveAsks(el) {
+  // limp: he's sailing for a port, where half a crew will do.
+  function leaveAsks(el, limp) {
     if (PC.node.isOcean(PC.node.here(state))) return false;
-    var w = PC.node.shortWarning(state);
+    var w = PC.node.shortWarning(state, limp);
     if (!w) return false;
     if (confirmFirst(el, w.title, w.text, w.okLabel)) { state.location.popup.chips = w.chips; return true; }
-    PC.node.giveUpShips(state);
+    PC.node.giveUpShips(state, limp);
     return false;
   }
   function confirmFirst(el, title, text, okLabel) {
@@ -852,8 +853,12 @@
     var chipsList = out.chips.slice();
     if (out.earPick && state.location) {
       var w = (N().nodeData(N().here(state)).rumorWeights) || PC.data.nodes.ocracoke.rumorWeights;
-      var r = PC.rumors.draw(state, w, [state.world.seed, PC.state.stamp(state), "ear"].join("|"), "ear to the ground", out.earPick, { noA: true });
-      if (r) chipsList.push({ icon: "rumor", text: "Ear to the Ground: " + r.text.replace(/[“”"]/g, "") });
+      // Three of the kind he asked for, or as many as there are (Playtest Pins 0.15).
+      for (var en = 0; en < 3; en++) {
+      var r = PC.rumors.draw(state, w, [state.world.seed, PC.state.stamp(state), "ear", en].join("|"), "ear to the ground", out.earPick, { noA: true });
+      if (!r) break;
+      chipsList.push({ icon: "rumor", text: "Ear to the Ground: " + r.text.replace(/[“”"]/g, "") });
+      }
     }
     var text = out.lines.filter(Boolean).join("\n\n");
     if (state.location) state.location.popup = { storm: (out.hurricane || []).some(function (h) { return !h.elsewhere; }), title: out.to ? out.to + " begins" : "The season turns", text: text || null, chips: chipsList.length ? chipsList : [{ icon: "clock", text: "The season turns." }] };
