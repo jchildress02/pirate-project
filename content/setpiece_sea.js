@@ -37,7 +37,8 @@
       buttons: [{ label: "Not much longer.", after: "" }], variants: {} },
     rgBreak: { title: "Twopenny Breaks Away", trigger: "Start of round 6", effect: "The window: +2 to break away this round. Twopenny escapes; his royal sloop, if still in the fight, backs the duel against you.",
       text: "Twopenny's two-coin flag dips twice, the signal. His sloop turns south and disappears into the squall. Now's your chance.",
-      buttons: [{ label: "Make for open water.", after: "" }],
+      // The first button makes the run itself (ruled December 30, 2026: Playtest Pins 0.14, L-1).
+      buttons: [{ label: "Break off and run", after: "", run: true }, { label: "Stay and fight", after: "", note: "you can still run later, at worse odds" }],
       variants: { turns: "The royal sloop he was engaged with swings around and begins heading straight for you.", freddy: "\"There goes the little man,\" Freddy laughs, blood pouring down his face from a fresh wound." } },
     rgResolute: { title: "The Resolute", trigger: "Start of round 7, if you're still in the fight", effect: "From now on she fires at the start of each round: Maneuver DR 3 (no Handling). Clean miss, partial near miss, setback a light hit (7 HP in the Storm) and 1-3 hands.",
       text: "The rain parts for a moment and you spot the colossal ship of the line closing the distance, her gunports open and ready to fire.",

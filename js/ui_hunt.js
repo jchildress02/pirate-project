@@ -84,7 +84,9 @@
     var lrc = (lr && lr.chips || []).filter(function (c) { return !fight || c.icon !== "hull"; });
     if (lrc.length) out += chips(lrc);
     var sb = fight && state.minigame.battle;
-    if (sb && sb.step === "exchange" && sb.exMod) out += '<p><span class="shotmod ' + (sb.exMod > 0 ? "t-good" : "t-bad") + '">' + signed(sb.exMod) + " to this shot</span></p>";
+    // What the range roll is worth this round (ruled December 30, 1-28).
+    var worth = !sb || sb.step !== "exchange" ? [] : [sb.exMod ? signed(sb.exMod) + " to this shot" : "", sb.closeBonus ? signed(sb.closeBonus) + " to board her" : "", sb.runBonus ? signed(sb.runBonus) + " to run" : ""].filter(Boolean);
+    if (worth.length) out += '<p><span class="shotmod ' + (sb.exMod > 0 ? "t-good" : "t-bad") + '">' + worth.join(" · ") + "</span></p>";
     var key = "mg:hunt:" + lines.length + ":" + (lr ? lr.seq : 0);
     return (out ? rbox(wb ? "clean" : lr ? lr.outcome : null, out, key, "mglatest" + (wb ? " won" : "")) : "") +
       allied.map(function (r) { return rbox(r.outcome, '<b class="allyname">' + esc(r.ally) + "</b><p>" + inline(noPh(lines[r.logAt] || r.effect || "")) + "</p>", key + ":ally" + r.logAt, "mglatest ally"); }).join("");
@@ -376,9 +378,13 @@
     // Straight from a save, the last few lines are enough.
     if (!UI.mgMark || UI.mgMark < g.battle.log0) UI.mgMark = Math.max(g.battle.log0, v.log.length - 3);
     var token = v.log.length + "|" + (g.rollSeq || 0), play = fightPlayed !== token; fightPlayed = token;
-    var deck = b.board && /^(clash|grenade|strikeFirst)$/.test(b.step), body = won ? wonHead(b) : b.step === "setup" && b.enemies.length > 1 ? setupBody(b) : b.step === "hunterChoice" ? huntersBody(b, H) : deck ? crewCard(b, en) : b.step === "setup" && b.condition === "Fog" ? '<h2 class="sname1">' + cap1(anA(en.cls)) + '</h2><p class="scempty">You can\'t make out more than that until you\'re on top of her.</p>' : versus(b, me, en) + (b.step === "setup" ? "" : fleetCards(b, en));
+    var deck = b.board && /^(clash|grenade|strikeFirst)$/.test(b.step), body = won ? wonHead(b) : b.step === "retarget" ? fleetCards(b, { id: "" }) : b.step === "setup" && b.enemies.length > 1 ? setupBody(b) : b.step === "hunterChoice" ? huntersBody(b, H) : deck ? crewCard(b, en) : b.step === "setup" && b.condition === "Fog" ? '<h2 class="sname1">' + cap1(anA(en.cls)) + '</h2><p class="scempty">You can\'t make out more than that until you\'re on top of her.</p>' : versus(b, me, en) + (b.step === "setup" ? "" : fleetCards(b, en));
+    // The way out (Twopenny's signal) is a page of its own, its buttons first
+    // and what just happened under them, so nobody misses it (L-1).
+    var card = !won && !v.pending && sg ? PC.seaScript.cardView(state, g) : null, wayOff = !!card && card.run.some(Boolean);
     var html = '<div class="sctop" data-land="battle"><span class="scwhere">' + esc(deck ? (b.board.meBoarding ? "On her deck" : "On your deck") : sg ? (sg.rear ? "The Rearguard" : "Off Ocracoke") : titled(H.waters)) + '</span><span class="scchip"><span class="fwx" tabindex="0" role="button" data-tip="' + esc(fx || "") + '">' + UI.wxIcon(w, 16) + esc(w) + "</span>" + (deck ? " · Clash " + (b.board.clash + 1) + " of 3" : b.round ? " · Round " + b.round : "") + "</span></div>" +
       '<div class="scbody' + (play ? " fresh" : "") + '">';
+    if (wayOff) return html + '<h2 class="sname1">' + esc(card.title) + '</h2></div><div class="scfoot waypage">' + scriptCard() + mgLatest(v.log, v) + "</div>";
     html += body + '</div><div class="scfoot">';
     if (v.pending) return html + mgPending(v.pending) + "</div>";
     html += mgLatest(v.log, v);
@@ -484,9 +490,14 @@
   function scriptCard() {
     var g = state.minigame, c = g && g.script ? PC.seaScript.cardView(state, g) : null;
     if (!c) return "";
-    return '<div class="svc rgcard"><h4>' + esc(c.title) + '</h4><div class="prose">' + prose(c.text) + "</div></div>" +
-      '<div class="actions">' + c.buttons.map(function (l, i) { return '<button class="' + (i ? "secondary" : "primary") + '" data-act="rgcard" data-i="' + i + '">' + esc(l) + "</button>"; }).join("") + "</div>";
+    return '<div class="svc rgcard">' + (c.run.some(Boolean) ? "" : "<h4>" + esc(c.title) + "</h4>") + '<div class="prose">' + prose(c.text) + "</div></div>" +
+      (c.run.some(Boolean) ? '<div class="wayoff">' + c.buttons.map(function (l, i) {
+        var r = c.run[i];
+        return '<button class="' + (r ? "primary" : "second") + '" data-act="rgcard" data-i="' + i + '">' + esc(l) + "<small>" + (r ? [r.check ? UI.tierWord(chk(r.check).tier) : "", r.bonus ? "+" + r.bonus + " this round only" : "", runCost(r.morale)].filter(Boolean).join(" · ") : esc(c.notes[i] || "")) + "</small></button>";
+      }).join("") + "</div>" : '<div class="actions">' + c.buttons.map(function (l, i) { return '<button class="' + (i ? "secondary" : "primary") + '" data-act="rgcard" data-i="' + i + '">' + esc(l) + "</button>"; }).join("") + "</div>");
   }
+  // What getting away would cost him, in words.
+  function runCost(n, tail) { return n ? "−" + Math.abs(n) + " morale" + (tail || "") : "no morale lost"; }
   // The end of the battle (S12): what happened, then on to the next scene
   // or the cells.
   function scriptEnd() {
@@ -514,7 +525,7 @@
         var more = b.enemies.length > 1;
         qm = qmSays(A.hunter, H);
         html += bigs([{ fn: "hunterChoice", arg: "fight", label: "Fight " + (more ? "them" : "her"), kind: "primary", note: more ? (b.condition === "Fog" ? "you take the nearest" : "you take the " + esc(en.name || en.cls)) : "to the end" },
-          { fn: "hunterChoice", arg: "flee", label: "Run for it", check: chk(b.runCheck), note: "−" + Math.abs(b.fleeMorale) + " morale" }]);
+          { fn: "hunterChoice", arg: "flee", label: "Run for it", check: chk(b.runCheck), note: runCost(b.fleeMorale) }]);
         break;
       case "chase": case "press":
         var fleeing = b.chaseMode === "flee";
@@ -523,9 +534,10 @@
         break;
       case "position":
         var far = b.range !== "close";
-        html += ask("Pick your range", chk(b.check)) + bigs(far ? [
-          { fn: "doPosition", arg: "close", label: "Close in", note: "the enemy may sweep your deck", kind: "primary" }, { fn: "doPosition", arg: "far", label: "Keep your distance", note: "trade shots from here" }] : [
-          { fn: "doPosition", arg: "close", label: "Stay on her", kind: "primary" }, { fn: "doPosition", arg: "far", label: "Open the range" }]);
+        // Close by, staying and pulling away are two different rolls (1-50), so each has its own odds.
+        html += far ? ask("Pick your range", chk(b.check)) + bigs([
+          { fn: "doPosition", arg: "close", label: "Close in", note: "near enough for grape and boarding", kind: "primary" }, { fn: "doPosition", arg: "far", label: "Keep your distance", note: "trade shots from here" }]) :
+          ask("Pick your range") + '<div class="acts two">' + opts([O("doPosition", "close", "Stay on her", chk(b.check)), O("doPosition", "far", "Open the range", chk(b.openCheck))]) + "</div>";
         qm = en && en.guns * 2 <= en.startGuns && far ? qmSays(A.closeNow, H) : "";
         // S13: before the window you can take on the sloop fighting Twopenny.
         if (rs && PC.seaScript.canSwitch(state, state.minigame)) html += '<button class="slimbtn" data-act="rgswitch"><b>Go after the sloop on Twopenny</b><span>he takes yours</span></button>';
@@ -542,7 +554,7 @@
         qm = qmSays(hurt ? A.run : !b.boardLock && me.crew >= 0.75 * (en ? en.crew : 1) ? A.board : A.fire, H);
         var fight = { fn: "decide", arg: "fire", label: "Fight on", note: "a new round", kind: b.boardLock ? "primary" : "second" }, board = { fn: "decide", arg: "board", label: "Board her", check: chk(b.grappleCheck), lock: b.boardLock, kind: "primary" };
         html += ask("What now?", null, '<button class="line" data-act="hb" data-fn="decide" data-arg="strike" data-warn="The battle is lost if you do. They\'ll take your ship, and you with her.">Strike your colors</button>') +
-          bigs(b.boardLock ? [fight, board] : [board, fight]) + slim({ fn: "decide", arg: "flee", label: "Break off and run", check: chk(b.runCheck), note: "−" + Math.abs(b.fleeMorale) + " morale if you get away" });
+          bigs(b.boardLock ? [fight, board] : [board, fight]) + slim({ fn: "decide", arg: "flee", label: "Break off and run", check: chk(b.runCheck), note: runCost(b.fleeMorale, " if you get away") });
         break;
       case "grapple":
         html += ask("Alongside her", chk(b.check)) + bigs([{ fn: "doGrapple", label: "Board her", kind: "primary", note: "a partial costs you a volley" }], 1);
@@ -560,6 +572,8 @@
           { fn: "grenade", arg: "no", label: "Keep it", check: chk({ type: "Strike First", dr: Math.max(0, Math.min(8, en ? en.rating : 0)) }), note: "to strike first" }]);
         break;
       case "retarget":
+        var on = b.enemies.filter(function (e) { return !e.out; });
+        if (on.length === 1) { html += ask("The " + esc(on[0].name || on[0].cls) + " is still fighting") + bigs([{ fn: "retarget", arg: on[0].id, label: "Turn on her", kind: "primary", note: esc(on[0].cls.toLowerCase() + ", " + on[0].guns + " guns, " + on[0].crew + " crew") }], 1); break; }
         html += ask("Who next?") + bigs(b.enemies.filter(function (e) { return !e.out; }).map(function (e, i) { return { fn: "retarget", arg: e.id, label: e.name || e.cls, kind: i ? "second" : "primary", note: esc(e.cls.toLowerCase() + ", " + e.crew + " crew") }; }));
         break;
       case "endure":

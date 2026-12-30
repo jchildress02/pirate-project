@@ -139,6 +139,7 @@
     if (n === N.frigate1) queue(gs, "rgFrigate1");
     if (n === N.frigate2) queue(gs, "rgFrigate2");
     b.script.fleeBonus = n === N.windowRound ? N.windowBonus : 0; // S7
+    if (n >= N.windowRound) b.script.freeRun = true; // he's signaled: running is the plan, and costs no morale (L-2)
     if (n === N.windowRound && tp(state)) {
       var hisFoe = b.pairs.twopenny;
       state.fleet = state.fleet.filter(function (f) { return f.id !== "twopenny"; });
@@ -202,7 +203,9 @@
     if (id === "rgOpen" && gs.freddy && v.freddy) t += " " + v.freddy;
     if (id === "rgStorm" && gs.brother && v.brother) t += " " + v.brother;
     if (id === "rgBreak") { if (gs.foeTurns && v.turns) t += " " + v.turns; if (gs.freddy && v.freddy) t += " " + v.freddy; }
-    return { id: id, title: c.title, text: fill(state, t), buttons: c.buttons.map(function (x) { return x.label; }) };
+    return { id: id, title: c.title, text: fill(state, t), buttons: c.buttons.map(function (x) { return x.label; }),
+      // A button that runs: its odds and what helps, and a word on the other (L-1).
+      run: c.buttons.map(function (x) { return x.run ? { check: PC.combat.view(state, game).fleeNow, bonus: game.battle.script.fleeBonus || 0, morale: PC.combat.fleeMorale(game.battle) } : null; }), notes: c.buttons.map(function (x) { return x.note || null; }) };
   }
   // A card's button: its line after, then its effect.
   function cardChoice(state, game, i) {
@@ -213,6 +216,14 @@
       // Close, he boards now; from Far he's ready, and leads whenever you do.
       b.script.freddyBoard = true;
       if (b.range === "close") { gs.confirmedBoard = true; return decide(state, game, "board"); }
+    }
+    // Twopenny's signal: the button is the run itself, at once (L-1).
+    if (btn && btn.run) {
+      b.step = "decision";
+      PC.hunt.battle(state, game, "decide", "flee");
+      if (b.step === "chase") PC.hunt.battle(state, game, "doChase");
+      if (!game.pending) tick(state, game);
+      return;
     }
     if (id === "rgLeave" && i === 0) { gs.confirmedLeave = true; return decide(state, game, "flee"); }
     if (id === "rgBoardWarn" && i === 0) { gs.confirmedBoard = true; return decide(state, game, "board"); }

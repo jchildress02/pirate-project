@@ -22,10 +22,10 @@
         { id: "officers_mess", label: "Officers' Mess", text: "Officers 2 shares, fleet captains 2.5", greed: 1, approval: ["Plunder"], officer: 2, fleet: 2.5 },
       ] },
       { id: "compensation", name: "Compensation", options: [
-        // Flat sums (Playtest Pins 0.10, 2-16; §24.9, §25.10, §26.3).
-        { id: "standard", label: "Standard", text: "150 gold to each maimed hand and to a dismissed officer", greed: 0, approval: [], amount: 150 },
-        { id: "stingy", label: "Stingy", text: "75 gold each", greed: 1, approval: ["Plunder"], amount: 75 },
-        { id: "open_handed", label: "Open-Handed", text: "250 gold each", greed: -1, approval: ["Generosity", "Mercy"], amount: 250 },
+        // Flat sums (Playtest Pins 0.10, 2-16; §24.9, §25.10, §26.3), lowered December 30, 2026 (0.14, 1-38).
+        { id: "standard", label: "Standard", text: "100 gold to each maimed hand and to a dismissed officer", greed: 0, approval: [], amount: 100 },
+        { id: "stingy", label: "Stingy", text: "50 gold each", greed: 1, approval: ["Plunder"], amount: 50 },
+        { id: "open_handed", label: "Open-Handed", text: "150 gold each", greed: -1, approval: ["Generosity", "Mercy"], amount: 150 },
       ] },
       { id: "quarter", name: "Quarter", noGreed: true, options: [
         { id: "quarter_asked", label: "Quarter Asked", text: "Only crews who refuse a demanded surrender may be executed", greed: null, approval: ["Honor"] },

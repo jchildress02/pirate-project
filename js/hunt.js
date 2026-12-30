@@ -393,7 +393,7 @@
     var rungUp = prizeLadder(state);
     if (rungUp) { chips.push({ icon: "tag", text: "New tag: " + rungUp.tag, ink: "oxblood" }); battleChips.push({ icon: "tag", text: "New tag: " + rungUp.tag + " (" + rec.prizes + " ships taken)", ink: "oxblood" }); }
     if (rec.duels >= H().DUELIST_AT && state.captain.tags.indexOf("Duelist") < 0) { state.captain.tags.push("Duelist"); chips.push({ icon: "tag", text: "New tag: Duelist", ink: "oxblood" }); }
-    if (b.over === "fled") { battleChips.push({ icon: "morale", text: "Morale −" + Math.abs(b.fleeMorale || H().FLEE_MORALE) + " for running", ink: "bad" }); chips.push(Object.assign(mchip("morale", "morale", b.fleeMorale || H().FLEE_MORALE, "Crew morale {+n}"), { why: "for running" })); }
+    if (b.over === "fled") { if (b.fleeMorale !== 0) battleChips.push({ icon: "morale", text: "Morale −" + Math.abs(b.fleeMorale || H().FLEE_MORALE) + " for running", ink: "bad" }); chips.push(Object.assign(mchip("morale", "morale", b.fleeMorale || H().FLEE_MORALE, "Crew morale {+n}"), { why: "for running" })); }
     var hpLost = Math.max(0, b.startHull.flagship - state.ship.hull);
     // battleChips show once, on the first screen after the battle; chips
     // add up into the summary (A10).
@@ -504,6 +504,12 @@
     var cur = currentPrize(state, game);
     return !cur || !ch ? 0 : (ch.crew === "recruit" ? cur.volunteers || 0 : 0) + (ch.captives === "recruit" ? cur.loot.captives || 0 : 0);
   }
+  // Why he can't man her, in full (Playtest Pins 0.14, 1-34b): "Needs 12 hands.
+  // You can spare 8: 18 fit, less 10 to sail the Siren".
+  function spareWords(state, need, spare, joining) {
+    var fit = state.crew.count, min = PC.crew.sailMin(state), her = "the " + (state.ship.name || state.ship.type.toLowerCase());
+    return "Needs " + need + " hands. You can spare " + Math.max(0, spare) + ": " + fit + " fit" + (joining ? ", " + joining + " joining" : "") + (min ? ", less " + min + " to sail " + her : "") + (state.crew.wounded ? " (" + state.crew.wounded + " wounded can't)" : "");
+  }
   function hullOptions(state, game, ch) {
     var cur = currentPrize(state, game);
     if (!cur) return [];
@@ -514,10 +520,10 @@
     // The mentor can captain a fleet ship too (3-21, §25.11).
     var freeOfficers = PC.officers.freeCaptains(state);
     var out = [];
-    var lockPrize = e.hull <= 0 ? "She's sinking" : prizes >= H().PRIZE_SHIP_CAP ? "At most " + H().PRIZE_SHIP_CAP + " prize ships" : spare < e.crewMin ? "Not enough hands for a prize crew (" + e.crewMin + ")" : null;
+    var lockPrize = e.hull <= 0 ? "She's sinking" : prizes >= H().PRIZE_SHIP_CAP ? "At most " + H().PRIZE_SHIP_CAP + " prize ships" : spare < e.crewMin ? spareWords(state, e.crewMin, spare, extra) : null;
     out.push({ id: "prize", label: "Keep her as a prize", note: e.crewMin + " of your hands sail her. She never fights, and the fleet keeps to her Speed (" + e.speed + ")", lock: lockPrize });
     var cap = fleetCap(state);
-    var lockFleet = e.hull <= 0 ? "She's sinking" : fleets >= cap ? "Your fleet is at its cap (" + cap + " ship" + (cap === 1 ? "" : "s") + ")" : !freeOfficers.length ? "Needs an officer to captain her" : spare < e.crewMin ? "Not enough hands (" + e.crewMin + ")" : null;
+    var lockFleet = e.hull <= 0 ? "She's sinking" : fleets >= cap ? "Your fleet is at its cap (" + cap + " ship" + (cap === 1 ? "" : "s") + ")" : !freeOfficers.length ? "Needs an officer to captain her" : spare < e.crewMin ? spareWords(state, e.crewMin, spare, extra) : null;
     out.push({ id: "fleet", label: "Make her a fleet ship", note: "An officer captains her, and she fights beside you", lock: lockFleet, officers: freeOfficers.map(function (o) { return { id: o.id, name: o.first + " " + (o.last || ""), type: o.type, qm: PC.officers.qmWarning(o, "her") }; }) });
     var lockFlag = e.hull <= 0 ? "She's sinking" : state.crew.count + extra < PC.crew.minAsFlagship(e.cls, e.crewMin) + (state.ship.crewMin || 5) ? "Not enough hands to crew both" : null;
     out.push({ id: "flagship", label: "Make her your flagship", note: "Your " + state.ship.type.toLowerCase() + " becomes the prize", lock: lockFlag });
