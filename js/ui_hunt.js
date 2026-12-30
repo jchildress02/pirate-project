@@ -642,8 +642,8 @@
   function prizeCard(p, a, H) {
     pickRows = [];
     if (UI.prow && UI.prow.id !== p.id) UI.prow = null;
-    var many = a.prizes.length > 1, her = p.name || p.cls.toLowerCase(), d = drafts && drafts.game === state.minigame.key && drafts.by[p.id] || null;
-    var was = function (n, dflt) { return d && d[n] != null ? d[n] : dflt; };
+    var many = a.prizes.length > 1, her = p.name || p.cls.toLowerCase(), left = drafts && drafts.game === state.minigame.key && drafts.by[p.id] || null;
+    var was = function (n, dflt) { return left && left[n] != null ? left[n] : dflt; };
     // Two ships or more: a button for each at the top; one that's settled is
     // greyed, with what became of her (1-35).
     var tabs = !many ? "" : '<div class="ptabs" role="group" aria-label="Which ship">' + a.prizes.map(function (x) {
@@ -671,7 +671,7 @@
       }).join("") + totalSlot(function () { return pickBar(p); }, "pbar") : "<p>Nothing in her hold worth taking.</p>") + "</section>";
 
     var radio = function (name, val, label, note, lock, on) {
-      if (d && d[name] != null) on = d[name] === val;
+      if (left && left[name] != null) on = left[name] === val;
       return '<label class="pick' + (lock ? " locked" : "") + '"><input type="radio" name="' + name + '" value="' + esc(val) + '" data-said="' + esc(label) + '"' + (on ? " checked" : "") + (lock ? " disabled" : "") + "><span><b>" + esc(label) + "</b>" +
         (note || lock ? '<span class="note">' + esc(lock || note) + "</span>" : "") + "</span></label>";
     };

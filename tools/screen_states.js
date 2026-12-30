@@ -321,6 +321,8 @@
     ["prizes-two", function () { return twoPrizes(); }, ['[data-act="hwon"]'], "Both ships are yours"],
     ["prizes-guns", function () { return twoPrizes(); }, ['[data-act="hwon"]', '[data-prow="guns"]:visible, h3:has-text("Her guns")', '[data-step="pk-guns"][data-d="max"]'], "Take max"],
     ["prizes-second", function () { return twoPrizes(); }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")', 'label:has([value="prize"])', '[data-act="hprize"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")'], "prize ship"],
+    // What he'd picked on her is still there when he comes back from the other.
+    ["prizes-back", function () { return twoPrizes(); }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")', 'label:has([value="prize"])', '.ptab:not(.on)', '.ptab:not(.on)'], "Siren 10, Orkney Lass 8"],
     ["prizes-took", function () { return twoPrizes(); }, ['[data-act="hwon"]', '[data-prow="hull"]:visible, h3:has-text("Her ship")', 'label:has([value="prize"])', '[data-prow="guns"]:visible, h3:has-text("Her guns")', '[data-step="pk-guns"][data-d="max"]', '[data-act="hprize"]', '[data-act="hprize"]'], "What you took"],
     ["sea-won-two", function () { return fight(function (g) { return g.phase === "after" && g.battle.captured.length > 1; }, { shape: "convoy", hands: 30, ships: [["Barque", "Trade", "Avalon", { name: "Siren" }], ["Barque", "Trade", "Avalon", { name: "Fortuna" }]] }); }, [], "Take them"],
     // A wounded captain leads the charge: the warning, then "Do it anyway".
