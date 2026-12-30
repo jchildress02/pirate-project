@@ -48,10 +48,10 @@
   add("object-small", "objects/small", [162, 162], ["journal", "rumors", "captain", "notes", "ship", "articles", "menu"].map(function (k) { return [k, slots["object/" + k].label + ", small", true]; }));
   add("node", "nodes", [1600, 1000], [["ocracoke", "Ocracoke by moonlight"], ["norfolk", "Norfolk by day"], ["beaufort", "Beaufort's bayou"],
     // Optional: until one is ready, js/ui_scenery.js draws the place.
-    ["ocracoke_ruined", "Ocracoke after the battle"], ["ocracoke_admiralty", "Ocracoke under the Admiralty"], ["hatteras", "The Hatteras Banks"], ["bahama", "The Bahama Channel"],
+    ["ocracoke_ruined", "Ocracoke after the battle"], ["ocracoke_admiralty", "Ocracoke under the Admiralty"], ["ocracoke_day", "Ocracoke by day (the first visit)"], ["docks_ocracoke_day", "Ocracoke's docks by day"], ["graveyard_day", "Lilyhook's Graveyard by day"], ["clerk_day", "The harbor clerk's tent by day"], ["hatteras", "The Hatteras Banks"], ["bahama", "The Bahama Channel"],
     ["tavern", "A tavern"], ["tent", "Inside an Admiralty tent"], ["docks_night", "The docks at night"], ["docks_day", "The dockyard by day"], ["merchant_night", "The provisioner's shack"], ["merchant_day", "The market"],
     ["clerk", "The harbor clerk's tent"], ["graveyard", "Lilyhook's Graveyard"], ["admiralty", "The Admiralty House"], ["stash", "The stash: a gnarled tree in a dark wood"], ["stash_cave", "Nassau's stash: a coral cave"]]);
-  add("plate", "plates", [1500, 1000], [["ocracoke_barrage", "The barrage at Ocracoke"], ["ocracoke_landing", "The marines land at Ocracoke"], ["ocracoke_rearguard", "The Rearguard"],
+  add("plate", "plates", [1500, 1000], [["ocracoke_barrage", "The barrage at Ocracoke"], ["ocracoke_landing", "The marines land at Ocracoke"], ["ocracoke_rearguard", "Ocracoke's beach on the day of the battle"],
     // Optional, like the places: js/ui_backdrops.js draws each one until it's ready.
     ["ocracoke_bombard", "The guns of the squadron"], ["ocracoke_woods", "The ambush in the woods"], ["ocracoke_camp", "The marines' camp"], ["storm", "The storm"], ["founder", "She founders"], ["calm", "After the storm"], ["norfolk_wharf", "The military wharf"], ["geezer", "Geezer's last moment"]]);
   add("ui", "ui", [1600, 1000], [["title", "The title screen"]]);

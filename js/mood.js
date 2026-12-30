@@ -14,18 +14,21 @@
   var SETPIECE = {
     revelry: /^sp1_pir_(reveal|speech|council)/,
     daylight: /^sp1_key$|^sp1_key_(\d|close|departure|plan|wharf|report)/,
-    storm: /storm|founder/,
-    shore: /^sp1_pir_(prep|or_end|ra_end)/,
+    storm: /storm|founder|^sp1_pir_(escape|prep|position|ra_beach)$/, // the day of the battle: grey, black clouds, rain
+    shore: /^sp1_pir_(or_end|ra_end)/,
   };
 
   // A place in a town, or the town itself with no place.
   function place(state, node, p) {
     var nd = PC.data.nodes[node] || {};
-    if (p === "stash" || p === "graveyard" || p === "sandbar") return "grotto";
+    // Ocracoke's first visit: bright day out of doors, the Graveyard too. The wood the stash is in stays dark.
+    var day = PC.node.firstDay(state, node);
+    if (p === "stash" || (!day && (p === "graveyard" || p === "sandbar"))) return "grotto";
     if (p === "tavern") return "revelry";
     if (nd.kind === "ocean") return "shore";
     if (node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.ruined(state)) return "battle";
     if (node === "norfolk" || (node === "ocracoke" && PC.ocrAfter && PC.ocrAfter.admiralty(state))) return "daylight";
+    if (day && p !== "merchant") return "daylight";
     // Indoors by candlelight; everything out of doors is moonlit (the docks and the clerk's tent since PR 5).
     return p === "merchant" || p === "admiralty" ? "revelry" : "shore";
   }
@@ -61,12 +64,12 @@
       case "mutiny": m = "battle"; break;
       case "event": m = /ve_w0[1-3]/.test(((state.voyage || {}).cur || {}).id || "") ? "storm" : "shore"; break;
       case "minigame":
-        m = !g ? "shore" : g.kind === "hunt" ? hunt(g) : g.kind === "dive" ? "grotto" : "revelry";
+        m = !g ? "shore" : g.kind === "hunt" ? hunt(g) : g.kind === "dive" ? (PC.node.firstDay(state) ? "daylight" : "grotto") : "revelry";
         if (g && g.script) orn = "skull";
         break;
       case "scene": m = scene(state); if (/^sp1_/.test(c.sceneId || "")) orn = "skull"; break;
     }
-    return { mood: m, ornament: orn || (m === "daylight" ? "iron" : "rope") };
+    return { mood: m, ornament: orn || (m === "daylight" && !PC.node.firstDay(state) ? "iron" : "rope") };
   }
 
   PC.mood = { of: of, place: place, ALL: ["shore", "bayou", "revelry", "grotto", "battle", "storm", "fog", "rough", "daylight"] };

@@ -29,9 +29,9 @@
   function gameBack(kind, v) {
     if (kind === "dive") {
       var low = v && v.breathMax ? 1 - v.breath / v.breathMax : 0;
-      return '<div class="backdrop game deep" style="' + clock() + '" aria-hidden="true">' + svg(1440, 900, '<defs><linearGradient id="gmSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f5a6a"/><stop offset=".42" stop-color="#0e3240"/><stop offset=".78" stop-color="#071a24"/><stop offset="1" stop-color="#040c12"/></linearGradient></defs>' + rect(0, 0, 1440, 900, "url(#gmSea)") +
+      return '<div class="backdrop game deep" style="' + clock() + '" aria-hidden="true">' + svg(1440, 900, '<defs><linearGradient id="gmSea" x1="0" y1="0" x2="0" y2="1">' + (v && v.day ? ["#a9e0e4", "#74c2d0", "#4fa6ba", "#3a8ea4"] : ["#1f5a6a", "#0e3240", "#071a24", "#040c12"]).map(function (c, i) { return '<stop offset="' + [0, 0.42, 0.78, 1][i] + '" stop-color="' + c + '"/>'; }).join("") + '</linearGradient></defs>' + rect(0, 0, 1440, 900, "url(#gmSea)") +
         [["M520 0H620L800 900H650Z", 0], ["M860 0H930L1050 900H930Z", -1.7], ["M1140 0H1190L1330 900H1240Z", -3.2]].map(function (r) { return path(r[0], "#cfeee8", ' class="ray" style="--d:' + r[1] + 's"'); }).join("") +
-        path("M0 800C240 770 460 790 720 778S1180 790 1440 776V900H0Z", "#12231f") + path("M0 850C340 832 780 846 1440 832V900H0Z", "#1d2d25")) + '<i class="dark" style="opacity:' + (low * 0.72).toFixed(2) + '"></i></div>';
+        path("M0 800C240 770 460 790 720 778S1180 790 1440 776V900H0Z", v && v.day ? "#c2b98c" : "#12231f") + path("M0 850C340 832 780 846 1440 832V900H0Z", v && v.day ? "#d8c892" : "#1d2d25")) + '<i class="dark" style="opacity:' + (low * 0.72).toFixed(2) + '"></i></div>';
     }
     return '<div class="backdrop game" style="' + clock() + '" aria-hidden="true">' + svg(1440, 900, rect(0, 0, 1440, 900, "#120a05") + scatter(26, 5, function (a, b, i) { return rect(i * 56, 0, 53, 900, i % 2 ? "#1f1209" : "#25160b") + rect(i * 56 + 8 + a * 30, 0, 2, 900, "#160c06"); }) + '<ellipse cx="560" cy="420" rx="820" ry="560" fill="url(#scWarm)" opacity=".75" class="glow"/>') + "</div>";
   }
