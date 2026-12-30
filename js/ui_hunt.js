@@ -369,7 +369,9 @@
   // The battle's over: the ships' numbers go, and who's his stays (1-33).
   function wonHead(b) {
     var took = state.minigame.battle.captured || [], names = b.enemies.filter(function (e) { return took.indexOf(e.id) >= 0; }).map(function (e) { return e.name ? "The " + esc(e.name) : cap1(anA(e.cls)); });
-    return '<h2 class="sname1">' + names.map(function (n, i) { return i ? n.replace(/^(The|An?) /, function (m) { return m.toLowerCase(); }) : n; }).join(names.length > 2 ? ", " : " and ") + "</h2>";
+    // Her woodcut, so the page isn't a name over an empty space (Playtest Pins 0.15, 2-4).
+    var first = b.enemies.filter(function (e) { return took.indexOf(e.id) >= 0; })[0], art = first && PC.data.shipArt(first.cls);
+    return '<h2 class="sname1">' + names.map(function (n, i) { return i ? n.replace(/^(The|An?) /, function (m) { return m.toLowerCase(); }) : n; }).join(names.length > 2 ? ", " : " and ") + "</h2>" + (art ? '<img class="wonship" src="' + UI.assetUrl(art) + '" alt="">' : "");
   }
 
   function fightPanel(v, H) {
@@ -383,7 +385,7 @@
     // and what just happened under them, so nobody misses it (L-1).
     var card = !won && !v.pending && sg ? PC.seaScript.cardView(state, g) : null, wayOff = !!card && card.run.some(Boolean);
     var html = '<div class="sctop" data-land="battle"><span class="scwhere">' + esc(deck ? (b.board.meBoarding ? "On her deck" : "On your deck") : sg ? (sg.rear ? "The Rearguard" : "Off Ocracoke") : titled(H.waters)) + '</span><span class="scchip"><span class="fwx" tabindex="0" role="button" data-tip="' + esc(fx || "") + '">' + UI.wxIcon(w, 16) + esc(w) + "</span>" + (deck ? " · Clash " + (b.board.clash + 1) + " of 3" : b.round ? " · Round " + b.round : "") + "</span></div>" +
-      '<div class="scbody' + (play ? " fresh" : "") + '">';
+      '<div class="scbody' + (play ? " fresh" : "") + (won ? " taken" : "") + '">';
     if (wayOff) return html + '<h2 class="sname1">' + esc(card.title) + '</h2></div><div class="scfoot waypage">' + scriptCard() + mgLatest(v.log, v) + "</div>";
     html += body + '</div><div class="scfoot">';
     if (v.pending) return html + mgPending(v.pending) + "</div>";
@@ -860,12 +862,14 @@
       // Every hull sale confirms first, with her hands and the net (3-26).
       var pv = N().hullSalePreview(state, el.dataset.ship);
       if (pv) {
+        // Her name in the question, so the right ship is sold (Playtest Pins 0.15, 2-9).
+        var sold = (state.fleet || []).filter(function (x) { return x.id === el.dataset.ship; })[0] || {}, whom = "the " + (sold.name || String(sold.cls || "ship").toLowerCase());
         var txt = (pv.home ? plural(pv.home, "hand") + " come" + (pv.home === 1 ? "s" : "") + " home" /* pin 1-11: no "Her" (it isn't her whole crew) */ : "None of her hands can come home") +
           (pv.paid ? "; " + pv.paid + " can't be berthed and " + (pv.paid === 1 ? "is" : "are") + " paid off (" + gold(pv.cost) + " gold)." : ".") +
           " Sale: " + gold(pv.sale) + ". Net: " + gold(pv.net) + ".";
         if (hh && hh.over) txt += "\n\nSelling her also takes " + hh.loses + " slots out of your hold. What's left won't fit, so this goes over the side:\n\n" +
           hh.plan.map(function (x) { return x.n + " " + (x.what === "provisions" ? "provisions lots" : x.what) + (x.dirty ? " (dirty)" : ""); }).join(", ") + "\n\nSell what you can first, or keep her.";
-        if (confirmFirst(el, "Sell her?", txt, hh && hh.over ? "Sell her anyway" : "Sell her")) return;
+        if (confirmFirst(el, "Sell " + whom + "?", txt, hh && hh.over ? "Sell her anyway" : "Sell her")) return;
       }
       var r = N().sellHull(state, el.dataset.ship);
       say(id, firstName(id), r.line, null, null, r.gold ? { chips: [goldChip(r.gold), r.home ? textChip("officer", plural(r.home, "hand") + " back aboard") : null, r.paid ? textChip("officer", plural(r.paid, "hand") + " paid off: no berths" + (r.paidFromPurse ? " (" + gold(r.paidFromPurse) + " from your purse)" : "") + (r.paidInGoods.length ? " (they took " + r.paidInGoods.join(", ") + ")" : "")) : null]

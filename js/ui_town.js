@@ -189,7 +189,8 @@
         var meta = { carousing: "Crew morale +5" + (nd.freePort ? ", +5 more at a free port" : "") + ". Revelry.", careening: "The hull fully repaired, free; +1 Outrun in Spring.", officers: "Every officer warms to you a little.",
           ear: "A free rumor at the start of Spring, of the kind you pick.", courting: "+3 Standing with " + (nd.faction === "avalon" ? "Avalon" : "Frisia") + ".", gaming: "One Liar's Dice session, stakes from your purse. Revelry.",
           rest: "Clears Wounded, Fevered and Hangover." }[o.id] || "";
-        if (o.id === "ear") return opt({ act: "nop", label: o.label, meta: meta, html: esc(o.label) + ' <span class="note">· pick a kind:</span> ' + types.map(function (t) { return '<button class="secondary" data-act="winterpick" data-opt="ear" data-type="' + esc(t) + '">' + esc(t) + "</button>"; }).join(" ") });
+        // Its kinds are buttons of their own, under it (Playtest Pins 0.15, 2-35).
+        if (o.id === "ear") return earCard({ act: "nop", label: o.label, meta: meta, lines: '<div class="kinds"><span>Pick a kind:</span>' + types.map(function (t) { return '<button class="secondary" data-act="winterpick" data-opt="ear" data-type="' + esc(t) + '">' + esc(t) + "</button>"; }).join("") + "</div>" });
         return opt({ act: "winterpick", attrs: 'data-opt="' + o.id + '"', label: o.label, meta: meta });
       }));
       return html;
@@ -480,9 +481,10 @@
   };
   function emptyBoxes(prefix) { var b = view().box || {}; Object.keys(b).forEach(function (k) { if (k.indexOf(prefix) === 0) delete b[k]; }); }
   function each(n) { return UI.COIN + gold(n) + " each"; }
+  // ten: +10 in place of Max, for what's bought by the dozen (Playtest Pins 0.15, 2-12).
   function trow(o) {
     return '<div class="trow"><span class="tn"><b>' + o.name + "</b>" + (o.tag || "") + "<small><span>" + o.price + "</span> <span>" + esc(o.left) + "</span></small></span>" +
-      (o.lock ? '<span class="note">' + esc(o.lock) + "</span>" : '<span class="withmax">' + qstep(o.id, o.n, o.max, 0) + '<button type="button" class="maxin" data-step="' + o.id + '" data-d="max">Max</button></span>') + (o.after || "") + "</div>";
+      (o.lock ? '<span class="note">' + esc(o.lock) + "</span>" : '<span class="withmax">' + qstep(o.id, o.n, o.max, 0) + '<button type="button" class="maxin" data-step="' + o.id + '" data-d="' + (o.ten ? '10" aria-label="Ten more">+10' : 'max">Max') + '</button></span>') + (o.after || "") + "</div>";
   }
   // Fills several boxes in one tap: Sell all, Clear, Fill every berth.
   function fillBtn(label, map) { return '<button type="button" class="secondary" data-fill="' + esc(JSON.stringify(map)) + '">' + label + "</button>"; }
@@ -505,10 +507,11 @@
     return '<span class="hbar" role="img" aria-label="Hull ' + Math.round(sh.hull) + " of " + sh.hullMax + '"><i style="width:' + pct + '%"></i></span>';
   }
   // A ship at the yard: her woodcut, her name, her hull, one line of the rest.
-  function yardShip(cls, name, sh, line) {
+  // stats: a line of her figures, for the Fleet page (Playtest Pins 0.15, 2-18).
+  function yardShip(cls, name, sh, line, stats) {
     var art = PC.data.shipArt(cls);
     return '<div class="yardship">' + (art ? '<img src="' + assetUrl(art) + '" alt="">' : "") + "<div><b>" + name + "</b>" + hullBar(sh) +
-      "<small>Hull " + Math.round(sh.hull) + " of " + sh.hullMax + " · " + line + "</small></div></div>";
+      "<small>Hull " + Math.round(sh.hull) + " of " + sh.hullMax + " · " + line + "</small>" + (stats ? '<small class="shipstats">' + stats + "</small>" : "") + "</div></div>";
   }
 
   function levelPips(u, cap) {
@@ -573,8 +576,7 @@
     if (f) {
       var p = N().hullSalePrice(state, f), hh = N().hullSaleHold(state, f.id), lu = N().canLayUp(state, f.id), pr = lu.price || N().layUpPrice(state, f);
       html += yardShip(f.cls, dirtyName(f.name || f.cls, f.dirty, false, true), f, (f.name ? f.cls.toLowerCase() + ", " : "") + kind(f) + " · " + plural(f.guns, "gun") + " · " + plural(f.crew || 0, "hand"));
-      html += '<button class="primary wide" data-act="sellhull" data-ship="' + esc(f.id) + '"' + (p.ok ? "" : " disabled") + ">Sell her" + (p.ok ? " · " + gold(p.total) : "") + "<small>" +
-        (p.ok ? gold(p.hull) + " for the hull" + (p.repair ? " after " + gold(p.repair) + " of repairs" : "") + (p.cut ? ", less " + gold(p.cut) + " to your letter's issuer" : "") + ", " + gold(p.guns) + " for her guns" : esc(p.why)) + "</small></button>";
+      html += '<button class="primary wide" data-act="sellhull" data-ship="' + esc(f.id) + '"' + (p.ok ? "" : " disabled") + ">Sell her" + (p.ok ? " · " + gold(p.total) : "<small>" + esc(p.why) + "</small>") + "</button>";
       if (p.ok) html += '<p class="small cost2">You lose <b>' + hh.loses + " of your " + hh.capBefore + " hold</b>" + (hh.over ? ', and <b class="bad">' + hh.over + " slots of cargo go over the side</b>" : "") + "." + (f.crew ? " Her " + plural(f.crew, "hand") + " come" + (f.crew === 1 ? "s" : "") + " home, and any without a berth are paid off." : "") + "</p>";
       html += '<div class="bothbig small2"><button class="second" data-act="layup" data-ship="' + esc(f.id) + '"' + (lu.ok ? "" : " disabled") + ">Lay her up<small>" + (lu.ok ? gold(pr.up) + " now, " + gold(pr.season) + " a season" : esc(lu.why)) + "</small></button>" +
         '<button class="second" data-act="fleetopen" data-ship="' + esc(f.id) + '">Move guns<small>either way, free</small></button></div>';
@@ -606,7 +608,7 @@
     var html = sayFor("hands") + docksRollBlock();
     // His other ships' crews (P9 of the build 0.9 playtest pins), when he has any.
     var fl = (state.fleet || []).filter(function (f) { return !f.out && !f.ally; });
-    html += '<p class="small">' + (fl.length || state.crew.wounded ? "<i>" + esc(sh.name) + "</i>: " + aboard_ + " of " + sh.crewMax + (state.crew.wounded ? ", " + state.crew.wounded + " wounded" : "") + fl.map(function (f) { return " · " + esc(f.name || f.cls) + ": " + (f.crew || 0) + " of " + (f.crewMax || f.crew || 0) + (f.crewMin ? " (needs " + f.crewMin + ")" : ""); }).join("") + ". " : "") + (UI.sailWords("She needs ", " to sail.").replace(/^you can sail her alone$/, "You can sail her alone.")) + "</p>";
+    html += '<p class="small">' + (fl.length || state.crew.wounded ? "<i>" + esc(sh.name) + "</i>: " + aboard_ + " of " + sh.crewMax + (state.crew.wounded ? ", " + state.crew.wounded + " wounded" : "") + fl.map(function (f) { return " · " + esc(f.name || f.cls) + ": " + (f.crew || 0) + " of " + (f.crewMax || f.crew || 0) + (f.crewMin ? " (min " + f.crewMin + ")" : ""); }).join("") + ". " : "") + (UI.sailWords("Min ", " to sail her.").replace(/^you can sail her alone$/, "You can sail her alone.")) + "</p>";
     // Broke and short of hands: men who'll come for a share (1-49).
     var share = N().shareOffer(state);
     if (share) html += '<p class="notice warn">You need ' + plural(share.n, "more hand") + " to sail, and you can't afford to sign them.</p>" +
@@ -852,7 +854,7 @@
   // Buying: provisions are a row like any other (§41.9; Menu Design Rulings 3c).
   function buyBody(id, prov) {
     var stock = N().season(state).stock, free = PC.crew.slotsFree(state);
-    var rows = [{ what: "provisions", name: "Provisions", each: N().provisionsPrice(state), have: Infinity, left: PC.crew.food(state) + " aboard", tag: UI.tip("what it feeds", "One feeds 5 hands for an action at sea. The " + PC.crew.food(state) + " aboard are " + timeAtSea(PC.crew.food(state)) + ".", "Provisions") }]
+    var rows = [{ what: "provisions", name: UI.tip("Provisions", "One feeds 5 hands for an action at sea. The " + PC.crew.food(state) + " aboard are " + timeAtSea(PC.crew.food(state)) + ".", "Provisions", "plain"), each: N().provisionsPrice(state), have: Infinity, left: PC.crew.food(state) + " aboard" }]
       .concat(Object.keys(stock).map(function (w) { return { what: w, name: esc(w), each: N().shopPrice(state, id, w, prov), have: stock[w], left: stock[w] + " left", tag: goodNote(w, true) }; }));
     rows.forEach(function (r) { r.id = "q-buy-" + slug(r.what); });
     var plan = function () { var b = {}; rows.forEach(function (r) { b[r.what] = val(r.id); }); return N().buyPlan(state, b); };
@@ -866,7 +868,7 @@
     return '<div class="tools"><span>Tap a number to type it</span>' + fillBtn("Clear", zeros(rows.map(function (r) { return r.id; }))) + "</div>" +
       '<div class="trows">' + rows.map(function (r) {
         var max = Math.min(r.have, free, afford(r.each));
-        return trow({ id: r.id, name: r.name, tag: r.tag ? " " + r.tag : "", price: each(r.each), left: r.left, n: boxed(r.id), max: max, lock: max > 0 ? null : !r.have ? "Sold out" : !free ? "No room" : "Not enough crew gold" });
+        return trow({ id: r.id, name: r.name, tag: r.tag ? " " + r.tag : "", price: each(r.each), left: r.left, n: boxed(r.id), max: max, ten: true, lock: max > 0 ? null : !r.have ? "Sold out" : !free ? "No room" : "Not enough crew gold" });
       }).join("") + "</div>" + afterTrade(1, plan) +
       basketBtn("buybasket", "", function () { var p = plan(); return { ok: p.units > 0 && p.fits && p.pays, html: "Buy · " + gold(p.gold) + "<small>from crew gold</small>" }; });
   }
@@ -902,6 +904,7 @@
       basketBtn("sellbasket", 'data-buyer="' + buyer + '"', function () { var p = plan(); return { ok: p.units > 0, html: "Sell · " + gold(p.net) + "<small>to crew gold</small>" }; }) + other;
   }
 
+  function earCard(o) { return '<li class="choice earcard"><b>' + esc(o.label) + '</b><div class="meta">' + o.meta + "</div>" + o.lines + "</li>"; }
   function hasCargo(kind) {
     if (state.cargo.treasure[kind]) return true;
     return Object.keys(state.cargo.goods).some(function (g) { return state.cargo.goods[g][kind]; });

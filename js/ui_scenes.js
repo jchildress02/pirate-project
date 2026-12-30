@@ -235,6 +235,11 @@
     var g = c.cost && c.cost.gold ? (c.cost.was ? "<s>" + gold(c.cost.was) + "</s> " : "") + gold(c.cost.gold) + (c.cost.pot === "purse" ? " purse gold" : " crew gold") : "", m = PRICE.exec(c.label);
     return [c.ap ? plural(c.ap, "action") : "", g || (m ? esc(m[1]) : "")].filter(Boolean).join(" · ");
   }
+  // In a storm the choices name their checks: Ride Out Storm and Repair & Refit
+  // both rest on Seamanship, so the odds alone don't tell them apart (Playtest Pins 0.15, 2-27).
+  function named(check, all) {
+    return check && all.some(function (c) { return c.check && c.check.type === "Ride Out Storm"; }) ? esc(check.type) : null;
+  }
   var CONT = /^Continue\.?$/;
   function bare(label) { return String(label || "").replace(PRICE, "$2"); }
 
@@ -251,7 +256,7 @@
     // A lone "Continue" is the page's main button, not a choice.
     if (v.choices.length === 1 && CONT.test(v.choices[0].label) && v.choices[0].status === "open") html += '<div class="actions"><button class="primary" data-act="choose" data-i="' + v.choices[0].index + '" data-top="1">Continue</button></div>';
     else html += opts(v.choices.map(function (c) {
-      return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: bare(c.label), check: c.check, lock: c.status === "locked" ? c.reason : null, done: !!c.asked, ap: c.ap || null, cost: costOf(c), opener: c.opener });
+      return opt({ act: "choose", attrs: 'data-i="' + c.index + '"', label: bare(c.label), check: c.check, lock: c.status === "locked" ? c.reason : null, done: !!c.asked, ap: c.ap || null, cost: costOf(c), opener: c.opener, meta: named(c.check, v.choices) });
     }));
     return html + (page ? '<p class="pageno">' + page.n + " of " + page.of + "</p>" : "");
   }
@@ -374,7 +379,7 @@
     html += '<div class="prose">' + prose(v.text) + "</div>";
     return html + opts(v.choices.map(function (c) {
       var check = c.check ? PC.checks.assess(state, c.check, { conditions: [] }) : null;
-      return opt({ act: "evchoose", attrs: 'data-i="' + c.index + '"', label: c.label, check: check, lock: c.lock, meta: c.meta ? esc(c.meta) : null, cost: c.cost || null });
+      return opt({ act: "evchoose", attrs: 'data-i="' + c.index + '"', label: c.label, check: check, lock: c.lock, meta: [named(check, v.choices), c.meta ? esc(c.meta) : ""].filter(Boolean).join(" · ") || null, cost: c.cost || null });
     }));
   }
 

@@ -27,7 +27,7 @@
   UI.handle = function (more) { Object.keys(more).forEach(function (k) { UI.handlers[k] = more[k]; }); };
 
   UI.root = null;
-  var BUILD = "Build 0.15";
+  var BUILD = "Build 0.16";
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -401,6 +401,22 @@
 
   // Picks that leave the page exactly where it is (rule 4).
   var STAY_PUT = { artpick: 1 };
+  // Presses that open or pick something right where they are: the button that
+  // was pressed stays where it was on the screen (Playtest Pins 0.15, 2-7, 2-13).
+  var HOLD = { fold: 1, captpick: 1, fleetsel: 1, yardship: 1 };
+  function twin(el) {
+    if (!el || !el.dataset) return null;
+    return Array.prototype.filter.call(UI.root.querySelectorAll('[data-act="' + el.dataset.act + '"]'), function (b) {
+      return ["k", "ship", "officer"].every(function (k) { return (b.dataset[k] || "") === (el.dataset[k] || ""); });
+    })[0] || null;
+  }
+  function holdStill(snap, el, modal) {
+    if (modal) modal.scrollTop = snap.panelTop; else scrollToY(snap.y);
+    var b = twin(el); if (!b || snap.elTop == null) return;
+    var d = b.getBoundingClientRect().top - snap.elTop;
+    if (Math.abs(d) < 1) return;
+    if (modal) modal.scrollTop += d; else scrollToY((globalThis.scrollY || 0) + d);
+  }
   function land(snap, el) {
     var modal = UI.root.querySelector(".modal:not(.popup)");
     fitFull();
@@ -412,6 +428,7 @@
       if (["shiptab", "captab", "openmenu"].indexOf(snap.act) >= 0) { modal.scrollTop = 0; return; }
       // The logbook: the entry you picked is the first page on a phone, the right one on a wide screen.
       if (snap.act === "questsel") { modal.scrollTop = 0; return; }
+      if (HOLD[snap.act]) return holdStill(snap, el, modal);
       modal.scrollTop = snap.panelTop;
       if (UI.menu === "dev") return; // the Developer panel is all buttons: it never moves
       if (snap.stay) return; // rule 4: picking an Article leaves the page where it is (3-8)
@@ -419,6 +436,7 @@
       if (mNew) scrollToAnchor(mNew);
       return;
     }
+    if (HOLD[snap.act]) return holdStill(snap, el, null);
     // The counters and the stash's switch leave the page where it is; the notice board opens at its top.
     if (snap.act === "counter" || snap.act === "stashmode") return scrollToY(snap.y);
     if (snap.act === "boardopen" || snap.act === "boardclose") return scrollTop();
@@ -518,7 +536,7 @@
       var onNode = state && state.current && state.current.screen === "node" && state.location;
       var snap = { land: landKey(), menu: UI.menu, panelTop: modal ? modal.scrollTop : 0, place: onNode ? state.location.place : undefined,
         lines: snapLines(UI.root.querySelector(".stage")), modalLines: modal ? snapLines(modal) : {}, y: globalThis.scrollY || 0, box: onNode && state.location.place ? boxOf(el) : null,
-        stay: !!(el && el.dataset && STAY_PUT[el.dataset.act]),
+        stay: !!(el && el.dataset && STAY_PUT[el.dataset.act]), elTop: el && el.getBoundingClientRect && el.isConnected ? el.getBoundingClientRect().top : null,
         scr: state && state.current ? state.current.screen : null, anyPlace: state && state.location ? state.location.place : null,
         act: el && el.dataset ? el.dataset.act : null };
       if (onNode && !state.location.place && !UI.menu) townScroll = globalThis.scrollY || 0;

@@ -5060,9 +5060,8 @@ test("hunts and battles: the weather sets the mood and the picture, and every mo
 test("Fill-In Sheet Part 4: the author's lines are in, with every token filled", function () {
   [PC.data.stash, PC.data.seaScript.OUTCOMES, PC.data.startupQuests.battle_of_ocracoke, PC.data.scenes.sp1_pir_founder, PC.data.scenes.sp1_pir_founder_fleet].forEach(function (d) { ok(!/PLACEHOLDER/.test(JSON.stringify(d))); });
   var s = fresh(), out = PC.data.seaScript.OUTCOMES.escaped.text;
-  ok(/your ship is alone at sea/.test(PC.text.render(out, s)));
+  ok(!/alone at sea/.test(PC.text.render(out, s)), "the storm scene says who he is with (Playtest Pins 0.15, 2-26)");
   s.fleet = [{ id: "f1", kind: "fleet", cls: "Sloop", name: "Wren" }];
-  ok(/your fleet is alone at sea/.test(PC.text.render(out, s)));
   ok(/scramble across to the Wren as/.test(PC.text.render(PC.data.scenes.sp1_pir_founder_fleet.setup, s)));
   eq(PC.text.unresolved(PC.text.render(PC.data.stash.lines.buried, s)), []);
 });
@@ -5135,8 +5134,8 @@ test("each screen takes its mood and its divider", function () {
   s.world.ocracoke = { holder: "admiralty", since: PC.state.stamp(s) }; PC.ocrAfter.sync(s); eq(at("ocracoke"), "daylight iron"); s.world.ocracoke = null; PC.ocrAfter.sync(s);
 });
 
-test("the build label reads Build 0.15", function () {
-  ok(/var BUILD = "Build 0\.15"/.test(uiSource()));
+test("the build label reads Build 0.16", function () {
+  ok(/var BUILD = "Build 0\.16"/.test(uiSource()));
 });
 
 
@@ -6506,7 +6505,7 @@ test("Variant 1A: the Rearguard to the storm; escaping brings the Ruby and the B
   var outs = {}, ruby = false, banks = false, cells = false;
   for (var i = 0; i < 8; i++) {
     var s = spReady("sp4-" + i); spTavern(s);
-    var log = spPlay(s, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "letme", sp1_pir_ra_sea: "follow" });
+    var log = spPlay(s, { sp1_pir_speech_2: "leaving", sp1_pir_escape_3: "letme", sp1_pir_ra_sea: "follow" });
     var o = log.filter(function (x) { return /^sea:/.test(x); })[0]; outs[o] = true;
     if (o === "sea:escaped" && log.indexOf("sp1_pir_ra_end:team") >= 0) { ruby = ruby || s.captain.items.indexOf("The New Orleans Ruby") >= 0; banks = banks || s.location.node === "hatteras"; ok(s.flags.rearguard && s.flags.sp1_storm_struck); }
     if (o === "sea:struck" || o === "sea:sunk") { cells = true; eq(s.jail.charge, "Condemned"); }
@@ -6515,10 +6514,10 @@ test("Variant 1A: the Rearguard to the storm; escaping brings the Ruby and the B
 });
 test("Variant 1B: the shoals, the run, the storm; the Sailor reads the channel; leaving Twopenny costs a rung", function () {
   var s = spReady("sp5", { prof: "Sailor" }); spTavern(s);
-  var log = spPlay(s, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "goodluck", sp1_pir_or_ship: "sailor" });
+  var log = spPlay(s, { sp1_pir_speech_2: "leaving", sp1_pir_escape_3: "goodluck", sp1_pir_or_ship: "sailor" });
   ok(log.indexOf("sp1_pir_or_ship:sailor") >= 0); ok(s.flags.sp1_path_1b);
   var t = spReady("sp5b"); spTavern(t); var r0 = PC.npcs.rung(t, "twopenny");
-  spPlay(t, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "letme", sp1_pir_ra_sea: "flee" });
+  spPlay(t, { sp1_pir_speech_2: "leaving", sp1_pir_escape_3: "letme", sp1_pir_ra_sea: "flee" });
   eq(PC.npcs.rung(t, "twopenny"), r0 - 1); ok(t.flags.sp1_left_twopenny);
 });
 test("Variant 2: the council, the prep and the position set the land battle; Fire! skips the stand-in cards", function () {
@@ -7211,6 +7210,17 @@ test("1-20: the Fancy Spyglass is +1 to catch a ship that runs, and nothing when
 test("1-21: every small face comes from its own small picture", function () {
   var S = PC.creator.smallPortrait; eq(S("assets/portraits/captains/anne_old.webp"), "assets/portraits/small/captains/anne_old.webp"); eq(S(PC.creator.officerPortrait({ id: "davey", named: true })), "assets/portraits/small/davey_dell.webp");
   eq(S("assets/portraits/characters/key.webp"), "assets/portraits/characters/key.webp", "no small copy yet: the full one"); eq(S(null), null);
+});
+
+console.log("Build 0.16, PR 1: screens, words and bugs (Playtest Pins 0.15)");
+test("2-20: Escaping Ocracoke is three pages, and a question comes back to the last of them", function () {
+  var by = function (id) { return PC.scenes.sceneById(id); };
+  eq(by("sp1_pir_escape").choices[0].result.exit, "sp1_pir_escape_2"); eq(by("sp1_pir_escape_2").choices[0].result.exit, "sp1_pir_escape_3");
+  ok(by("sp1_pir_escape_3").choices.filter(function (c) { return c.info; }).every(function (c) { return c.result.exit === "sp1_pir_escape_3"; }));
+  var s = fresh("p16a-1"); s.current = { screen: "scene", sceneId: "sp1_pir_escape_3" }; eq(PC.mood.of(s).mood, "storm");
+});
+test("2-31: Norfolk's first arrival is sunny, and only the first", function () {
+  var s = atNorfolk("p16a-2"); s.towns = { at: "norfolk", n: { norfolk: 1 } }; ok(PC.node.sunny(s)); s.towns.n.norfolk = 2; ok(!PC.node.sunny(s));
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

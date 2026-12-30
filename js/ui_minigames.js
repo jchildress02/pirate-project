@@ -103,7 +103,7 @@
           opt({ act: "mgdive", attrs: 'data-op="grab" data-zone="' + sel.id + '" data-cost-breath="1"', label: "Grab", check: sel.assess, meta: "Clean costs 1 breath, partial 2, setback 2 and a hazard" }),
           opt({ act: "mgdive", attrs: 'data-op="scout" data-zone="' + sel.id + '" data-cost-breath="1"', label: "Scout", meta: "1 breath: see the next find, and the next grab here is one step easier" }),
         ]) + "</div>" : '<p class="note">Pick a part of the wreck to work.</p>') +
-        '<div class="actions"><button class="primary" data-act="mgdive" data-op="surface">Surface</button>' + (v.canQuick ? '<button class="secondary" data-act="mgquick">Quick Dive instead</button>' : "") + "</div></div>";
+        '<div class="actions"><button class="secondary surface" data-act="mgdive" data-op="surface" data-ask="' + (v.breath >= 3 && v.zones.some(function (z) { return z.left > 0; }) ? v.breath : "") + '">Surface</button>' + (v.canQuick ? '<button class="secondary" data-act="mgquick">Quick Dive instead</button>' : "") + "</div></div>";
     }
     if (!v.over) know += '<p class="arms"><span class="lbl">In your arms</span>' + (v.haul && v.haul.length ? (v.haulSum || v.haul).map(esc).join(", ") : '<i class="faded">Nothing yet</i>') + "</p>";
     var res = mgLatest(v.log, v);
@@ -190,6 +190,11 @@
   var CA_INK = { "3": "t-good", "2": "t-good", "1": "t-good", "0": "t-mid", "-1": "t-bad", "-2": "t-bad", "-3": "t-bad", "-4": "t-bad" };
   function caWord(b) { return '<span class="tier ' + (CA_INK[String(b)] || "t-mid") + '">' + shape(CA_INK[String(b)] || "t-mid") + esc(PC.combat.caName(b)) + "</span>"; }
 
+  // The stake he's typed stays while he sizes the man up, and for the next game (Playtest Pins 0.15, 2-11).
+  var stake = null;
+  function stakeBox(v, most) { return Math.max(v.stakes[0], Math.min(most, stake == null ? v.stakes[0] : stake)); }
+  function keepStake() { var b = document.getElementById("q-stake"); if (b) stake = Math.floor(Number(b.value)) || null; }
+
   // Liar's Dice (§41.6): the round table, "at least [n] showing [face]".
   function dicePanel(v) {
     var head = mgHead(tavernWhere() + " · Liar's Dice", v.opponent);
@@ -205,7 +210,7 @@
         // The stake stepper moves in fives (B24).
         var smax = Math.min(v.stakes[1], Math.floor(v.purse));
         smax = v.stakes[0] + Math.floor((smax - v.stakes[0]) / v.stakeStep) * v.stakeStep;
-        html += '<div class="svc"><h4>The stake</h4><div class="buyrow">' + qstep("q-stake", v.stakes[0], smax, v.stakes[0], false, v.stakeStep) +
+        html += '<div class="svc"><h4>The stake</h4><div class="buyrow">' + qstep("q-stake", stakeBox(v, smax), smax, v.stakes[0], false, v.stakeStep) +
           '<button class="primary" data-act="mgstake" data-for="q-stake">Play a game</button></div><p class="note">Stake ' + v.stakes[0] + "-" + v.stakes[1] + " gold from your purse; the winner takes both stakes.</p></div>";
       }
       return put(mgLatest(v.log, v), html + '<div class="actions"><button class="secondary" data-act="mgstop" data-top="1">Leave the table</button></div>' + mgLog(v.log));
@@ -238,13 +243,16 @@
   UI.handle({
     // ---- The minigames (§18) ----
     "drink": function () { UI.drinkSpot = null; UI.mgMark = 0; PC.drinking.start(state); },
-    "dice": function () { UI.mgMark = 0; PC.liarsdice.start(state); },
+    "dice": function () { UI.mgMark = 0; stake = null; PC.liarsdice.start(state); },
     "divewreck": function (el) { UI.diveZone = null; UI.mgMark = 0; PC.salvage.startGraveyardDive(state, el.dataset.wreck, false); },
     "divequick": function (el) { UI.diveZone = null; UI.mgMark = 0; PC.salvage.startGraveyardDive(state, el.dataset.wreck, true); },
     "miranda": function () { UI.diveZone = null; UI.mgMark = 0; PC.salvage.retryMiranda(state); },
     "divezone": function (el) { UI.diveZone = el.dataset.zone; },
     "drinkspot": function (el) { UI.drinkSpot = UI.drinkSpot === el.dataset.spot ? null : el.dataset.spot; },
-    "mgdive": function (el) { markLog(); PC.salvage.act(state, el.dataset.op, el.dataset.zone); },
+    "mgdive": function (el) {
+      // Coming up with breath to spare is asked first (Playtest Pins 0.15, 2-2).
+      if (el.dataset.ask && confirmFirst(el, "Surface already?", "You have " + el.dataset.ask + " breaths left, and there's more down here. Once you surface, the dive is over.", "Surface")) return;
+      markLog(); PC.salvage.act(state, el.dataset.op, el.dataset.zone); },
     "beachleave": function () {
       var picks = [];
       UI.root.querySelectorAll("[data-beach-row]").forEach(function (sp) {
@@ -260,8 +268,8 @@
     "mgreroll": function () { PC.minigames.reroll(state); },
     "mgaccept": function () { PC.minigames.settle(state); },
     "mgleave": function () { UI.diveZone = null; UI.drinkSpot = null; PC.minigames.leave(state); },
-    "mgsize": function () { markLog(); PC.liarsdice.sizeUp(state); },
-    "mgstake": function (el) { markLog(); PC.liarsdice.newGame(state, qty(el)); },
+    "mgsize": function () { keepStake(); markLog(); PC.liarsdice.sizeUp(state); },
+    "mgstake": function (el) { keepStake(); markLog(); PC.liarsdice.newGame(state, qty(el)); },
     "mgbid": function () { markLog(); PC.liarsdice.bid(state, Number(document.getElementById("bid-q").value), Number(document.getElementById("bid-f").value)); },
     "mgliar": function () { markLog(); PC.liarsdice.callLiar(state); },
     "mgcheat": function (el) { markLog(); PC.liarsdice.cheat(state, Number(el.dataset.i)); },

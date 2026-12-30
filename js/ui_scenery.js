@@ -260,7 +260,7 @@
   UI.scenery = function (node, place) {
     var k = keyOf(node, place), art = PC.data.art.path("node/" + k);
     // The first visit is fair, whatever the season's weather is doing.
-    var foul = !PC.node.firstDay(state, node) && outdoors(place, k) && PC.weather && PC.weather.outlook(state, PC.weather.zoneHere(state)) === "Foul";
+    var foul = !PC.node.sunny(state, node) && outdoors(place, k) && PC.weather && PC.weather.outlook(state, PC.weather.zoneHere(state)) === "Foul";
     // The page is redrawn at every press: --t keeps the movement where it was.
     return '<div class="scenery sc-' + k + '" style="--t:-' + (performance.now() / 1000).toFixed(2) + 's" aria-hidden="true">' +
       (art ? '<img src="' + assetUrl(art) + '" alt="">' : '<svg viewBox="0 0 820 800" preserveAspectRatio="xMidYMid slice">' + LIGHTS + DRAW[k]() + "</svg>") +
