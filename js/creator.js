@@ -77,7 +77,7 @@
   function allPortraitPaths() {
     var out = [];
     D().PORTRAIT_SETS.forEach(function (s) {
-      D().AGE_BANDS.forEach(function (b) { out.push(portraitPath(s.id, b.band, false), portraitPath(s.id, b.band, true)); });
+      D().AGE_BANDS.forEach(function (b) { out.push(portraitPath(s.id, b.band, false), portraitPath(s.id, b.band, true), smallPortrait(portraitPath(s.id, b.band, false)), smallPortrait(portraitPath(s.id, b.band, true))); });
     });
     return out;
   }
@@ -98,6 +98,15 @@
     if (own && own.ready) return own.file;
     if (!officer || !officer.portrait || !officer.portrait.set) return null;
     return portraitPath(officer.portrait.set, officer.portrait.band || "old", false);
+  }
+
+  // The same portrait cut to the face, for anywhere it shows small: scaled
+  // down by the browser a whole woodcut turns to grain (Playtest Pins 0.14, 1-21).
+  function smallPortrait(file) {
+    if (!file) return null;
+    if (file.indexOf("/portraits/captains/") > 0) return file.replace("/portraits/captains/", "/portraits/small/captains/");
+    var m = /\/portraits\/characters\/(\w+)\.webp$/.exec(file);
+    return (m && PC.data.art.path("small/" + m[1])) || file;
   }
 
   // Sets the captain may pick from: all eight, in his age band.
@@ -441,7 +450,7 @@
     portraitPath: portraitPath,
     allPortraitPaths: allPortraitPaths,
     captainPortrait: captainPortrait,
-    officerPortrait: officerPortrait,
+    officerPortrait: officerPortrait, smallPortrait: smallPortrait,
     captainPortraitChoices: captainPortraitChoices,
     mentorPortraitChoices: mentorPortraitChoices,
     professionById: professionById,

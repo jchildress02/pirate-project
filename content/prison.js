@@ -116,6 +116,12 @@
     lines: {
       // The ways in
       capturedSea: "Your ship is taken. They put you in irons with what's left of your crew.",
+      // The way to the cells after a capture at sea (1-51). PLACEHOLDER: the author writes these.
+      arrive: [
+        "They throw you in the hold of the ship that beat you, in irons, with what's left of your crew. For two days there's nothing but the dark, the bilge, and the groan of the hull.",
+        "Then the hatch opens, and you're in Norfolk. Marines march you up from the wharf in chains while a crowd gathers to jeer. They take you down a stone stair beneath the Admiralty House, and a cell door slams shut behind you.",
+      ],
+      arriveElsewhere: "Then the hatch opens. They march you up from the wharf in chains, and a cell door slams shut behind you.",
       capturedPort: "The soldiers march you off to the cells.",
       marooned: "They row you to a spit of sand and leave you there with nothing but the clothes on your back.",
       maroonedOfficers: "[Officers] wade ashore beside you.",

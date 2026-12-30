@@ -114,6 +114,7 @@
       releaseAt: (P().CAPTORS[FACTION_NAME[o.faction]] || {}).releaseAt || null, inside: 0,
     };
     j.log.push(o.how === "port" ? L().capturedPort : L().capturedSea);
+    if (o.how === "sea") j.arrive = true; // a page of its own on the way in (Playtest Pins 0.14, 1-51)
     j.log.push(L().charge[charge]);
     state.jail = j;
     state.jailPending = null;
@@ -807,6 +808,9 @@
 
   // ---- The screen's view ------------------------------------------------------------
 
+  // The way in is read: on to the cell.
+  function arrive(state) { if (state.jail) delete state.jail.arrive; }
+
   function view(state) {
     var j = state.jail;
     if (!j) return null;
@@ -820,12 +824,13 @@
     if (j.stage === "trial") { v.trialCheck = trialCheck(state); var c = confidant(state, j.node); v.confidant = c ? npcName(state, c) : null; v.judgeShift = judgeShift(state, j.node); }
     if (j.stage === "gallows") v.gallowsIn = j.gallows - seasonIndex(state);
     v.tow = !!j.tow;
+    v.arrive = !!j.arrive; v.node = j.node;
     if (j.kind === "marooned" && j.stage === "rescue") v.rescueCheck = rescueCheck(state);
     return v;
   }
 
   PC.prison = {
-    afterTurn: afterTurn, cellAction: cellAction, afterCellAction: afterCellAction, loseEverything: loseEverything,
+    arrive: arrive, afterTurn: afterTurn, cellAction: cellAction, afterCellAction: afterCellAction, loseEverything: loseEverything,
     secrets: secrets, liveSecrets: liveSecrets, secretPoints: secretPoints, expose: expose, fenceShut: fenceShut, seasonIndex: seasonIndex,
     chargeFor: chargeFor, captorFor: captorFor, enter: enter, fromScene: fromScene, captureAtSea: captureAtSea,
     talkOffer: talkOffer, interrogate: interrogate, giveUp: giveUp, wait: wait, seasonTurn: seasonTurn,

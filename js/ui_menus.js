@@ -43,7 +43,7 @@
   function lockAttr(lock) { return lock ? ' disabled title="' + esc(lock) + '"' : ""; }
   // The head of a full page: a name, one line under it, the close button beside.
   function pageHead(title, sub, pic) {
-    return '<header class="mhead">' + (pic ? '<img src="' + assetUrl(pic) + '" alt="">' : "") + "<div><h2>" + esc(title) + '</h2><p class="msub">' + sub + "</p></div></header>";
+    return '<header class="mhead">' + (pic ? '<img src="' + assetUrl(PC.creator.smallPortrait(pic)) + '" alt="">' : "") + "<div><h2>" + esc(title) + '</h2><p class="msub">' + sub + "</p></div></header>";
   }
   // What's folded open on these pages: never saved, forgotten when the page closes.
   var fold = null;
@@ -69,7 +69,7 @@
     if (!b) return "";
     var o = aboard().filter(function (x) { return x.id === b.id; })[0];
     if (!o) return "";
-    return '<div class="bark" style="position:relative;right:auto;top:auto;width:auto;max-width:560px;margin:4px 0 12px">' + officerFace(o, 34, 50) +
+    return '<div class="bark" style="position:relative;right:auto;top:auto;width:auto;max-width:560px;margin:4px 0 12px">' + officerFace(o, 40, 50) +
       "<div><b style=\"font-weight:normal\">" + esc(o.first) + ":</b> " + inline(b.line) + "</div></div>";
   }
 
@@ -247,7 +247,7 @@
   function officerCard(o, full) {
     var t = PC.data.creator.OFFICER_TYPES.filter(function (x) { return x.id === o.type; })[0];
     var traits = [o.voice, o.secondary, o.third, o.unique && o.unique !== o.voice ? o.unique : null].filter(Boolean);
-    return '<div class="person" style="margin:12px 0">' + officerFace(o, 72, 108) + '<div class="pmain"><div class="namecard"><b>' + esc((o.first + " " + (o.last || "")).trim()) + "</b>" +
+    return '<div class="person" style="margin:12px 0">' + officerFace(o, 80, 100) + '<div class="pmain"><div class="namecard"><b>' + esc((o.first + " " + (o.last || "")).trim()) + "</b>" +
       '<span class="role">' + esc(o.type + (officerRole(o) ? " · " + officerRole(o) : "")) + "</span>" + relWord(PC.npcs.rungName(o.rung)) + "</div>" +
       (traits.length ? '<p class="small" style="margin:0"><i>' + esc(traits.join(", ")) + "</i></p>" : "") +
       (t ? '<p class="small" style="margin:2px 0">' + esc(t.perk) + "</p>" : "") +
