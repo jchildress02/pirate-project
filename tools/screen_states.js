@@ -207,7 +207,11 @@
     ["sea-hatteras", function () { return at(base(), "hatteras"); }, [], "Open water"],
     ["sea-bahama", function () { return at(base(), "bahama"); }, [], "Open water"],
     ["map", base, ['[data-act="openmap"]'], "The Hatteras Banks"],
-    ["map-norfolk", function () { var s = base(); PC.devtools.setStash(s, "ocracoke", 400); return s; }, ['[data-act="openmap"]', '[data-act="mapsel"][data-node="norfolk"]'], "from here"],
+    ["map-admiralty", function () { var s = base(); s.time.season = 2; s.flags.sp1_started = true; PC.ocrAfter.settle(s, "admiralty", "ocr_key_victory"); s.time.season = 3; return at(s, "norfolk"); }, ['[data-act="openmap"]', '[data-act="mapsel"][data-node="ocracoke"]'], "Sail to Ocracoke"],
+    ["map-uncharted", base, ['[data-act="openmap"]', '[data-act="mapsel"][data-node="edenton"]'], "Uncharted"],
+    ["map-ocean", base, ['[data-act="openmap"]', '[data-act="mapsel"][data-node="hatteras"]'], "Sail to the Hatteras Banks"],
+    ["map-weather", base, ['[data-act="openmap"]', '.wxseal, .wxplate'], null],
+    ["map-norfolk", function () { var s = base(); PC.devtools.setStash(s, "ocracoke", 400); return s; }, ['[data-act="openmap"]', '[data-act="mapsel"][data-node="norfolk"]'], "Sail to Norfolk"],
 
     ["scene-first-visit", function () { var s = base(); return scene(s, "ocr_twopenny_fee"); }, [], "The Beach"],
     ["scene-asked", function () { return scene(base(), "ocr_twopenny_fee"); }, ['[data-act="choose"]:has-text("who made you Captain")'], "The Freedom Fund"],

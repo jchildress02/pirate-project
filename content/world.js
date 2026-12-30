@@ -40,27 +40,34 @@
     live: ["ocracoke", "norfolk", "hatteras", "bahama"],
 
     // The places on the author's sea chart (the art list's map/world_chart,
-    // 3000 × 2000, made from the world map chat's map_data.json). x and y are
-    // the middle of the town's drawing, w and h its size, ly its printed
-    // name's height, all as fractions of the chart. The two ocean nodes aren't
-    // on the picture: the game letters them in over open water. Lilyhook's
-    // islet and the Hidden Haven are secret, so they have no spot here.
+    // 3000 × 2000, cleaned of its town drawings for build 0.14). x and y are the
+    // middle of a town's icon, w and h its size, ly the height of its name, all
+    // as fractions of the chart. Five names are still printed on the chart
+    // (Edenton, Wilmington, Charleston, Savannah, St. Augustine): theirs has to
+    // stay on top of the print. The two ocean nodes are lettered in over open
+    // water. Lilyhook's islet and the Hidden Haven are secret: no spot here.
     // kind: port, ocean or secret. zone: the weather zone (§42.2).
     places: [
-      { id: "norfolk", label: "Norfolk", x: 0.0941, y: 0.4594, w: 0.0587, h: 0.0516, ly: 0.5046, zone: "north" },
-      { id: "edenton", label: "Edenton", x: 0.1960, y: 0.5570, w: 0.0440, h: 0.0401, ly: 0.6008, zone: "north" },
-      { id: "ocracoke", label: "Ocracoke", x: 0.2942, y: 0.3718, w: 0.0440, h: 0.0436, ly: 0.4194, zone: "north" },
-      { id: "wilmington", label: "Wilmington", x: 0.4575, y: 0.5485, w: 0.0499, h: 0.0486, ly: 0.5962, zone: "north" },
-      { id: "talanee", label: "Talanee", x: 0.5472, y: 0.7015, w: 0.0381, h: 0.0341, ly: 0.7519, zone: "north", note: "upriver" },
-      { id: "charleston", label: "Charleston", x: 0.6303, y: 0.6452, w: 0.0587, h: 0.0523, ly: 0.6924, zone: "south" },
-      { id: "beaufort", label: "Beaufort", x: 0.7133, y: 0.6888, w: 0.0425, h: 0.0374, ly: 0.7336, zone: "south" },
-      { id: "savannah", label: "Savannah", x: 0.7926, y: 0.6897, w: 0.0469, h: 0.0431, ly: 0.7381, zone: "south" },
-      { id: "staugustine", label: "St. Augustine", x: 0.9059, y: 0.6903, w: 0.0528, h: 0.0470, ly: 0.7381, zone: "south" },
-      { id: "nassau", label: "Nassau", x: 0.8946, y: 0.2891, w: 0.0440, h: 0.0423, ly: 0.2609, zone: "south" },
+      { id: "norfolk", label: "Norfolk", x: 0.0941, y: 0.4594, w: 0.0660, h: 0.0990, ly: 0.5324, zone: "north" },
+      { id: "edenton", label: "Edenton", x: 0.1960, y: 0.5278, w: 0.0660, h: 0.0990, ly: 0.6008, zone: "north" },
+      { id: "ocracoke", label: "Ocracoke", x: 0.2942, y: 0.3718, w: 0.0660, h: 0.0990, ly: 0.4448, zone: "north" },
+      { id: "wilmington", label: "Wilmington", x: 0.4575, y: 0.5232, w: 0.0660, h: 0.0990, ly: 0.5962, zone: "north" },
+      { id: "talanee", label: "Talanee", x: 0.5472, y: 0.7015, w: 0.0660, h: 0.0990, ly: 0.7745, zone: "north", note: "upriver" },
+      { id: "charleston", label: "Charleston", x: 0.6303, y: 0.6194, w: 0.0660, h: 0.0990, ly: 0.6924, zone: "south" },
+      { id: "beaufort", label: "Beaufort", x: 0.7133, y: 0.6888, w: 0.0660, h: 0.0990, ly: 0.7618, zone: "south" },
+      { id: "savannah", label: "Savannah", x: 0.7926, y: 0.6651, w: 0.0660, h: 0.0990, ly: 0.7381, zone: "south" },
+      { id: "staugustine", label: "St. Augustine", x: 0.9059, y: 0.6651, w: 0.0660, h: 0.0990, ly: 0.7381, zone: "south" },
+      { id: "nassau", label: "Nassau", x: 0.8946, y: 0.2891, w: 0.0660, h: 0.0990, ly: 0.2150, zone: "south" },
       { id: "hatteras", label: "The Hatteras Banks", x: 0.1530, y: 0.3000, w: 0.1500, h: 0.0420, ly: 0.3000, zone: "north", ocean: true },
       { id: "bahama", label: "The Bahama Channel", x: 0.8700, y: 0.4550, w: 0.1650, h: 0.0460, ly: 0.4550, zone: "south", ocean: true },
     ],
     chart: { w: 3000, h: 2000, slot: "map/world_chart" },
+    // The season's weather, sealed on each stretch of water (§42.10; the only
+    // place it shows in port). PLACEHOLDER words.
+    seals: [
+      { zone: "north", name: "North", x: 0.1530, y: 0.3480, where: "On the Hatteras Banks, and on the way to every port from Norfolk to Talanee." },
+      { zone: "south", name: "South", x: 0.8700, y: 0.5030, where: "In the Bahama Channel, and on the way to every port from Charleston to Nassau." },
+    ],
     // Who holds each stretch of coast in 1754, as a band 36 px deep on the
     // land side (SVG paths in chart pixels). Ocracoke's follows the game.
     coast: {

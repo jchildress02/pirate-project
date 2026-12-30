@@ -56,6 +56,8 @@
     ["ocracoke_bombard", "The guns of the squadron"], ["ocracoke_woods", "The ambush in the woods"], ["ocracoke_camp", "The marines' camp"], ["storm", "The storm"], ["founder", "She founders"], ["calm", "After the storm"], ["norfolk_wharf", "The military wharf"], ["geezer", "Geezer's last moment"]]);
   add("ui", "ui", [1600, 1000], [["title", "The title screen"]]);
   add("map", "map", [3000, 2000], [["world_chart", "The sea chart", true]]);
+  // Each town as the author drew it, cut from the first chart: big enough to see on the sailing card (1-33).
+  add("town", "map/towns", [420, 260], [["norfolk", "Norfolk"], ["edenton", "Edenton"], ["ocracoke", "Ocracoke"], ["wilmington", "Wilmington"], ["talanee", "Talanee"], ["charleston", "Charleston"], ["beaufort", "Beaufort"], ["savannah", "Savannah"], ["staugustine", "St. Augustine"], ["nassau", "Nassau"]].map(function (t) { return [t[0], t[1] + ", drawn in full", true]; }));
 
   // Which character slot each person in the game uses.
   var PEOPLE = {
