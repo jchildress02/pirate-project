@@ -126,7 +126,7 @@
     // The captain's table in the dark, for his own sheet.
     table: function () {
       return rect(0, 0, 1440, 900, "#1c1008") + scatter(12, 6, function (a, b, i) { return rect(i * 122, 0, 118, 900, i % 2 ? "#3a2313" : "#412816") + path("M" + (i * 122 + 20 + a * 60) + " 0Q" + (i * 122 + 60) + " " + (300 + b * 300) + " " + (i * 122 + 30 + b * 60) + " 900", "none", ' stroke="#2a180c" stroke-width="2"'); }) + '<ellipse cx="330" cy="300" rx="620" ry="520" fill="url(#scWarm)" class="glow"/>' +
-        at(1376, 760, 1.5, path("M-14 0H14V-60H-14Z", "#e6d8b8") + '<g class="flames"><ellipse cx="0" cy="-76" rx="8" ry="16" fill="#ffc760"/></g><ellipse cx="0" cy="4" rx="38" ry="10" fill="#b8862b"/>') + g(scatter(9, 11, function (a, b, i) { return '<ellipse cx="' + (1240 + a * 150).toFixed(0) + '" cy="' + (780 + b * 80).toFixed(0) + '" rx="17" ry="8" fill="' + (i % 2 ? "#d9a441" : "#f0c46a") + '" stroke="#7a5414" stroke-width="2"/>'; }));
+        at(1296, 760, 1.5, path("M-14 0H14V-60H-14Z", "#e6d8b8") + '<g class="flames"><ellipse cx="0" cy="-76" rx="8" ry="16" fill="#ffc760"/></g><ellipse cx="0" cy="4" rx="38" ry="10" fill="#b8862b"/>') + g(scatter(9, 11, function (a, b, i) { return '<ellipse cx="' + (1130 + a * 150).toFixed(0) + '" cy="' + (790 + b * 74).toFixed(0) + '" rx="17" ry="8" fill="' + (i % 2 ? "#d9a441" : "#f0c46a") + '" stroke="#7a5414" stroke-width="2"/>'; }));
     },
     deck: function () { return deck(false); },
     chest: function () { return deck(true); },

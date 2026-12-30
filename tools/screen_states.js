@@ -131,12 +131,17 @@
   function impounded() { var s = norfolk(base()); PC.hunt.devFleetShip(s, "Sloop"); PC.devtools.jail(s, "Imprisoned"); s.jail.stage = "serving"; s.jail.sentence = 2; s.jail.inside = 6; PC.prison.finishStep(s, { lines: [], chips: [] }); return s; }
   function weather(w, force) { var s = hunt(base(), force); s.minigame.batch.condition = w; if (s.minigame.battle) s.minigame.battle.condition = w; return s; }
 
+  // The prologue, a number of taps in.
+  function press(n) { var c = ['[data-act="new"]']; while (n--) c.push("#pstage"); return c; }
   var L = [
     ["title", null, [], "New Captain"],
     ["title-continue", base, null, "Continue"],
     ["settings", null, ['[data-act="titlesettings"], [data-act="openmenu"][data-menu="settings"], button:has-text("Settings")'], "educed motion"],
     ["end-died", function () { var s = base(); PC.summary.end(s, "died"); return s; }, [], "The reckoning"],
     ["prologue", null, ['[data-act="new"]'], null],
+    ["prologue-2", null, press(2), "returning to Europe laden"],
+    ["prologue-powers", null, press(12), "last great hotbeds"], ["prologue-jack", null, press(13), "Ten years ago"], ["prologue-deadman", null, press(14), "Two years ago"],
+    ["prologue-route", null, press(15), "Baltimore fell first"], ["prologue-dawn", null, press(16), "As 1754 dawns"], ["prologue-ocracoke", null, press(17), "Create your captain"],
 
     ["ocracoke", base, [], "Hunt for Prizes"],
     ["day-town", first, [], "Hunt for Prizes"],
@@ -396,12 +401,24 @@
   });
   // The creator's steps, from a filled-in draft.
   PC.creator.STEPS.forEach(function (st, i) { L.push(["creator-" + (i + 1) + "-" + st.id, { creator: i }, [], null]); });
+  L.push(["prologue-closing", { creator: 9 }, ['[data-act="begin"]'], "you realize you"], ["prologue-closing-sail", { creator: 9 }, ['[data-act="begin"]', "#pstage", "#pstage", "#pstage", "#pstage"], "leave what"]);
+  // The same steps with something open, or something still to pick.
+  L.push(["creator-origin-new", { creator: 2, edit: function (d) { d.homeCity = d.profession = d.freePoint = d.loss = null; } }, ['[data-prof="Sailor"]'], "Still to pick: a home city, your old trade's skill"],
+    ["creator-skills-open", { creator: 4, edit: function (d) { d.training = {}; } }, ['[data-w="stat"][data-k="Daring"]'], "points left"],
+    ["creator-no-flaw", { creator: 5, edit: function (d) { d.flaw = null; } }, [], "Still to pick: a flaw"],
+    ["creator-flaws", { creator: 5, edit: function (d) { d.flaw = null; } }, ['[data-act="crtab"][data-i="1"]'], "Easily Flattered"],
+    ["creator-ailments", { creator: 6, edit: function (d) { d.age = 38; } }, ['[data-act="crtab"][data-i="1"]'], "2 more tags and 2 old ailments"],
+    ["creator-mentor-open", { creator: 7, edit: function (d) { d.mentor.type = d.mentor.voice = d.mentor.secondary = null; } }, ['[data-value="Cooper"]'], "Likes Revelry"],
+    ["creator-mentor-faces", { creator: 7 }, ['[data-act="crfaces"]'], "Keep this face"],
+    ["creator-unfinished", { creator: 9, edit: function (d) { d.first = d.last = ""; d.flaw = null; } }, [], "Still to do"]);
 
   // A finished captain for the creator, the same every time.
-  globalThis.screenDraft = function (step) {
+  globalThis.screenDraft = function (name) {
+    var kind = L.filter(function (x) { return x[0] === name; })[0][1], step = kind.creator;
     var d = PC.creator.randomDraft("screens");
     d.shown = { captain: [], mentor: [], ship: [] };
     d.first = "Anna"; d.last = "Reyes"; d.shipName = "Sea Glass";
+    if (kind.edit) kind.edit(d);
     return JSON.stringify({ draft: d, step: step });
   };
   globalThis.SCREENS = L;

@@ -23,7 +23,8 @@
     return o + '<circle r="3" fill="#8a2a1f" stroke="#3a2a18" stroke-width=".7"/><path d="M0-55c3 4 3 7 0 11c-3-4-3-7 0-11ZM-1.500-45c-6 0-7-4-6-6c3 0 5 2 6 6ZM1.500-45c6 0 7-4 6-6c-3 0-5 2-6 6Z" fill="#3a2a18"/>';
   })();
 
-  // opts: { kind: "opening" | "closing", reduce, tokens, home, assetUrl(path), onDone() }
+  // opts: { kind: "opening" | "closing", reduce, tokens, home, assetUrl(path),
+  //   wood (the captain's table behind the chart, as HTML), onDone() }
   function play(root, opts) {
     var D = PC.data.prologue, CH = D.CHART;
     var SCREENS = opts.kind === "closing" ? D.CLOSING : D.OPENING;
@@ -33,10 +34,8 @@
 
     root.innerHTML =
       '<div class="pro" id="pstage" aria-live="polite">' +
-      '<div class="pro-page" id="ppage"><div class="pro-layout"><div class="pro-mapbox">' +
+      '<div class="pro-page mood-revelry" id="ppage">' + (opts.wood || "") + '<div class="pro-layout"><div class="pro-mapbox">' +
       '<svg id="pmap" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Chart of the coast of North America in 1754"></svg>' +
-      '<div class="pro-cartouche"><div class="a">A New and Exact Chart</div><div class="b">of the Coasts of North America<br>Anno 1754</div></div>' +
-      '<svg class="pro-compass" viewBox="-46 -56 92 104">' + ROSE + '</svg>' +
       '</div><div class="pro-text" id="ptext"></div></div></div>' +
       '<div class="pro-night" id="pnight"><div class="pro-ntext"><div class="col" id="ntext"></div></div></div>' +
       '<button class="pro-chrome pro-back" id="pback" aria-label="Back">‹ Back</button>' +
@@ -102,7 +101,7 @@
       var seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       var inside = function (lon, lat, poly) { var c = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) if ((poly[i][1] > lat) !== (poly[j][1] > lat) && lon < (poly[j][0] - poly[i][0]) * (lat - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c; return c; };
       var near = function (lon, lat, d) { return CH.MAINLAND.some(function (p) { return Math.abs(p[0] - lon) < d && Math.abs(p[1] - lat) < d; }); };
-      var KEEP = [[-76, 49.6, 7, 2.4], [-81.8, 36.8, 6.5, 2.2], [-99.2, 24, 5, 2]], woods = el("g", { fill: "none", stroke: "#4a3826", "stroke-width": 0.55, "stroke-opacity": 0.6, "stroke-linejoin": "round" }), deep = el("g", { fill: "#5a4632", "fill-opacity": 0.62, "font-size": 4.4, "font-style": "italic", "text-anchor": "middle" });
+      var KEEP = [[-76, 49.6, 7, 2.4], [-81.8, 36.8, 6.5, 2.2], [-99.2, 24, 5, 2]], woods = el("g", { fill: "none", stroke: "#4a3826", "stroke-width": 0.55, "stroke-opacity": 0.6, "stroke-linejoin": "round" }), deep = el("g", { fill: "#5a4632", "fill-opacity": 0.62, "font-size": 4.4, "text-anchor": "middle" });
       var TREE = { pine: "M0,-7L3,-3H1.500L4,1H-4L-1.500,-3H-3ZM0,1V3", round: "M-3,-1C-5,-4 -2,-7 0,-6C3,-7 5,-3 3,-1C2,1 -2,1 -3,-1ZM0,0V3", palm: "M0,3C1,0 0,-3 0,-4M0,-4C-2,-6 -4,-5 -5,-3M0,-4C2,-6 4,-5 5,-3M0,-4C-1,-7 -3,-7 -4,-6M0,-4C1,-7 3,-7 4,-6" };
       for (var i = 0, n = 0; i < 1600 && n < 330; i++) {
         var lon = -104 + rnd() * 44, lat = 17 + rnd() * 36;
@@ -115,9 +114,9 @@
         if (inside(lon, lat, CH.MAINLAND) || !near(lon, lat, 2) || near(lon, lat, 0.3) || Object.keys(CH.ISLANDS).some(function (k) { return inside(lon, lat, CH.ISLANDS[k]); })) continue;
         p = P(lon, lat); el("text", { x: f1(p[0]), y: f1(p[1]) }, deep, String(3 + Math.floor(rnd() * 20))); n++;
       }
-      var name = function (lon, lat, s, size) { var q = P(lon, lat); el("text", { x: q[0], y: q[1], "font-size": size, "font-style": "italic", "letter-spacing": size * 0.24, fill: "#4a3826", "fill-opacity": 0.82, "text-anchor": "middle" }, null, s); };
-      name(-62.4, 37.6, "THE WESTERN", 17); name(-62.4, 36.1, "OCEAN", 17); name(-90.6, 24.4, "Gulf of Mexico", 11);
-      [[-70.2, 33.6, 0.7], [-57.6, 42, 0.9], [-86.4, 24.3, 0.55], [-72.4, 37.7, 0.5]].forEach(function (s) {
+      var name = function (lon, lat, s, size) { var q = P(lon, lat); el("text", { x: q[0], y: q[1], "font-size": size, "letter-spacing": size * 0.24, fill: "#4a3826", "fill-opacity": 0.82, "text-anchor": "middle" }, null, s); };
+      name(-62.4, 37.6, "THE WESTERN", 17); name(-62.4, 36.1, "OCEAN", 17); name(-89.5, 25.1, "Gulf of Mexico", 11);
+      [[-69.4, 30.4, 0.7], [-57.6, 42, 0.9], [-84.3, 25.3, 0.5], [-72.4, 37.7, 0.5]].forEach(function (s) {
         var q = P(s[0], s[1]);
         el("path", { d: "M-15,2C-14,7 -11,10 -9,11H10C13,8 15,5 16,1L9,3H-9ZM16,1L24,-4M-7,2V-16M1,2V-21M9,2V-15M-12,-14Q-7,-12 -2,-14L-1,-7Q-7,-5 -13,-7ZM-13,-5Q-7,-3 -1,-5V1H-13ZM-5,-19Q1,-17 7,-19L8,-10Q1,-8 -6,-10ZM-6,-8Q1,-6 8,-8V0H-6ZM5,-13Q9,-11 14,-13L15,-6Q9,-4 4,-6ZM-18,14q3,-2 6,0t6,0t6,0t6,0t6,0t6,0", transform: "translate(" + f1(q[0]) + "," + f1(q[1]) + ") scale(" + s[2] + ")", fill: "#e6d5a6", stroke: "#33241a", "stroke-width": 1.1, "stroke-linejoin": "round" });
       });
@@ -133,7 +132,7 @@
     function label(k, lon, lat, big, small) {
       var gr = pin(lon, lat, null, "terr"); LBL[k] = gr;
       var col = { sweden: "#2c4566", avalon: "#5c430b", france: "#2f3f6b", frisia: "#6e310d" }[k];
-      txt(gr, big, 0, 0, 29, col, "lbl"); if (small) txt(gr, small, 0, 21, 16.5, col, "lbl sub");
+      txt(gr, big, 0, 0, 34, col, "lbl"); if (small) txt(gr, small, 0, 21, 16.5, col, "lbl sub");
     }
     label("sweden", -76, 50.2, "SWEDEN", "Vinland");
     label("avalon", -81.8, 37.4, "AVALON", "Scottish North America");
@@ -186,6 +185,8 @@
       return [x, y, w, h];
     }
     function applyCam(v) {
+      // The small lines under the powers' names can't be read on a phone's full chart.
+      svg.classList.toggle("tiny", (svg.clientWidth || 800) < 520 && v[2] > VIEWS.full[2] * 0.8);
       cam = v; svg.setAttribute("viewBox", v.map(f1).join(" "));
       var k = Math.pow(v[2] / VIEWS.full[2], 0.62);
       if ((svg.clientWidth || 800) < 520) k *= 1.25;
@@ -257,14 +258,15 @@
     function setBg(bg) { var paper = bg === "page"; night.classList.toggle("gone", paper); page.classList.toggle("on", paper); stage.classList.toggle("paper", paper); }
     function boxFor() { return SCREENS[si].bg === "page" ? ptext : ntext; }
     function buildScreen() {
-      var sc = SCREENS[si], bx = boxFor(); ntext.innerHTML = ""; ptext.innerHTML = "";
+      var sc = SCREENS[si], bx = boxFor(), duo = null; ntext.innerHTML = ""; ptext.innerHTML = "";
       if (sc.portrait) {
         var f = document.createElement("figure"); f.className = "oil";
-        f.innerHTML = '<div class="frame"><img alt="" src="' + opts.assetUrl(sc.portrait.src) + '"></div><figcaption>' + sc.portrait.cap + "<br><i>" + sc.portrait.sub + "</i></figcaption>";
-        bx.appendChild(f);
+        f.innerHTML = '<div class="frame"><img alt="" src="' + opts.assetUrl(sc.portrait.src) + '"></div><figcaption>' + sc.portrait.cap + "<small>" + sc.portrait.sub + "</small></figcaption>";
+        // The words keep to their own column, so none runs under the portrait (1-6).
+        duo = document.createElement("div"); duo.className = "duo"; duo.appendChild(f); bx.appendChild(duo);
       }
-      sc.paras.forEach(function (pa) {
-        var p = document.createElement("p"); p.className = "t" + (pa.cls ? " " + pa.cls : ""); p.innerHTML = fill(pa.html); bx.appendChild(p);
+      sc.paras.forEach(function (pa, i) {
+        var p = document.createElement("p"); p.className = "t" + (pa.cls ? " " + pa.cls : ""); p.innerHTML = fill(pa.html); (duo && !i ? duo : bx).appendChild(p);
         if (pa.rule) {
           var r = document.createElementNS(NS, "svg"); r.setAttribute("viewBox", "0 0 220 18"); r.setAttribute("class", "year-rule");
           r.innerHTML = '<line x1="0" y1="9" x2="96" y2="9" stroke="#c99f45"/><path d="M110,3L116,9L110,15L104,9Z" fill="#7a2416" stroke="#c99f45" stroke-width=".8"/><line x1="124" y1="9" x2="220" y2="9" stroke="#c99f45"/>';
@@ -273,7 +275,7 @@
       });
       var end = sc.paras.filter(function (x) { return x.end; })[0];
       if (end) {
-        var b = document.createElement("div"); b.innerHTML = '<button class="pro-end" id="pend">' + end.end + " ›</button>"; bx.appendChild(b);
+        var b = document.createElement("div"); b.innerHTML = '<button class="pro-end" id="pend">' + end.end + "</button>"; bx.appendChild(b);
         b.querySelector("button").addEventListener("click", function (e) { e.stopPropagation(); finish(); });
       }
     }

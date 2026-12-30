@@ -101,7 +101,7 @@
     p.running = true;
     PC.prologue.play(UI.root, {
       kind: p.kind, reduce: reducedMotion(), tokens: p.tokens || {}, home: p.home,
-      assetUrl: function (path) { return (PC.assets && PC.assets[path]) || path; },
+      assetUrl: function (path) { return (PC.assets && PC.assets[path]) || path; }, wood: UI.drawBackdrop("table"),
       onDone: function () {
         UI.prologue = null;
         if (p.kind === "opening") startCreator();

@@ -11,7 +11,8 @@
   PC.data = PC.data || {};
 
   // ---- The opening prologue (§40.2-§40.3) ----
-  // Twelve screens; screens 2-6 were rewritten December 27, 2026. Two of the
+  // Twelve screens; screens 2-6 were rewritten December 27,
+  // 2026, and screen 2 again on December 28 (Menu Design Rulings). Two of the
   // author's December 16 rulings (pin 2-1a) stand over §40.2's older wording:
   // Cape Fear without the colonial navy, and "Create your captain".
   var OPENING = [
@@ -19,8 +20,8 @@
       { cls: "quote", html: "“Where there is a sea, there are <b>pirates</b>.”" },
       { cls: "attr", html: "— Ancient Greek proverb", with: true }] },
     { bg: "night", paras: [
-      { html: "For two hundred years, pirates have ruled the seas." },
-      { html: "There have always been desperate men with nothing to lose and a lust for gold. But when the first ships from the New World began returning to Europe laden with treasure, everything changed." }] },
+      { html: "There have always been desperate men with nothing to lose and a lust for gold." },
+      { html: "But when the first ships from the New World began returning to Europe laden with treasure, everything changed." }] },
     { bg: "night", paras: [
       { html: "A few pirates got rich. For every one that did, ten more crews put out to sea seeking their own fortunes. Then those pirates got rich." },
       { html: "As the pirates multiplied across the seas, they began forming into fleets to take more lucrative prizes. Those pirates got richer, so the fleets got bigger. Soon, no navy on earth could stop them, and the great kingdoms of the old world were brought to their knees." }] },
@@ -38,7 +39,7 @@
       { html: "The east coast of North America is one of the last great hotbeds of piracy. For decades, the leaders of the region’s four major colonial powers—the merchant companies of <span class=\"pw pw-frisia\">Frisia</span>, the noble families of <span class=\"pw pw-avalon\">Scotland</span>, the senators of the young <span class=\"pw pw-sweden\">Swedish Republic</span>, and the princes of <span class=\"pw pw-france\">France</span>—have made extensive use of privateers in a bid to expand their New World empires.", cue: "powers" }] },
     { bg: "page", portrait: { src: PC.data.art.path("character/amber_jack_1745"), cap: "Amber Jack", sub: "Privateer of Avalon, 1745" }, paras: [
       { html: "Ten years ago, the governors of Scotland’s colonies in the New World, collectively known as Avalon, began hiring privateers to choke off trade between France and its colonies. The leader of these privateers, a cunning archpirate named Amber Jack, laid waste to the coasts of French Mexico and Louisiana.", cue: "jackRaids" }] },
-    { bg: "page", portrait: { src: PC.data.art.path("character/deadman_1751"), cap: "Captain Deadman", sub: "French Privateer, 1751" }, paras: [
+    { bg: "page", portrait: { src: PC.data.art.path("character/deadman_1751"), cap: "Captain Deadman", sub: "French privateer, 1751" }, paras: [
       { html: "Two years ago, France answered with the largest privateer fleet ever assembled in the region, led by a fearsome and experienced officer the colonists call Captain Deadman. At Cape Fear, Deadman broke Amber Jack’s fleet. Disgraced, Amber Jack slipped away across the sea.", cue: "capeFear" }] },
     { bg: "page", paras: [
       { html: "For nearly two years, Deadman’s fleet ravaged Avalon’s coast. Baltimore fell first. Savannah burned the following summer. Then Charleston, the jewel of southern Avalon, was put to the torch.", cue: "route" }] },

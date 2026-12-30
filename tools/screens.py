@@ -61,7 +61,7 @@ class Walk:
         entry = self.page.evaluate("n => { const e = SCREENS.find(x => x[0] === n); return { kind: e[1] && typeof e[1] === 'object' ? e[1] : null, clicks: e[2], expect: e[3] }; }", name)
         save = self.page.evaluate("n => screenSave(n)", name)
         if entry["kind"]:
-            draft = self.page.evaluate("i => screenDraft(i)", entry["kind"]["creator"])
+            draft = self.page.evaluate("n => screenDraft(n)", name)
             self.put(draft=draft)
             self.page.click('[data-act="new"]')
             self.page.click("#pskip, .pro-skip, button:has-text('Skip')")
@@ -77,7 +77,7 @@ class Walk:
             shown[0].click()
         # Fonts and pictures in, then still.
         self.page.evaluate("() => document.fonts.ready.then(() => Promise.all([...document.images].filter(i => i.offsetParent || i.loading !== 'lazy').map(i => { i.loading = 'eager'; return i.decode().catch(() => 0); }))).then(() => 1)")
-        self.page.wait_for_timeout(900 if name == "prologue" else 60)
+        self.page.wait_for_timeout(900 if name.startswith("prologue") else 60)
         return entry
 
 
@@ -109,7 +109,7 @@ def look(w, size, name):
     """What's wrong with the screen now showing, as a list of words."""
     p, bad = w.page, list(w.errors)
     text = p.inner_text("#app")
-    if len(text.strip()) < 20 and name != "prologue":
+    if len(text.strip()) < 20 and not name.startswith("prologue"):
         bad.append("the screen is empty")
     dim = p.evaluate(DIM)
     if dim:
@@ -205,13 +205,17 @@ def wander(browser, root, out, steps, starts):
         w = Walk(browser, root, "desktop")
         w.load()
         w.tools()
-        w.put(save=w.page.evaluate("n => screenSave(n)", start))
-        w.page.click('[data-act="continue"]')
+        making = start.startswith("creator")
+        if making:
+            w.open(start)
+        else:
+            w.put(save=w.page.evaluate("n => screenSave(n)", start))
+            w.page.click('[data-act="continue"]')
         n, h, pressed = int(hashlib.md5(start.encode()).hexdigest()[:8], 16), hashlib.md5(), []
         for _ in range(steps):
             n = (n * 1103515245 + 12345) % 2147483648
             try:
-                label = w.page.evaluate(PRESS, [n >> 8, SKIP])
+                label = w.page.evaluate(PRESS, [n >> 8, SKIP + (["quit", "begin"] if making else [])])
             except Exception as e:
                 label = "(crash) " + str(e).split("\n")[0]
             if label is None:
