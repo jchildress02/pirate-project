@@ -292,6 +292,19 @@
     ["battle-start", function () { return hunt(base()); }, ['[data-act="hengage"]'], "Hatteras"],
     ["battle-later", function () { return hunt(base()); }, ['[data-act="hengage"]', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])', '[data-act="hb"]:not([disabled])'], null],
     ["rearguard", function () { var s = base(); s.time.season = 2; PC.seaScript.start(s, { mode: "1A", dev: true }); return s; }, [], "Rearguard"],
+    // Build 0.15, PR 1 (Playtest Pins 0.14): the new pages, Ollie's answer kept to its own page, Twopenny's guns, two ships struck, officers' likes a line each.
+    ["wrecks-page", function () { return scene(first(), "ocr_dpw_4b"); }, [], "As you approach the wrecks"],
+    ["ollie-answer", function () { return scene(first(), "ocr_dpw_8"); }, ['.pick[data-i="1"]'], "casts his eyes downward"],
+    ["rearguard-page-2", function () { return scene(base(), "sp1_pir_ra_ship"); }, [], "unfortunate sloop"],
+    ["rearguard-page-3", function () { return scene(base(), "sp1_pir_ra_sea"); }, [], "Range-finding shots"],
+    ["rearguard-twopenny", function () {
+      for (var k = 0; k < 20; k++) {
+        var s = base(); s.world.seed = "tp" + k; s.time.season = 2; var g = PC.seaScript.start(s, { mode: "1A", dev: true });
+        for (var i = 0; i < 40 && !g.over; i++) { PC.seaScript.autoStep(s, g); if (g.battle.step === "decision" && !g.pending && !g.script.cards.length && g.log.indexOf(PC.data.seaScript.LINES.tpClean) >= g.log.length - 3) return s; }
+      }
+      throw new Error("Twopenny never hit her");
+    }, [], "the silhouettes of several men"],
+    ["sea-won-two", function () { return fight(function (g) { return g.phase === "after" && g.battle.captured.length > 1; }, { shape: "convoy", hands: 30, ships: [["Barque", "Trade", "Avalon", { name: "Siren" }], ["Barque", "Trade", "Avalon", { name: "Fortuna" }]] }); }, [], "Take them"],
     // A wounded captain leads the charge: the warning, then "Do it anyway".
     ["battle-prize", function () { return afterBattle(0); }, ['[data-act="hwon"]'], null],
     ["prize-crew", function () { return afterBattle(0); }, ['[data-act="hwon"]', '[data-prow="crew"]:visible, h3:has-text("Her crew")'], "Settle her"],

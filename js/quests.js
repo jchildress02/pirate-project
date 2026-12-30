@@ -107,7 +107,7 @@
     if (w && (f[w.done] || inScene(state, w.scenes, w.beforeOffer) || seenAny(state, w.scenes, w.beforeOffer))) {
       if (f[w.done]) out.push(entry("dying_wish", "done", w.doneLine));
       else {
-        var atYard = (state.seen || {}).ocr_dpw_4 || (inScene(state, w.scenes) && /Graveyard/.test((PC.data.scenes[state.current.sceneId] || {}).where || ""));
+        var atYard = (state.seen || {}).ocr_dpw_4b || (inScene(state, w.scenes) && /Graveyard/.test((PC.data.scenes[state.current.sceneId] || {}).where || ""));
         out.push(entry("dying_wish", "open", f.dpw_retry ? w.steps.retry : atYard ? w.steps.dive : w.steps.follow));
       }
     }

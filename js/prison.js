@@ -287,23 +287,32 @@
     j.inside = (j.inside || 0) + 1;
     var out = { lines: [L().cellWait], chips: [] };
     if (j.stage === "held" && j.served >= P().HELD_AP) return heldDone(state, out);
-    if (j.stage === "awaitTrial" && j.served >= P().TRIAL_AP) { j.stage = "trial"; out.lines.push(L().trialOpen); }
+    if (j.served >= P().TRIAL_AP) trialDue(state, out);
     return finishStep(state, out);
   }
 
   // Any cell action (a plan, the cellmates, a break-out) costs an action,
-  // and while Held it counts toward the three (3-29 of the build 0.9 pins).
+  // and counts toward Held's three (3-29 of the build 0.9 pins) or the wait
+  // for a trial (Playtest Pins 0.14, 1-52), just as waiting does.
   function cellAction(state) {
     var j = state.jail;
     state.ap.left -= 1;
     if (j) j.inside = (j.inside || 0) + 1;
-    if (j && j.stage === "held") j.served += 1;
+    if (j && (j.stage === "held" || j.stage === "awaitTrial")) j.served += 1;
+  }
+  // The day of the trial: once he's waited it out, or the season turns.
+  function trialDue(state, out) {
+    var j = state.jail;
+    if (!j || j.stage !== "awaitTrial" || j.breakout) return;
+    j.stage = "trial";
+    out.lines.push(L().trialOpen);
   }
   // After a cell action: Held's three spent with no break-out under way,
-  // the fine and out.
+  // the fine and out; the wait for a trial over, the court.
   function afterCellAction(state, out) {
     var j = state.jail;
     if (j && j.stage === "held" && j.served >= P().HELD_AP && !j.breakout) return heldDone(state, out);
+    if (j && j.served >= P().TRIAL_AP) trialDue(state, out);
     return finishStep(state, out);
   }
 
@@ -337,11 +346,19 @@
     if (j.kind === "cell") j.inside = (j.inside || 0) + Math.max(0, Math.min(P().CELL_AP, state.ap.left));
     var turn = PC.world.endSeason(state);
     var out = { lines: [], chips: [], turn: turn };
-    if (state.ended) return out; // past Winter 1754: the end-of-year screen (D4a)
+    if (state.ended) return out; // past Winter 1754: the end-of-year screen (D4a); afterTurn picks it up if he plays on
+    return afterTurn(state, out);
+  }
+  // The rest of the jail's turn, once the calendar has moved: here from
+  // seasonTurn, or from Keep playing after the end of the year, which used
+  // to drop him in the street (Playtest Pins 0.14, 1-55).
+  function afterTurn(state, out) {
+    var j = state.jail, turn = out.turn || {};
     if (state.split) { state.split = null; out.lines.push("No split this Winter: the captain is in the cells."); }
     state.current = { screen: j.kind === "marooned" ? "jail" : "jail" };
     state.ap.left = j.kind === "marooned" ? state.ap.max : P().CELL_AP;
     if (j.kind === "cell") outsideSeason(state, out);
+    trialDue(state, out);
     if (j.stage === "serving") {
       j.sentence = Math.max(0, j.sentence - 1);
       if (!j.sentence) { out.served = true; served(state, out); }
@@ -808,7 +825,7 @@
   }
 
   PC.prison = {
-    cellAction: cellAction, afterCellAction: afterCellAction, loseEverything: loseEverything,
+    afterTurn: afterTurn, cellAction: cellAction, afterCellAction: afterCellAction, loseEverything: loseEverything,
     secrets: secrets, liveSecrets: liveSecrets, secretPoints: secretPoints, expose: expose, fenceShut: fenceShut, seasonIndex: seasonIndex,
     chargeFor: chargeFor, captorFor: captorFor, enter: enter, fromScene: fromScene, captureAtSea: captureAtSea,
     talkOffer: talkOffer, interrogate: interrogate, giveUp: giveUp, wait: wait, seasonTurn: seasonTurn,

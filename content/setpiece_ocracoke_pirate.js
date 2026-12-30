@@ -8,7 +8,7 @@
  *
  *   P1 Revealing the Attack   sp1_pir_reveal, _out, _keeper, _keeper2
  *   P2 Twopenny's Speech      sp1_pir_speech, sp1_pir_speech_2
- *   P3 Variant 1              sp1_pir_escape, sp1_pir_ra_beach (1A), sp1_pir_or_ship (1B)
+ *   P3 Variant 1              sp1_pir_escape, sp1_pir_ra_beach, _ra_ship, _ra_sea (1A), sp1_pir_or_ship (1B)
  *   the storm                 sp1_pir_storm, sp1_pir_storm_breaking, sp1_pir_ra_end, sp1_pir_or_end
  *   P4 Variant 2              sp1_pir_council, sp1_pir_prep, sp1_pir_position, sp1_pir_barrage,
  *                             sp1_pir_woods, sp1_pir_woods_wait (2, 3, _column), sp1_pir_land_end
@@ -152,8 +152,8 @@
     firesWhen: { all: HURRICANE_1754.concat([nf("sp1_key_joined"), nf("sp1_started")]) },
     cast: ["twopenny"], setpiece: true,
     setup: [
-      P("A muggy drizzle falls upon the deserted beach. The pirates’ sloops bob up and down in the harbor with nobody aboard. As you walk the beach, you hear a commotion coming from the tavern.",
-        "You hear a man’s muffled shouting carrying through the thin walls. You push open the doors to a gust of hot air, and find that every pirate in town seems to be here. A colorful crowd of thieves, corsairs, and swashbucklers is packed wall-to-wall, the sweaty mass of pirates radiating all its corresponding smells.",
+      P("A muggy drizzle falls upon the deserted beach. The pirates’ sloops bob up and down in the harbor with nobody aboard. As you walk the beach, you hear a man’s muffled shouting carrying through the thin walls of the tavern.",
+        "You push open the doors to a gust of hot air, and find that every pirate in town seems to be here. A colorful crowd of thieves, corsairs, and swashbucklers is packed wall-to-wall, the sweaty mass of pirates radiating all its corresponding smells.",
         "Most sit casually, facing away from the door, listening to an aggressive speech from the red-faced Beach Captain, Arthur Twopenny. He’s standing on a table on the far side of the room, a second gull feather in his hat now, still wearing his long black coat despite the oppressive heat. You walk into what appears to be a rant in progress."),
       "\n\n“...shameful! Disgraceful!” Twopenny points an accusatory finger out at the room. ",
       W({ not: WARNED }, "“Cowards, all of you! You aren’t fit to fly the black!"),
@@ -213,7 +213,7 @@
           "A gentle murmur of agreement runs through the crowd. “{captain.He}’s right,” you hear one of the pirates say. “If we scatter now, we’ll just be cut to pieces later,” another pipes up. Twopenny nods his thanks at you.",
           "The pirates seem uncertain, but it’s clear your words have swayed some. A handful of pirates get up and leave, but most stay.",
           "The mass of pirates begins shouting back at you. “We don’t stand a chance,” one of the pirates cries. Before you can get another word in, the pirates start to walk out the door.") },
-      { id: "evacuate", label: "They’re right. There’s no hope of resisting the navy. We should evacuate the island.",
+      { id: "evacuate", label: "They’re right. There’s no hope of resisting the navy. We should all get out of here.",
         result: { text: "A murmur spreads across the room as many of the pirates begin to get up and leave. Twopenny starts shouting again. “Any man who leaves here is a traitor! I’ll give Jack every single one of your names!” His threats don’t seem to have an effect. Nevertheless, he shouts himself hoarse, until he’s left completely alone in the tavern.", effects: [T(-1)], exit: "sp1_pir_escape" } },
       { id: "leaving", label: "I don’t care what happens. I’m leaving.",
         result: { text: "You’re followed by most of the pirates, as Twopenny begins shouting again.", exit: "sp1_pir_escape" } },
@@ -254,7 +254,11 @@
     "As you and the other pirates sail in the opposite direction, you see a single, small sloop sailing directly past the fleet. The two-coin flag atop its mast indicates that it’s Arthur Twopenny’s ship, heading into the teeth of the Scottish navy. You see several of the largest ships turn away from you to chase him.",
     "As Twopenny’s ship fades from view in the thickening rain and the rest of the pirates scatter, you look behind you to find two royal sloops bearing down.");
 
-  // 1A: the Rearguard.
+  // 1A: the Rearguard, on three pages (the author's page breaks: Playtest Pins 0.14, 1-43, 1-45).
+  function onward(to) { return [{ id: "on", label: "Continue", result: { text: "", effects: [], exit: to } }]; }
+  function raPage(id, where, setup, choices) {
+    return { id: id, kind: "choice", title: "Rearguard Action", where: where, ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true, setup: setup, choices: choices };
+  }
   S.sp1_pir_ra_beach = {
     id: "sp1_pir_ra_beach", kind: "choice", title: "Rearguard Action", where: "Ocracoke, the beach", ap: 0, repeat: "once", cast: ["twopenny"], setpiece: true,
     setup: [
@@ -267,30 +271,34 @@
           "Twopenny scrunches his face. “Well, Captain {captain.last} and I are preparing to mount a heroic rearguard action, if you’d like to join us.”",
           "“Aye,” Freddy says quickly. “I’d relish the chance.”"), "\n\n"]),
       "“I’ll rally as many men as I can and head out to my sloop,” Twopenny says. “Captain {captain.last}, ", W(FREDDY, "take Freddy, "), "join your crew and follow me out of the shallows. Then we’ll lead that fleet away into open water.”\n\n",
-      "He gives you one last word of advice. “Don’t get too close to the warships, and don’t get tangled up. We just need to buy time.”\n\n",
+      "He gives you one last word of advice. “Don’t get too close to the warships, and don’t get tangled up. We just need to buy time.”",
+    ],
+    choices: onward("sp1_pir_ra_ship"),
+  };
+  S.sp1_pir_ra_ship = raPage("sp1_pir_ra_ship", "Ocracoke, the harbor", [
       "You reach your ship as a light rain starts to fall, the sky above seeming to blacken by the minute. ",
       W(BROTHER, "[Brother] is already on deck when you climb aboard, helping the hands haul in the anchor. "),
       "The first pirate sloops begin to escape the shallows through narrow channels as the fleet of warships continues to bear down.\n\n",
-      P("The increasingly choppy waves make it difficult to see where the sandbars end and the channels begin. As one unfortunate schooner runs aground, you realize that the experienced captains who know these waters are at a distinct advantage.",
+      P("The increasingly choppy waves make it difficult to see where the sandbars end and the channels begin. As one unfortunate sloop runs aground, you realize that the experienced captains who know these waters are at a distinct advantage.",
         "You spy Twopenny barking orders aboard his sloop, which is beginning to move. His distinct flag—two coins, one red and one white, on a black field—flutters with purpose in the strengthening wind.",
-        "Twopenny quickly cuts a path through the shallows, separate from the main channel into the harbor where the other pirates are beginning to bunch up, and you follow him out easily. Other ships seem to notice and try to turn around to follow you, which just makes the pileup worse. By the time you and Twopenny emerge into open water, only about half the pirates’ ships have managed to escape the shallows.",
-        "You hear the first, faint booms of cannonfire as the warships at the front of the naval column open fire at distance. The cannonballs splash harmlessly into the water ahead of you. Range-finding shots, for now.",
+        "Twopenny quickly cuts a path through the shallows, separate from the main channel into the harbor where the other pirates are beginning to bunch up, and you follow him out easily. Other ships seem to notice and try to turn around to follow you, which just makes the pileup worse. By the time you and Twopenny emerge into open water, only about half the pirates’ ships have managed to escape the shallows."),
+    ], onward("sp1_pir_ra_sea"));
+  S.sp1_pir_ra_sea = raPage("sp1_pir_ra_sea", "Off Ocracoke", [
+      P("You hear the first, faint booms of cannonfire as the warships at the front of the naval column open fire at distance. The cannonballs splash harmlessly into the water ahead of you. Range-finding shots, for now.",
         "The unfortunate ships still stuck behind you seem like they’ll take a while yet to work their way out of the shallows. On your right, the lucky pirates that escaped first are making a beeline south with the help of a strong northerly wind. But the fleet ahead of you is making use of that same wind to rapidly close in, led by a handful of sloops, with two larger frigates behind them. Lurking at the tail-end of the column is a huge ship of the line, its outline a pale grey against the black clouds overhead.",
         "Twopenny’s sloop charges east at an angle to the approaching fleet, hoping to turn the column away from the ships stuck in the shallows to follow him into the open sea."),
-    ],
-    choices: [
+    ], [
       { id: "follow", label: "Follow Twopenny and order your men to prepare for battle.", approval: ["Glory", "Risk"],
         result: { text: "", effects: [{ minigame: { sea: "1A" } }], exit: "hub" } },
       { id: "flee", label: "Never mind, I’m out of here. Flee south with the other pirates.", approval: ["Caution"],
         result: { text: RUN_SOUTH, effects: [T(-1), { flag: "sp1_left_twopenny" }, { minigame: { sea: "1B", shoals: "clean" } }], exit: "hub" } },
-    ],
-  };
+    ]);
 
   // 1B: Outrunning the Fleet, through the shoals.
   S.sp1_pir_or_ship = {
     id: "sp1_pir_or_ship", kind: "check", title: "Outrunning the Fleet", where: "Ocracoke, the harbor", ap: 0, repeat: "once", setpiece: true,
     setup: P("You reach your ship as a light rain starts to fall, the sky above seeming to blacken by the minute. The first pirate sloops begin to escape the shallows through narrow channels as the fleet of warships continues to bear down.",
-      "The increasingly choppy waves make it difficult to see where the sandbars end and the channels begin. As one unfortunate schooner runs aground, you realize that the experienced captains who know these waters are at a distinct advantage."),
+      "The increasingly choppy waves make it difficult to see where the sandbars end and the channels begin. As one unfortunate sloop runs aground, you realize that the experienced captains who know these waters are at a distinct advantage."),
     choices: [
       { id: "sailor", label: "Read the channel by the water’s color.", hiddenUnless: { profession: "Sailor" },
         result: { text: P("Your years at sea pay off. You determine where the water is darkest and thread your way through it cleanly.", RUN_SOUTH), effects: [{ minigame: { sea: "1B", shoals: "clean" } }], exit: "hub" } },

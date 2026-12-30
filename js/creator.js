@@ -342,7 +342,7 @@
       type: m.type, level: 1,
       voice: m.voice, secondary: m.secondary, unique: "Mentor",
       drive: pick(D().DRIVES, seed + "|mentor|drive"),
-      fear: pick(D().FEARS, seed + "|mentor|fear"),
+      fear: pick(PC.officers.fearsFor([m.voice, m.secondary]), seed + "|mentor|fear"),
       rung: 2,               // Friend (§25.5); 0 is Neutral
       approval: 0,
       mentor: true,

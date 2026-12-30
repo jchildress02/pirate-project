@@ -14,7 +14,7 @@
   var SETPIECE = {
     revelry: /^sp1_pir_(reveal|speech|council)/,
     daylight: /^sp1_key$|^sp1_key_(\d|close|departure|plan|wharf|report)/,
-    storm: /storm|founder|^sp1_pir_(escape|prep|position|ra_beach)$/, // the day of the battle: grey, black clouds, rain
+    storm: /storm|founder|^sp1_pir_(escape|prep|position|ra_beach|ra_ship|ra_sea)$/, // the day of the battle: grey, black clouds, rain
     shore: /^sp1_pir_(or_end|ra_end)/,
   };
 

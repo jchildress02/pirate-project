@@ -1172,7 +1172,7 @@ test("Welcome to the Underworld: failed approaches are gone; Brawling repeats wi
 test("A Dying Pirate's Wish: the Miranda dive costs 1 action; a shark setback is Wounded until the season ends", function () {
   var s = ocr(); playOpening(s); PC.node.enter(s, "tavern");
   PC.scenes.enterScene(s, "ocr_dpw_1");
-  play(s, ["spit", "natural", "paying", "who", "full", "no_promises", "like_him"], 7);
+  play(s, ["spit", "natural", "paying", "on", "who", "full", "no_promises", "like_him"], 8);
   eq(s.current.sceneId, "ocr_dpw_dive");
   eq(s.ap.left, 6);
   pickIn(s, "dive");
@@ -1193,7 +1193,7 @@ test("A Dying Pirate's Wish: the Miranda dive costs 1 action; a shark setback is
 test("A Dying Pirate's Wish: killing the shark gives the necklace, Dread +3 and the Reputation rumor", function () {
   var s = ocr(); playOpening(s); PC.node.enter(s, "tavern");
   PC.scenes.enterScene(s, "ocr_dpw_1");
-  play(s, ["spit", "natural", "paying", "who", "full", "no_promises", "like_him", "dive"], 9);
+  play(s, ["spit", "natural", "paying", "on", "who", "full", "no_promises", "like_him", "dive"], 10);
   forced("clean", function () { pickIn(s, "knife"); });
   // Dread +3, then the necklace is worn at once and its floor of 5 lifts it (§5.6, M9 PR 5).
   eq(s.meters.dread, 5);
@@ -1608,7 +1608,7 @@ test("the Diver's Mask gives +1 breath; the Diving Barrel +2, and only the best 
 test("the Miranda: the mermaid waits first in her Hull at DR 1; surfacing without it leaves Ollie waiting", function () {
   var s = ocr(); playOpening(s); PC.node.enter(s, "tavern");
   PC.scenes.enterScene(s, "ocr_dpw_1");
-  play(s, ["spit", "natural", "paying", "who", "full", "no_promises", "like_him"], 7);
+  play(s, ["spit", "natural", "paying", "on", "who", "full", "no_promises", "like_him"], 8);
   s.flags.ocr_first_tavern_done = true; // in play, the quest fires as he leaves the Tavern
   pickIn(s, "dive");
   eq(s.minigame.zones.hull.dr, 1);
@@ -1634,7 +1634,7 @@ test("the Miranda: the mermaid waits first in her Hull at DR 1; surfacing withou
 test("the Miranda: a blackout never loses the mermaid", function () {
   var s = ocr(); playOpening(s); PC.node.enter(s, "tavern");
   PC.scenes.enterScene(s, "ocr_dpw_1");
-  play(s, ["spit", "natural", "paying", "who", "full", "no_promises", "like_him", "dive"], 8);
+  play(s, ["spit", "natural", "paying", "on", "who", "full", "no_promises", "like_him", "dive"], 9);
   forced("partial", function () { PC.salvage.act(s, "grab", "hull"); PC.salvage.act(s, "grab", "hold"); PC.salvage.act(s, "grab", "hold"); });
   ok(s.minigame.blackout);
   // The shark scene finds him surfacing, so he doesn't wake on the beach (Playtest Pins 0.13, 2-6).
@@ -4038,7 +4038,7 @@ test("the outside: a ship waiting at an Admiralty port is impounded after six ce
   var hands = s.crew.count;
   PC.prison.seasonTurn(s);
   eq(s.jail.ship, "port", "one short season doesn't cost him the ship"); eq(s.crew.morale, 55); eq(PC.prison.impoundIn(s), 5);
-  PC.prison.wait(s); PC.prison.wait(s); PC.prison.wait(s); eq(s.jail.stage, "trial"); eq(s.jail.ship, "port"); eq(PC.prison.impoundIn(s), 2);
+  eq(s.jail.stage, "trial", "the season turned: the court sits"); for (var ca = 0; ca < 3; ca++) PC.prison.cellAction(s); eq(s.jail.ship, "port"); eq(PC.prison.impoundIn(s), 2);
   s.jail.stage = "serving"; s.jail.sentence = 3; PC.prison.seasonTurn(s); eq(s.jail.ship, "port"); eq(PC.prison.impoundIn(s), 2, "actions already spent don't count twice");
   var t = PC.prison.seasonTurn(s);
   eq(s.jail.ship, "impounded"); ok(s.shipless); eq(s.crew.count, hands + 9, "both crews wait ashore"); eq(s.money.crew, 900, "the crew keep their gold");
@@ -5135,8 +5135,8 @@ test("each screen takes its mood and its divider", function () {
   s.world.ocracoke = { holder: "admiralty", since: PC.state.stamp(s) }; PC.ocrAfter.sync(s); eq(at("ocracoke"), "daylight iron"); s.world.ocracoke = null; PC.ocrAfter.sync(s);
 });
 
-test("the build label reads Build 0.14", function () {
-  ok(/var BUILD = "Build 0\.14"/.test(uiSource()));
+test("the build label reads Build 0.15", function () {
+  ok(/var BUILD = "Build 0\.15"/.test(uiSource()));
 });
 
 
@@ -6470,7 +6470,7 @@ test("Variant 1A: the Rearguard to the storm; escaping brings the Ruby and the B
   var outs = {}, ruby = false, banks = false, cells = false;
   for (var i = 0; i < 8; i++) {
     var s = spReady("sp4-" + i); spTavern(s);
-    var log = spPlay(s, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "letme", sp1_pir_ra_beach: "follow" });
+    var log = spPlay(s, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "letme", sp1_pir_ra_sea: "follow" });
     var o = log.filter(function (x) { return /^sea:/.test(x); })[0]; outs[o] = true;
     if (o === "sea:escaped" && log.indexOf("sp1_pir_ra_end:team") >= 0) { ruby = ruby || s.captain.items.indexOf("The New Orleans Ruby") >= 0; banks = banks || s.location.node === "hatteras"; ok(s.flags.rearguard && s.flags.sp1_storm_struck); }
     if (o === "sea:struck" || o === "sea:sunk") { cells = true; eq(s.jail.charge, "Condemned"); }
@@ -6482,7 +6482,7 @@ test("Variant 1B: the shoals, the run, the storm; the Sailor reads the channel; 
   var log = spPlay(s, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "goodluck", sp1_pir_or_ship: "sailor" });
   ok(log.indexOf("sp1_pir_or_ship:sailor") >= 0); ok(s.flags.sp1_path_1b);
   var t = spReady("sp5b"); spTavern(t); var r0 = PC.npcs.rung(t, "twopenny");
-  spPlay(t, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "letme", sp1_pir_ra_beach: "flee" });
+  spPlay(t, { sp1_pir_speech_2: "leaving", sp1_pir_escape: "letme", sp1_pir_ra_sea: "flee" });
   eq(PC.npcs.rung(t, "twopenny"), r0 - 1); ok(t.flags.sp1_left_twopenny);
 });
 test("Variant 2: the council, the prep and the position set the land battle; Fire! skips the stand-in cards", function () {
@@ -7068,6 +7068,56 @@ test("3-35: the battle log says who fired on whom and how many went down", funct
   var a = S.units.filter(function (u) { return u.own; })[0], d = S.units.filter(function (u) { return u.side === "S"; })[0]; LB.doVolley(S, a, d);
   var l = S.log.filter(function (x) { return / (fired on|fired grapeshot at) /.test(x.msg); })[0];
   ok(l && /: (\d+ m[ae]n down|no hits)/.test(l.msg), l && l.msg);
+});
+
+
+console.log("Build 0.15, PR 1: bugs and small fixes (Playtest Pins 0.14)");
+function jailed15(seed, charge) { var s = atNorfolk(seed); s.meters.heat.avalon = 50; PC.prison.enter(s, { node: "norfolk", faction: "avalon", how: "sea", charge: charge || "Imprisoned" }); PC.prison.interrogate(s, "resist"); s.ap.left = 3; return s; }
+test("1-55: playing on past the end of the year keeps him in the cell and finishes its turn", function () {
+  var s = jailed15("p15-1"); s.time.year = 1754; s.time.season = 3; s.keepPlaying = false; s.jail.stage = "serving"; s.jail.sentence = 3;
+  PC.prison.seasonTurn(s); eq(s.current.screen, "end"); eq(s.jail.sentence, 3);
+  var t = PC.summary.keepPlaying(s); eq(s.current.screen, "jail"); eq(s.jail.sentence, 2, "the season served"); eq(s.time.year, 1755); eq(s.ap.left, 3); ok(t.lines);
+  // The day of the trial comes with the season, there too.
+  var u = jailed15("p15-2"); u.time.year = 1754; u.time.season = 3; u.keepPlaying = false; PC.prison.seasonTurn(u); PC.summary.keepPlaying(u); eq(u.current.screen, "jail"); eq(u.jail.stage, "trial");
+  // Out of the cells with no ship: the end of the year doesn't give him a town to wander.
+  var w = atNorfolk("p15-3"); w.shipless = true; w.time.season = 3; w.keepPlaying = false; PC.world.endSeason(w); PC.summary.keepPlaying(w); eq(w.current.screen, "shipless");
+});
+test("1-55: a save left loose in town with a cell on the books goes back inside; one with no cell is left alone", function () {
+  var s = jailed15("p15-4"); s.current = { screen: "node" }; s.location.place = "tavern"; s.ap.left = 7;
+  var b = PC.state.deserialize(PC.state.serialize(s)); eq(b.current.screen, "jail"); eq(b.location.place, null); eq(b.ap.left, 3);
+  var t = atNorfolk("p15-5"); t.location.place = "tavern"; var c = PC.state.deserialize(PC.state.serialize(t)); eq(c.current.screen, "node"); eq(c.location.place, "tavern");
+});
+test("1-52: plans and cellmates count toward the trial, and a season that turns brings it", function () {
+  var s = jailed15("p15-6"); PC.prison.cellAction(s); eq(s.jail.served, 1); PC.prison.afterCellAction(s, { lines: [], chips: [] }); eq(s.jail.stage, "awaitTrial");
+  PC.prison.wait(s); eq(s.jail.stage, "awaitTrial"); PC.prison.cellAction(s); var o = PC.prison.afterCellAction(s, { lines: [], chips: [] });
+  eq(s.jail.stage, "trial"); ok(o.lines.indexOf(PC.data.prison.lines.trialOpen) >= 0);
+  var t = jailed15("p15-7"); t.time.season = 0; PC.prison.seasonTurn(t); eq(t.jail.stage, "trial");
+});
+test("1-33: every ship that strikes gets her banner, by name when there's more than one", function () {
+  var s = crewOf(huntReady("p15-8"), 60), a = aShip(s, "Sloop", "Trade", "Avalon", { name: "Siren" }), c = aShip(s, "Sloop", "Trade", "Avalon", { name: "Fortuna" }); c.id = a.id + "b";
+  var g = huntWith(s, { ships: [a, c], shape: "pair", hunter: false }); PC.hunt.engage(s, g); var b = g.battle; g.winBanners = [];
+  b.enemies.forEach(function (e) { e.out = null; PC.combat._knockOut(s, g, b, e, "struck"); });
+  eq(g.winBanners.map(function (x) { return x.who; }), ["Siren", "Fortuna"]); eq(PC.minigames.view(s).winBanners.length, 2);
+});
+test("1-5: a Bloodthirsty or Daredevil officer never fears what makes a man dislike risk", function () {
+  var f = PC.officers.fearsFor; ok(f(["Kindly", "Bloodthirsty"]).indexOf("Loss") < 0); ok(f(["Daredevil"]).indexOf("Violence & Death") < 0); eq(f(["Kindly"]), PC.data.creator.FEARS);
+  ok(f(["Daredevil"]).length >= 4); f(["Daredevil"]).forEach(function (x) { ok(PC.data.fearDislikes[x] !== "Risk", x); });
+});
+test("L-4: the run log says what a shot rolled and did", function () {
+  var on = PC.runlog.on; PC.runlog.on = true;
+  try {
+    var s = crewOf(huntReady("p15-9"), 60), g = huntWith(s, { ships: [aShip(s, "Sloop", "Trade", "Avalon")], shape: "single", hunter: false }); PC.hunt.engage(s, g);
+    g.battle.step = "exchange"; g.battle.range = "far"; g.battle.round = 1; PC.hunt.battle(s, g, "doExchange", "round");
+    var x = PC.runlog.entries().map(function (e) { return e.x; });
+    ok(x.some(function (l) { return /^Exchange · round 1 · far · round against .*clean \d+%, setback \d+%.* → (clean|partial|setback)$/.test(l); }), x.slice(-6).join("\n"));
+    ok(x.some(function (l) { return /^Hit · .* hull −\d+, guns −\d+, crew −\d+$/.test(l); }), x.slice(-6).join("\n"));
+  } finally { PC.runlog.on = on; PC.runlog.clear(); }
+});
+test("1-7, 1-43, 1-45: the new page breaks, each page leading on to the next", function () {
+  var S = PC.data.scenes, next = function (id) { return S[id].choices.length === 1 && S[id].choices[0].result.exit; };
+  eq(next("ocr_dpw_4"), "ocr_dpw_4b"); eq(next("sp1_pir_ra_beach"), "sp1_pir_ra_ship"); eq(next("sp1_pir_ra_ship"), "sp1_pir_ra_sea");
+  ok(/^As you approach the wrecks/.test(S.ocr_dpw_4b.setup)); eq(PC.scenes.sceneMeta("ocr_dpw_4b").place, "graveyard");
+  ["sp1_pir_ra_ship", "sp1_pir_ra_sea"].forEach(function (id) { ok(!PC.scenes.opens(id), id); eq(PC.data.art.scenePlate(id).key, "ocracoke_rearguard"); });
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

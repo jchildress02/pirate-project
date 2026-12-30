@@ -40,7 +40,7 @@
   }
   // A roll the player doesn't make (a strike roll, a fleet ship's fight):
   // listed with its outcome and what it did (N4).
-  function noteRaw(game, label, r, effect) { M().noteRoll(game, { label: label, outcome: r.outcome, effect: effect }); }
+  function noteRaw(game, label, r, effect) { return M().noteRoll(game, { label: label, outcome: r.outcome, effect: effect }); }
   function chance(state, game, what, p) { return M().rand(state, game, what)() < p; }
   // Probabilistic rounding (§21.11): 4% of 12 men is 0 or 1, averaging right.
   function prnd(state, game, x) { var f = Math.floor(x); return f + (chance(state, game, "prnd", x - f) ? 1 : 0); }
@@ -221,6 +221,7 @@
     var storm = b.condition === "Storm" ? (H().STORM_DMG || 0.5) : 1;
     var guns = manned(a);
     var dmg = (heavy ? H().HEAVY : H().LIGHT) * guns * (H().SHOT_MULT[shot] || 1) * storm * (range ? R.HULL[range] : 1);
+    var was = logging() ? { hull: t.hull, guns: t.guns, crew: t.crew } : null;
     setHull(state, b, tgtId, t.hull - dmg);
     var cl = heavy ? H().CREW_HIT.heavy : H().CREW_HIT.light;
     var want = t.crew * cl;
@@ -248,8 +249,17 @@
       if (tgtId === "flagship") { breakPorcelain(state); b.heavyHitsTaken = (b.heavyHitsTaken || 0) + 1; } // cards read it (S3 appendix: your brother)
       else { var e = enemyRec(b, tgtId); if (e) e.heavyHits = (e.heavyHits || 0) + 1; }
     }
+    if (was) {
+      var is = ship(state, b, tgtId);
+      runNote("Hit · " + runName(a) + " → " + runName(t) + " · " + (heavy ? "heavy " : "light ") + shot + (range ? " · " + range : "") + " · " + guns + " guns · hull −" + Math.round(was.hull - is.hull) + ", guns −" + (was.guns - is.guns) + ", crew −" + (was.crew - is.crew));
+    }
     return dmg;
   }
+
+  // The run log (L-4, Playtest Pins 0.14): what every shot rolled and did.
+  function logging() { return !!(PC.runlog && PC.runlog.on); }
+  function runNote(text) { if (logging()) PC.runlog.note(text); }
+  function runName(s) { return s.name || s.cls; }
 
   // Ming porcelain: 10% of the units break on each heavy hit (§21.11).
   function breakPorcelain(state) {
@@ -351,12 +361,18 @@
 
   // An enemy leaves the fight: struck, captured (crew broken, knocked out),
   // sunk or escaped. Triggers the convoy and flagship strike rolls (§21.13).
+  // #31: the win banner shows with this step's result, one for every ship
+  // that strikes or is taken (Playtest Pins 0.14, 1-33). `at` is the log line
+  // it stands in for; who, when there was more than one ship to beat.
+  function winBanner(game, b, e, how) {
+    game.winBanner = { at: Math.max(0, game.log.length - 1), how: how, who: b.enemies.length > 1 ? e.name || e.cls : null };
+    (game.winBanners = game.winBanners || []).push(game.winBanner);
+  }
   function knockOut(state, game, b, e, how, quiet) {
     if (e.out) return;
     e.out = how;
     if (!quiet && (how === "struck" || how === "captured")) say(state, game, how === "struck" ? L().struck : L().crewBroken);
-    // #31: the win banner shows with this step's result (the first ship taken in a battle).
-    if ((how === "struck" || how === "captured") && !game.winBanner) game.winBanner = { at: Math.max(0, game.log.length - 1), how: how };
+    if (how === "struck" || how === "captured") winBanner(game, b, e, how);
     if (how === "sunk") say(state, game, L().knockedOut.sunk);
     if (how === "sunk" && e.named && PC.wanted) { var kb = PC.wanted.bark(state, e, "killed"); if (kb) say(state, game, kb); }
     var taken = how === "struck" || how === "captured" || how === "sunk";
@@ -451,7 +467,7 @@
     if (b.condition === "Fog") b.range = "close"; // met in fog, she's already close
     fleet(state).forEach(function (f) { b.startCrew[f.id] = f.crew; b.startHull[f.id] = f.hull; });
     b.startCA = fleetCA(state, b); // what running costs is settled by the odds as the battle began
-    game.battle = b; game.winBanner = null; // #31: one banner a battle
+    game.battle = b; game.winBanner = null; game.winBanners = [];
     // Pirates fly a black flag, and the battle opens saying so (P6).
     if (enemies[0] && enemies[0].flag === "Pirate" && PC.minigames) PC.minigames.say(state, game, (PC.data.huntLines.blackFlag || "She runs up the black flag."));
     // A Named opponent's hail (the boarding-dialogue slots, §3).
@@ -558,7 +574,6 @@
     say(state, game, sight ? L().struckSight : L().struckClose);
     // A clean surrender from an armed ship is a fear deed (§28.8).
     if (ship(state, b, e.id).guns > 0) fearDeed(state, game, "she struck without a fight");
-    if (!game.winBanner) game.winBanner = { at: Math.max(0, game.log.length - 1), how: "struck" };
     knockOut(state, game, b, e, "struck", true);
     return true;
   }
@@ -790,6 +805,7 @@
     var theirs = enemyShot(state, game, b, en);
     var ed = exchangeEdge(state, b);
     var r = rawRoll(state, game, "exchange", ed.edge);
+    runNote("Exchange · round " + b.round + " · " + rg + " · " + shot + " against " + theirs + " · " + PC.checks.tier(r.edge) + " (edge " + r.edge + ", clean " + Math.round(100 * PC.checks.odds(r.edge).clean) + "%, setback " + Math.round(100 * (1 - PC.checks.odds(r.edge).partialOrBetter)) + "%) · " + r.dice.join("+") + " = " + r.total + " → " + r.outcome);
     b.firstExchange = false;
     b.lastExchange = { outcome: r.outcome, dice: r.dice, edge: r.edge, mine: shot, theirs: theirs };
     markRoll(game, "The Exchange", r);
@@ -852,7 +868,8 @@
       var rg = beside ? b.range : "close", mine = beside ? (b.lastExchange || {}).mine : f.crew >= 0.9 * e.crew && chance(state, game, "fleetshot", 0.5) ? "grape" : "round";
       if (!/^(round|chain|grape)$/.test(mine)) mine = "round";
       var r = rawRoll(state, game, "background", gunsBand(state, b, myId, e.id) + sc);
-      noteRaw(game, (f.name || f.cls) + " against the " + (e.name || e.cls), r, beside ? { clean: "a heavy hit on her", partial: "a light hit on her", setback: "she misses" }[r.outcome] : { clean: "a heavy hit on her", partial: "light hits both ways", setback: "a heavy hit on your ship" }[r.outcome]);
+      var nr = noteRaw(game, (f.name || f.cls) + " against the " + (e.name || e.cls), r, beside ? { clean: "a heavy hit on her", partial: "a light hit on her", setback: "she misses" }[r.outcome] : { clean: "a heavy hit on her", partial: "light hits both ways", setback: "a heavy hit on your ship" }[r.outcome]);
+      if (f.ally) nr.ally = f.name || f.cls; // a scripted ally's guns get a box of their own (1-46)
       if (r.outcome !== "setback") hit(state, game, b, myId, e.id, r.outcome === "clean", mine, rg);
       if (!beside && r.outcome !== "clean") hit(state, game, b, e.id, myId, r.outcome === "setback", "round", rg);
       var AL = (f.ally && b.script && b.script.allyLines) || {};

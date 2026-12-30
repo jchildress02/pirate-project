@@ -342,7 +342,7 @@
     overrun: "They've taken your deck.",
     lead: { clean: "You lead the charge and your men pile in behind you.", partial: "You lead the charge and carve out a foothold.", setback: "A blade finds you as you lead the charge." },
     rally: { clean: "Your crew roars back at you.", partial: "The men steady at your shout.", setback: "Your shout is lost in the din." },
-    hold: { clean: "Your crew locks shoulders and holds.", partial: "Your crew gives ground slowly.", setback: "The line buckles." },
+    hold: { clean: "Your crew forms an unbreakable line on the deck.", partial: "Your crew holds the line, barely.", setback: "The line buckles." },
     // PLACEHOLDER lines (2-10): the mortal-wound check.
     mortal: {
       clean: "A second blade finds you. You stagger, but stay on your feet.",

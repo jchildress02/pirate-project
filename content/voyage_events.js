@@ -137,7 +137,7 @@
           clean: { text: "Two cracked heads later, it's over, and nobody argues with you.", fx: [{ morale: 2 }] },
           partial: { text: "It's over, but one of them won't be hauling a line for a week.", fx: [{ wounded: 1 }] },
           setback: { text: "You end up on your back in the rum. The fight stops so both men can help you up.", fx: [{ morale: -2 }] } },
-        { label: "QUARRELS", labelBy: { captains_judgment: "You'll judge this yourself, by the Articles.", settled_ashore: "They can settle it ashore, as the Articles say.", no_blood: "No blood among brothers. Shake hands." },
+        { label: "QUARRELS", labelBy: { captains_judgment: "Break it up. You'll settle this yourself, by the Articles.", settled_ashore: "They can settle it ashore, as the Articles say.", no_blood: "No blood among brothers. Shake hands." },
           check: { type: "Pirate Code", dr: 1 }, approval: ["Order", "Honor"],
           clean: { text: "Grudging nods all round. The Articles are the Articles.", fx: [{ morale: 1 }] },
           partial: { text: "They stop, but one of them is still muttering about the goat.", fx: [{ morale: -1 }] },

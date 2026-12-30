@@ -26,8 +26,11 @@
       PC.state.advanceSeason(state);
       state.splitWinter = null;
       state.ended = null;
-      state.current = { screen: "node" };
       if (state.location) state.location.place = null;
+      // Still in a cell (or on a sandbar): the rest of its season turn, there
+      // (Playtest Pins 0.14, 1-55). No ship: back to finding one.
+      if (state.jail) return PC.prison.afterTurn(state, { lines: [], chips: [] });
+      state.current = { screen: state.shipless ? "shipless" : "node" };
       return;
     }
     state.current = state.ended.from && state.ended.from.screen !== "end" ? state.ended.from : { screen: "node" };

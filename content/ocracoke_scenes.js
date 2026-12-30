@@ -1480,7 +1480,31 @@
     "ocr_dpw_4": {
       "kind": "choice",
       "where": "Ocracoke, the beach",
-      "setup": "\"Huzzah!\" the man cheers. \"This way, I'll lead you to the wrecks.\"\n\n\"I'll go see to the crew,\" says [Mentor]. {mentor.He} heads back toward the *[Ship Name]*.\n\nYou both trudge up the beach for a long while - you guess a mile or two - during which the man introduces himself as Ollie Flanagan, born and raised in Ocracoke and his father's caretaker. He keeps repeating how grateful he is for your help, and when you attempt to get more information, he changes the subject, asking instead if you've seen a small black monkey anywhere.\n\nAs you approach the wrecks, you realize that the forest of masts is more grotesque than it looks from afar. It stretches out past the surf, with a dozen small ships wrecked just off the beach and an unknown number of larger wrecks further out in the depths. Gulls perch on the broken masts, screeching as you grow near. Every ship you can see is green with rot, half-buried in sand, or both.\n\n\"This was the site of a huge battle,\" Ollie says, noticing you staring. \"It's the exact spot where Captain Lilyhook met his end over thirty years ago. That's why the pirates on the beach think it's haunted - Lilyhook's Graveyard, they call it. Won't come near it.\"",
+      "setup": "\"Huzzah!\" the man cheers. \"This way, I'll lead you to the wrecks.\"\n\n\"I'll go see to the crew,\" says [Mentor]. {mentor.He} heads back toward the *[Ship Name]*.\n\nYou both trudge up the beach for a long while - you guess a mile or two - during which the man introduces himself as Ollie Flanagan, born and raised in Ocracoke and his father's caretaker. He keeps repeating how grateful he is for your help, and when you attempt to get more information, he changes the subject, asking instead if you've seen a small black monkey anywhere.",
+      "choices": [
+        {
+          "id": "on",
+          "label": "Continue",
+          "result": {
+            "text": "",
+            "effects": [],
+            "exit": "ocr_dpw_4b"
+          }
+        }
+      ],
+      "title": "A Dying Pirate's Wish",
+      "repeat": "once",
+      "ap": 0,
+      "cast": [
+        "ollie",
+        "mentor"
+      ],
+      "id": "ocr_dpw_4"
+    },
+    "ocr_dpw_4b": {
+      "kind": "choice",
+      "where": "Ocracoke, Lilyhook's Graveyard",
+      "setup": "As you approach the wrecks, you realize that the forest of masts is more grotesque than it looks from afar. It stretches out past the surf, with a dozen small ships wrecked just off the beach and an unknown number of larger wrecks further out in the depths. Gulls perch on the broken masts, screeching as you grow near. Every ship you can see is green with rot, half-buried in sand, or both.\n\n\"This was the site of a huge battle,\" Ollie says, noticing you staring. \"It's the exact spot where Captain Lilyhook met his end over thirty years ago. That's why the pirates on the beach think it's haunted - Lilyhook's Graveyard, they call it. Won't come near it.\"",
       "choices": [
         {
           "id": "icy_terror",
@@ -1531,7 +1555,7 @@
       "cast": [
         "ollie"
       ],
-      "id": "ocr_dpw_4"
+      "id": "ocr_dpw_4b"
     },
     "ocr_dpw_5": {
       "kind": "choice",

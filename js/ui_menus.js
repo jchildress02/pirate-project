@@ -122,7 +122,7 @@
     var check = !signed_ && rd.dr != null ? PC.checks.assess(state, { type: "Pirate Code", dr: rd.dr }) : null;
     html += '<div class="svc" style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">' + greedGauge(g) + '<div style="flex:1;min-width:220px"><p class="sc" style="margin:0">Greed: ' + esc(rep.name) + "</p>" +
       '<ul class="small" style="padding-left:1.1em;margin:4px 0">' +
-      "<li>" + (rd.cheer ? "The crew will cheer: morale +" + rd.cheer + "." : rd.dr == null ? "The crew will accept these terms." : "Terms this harsh have to be read out to the crew: a Pirate Code check.") + "</li>" +
+      "<li>" + (rd.cheer ? "The crew will cheer: morale +" + rd.cheer + "." : rd.dr == null ? "The crew will accept these terms." : "These terms have to be read out to the crew: a Pirate Code check.") + "</li>" +
       "<li>In port: " + (rep.pool === 1 ? "word of fair terms; crew pools as usual." : "crew pools " + (rep.pool > 1 ? "+" : "−") + Math.abs(Math.round((rep.pool - 1) * 100)) + "% at every port.") + "</li>" +
       "<li>You can always loosen a term. Harder terms wait for the Winter split.</li></ul>" + "</div></div>";
     if (!signed_) {
@@ -219,7 +219,7 @@
     var hands = both(C.canMoveHands), guns = both(C.canMoveGuns), g = C.shipGuns(state, f.id), sh = state.ship, count = state.crew.count;
     var row = function (what, id, have, mine, myMax, herMax, can) {
       var ok = !lk && (can.to.ok || can.back.ok);
-      var whyNot = can.to.why === can.back.why ? can.to.why : "To her: " + (can.to.why || "").toLowerCase() + ". To you: " + (can.back.why || "").toLowerCase();
+      var whyNot = can.to.why === can.back.why ? can.to.why : "To her: " + (can.to.why || "").toLowerCase() + ". Back: " + (can.back.why || "").toLowerCase();
       var arrow = function (d, label, glyph) { return ok ? '<button type="button" class="arr" data-step="' + id + '" data-d="' + d + '" aria-label="' + label + '">' + glyph + "</button>" : '<span class="arr off" aria-hidden="true">' + glyph + "</span>"; };
       return '<div class="mvrow"><span class="mvw">' + what + '</span><span class="mvn">' + totalSlot(function () { return "<b>" + (mine + have - (ok ? val(id) : have)) + "</b>"; }, "") + "<small>of " + myMax + "</small></span>" +
         arrow(-1, "Bring one to your flagship", "◂") + '<span class="mvto">move</span>' + arrow(1, "Send one to her", "▸") +
@@ -228,7 +228,7 @@
     };
     var hid = "q-mv-" + f.id, gid = "q-gn-" + f.id;
     var say_ = function () {
-      var h = document.getElementById(hid) ? val(hid) - f.crew : 0, n = document.getElementById(gid) ? val(gid) - g.guns : 0, btn = document.querySelector('[data-act="movefleet"]'), to = function (d) { return d > 0 ? " to " + her : " to you"; };
+      var h = document.getElementById(hid) ? val(hid) - f.crew : 0, n = document.getElementById(gid) ? val(gid) - g.guns : 0, btn = document.querySelector('[data-act="movefleet"]'), to = function (d) { return " to the " + (d > 0 ? (f.name ? "<i>" + esc(f.name) + "</i>" : esc(f.cls.toLowerCase())) : "<i>" + esc(sh.name) + "</i>"); };
       if (btn) btn.disabled = !h && !n;
       if (!h && !n) return "Nothing to move yet";
       if (h && n && (h > 0) === (n > 0)) return "Move " + plural(Math.abs(h), "hand") + " and " + plural(Math.abs(n), "gun") + to(h);
@@ -272,7 +272,7 @@
       line("Hull", Math.round(sh.hull) + " of " + sh.hullMax) + line("Guns", sh.guns + " of " + sh.gunsMax) + line("Speed", sh.speed) + (sh.rigging === "frayed" ? line("Rigging", "frayed") : "") + "</div></div>";
     html += '<div class="holdhead"><h3>In the Hold</h3><b>' + PC.crew.slotsUsed(state) + " of " + PC.crew.holdCapacity(state) + "</b></div>" + holdBarHtml(holdNow());
     var rows = [{ what: "provisions", label: "Provisions", n: state.provisions, dirty: false }];
-    ["clean", "dirty"].forEach(function (k) { if (state.cargo.treasure[k]) rows.push({ what: "treasure", label: UI.tip("Treasure", "Treasure packs five to a slot of the hold.", "Treasure", "plain"), n: state.cargo.treasure[k], dirty: k === "dirty" }); });
+    ["clean", "dirty"].forEach(function (k) { if (state.cargo.treasure[k]) rows.push({ what: "treasure", label: UI.tip("Treasure", "Treasure packs five to a cargo slot.", "Treasure", "plain"), n: state.cargo.treasure[k], dirty: k === "dirty" }); });
     Object.keys(state.cargo.goods).forEach(function (g) { ["clean", "dirty"].forEach(function (k) { var n = state.cargo.goods[g][k]; if (n) rows.push({ what: g, label: esc(g), n: n, dirty: k === "dirty" }); }); });
     html += '<div class="trows">' + rows.map(function (r) {
       var k = "jet:" + r.what + ":" + (r.dirty ? 1 : 0), info = PC.data.goods[r.what], open = fold === k && r.n > 0 && !lk;
