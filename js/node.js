@@ -791,23 +791,30 @@
     return tierOf(state).goods * purchaseMult(state, id, slotNpc(id, "shipwright"), "craftsman");
   }
 
-  function repairPerHp(state) { return money(E().REPAIR_PER_HP * E().SIZE_REPAIR[state.ship.size] * craftMult(state)); }
-  function repairCost(state, hp) { return Math.round(repairPerHp(state) * hp); }
-  function repairTakesAP(state, hp) { return hp >= E().BIG_REPAIR_SHARE * state.ship.hullMax; }
+  // The ship at the yard: the flagship, or any other of his by id (Playtest Pins 0.15, 2-19).
+  function atYard(state, fid) {
+    if (!fid || fid === "flagship") return state.ship;
+    var f = (state.fleet || []).filter(function (x) { return x.id === fid && !x.out && !x.ally; })[0];
+    if (!f) throw new Error("No such ship.");
+    return f;
+  }
+  function repairPerHp(state, fid) { return money(E().REPAIR_PER_HP * E().SIZE_REPAIR[atYard(state, fid).size || 1] * craftMult(state)); }
+  function repairCost(state, hp, fid) { return Math.round(repairPerHp(state, fid) * hp); }
+  function repairTakesAP(state, hp, fid) { return hp >= E().BIG_REPAIR_SHARE * atYard(state, fid).hullMax; }
 
   function shipwrightGreeting(state) { var id = here(state); return greeting(state, id, slotNpc(id, "shipwright"), "shipwright"); }
 
-  function repair(state, hp) {
+  function repair(state, hp, fid) {
     var id = here(state), L = nodeData(id).lines.shipwright;
-    var sh = state.ship;
+    var sh = atYard(state, fid), other = sh !== state.ship;
     hp = Math.min(Math.floor(hp), sh.hullMax - sh.hull);
     if (shipwrightGreeting(state).refuse) return { line: L.refuse };
     if (hp <= 0) return { line: L.nothingToFix };
-    var cost = repairCost(state, hp);
+    var cost = repairCost(state, hp, fid);
     // The Apprentices' free repair (records §10): one repair on the house.
-    var free = id === "norfolk" && state.flags.nor_free_repair;
+    var free = !other && id === "norfolk" && state.flags.nor_free_repair;
     if (free) cost = 0;
-    var ap = repairTakesAP(state, hp) ? 1 : 0;
+    var ap = repairTakesAP(state, hp, fid) ? 1 : 0;
     if (state.ap.left < ap) throw new Error("A big repair takes an action, and you have none left.");
     if (state.money.crew < cost) return { line: L.broke, failed: true };
     state.money.crew -= cost;
@@ -816,7 +823,7 @@
     var fixed = false;
     if (sh.rigging === "frayed") { sh.rigging = "sound"; sh.speed = sh.speedMax; fixed = true; } // §21.7
     var up = ladderTick(state, slotNpc(id, "shipwright"), "commission");
-    PC.state.addLog(state, "Repaired " + hp + " hull for " + cost + " crew gold" + (ap ? " and an action" : "") + (fixed ? "; the frayed rigging is fixed too" : "") + ".");
+    PC.state.addLog(state, "Repaired " + hp + " hull" + (other ? " on the " + (sh.name || sh.cls) : "") + " for " + cost + " crew gold" + (ap ? " and an action" : "") + (fixed ? "; the frayed rigging is fixed too" : "") + ".");
     if (free) state.flags.nor_free_repair = false;
     return { cost: cost, ap: ap, fixedRigging: fixed, line: free ? L.freeRepair : ap ? L.bigRepair : L.repair, rungUp: up, free: free };
   }
@@ -911,7 +918,7 @@
     var r = sellHull(copy, fid);
     if (!r.gold) return null;
     var cost = r.paid * r.payEach;
-    return { home: r.home, paid: r.paid, each: r.payEach, cost: cost, sale: r.gold, net: r.gold - cost };
+    return { home: r.home, across: r.across || [], paid: r.paid, each: r.payEach, cost: cost, sale: r.gold, net: r.gold - cost };
   }
 
   // A ship leaves the fleet: her captain-officer and her hands come back to
@@ -919,15 +926,25 @@
   function handsComeHome(state, f) {
     (state.officers || []).forEach(function (o) { if (o.aboard === f.id) o.aboard = "flagship"; });
     PC.officers.restoreQuartermaster(state);
-    var home = 0, paid = 0, each = PC.crew.payOffEach(state);
+    var home = 0, paid = 0, across = [], each = PC.crew.payOffEach(state);
     var tiers = f.crewTiers || { Green: f.crew };
     E().TIER_ORDER.forEach(function (t) {
       var n = tiers[t] || 0;
       var k = Math.min(n, PC.crew.berths(state));
       if (k) { state.crew.tiers[t] = (state.crew.tiers[t] || 0) + k; state.crew.count += k; home += k; }
-      if (n - k) { paid += n - k; }
+      n -= k;
+      // The flagship's full: any other ship of his with room takes them (Playtest Pins 0.15, 2-14).
+      ourShips(state, "fleet").concat(ourShips(state, "prize")).forEach(function (o) {
+        if (o === f || n <= 0) return;
+        var c = PC.crew.shipCrew(state, o.id), m = Math.min(n, Math.max(0, (c.max || c.crew) - c.crew - c.wounded));
+        if (!m) return;
+        c.tiers[t] = (c.tiers[t] || 0) + m; o.crew += m; n -= m;
+        var was = across.filter(function (x) { return x.id === o.id; })[0];
+        if (was) was.n += m; else across.push({ id: o.id, name: o.name || o.cls, n: m });
+      });
+      paid += n;
     });
-    return { home: home, paid: paid, each: each, paidOff: paid ? payDue(state, here(state), paid * each) : { crew: 0, purse: 0 } };
+    return { home: home, paid: paid, across: across, each: each, paidOff: paid ? payDue(state, here(state), paid * each) : { crew: 0, purse: 0 } };
   }
 
   function sellHull(state, fid) {
@@ -940,11 +957,11 @@
     state.money.crew += p.total;
     state.records.hullsSold = (state.records.hullsSold || 0) + 1; // the end screen (R5)
     state.fleet = state.fleet.filter(function (x) { return x !== f; });
-    var hands = handsComeHome(state, f), home = hands.home, paid = hands.paid, each = hands.each, paidOff = hands.paidOff;
+    var hands = handsComeHome(state, f), home = hands.home, across = hands.across, paid = hands.paid, each = hands.each, paidOff = hands.paidOff;
     // What no longer fits in the smaller hold goes over the side (A9).
     var thrown = PC.crew.jettisonOverflow(state);
     PC.state.addLog(state, "Sold the " + f.cls + (f.name ? " " + f.name : "") + " to the yard for " + p.total + " crew gold.");
-    return { gold: p.total, cut: p.cut, home: home, paid: paid, payEach: each, paidFromPurse: paidOff.purse, paidInGoods: paidOff.taken || [], jettisoned: thrown, line: nodeData(here(state)).lines.shipwright.hullSold || "PLACEHOLDER: \"I'll have my boys break her down for parts. Pleasure doing business.\"" };
+    return { gold: p.total, cut: p.cut, home: home, across: across, paid: paid, payEach: each, paidFromPurse: paidOff.purse, paidInGoods: paidOff.taken || [], jettisoned: thrown, line: nodeData(here(state)).lines.shipwright.hullSold || "PLACEHOLDER: \"I'll have my boys break her down for parts. Pleasure doing business.\"" };
   }
 
   // ---- Ships short of hands (P-1; the warnings ruled December 26) --------------
@@ -976,6 +993,7 @@
   }
   // Fill a ship to her minimum from hands the flagship, then the fleet ships, can spare.
   // A prize ship gets all she needs or none.
+  // limp: half her minimum is enough, to make a port but not to hunt (ruled December 30).
   function fillFromSpare(state, id) {
     var to = PC.crew.shipCrew(state, id), need = to.min - to.crew, moved = 0;
     var sources = ["flagship"].concat((state.fleet || []).filter(function (f) { return f.kind === "fleet" && !f.out && !f.ally; }).map(function (f) { return f.id; })).filter(function (src) { return src !== id; });
@@ -1026,13 +1044,13 @@
   }
   function ourShips(state, kind) { return (state.fleet || []).filter(function (f) { return f.kind === kind && !f.out && !f.ally; }); }
   // Move spare hands to whoever's short. Returns { moved, short: [{ id, name, need }] }.
-  function fillShips(state) {
+  function fillShips(state, limp) {
     var out = { moved: 0, short: [] };
     ["flagship"].concat(ourShips(state, "fleet").concat(ourShips(state, "prize")).map(function (f) { return f.id; })).forEach(function (id) {
       var c = PC.crew.shipCrew(state, id);
       if (c.crew >= c.min) return;
       var r = fillFromSpare(state, id); out.moved += r.moved;
-      if (r.short) { c = PC.crew.shipCrew(state, id); out.short.push({ id: id, name: c.rec ? c.rec.name || c.rec.cls : state.ship.name, need: c.min - c.crew }); }
+      if (r.short) { c = PC.crew.shipCrew(state, id); if (limp && c.crew >= PC.crew.half(c.min)) return; out.short.push({ id: id, name: c.rec ? c.rec.name || c.rec.cls : state.ship.name, need: c.min - c.crew }); }
     });
     // need is how many to hire: the hands already to spare count toward it.
     var spare = ["flagship"].concat(ourShips(state, "fleet").map(function (f) { return f.id; })).reduce(function (n, id) { var c = PC.crew.shipCrew(state, id); return n + Math.max(0, c.crew - c.min); }, 0);
@@ -1040,12 +1058,14 @@
     return out;
   }
   // Give ships up until the rest can sail. Only ever on the captain's word.
-  function giveUpShips(state) {
+  // limp: he's making for a port, so half a crew will do.
+  function giveUpShips(state, limp) {
     var where = isOcean(here(state)) || (state.minigame && state.minigame.kind === "hunt") ? "sea" : "port";
+    if (where === "sea") limp = true;
     var out = { sold: [], abandoned: [], moved: 0, lines: [], chips: [] };
     var value = function (f) { return PC.data.hunt.HULL_VALUE[f.cls] || 0; };
     for (;;) {
-      var r = fillShips(state), can = ourShips(state, "prize").length ? ourShips(state, "prize") : ourShips(state, "fleet");
+      var r = fillShips(state, limp), can = ourShips(state, "prize").length ? ourShips(state, "prize") : ourShips(state, "fleet");
       out.moved += r.moved;
       if (!r.short.length || !can.length) return out;
       var f = can.sort(function (a, b) { return value(a) - value(b); })[0];
@@ -1059,8 +1079,8 @@
   }
   // What giving up would do, worked out on a copy of the save: the warning's
   // text and chips. Null when every ship can sail, or there's none to give up.
-  function shortWarning(state) {
-    var copy = JSON.parse(JSON.stringify(state)), r = giveUpShips(copy);
+  function shortWarning(state, limp) {
+    var copy = JSON.parse(JSON.stringify(state)), r = giveUpShips(copy, limp);
     if (!r.lines.length) return null;
     var L = PC.data.shortPrize, sold = r.sold.length && !r.abandoned.length;
     return { title: L.title, text: r.lines.join("\n\n"), lines: r.lines, chips: r.chips, sold: r.sold, abandoned: r.abandoned,
@@ -1078,7 +1098,7 @@
     var vol = ocracokeVolunteers(state);
     if (vol) return vol;
     if (!ourShips(state, "prize").length && !ourShips(state, "fleet").length) return null;
-    var r = fillShips(state), out = { moved: r.moved, short: r.short, lines: [], warned: false };
+    var r = fillShips(state, where === "sea"), out = { moved: r.moved, short: r.short, lines: [], warned: false };
     if (r.moved) PC.state.addLog(state, "Moved " + r.moved + " hand" + (r.moved === 1 ? "" : "s") + " so every ship can sail.");
     if (where === "sea" && r.short.length) {
       var w = shortWarning(state);
@@ -1141,21 +1161,12 @@
     var paid = PC.crew.payFrom(state, c.price.up);
     state.fleet = state.fleet.filter(function (x) { return x !== f; });
     var wasFleet = f.kind === "fleet", officer = f.officer || null;
-    (state.officers || []).forEach(function (o) { if (o.aboard === fid) o.aboard = "flagship"; });
-    PC.officers.restoreQuartermaster(state);
-    var home = 0, paidOff = 0, each = PC.crew.payOffEach(state);
-    var tiers = f.crewTiers || { Green: f.crew };
-    E().TIER_ORDER.forEach(function (t) {
-      var n = tiers[t] || 0, k = Math.min(n, PC.crew.berths(state));
-      if (k) { state.crew.tiers[t] = (state.crew.tiers[t] || 0) + k; state.crew.count += k; home += k; }
-      paidOff += n - k;
-    });
-    if (paidOff) PC.crew.payFrom(state, paidOff * each, true);
+    var hands = handsComeHome(state, f), home = hands.home, paidOff = hands.paid;
     f.crew = 0; f.crewTiers = {};
     (state.laidUp = state.laidUp || []).push({ ship: f, node: here(state), wasFleet: wasFleet, officer: officer, owed: 0, since: PC.state.stamp(state) });
     var thrown = PC.crew.jettisonOverflow(state);
     PC.state.addLog(state, "Laid up the " + (f.name || f.cls) + " at " + nodeData(here(state)).name + " for " + c.price.up + " gold.");
-    return { up: c.price.up, season: c.price.season, paid: paid, home: home, paidOff: paidOff, jettisoned: thrown, line: (nodeData(here(state)).lines.shipwright || {}).laidUp || E().LAYUP.lines.laidUp };
+    return { up: c.price.up, season: c.price.season, paid: paid, home: home, across: hands.across, paidOff: paidOff, jettisoned: thrown, line: (nodeData(here(state)).lines.shipwright || {}).laidUp || E().LAYUP.lines.laidUp };
   }
   function canRecover(state, fid) {
     var l = laidUpHere(state).filter(function (x) { return x.ship.id === fid; })[0];
@@ -1203,17 +1214,17 @@
   // Move a fleet or prize ship's guns to the flagship, free (§21.6).
   function gunPrice(state) { return money(E().GUN * craftMult(state)); }
 
-  function buyGuns(state, n) {
-    var id = here(state), L = nodeData(id).lines.shipwright;
-    n = Math.min(Math.floor(n), state.ship.gunsMax - state.ship.guns);
+  function buyGuns(state, n, fid) {
+    var id = here(state), L = nodeData(id).lines.shipwright, sh = atYard(state, fid);
+    n = Math.min(Math.floor(n), sh.gunsMax - sh.guns);
     if (shipwrightGreeting(state).refuse) return { line: L.refuse };
     if (n <= 0) return { line: "Every gun port already has a gun.", failed: true };
     var cost = Math.round(gunPrice(state) * n);
     if (state.money.crew < cost) return { line: L.broke, failed: true };
     state.money.crew -= cost;
-    state.ship.guns += n;
+    sh.guns += n;
     ladderTick(state, slotNpc(id, "shipwright"), "commission");
-    PC.state.addLog(state, "Bought " + n + " gun" + (n > 1 ? "s" : "") + " for " + cost + " crew gold.");
+    PC.state.addLog(state, "Bought " + n + " gun" + (n > 1 ? "s" : "") + (sh !== state.ship ? " for the " + (sh.name || sh.cls) : "") + " for " + cost + " crew gold.");
     return { cost: cost, line: L.guns };
   }
 
@@ -1251,7 +1262,7 @@
     if (g && (state.meters.standing[g.faction] || 0) < g.min) {
       return "No one will sign with you: " + fac(g.faction) + " Standing " + sign(state.meters.standing[g.faction] || 0) + " (needs " + g.min + ")";
     }
-    if (nd.faction === "avalon" || nd.faction === "frisia") {
+    if (!nd.openPool && (nd.faction === "avalon" || nd.faction === "frisia")) {
       var v = state.meters.standing[nd.faction] || 0, b = standingBand(state, nd.faction).name;
       if (b === "Hostile" || b === "Enemy") return "No one will sign with you: " + fac(nd.faction) + " Standing " + sign(v) + " (" + b + ")";
       if (b === "Wary") return "Half the usual hands will talk to you: " + fac(nd.faction) + " Standing " + sign(v) + " (Wary)";
@@ -1412,13 +1423,12 @@
     var pool = poolAvailable(state), gold = state.money.crew + state.money.purse + (PC.stash && PC.stash.isHere(state) && PC.stash.access(state).ok ? PC.stash.gold(state) : 0);
     E().TIER_ORDER.forEach(function (t) { var k = Math.min(left, pool[t] || 0); left -= k; cost += k * signingCost(state, t); });
     if (left <= 0 && cost <= gold) return null;
-    return { n: need, ok: state.ap.left >= 1, why: state.ap.left >= 1 ? null : "No actions left this season" };
+    return { n: need, ok: true, ap: state.ap.left >= 1 ? 1 : 0 }; // free with no actions left, so he never waits out a season for it
   }
   function signForShare(state) {
     var o = shareOffer(state);
     if (!o) throw new Error("You don't need to beg for hands.");
-    if (!o.ok) throw new Error(o.why);
-    PC.crew.spendAP(state, 1);
+    if (o.ap) PC.crew.spendAP(state, 1);
     PC.crew.addHands(state, "Green", o.n);
     PC.state.addLog(state, o.n + " Green hand" + (o.n === 1 ? "" : "s") + " signed on for a share alone.");
     return { n: o.n, line: PC.data.shortPrize.forShare.replace(/^PLACEHOLDER: /, "") };
@@ -1440,12 +1450,13 @@
 
   // ---- The arrival and the port fee (§17.1, §20.4, §24.9) ---------------------
 
-  function portFee(state, id) {
+  // size: what a ship of that size would pay; 1 for a bribe, which a ship doesn't set (ruled December 30).
+  function portFee(state, id, size) {
     id = id || here(state);
     var nd = nodeData(id);
     // Halved at the letter issuer's ports (§20.4).
     // With no ship he's charged as a cutter's captain: a fine isn't set by a ship he's lost.
-    return Math.round(nd.portFeeBase * (state.shipless ? 1 : state.ship.size) * standingBand(state, nd.faction).fee * (PC.letters ? PC.letters.feeMult(state, nd.faction) : 1));
+    return Math.round(nd.portFeeBase * E().SIZE_FEE[size || (state.shipless ? 1 : state.ship.size)] * standingBand(state, nd.faction).fee * (PC.letters ? PC.letters.feeMult(state, nd.faction) : 1));
   }
 
   // ---- What pays a debt when crew gold runs short (Menu Design Rulings, December 28-29) ----

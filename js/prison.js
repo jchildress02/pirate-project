@@ -576,7 +576,7 @@
   // his own ship: she's towed in with him, and he keeps all he has.
   function isStranded(state) {
     if (!state.location || !state.ship || state.jail || state.shipless || state.gameOver || state.minigame || !PC.node.isOcean(PC.node.here(state))) return false;
-    return state.crew.count < PC.crew.sailMin(state) && !(state.fleet || []).some(function (f) { return !f.out && !f.ally; });
+    return state.crew.count < PC.crew.limpMin(state) && !(state.fleet || []).some(function (f) { return !f.out && !f.ally; });
   }
   function strand(state) {
     if (!isStranded(state)) throw new Error("You can still sail her.");
@@ -611,6 +611,21 @@
     return { type: "Persuade", dr: P().RESCUE_DR, extra: extra };
   }
 
+  // Where a passing trader leaves him (ruled December 30): the nearest port in
+  // the game that a governor or the merchants hold, never the Admiralty's own;
+  // Norfolk only while there's no other.
+  function towPort(state) {
+    var from = state.location && state.location.node, best = null, W = PC.data.world, spot = function (id) { return W.places.filter(function (p) { return p.id === id; })[0]; };
+    var a = spot(from) || spot("hatteras");
+    W.live.forEach(function (id) {
+      var n = PC.data.nodes[id], p = spot(id);
+      if (!n || !p || n.kind === "ocean" || n.faction !== "avalon" || !/Governor|Merchant/.test(n.control || "")) return;
+      var far = PC.world.apCost(from, id) * 10 + Math.hypot(p.x - a.x, p.y - a.y);
+      if (!best || far < best.far) best = { id: id, far: far };
+    });
+    return best ? best.id : "norfolk";
+  }
+
   function rescue(state) {
     var j = state.jail;
     if (!j || j.kind !== "marooned" || j.stage !== "rescue") throw new Error("Not the moment for that.");
@@ -618,7 +633,7 @@
     var out = { lines: [(j.tow ? L().tow : L()).rescue[r.outcome]], chips: [], outcome: r.outcome };
     j.tries += 1;
     if (r.outcome === "setback") { j.stage = "drift"; return finishStep(state, out); }
-    var to = "norfolk";
+    var to = towPort(state);
     if (r.outcome === "partial") {
       // A price (DEFAULT: 2× the port fee; Haggle isn't built for it): what
       // he has, if not all of it.
@@ -830,7 +845,7 @@
   }
 
   PC.prison = {
-    arrive: arrive, afterTurn: afterTurn, cellAction: cellAction, afterCellAction: afterCellAction, loseEverything: loseEverything,
+    arrive: arrive, towPort: towPort, afterTurn: afterTurn, cellAction: cellAction, afterCellAction: afterCellAction, loseEverything: loseEverything,
     secrets: secrets, liveSecrets: liveSecrets, secretPoints: secretPoints, expose: expose, fenceShut: fenceShut, seasonIndex: seasonIndex,
     chargeFor: chargeFor, captorFor: captorFor, enter: enter, fromScene: fromScene, captureAtSea: captureAtSea,
     talkOffer: talkOffer, interrogate: interrogate, giveUp: giveUp, wait: wait, seasonTurn: seasonTurn,

@@ -62,7 +62,7 @@
     sp1_woods: function (state) { var lb = state.world.lastLandBattle; return !!(lb && (lb.plan === "ambush" || lb.plan === "feigned")); },
     sp1_hasFleet: function (state) { return (state.fleet || []).some(function (f) { return f.kind === "fleet" && !f.out && !f.ally; }); },
     sp1_anyShort: function (state) { return PC.node.topUp(JSON.parse(JSON.stringify(state)), "Able").n > 0; },
-    sp1_shortHanded: function (state) { return state.crew.count < PC.crew.sailMin(state); },
+    sp1_shortHanded: function (state) { return state.crew.count < PC.crew.limpMin(state); },
     // Key's side (PR 6).
     sp1_ownsWarehouse: function (state) { var h = PC.holdings && PC.holdings.find(state, "ocracoke", "warehouse"); return !!(h && !h.destroyed); },
     sp1_lbFlag: function (state, f) { var lb = state.world.lastLandBattle; return !!(lb && lb.flags && lb.flags[f]); },

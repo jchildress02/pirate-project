@@ -2332,7 +2332,7 @@ test("a minigame roll records its outcome and where the log stood, for the resul
   ok(v.log.length > before, "its line follows");
 });
 
-test("moving hands: flagship and fleet ships only, within berths and minimums, free outside a battle (A3)", function () {
+test("moving hands: between the flagship and any other ship, within berths and minimums, free outside a battle (A3)", function () {
   var s = huntReady("move");
   PC.hunt.devFleetShip(s, "Schooner");
   var f = s.fleet[0], crew0 = s.crew.count, f0 = f.crew;
@@ -2341,7 +2341,7 @@ test("moving hands: flagship and fleet ships only, within berths and minimums, f
   r = PC.crew.moveHands(s, f.id, "flagship", 2);
   eq(s.crew.count, crew0 - 1); eq(f.crew, f0 + 1);
   s.fleet.push({ id: "pz", kind: "prize", cls: "Sloop", crew: 5, crewMin: 5, crewMax: 30, cargo: 50, crewTiers: { Green: 5 } });
-  ok(!PC.crew.canMoveHands(s, "flagship", "pz").ok, "prize ships keep their minimum crew");
+  ok(PC.crew.canMoveHands(s, "flagship", "pz").ok, "a prize ship too (Playtest Pins 0.15, 2-14)"); ok(!PC.crew.canMoveHands(s, "pz", "flagship").ok, "but not below her minimum");
   var c = PC.crew.canMoveHands(s, f.id, "flagship");
   ok(c.max <= f.crew - f.crewMin, "never below her minimum");
 });
@@ -2777,11 +2777,11 @@ test("Norfolk: Horace keeps the Tavern, Christoph the yard; level 4 needs Avalon
   eq(PC.node.upgrade(s, "hull").line, PC.data.nodes.norfolk.lines.shipwright.upgradeTop);
 });
 
-test("Norfolk: the crew pool closes below Avalon 0; Enemy captains are turned away", function () {
+test("Norfolk: hands sign on whatever his Standing (ruled December 30); Enemy captains are turned away", function () {
   var s = m7("norpool"); PC.world.sail(s, "norfolk");
   ok(PC.node.poolAvailable(s).Able > 0);
-  s.meters.standing.avalon = -5;
-  eq(PC.node.recruit(s, "Able", 1).line, PC.data.nodes.norfolk.lines.crew.closed);
+  s.meters.standing.avalon = -45; s.ship.crewMax = 60; s.money.crew = 5000;
+  eq(PC.node.recruit(s, "Able", 1).n, 1); eq(PC.node.poolReason(s), null);
   s.meters.standing.avalon = -80;
   PC.world.sail(s, "ocracoke");
   ok(!PC.world.canSail(s, "norfolk").ok);
@@ -3443,11 +3443,12 @@ test("at sea: navy ships attack first only from Heat 50; pirates 35% at black -7
   s.meters.standing.pirates = -70; eq(PC.meters.attacksFirst(s, pirate, lo), "pirate");
 });
 
-test("gates: Norfolk's pool halves at Wary and closes at Hostile; Ocracoke's grows with Dread; the Trade Master refuses at Hostile", function () {
+test("gates: Norfolk's pool takes no account of Standing for now, other ports' do; Ocracoke's grows with Dread; the Trade Master refuses at Hostile", function () {
   var s = atNorfolk("mt7");
+  s.meters.standing.avalon = -45; eq(PC.meters.poolMult(s, "norfolk"), 1); var open = PC.data.nodes.norfolk.openPool; PC.data.nodes.norfolk.openPool = false;
   s.meters.standing.avalon = 25; eq(Math.round(PC.meters.poolMult(s, "norfolk") * 100), 110);
   s.meters.standing.avalon = -15; eq(PC.meters.poolMult(s, "norfolk"), 0.5);
-  s.meters.standing.avalon = -45; eq(PC.meters.poolMult(s, "norfolk"), 0);
+  s.meters.standing.avalon = -45; eq(PC.meters.poolMult(s, "norfolk"), 0); PC.data.nodes.norfolk.openPool = open;
   s.meters.dread = 45; eq(Math.round(PC.meters.poolMult(s, "ocracoke") * 100), 120);
   eq(PC.meters.officialGate(s, "norfolk").ok, false);
   s.meters.standing.avalon = -15; eq(PC.meters.officialGate(s, "norfolk").mult, 1.2);
@@ -3531,10 +3532,10 @@ test("a setback: confiscation, Heat +5 and the port fee again; above the thresho
 test("a clean bribe before the search: they leave, the goods stay", function () {
   var s = inspectAt("ip6", 45);
   s.cargo.treasure.dirty = 5;
-  var purse = s.money.purse, b = PC.inspections.bribeBefore(s);
+  var crew = s.money.crew, purse = s.money.purse, b = PC.inspections.bribeBefore(s);
   PC.scenes.enterScene(s, "insp_search");
   pick(s, /owe a little more/, [6, 6]);
-  eq(s.cargo.treasure.dirty, 5); eq(s.money.purse, purse - b, "from the purse");
+  eq(s.cargo.treasure.dirty, 5); eq(s.money.crew, Math.max(0, crew - b), "from crew gold first"); eq(s.money.crew + s.money.purse, crew + purse - b);
 });
 
 test("laying a ship up: 10% of hull value, then 3% a season; her crew come home; two berths at Norfolk; recovered for 0 AP", function () {
@@ -3683,11 +3684,12 @@ test("anchorage runs up while she's laid up; she can't be taken back until it's 
   eq(s.money.crew, 5000 - owed);
 });
 
-test("bribes at Norfolk's first inspection come from the purse first", function () {
+test("bribes at Norfolk's first inspection come from crew gold first, and the ship's size doesn't set them (ruled December 30)", function () {
   var s = toNorfolk("lt10");
   s.money.purse = 1000; s.money.crew = 1000;
   PC.sceneFns.apply(s, { hook: "nor_pay", what: "bribe_before", mult: 1 });
-  eq(s.money.crew, 1000, "crew gold untouched while the purse covers it");
+  eq(s.money.purse, 1000, "the purse untouched while crew gold covers it"); var paid = 1000 - s.money.crew; eq(paid, 300);
+  s.ship.size = 4; s.money.crew = 1000; PC.sceneFns.apply(s, { hook: "nor_pay", what: "bribe_before", mult: 1 }); eq(1000 - s.money.crew, paid, "a galleon's is the same");
 });
 
 // ---- Milestone 8, PR 4b: Forge a Clearance (§20.3) ----
@@ -5758,13 +5760,13 @@ test("1-3: Liar's Dice knows which raises are legal", function () {
   ok(PC.liarsdice.valid(g, 4, 1), "more dice, any face");
 });
 
-test("2-17: the hiring box says why Norfolk's pool is closed", function () {
-  var s = atNorfolk("bf217");
+test("2-17: the hiring box says why a port's pool is closed", function () {
+  var s = atNorfolk("bf217"), nd = PC.data.nodes.norfolk; nd.openPool = false; nd.crewGate = { faction: "avalon", min: 0 };
   s.meters.standing.avalon = -2;
   var why = PC.node.poolReason(s);
   ok(/No one will sign with you: Avalon Standing −2 \(needs 0\)/.test(why), why);
   s.meters.standing.avalon = 5;
-  eq(PC.node.poolReason(s), null);
+  eq(PC.node.poolReason(s), null); nd.openPool = true; delete nd.crewGate;
 });
 
 test("2-28: the issuer's cut tally starts again with each visit", function () {
@@ -7252,6 +7254,53 @@ test("2-28: Twopenny's men fill his ships to what they need to sail, and nothing
   s.current = { screen: "scene", sceneId: "sp1_pir_ra_end", phase: "choosing" }; s.flags.rearguard = true;
   ok(/his own men climb aboard/.test(PC.scenes.viewScene(s).setup)); PC.scenes.choose(s, 0); PC.scenes.commit(s); eq(s.crew.count, 30); ok(!PC.prison.isStranded(s));
   var t = fresh("p16b-5"); t.crew.count = 12; t.crew.tiers = { Green: 12 }; t.current = { screen: "scene", sceneId: "sp1_pir_ra_end", phase: "choosing" }; ok(!/climb aboard/.test(PC.scenes.viewScene(t).setup));
+});
+
+console.log("Build 0.16, PR 3: big ships, the docks and the Winter (Playtest Pins 0.15)");
+test("big ships: gentler port fees, one price a point for repairs", function () {
+  var s = atNorfolk("p16c-1"), one = PC.node.portFee(s, "norfolk"); eq([2, 3, 4, 5].map(function (n) { return Math.round(10 * PC.node.portFee(s, "norfolk", n) / one) / 10; }), [1.5, 2, 2.5, 3]);
+  var per = PC.node.repairPerHp(s); s.ship.size = 4; eq(PC.node.repairPerHp(s), per);
+});
+test("half a crew can sail to a port but not hunt; under half she drifts", function () {
+  var s = huntReady("p16c-2"); s.ship.crewMin = 30; s.ship.crewMax = 150; var hands = function (n) { s.crew.count = n; s.crew.tiers = { Green: n }; };
+  hands(29); ok(PC.world.canSail(s, "norfolk").ok); var h = PC.hunt.canHunt(s); ok(!h.ok); ok(/Needs 30 hands to hunt/.test(h.why)); hands(15); ok(PC.world.canSail(s, "norfolk").ok); hands(14); ok(!PC.world.canSail(s, "norfolk").ok);
+  s.location = { node: "hatteras", place: null, queue: [] }; ok(PC.prison.isStranded(s)); hands(15); ok(!PC.prison.isStranded(s));
+  PC.hunt.devFleetShip(s, "Brig"); hands(30); s.fleet[0].crew = 7; s.fleet[0].crewTiers = { Green: 7 }; s.location.node = "ocracoke"; s.current = { screen: "node" };
+  ok(PC.node.shortWarning(s), "a hunt asks for a full crew"); eq(PC.node.shortWarning(s, true), null, "a voyage doesn't");
+});
+test("2-14: a sold ship's hands fill the flagship, then his other ships; only the rest are paid off", function () {
+  var s = huntReady("p16c-3"); PC.hunt.devFleetShip(s, "Brig"); PC.hunt.devFleetShip(s, "Sloop"); var a = s.fleet[0], b = s.fleet[1];
+  s.crew.count = 28; s.crew.tiers = { Green: 28 }; s.crew.wounded = 0; s.ship.crewMax = 30; a.crew = 20; a.crewTiers = { Able: 20 }; b.crew = 20; b.crewTiers = { Green: 20 }; b.crewMax = 30; b.wounded = 0; s.location.place = "docks";
+  var pv = PC.node.hullSalePreview(s, a.id); eq([pv.home, pv.across[0].n, pv.paid], [2, 10, 8]);
+  var r = PC.node.sellHull(s, a.id); eq([r.home, r.across[0].n, r.paid], [2, 10, 8]); eq(s.crew.count, 30); eq(b.crew, 30); eq(b.crewTiers.Able, 10);
+});
+test("2-19: the yard mends and arms any ship of his", function () {
+  var s = huntReady("p16c-4"); PC.hunt.devFleetShip(s, "Brig"); var f = s.fleet[0], mine = s.ship.hull, gold = s.money.crew = 5000; f.hull = 30; f.guns = 10; s.location.place = "docks";
+  PC.node.repair(s, 10, f.id); eq(f.hull, 40); eq(s.ship.hull, mine); PC.node.buyGuns(s, 3, f.id); eq(f.guns, 13); eq(gold - s.money.crew, Math.round(PC.node.repairPerHp(s) * 10) + Math.round(PC.node.gunPrice(s) * 3));
+});
+test("the tow leaves him at the nearest governor's or merchants' port in the game, and Norfolk only without one", function () {
+  var s = huntReady("p16c-5"); s.location = { node: "hatteras", place: null, queue: [] }; eq(PC.prison.towPort(s), "norfolk");
+  var W = PC.data.world; W.live.push("edenton"); PC.data.nodes.edenton = { id: "edenton", faction: "avalon", control: "Governor control", kind: "port" }; eq(PC.prison.towPort(s), "edenton"); W.live.pop(); delete PC.data.nodes.edenton;
+});
+test("the Winter: each way of spending it is worth a season", function () {
+  var at = function (seed, node) { var s = m7(seed); s.time.season = 3; s.location = { node: node || "ocracoke", place: null, queue: [] }; s.split = { at: node || "ocracoke", step: "winter" }; s.splitWinter = "1754"; s.current = { screen: "split" }; return s; }, s = at("p16c-6"), m = s.crew.morale;
+  PC.world.spendWinter(s, "carousing"); eq(s.crew.morale - m, PC.data.nodes.ocracoke.freePort ? 15 : 10);
+  s = at("p16c-7"); PC.world.spendWinter(s, "careening"); s.keepPlaying = true; PC.state.advanceSeason(s); PC.state.advanceSeason(s); ok(s.captain.tags.indexOf("Careened") >= 0, "through Summer"); ok(PC.checks.assess(s, { type: "Maneuver", dr: 2 }).parts.some(function (p) { return p.label === "Careened"; })); PC.state.advanceSeason(s); ok(s.captain.tags.indexOf("Careened") < 0);
+  s = at("p16c-8"); s.officers = [{ id: "a", first: "A", rung: 0 }, { id: "b", first: "B", rung: 2 }, { id: "c", first: "C", rung: 1, gone: true }]; PC.world.spendWinter(s, "officers"); eq(s.officers.map(function (o) { return o.rung; }), [1, 2, 1]);
+  s = at("p16c-9"); PC.world.spendWinter(s, "rest"); PC.state.advanceSeason(s); eq([s.ap.left, s.ap.max], [8, 8]); PC.state.advanceSeason(s); eq([s.ap.left, s.ap.max], [7, 7]);
+  s = at("p16c-10", "norfolk"); var st = s.meters.standing.avalon; PC.world.spendWinter(s, "courting"); eq(s.meters.standing.avalon - st, 10);
+});
+test("the Gaming Tables: ten times the stake, and the whole of it on one game makes him a High Roller", function () {
+  var s = m7("p16c-11"); s.time.season = 3; s.location = { node: "ocracoke", place: null, queue: [] }; s.split = { at: "ocracoke", step: "winter" }; s.ap.left = 0; s.money.purse = 2000; s.current = { screen: "split" };
+  PC.world.spendWinter(s, "gaming"); PC.world.finishSplit(s); ok(PC.liarsdice.canPlay(s, { free: true }).ok, "the tables are open with no actions left"); var g = PC.liarsdice.start(s, { free: true });
+  eq(PC.minigames.view(s).stakes, [25, 500]); PC.liarsdice.newGame(s, 495); ok(s.captain.tags.indexOf("High Roller") < 0); g.round = null; PC.liarsdice.newGame(s, 500); ok(s.captain.tags.indexOf("High Roller") >= 0);
+  ok(PC.checks.assess(s, { type: "Cards & Dice", dr: 3 }).parts.some(function (p) { return p.label === "High Roller" && p.value === 1; }));
+  var t = m7("p16c-12"); t.location = { node: "ocracoke", place: "tavern", queue: [] }; t.money.purse = 2000; PC.liarsdice.start(t); eq(PC.minigames.view(t).stakes, [25, 50], "an ordinary night is as it was");
+});
+
+test("every game file parses, the drawing ones too", function () {
+  var fs = require("fs"), path = require("path"), root = path.join(__dirname, "..");
+  ["js", "content"].forEach(function (d) { fs.readdirSync(path.join(root, d)).forEach(function (f) { if (/\.js$/.test(f)) new Function(fs.readFileSync(path.join(root, d, f), "utf8")); }); });
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

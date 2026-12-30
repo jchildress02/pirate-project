@@ -210,7 +210,7 @@
         // The stake stepper moves in fives (B24).
         var smax = Math.min(v.stakes[1], Math.floor(v.purse));
         smax = v.stakes[0] + Math.floor((smax - v.stakes[0]) / v.stakeStep) * v.stakeStep;
-        html += '<div class="svc"><h4>The stake</h4><div class="buyrow">' + qstep("q-stake", stakeBox(v, smax), smax, v.stakes[0], false, v.stakeStep) +
+        html += '<div class="svc"><h4>The stake</h4><div class="buyrow">' + qstep("q-stake", stakeBox(v, smax), smax, v.stakes[0], v.stakes[1] > 200, v.stakeStep) +
           '<button class="primary" data-act="mgstake" data-for="q-stake">Play a game</button></div><p class="note">Stake ' + v.stakes[0] + "-" + v.stakes[1] + " gold from your purse; the winner takes both stakes.</p></div>";
       }
       return put(mgLatest(v.log, v), html + '<div class="actions"><button class="secondary" data-act="mgstop" data-top="1">Leave the table</button></div>' + mgLog(v.log));

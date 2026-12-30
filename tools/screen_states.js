@@ -397,6 +397,9 @@
     ["dive-surface-ask", function () { var s = base(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[1].id, false); return s; }, ['[data-op="surface"]'], "Surface already?"],
     ["docks-sell-ask", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); s.fleet[0].name = "Testy Waters"; return s; }, [go("docks"), counter("ships"), '[data-act="sellhull"]'], "Sell the Testy Waters?"],
     ["fleet-rename", function () { var s = base(); PC.hunt.devFleetShip(s, "Brig"); return s; }, [menu("ship"), tab("fleet"), '.fbtns [data-k^="rename:"]'], "adds its own"],
+    ["winter-tables", function () { var s = base(); s.time.season = 3; s.money.purse = 900; s.location.place = null; PC.liarsdice.start(s, { free: true }); return s; }, [], "25-500 gold"],
+    ["fleet-flag", function () { var s = base(); PC.hunt.devFleetShip(s, "Galleon"); return s; }, [menu("ship"), tab("fleet"), '.fbtns [data-k^="flag:"]'], "Hands to make port"],
+    ["docks-half-crew", function () { var s = base(); s.ship.crewMin = 20; s.ship.crewMax = 60; return s; }, [], "hands to hunt"],
     ["winter-split", function () { var s = base(); s.time.season = 2; s.ap.left = 0; s.flags.sp1_done = true; PC.world.endSeason(s); return s; }, [], null],
     ["jail", function () { var s = norfolk(base()); PC.devtools.jail(s, "Imprisoned"); return s; }, [], null],
     // Build 0.15, PR 4: the way in from a lost battle, and the plans' escape points and party.

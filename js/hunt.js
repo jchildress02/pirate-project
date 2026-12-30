@@ -23,11 +23,13 @@
 
   // ---- Starting --------------------------------------------------------------
 
+  // Half a crew can make a port but not hunt (ruled December 30).
+  function tooFew(state) { return state.crew.count >= PC.crew.limpMin(state) ? "Needs " + PC.crew.sailMin(state) + " hands to hunt" : "Not enough hands to sail her"; }
   function canHunt(state) {
     if (!state.location) return { ok: false, why: "Only from a port" };
     if (!state.articles) return { ok: false, why: "Sign the Articles before you sail" };
     if (state.ap.left < 1) return { ok: false, why: "No actions left this season" };
-    if (state.crew.count < PC.crew.sailMin(state)) return { ok: false, why: "Not enough hands to sail her" };
+    if (state.crew.count < PC.crew.sailMin(state)) return { ok: false, why: tooFew(state) };
     return { ok: true };
   }
 
@@ -958,6 +960,7 @@
 
   function canContinue(state, game) {
     if (game.phase === "after" && (currentPrize(state, game) || !game.after.repairDone)) return { ok: false, why: "Settle the prize first" };
+    if (state.crew.count < PC.crew.sailMin(state)) return { ok: false, why: tooFew(state) };
     if (game.batch && game.batch.next < game.batch.n) return { ok: true, more: true };
     if (state.ap.left < 1) return { ok: false, why: "No actions left this season" };
     if (game.apUsed >= H().MAX_AP) return { ok: false, why: "A hunt is at most three actions" };

@@ -202,12 +202,28 @@
         UI.yardShip(x.cls, dirtyName(x.name || x.cls, x.dirty, false, true), x, (x.kind === "fleet" ? "fleet ship · " + (capt ? name(capt) + ", " + esc(capt.type) : "no captain") : "prize ship") + (x.name ? " · " + esc(x.cls.toLowerCase()) : "") + "", figures(x.crew || 0, x.crewMax, x.wounded, x.crewMin, x.speed, x.cargo)) + UI.CARET + "</button>" + (open ? shipOrders(x, lk, name) : "") + "</section>";
     }).join("") + "</div></div>";
   }
+  // What a ship is like to sail and to keep, beside the one he has (Playtest
+  // Pins 0.15, B-4): a big ship is a project, and says so before he takes her.
+  function flagFacts(s) {
+    var E = PC.data.economy, home = N().here(state), nd = N().nodeData(home), min = PC.crew.minAsFlagship(s.cls, s.crewMin);
+    var c = PC.data.hunt.CLASSES[s.cls] || {}, or = function (v, d) { return v == null || isNaN(v) ? d || 0 : v; };
+    if (nd.kind === "ocean" || !nd.portFeeBase) { home = "ocracoke"; nd = N().nodeData(home); }
+    return { speed: or(s.speed, c.speed), handling: or(s.handling, c.handling), min: min, half: PC.crew.half(min), crewMax: or(s.crewMax, c.crewMax), guns: or(s.gunsMax, c.guns), hold: or(s.cargo, c.cargo), hull: or(s.hullMax, c.hull), fee: N().portFee(state, home, s.size || c.size || 1), port: nd.name, repair: or(s.hullMax, c.hull) * E.REPAIR_PER_HP };
+  }
+  function flagCompare(f) {
+    var sh = state.ship, a = flagFacts({ cls: sh.type, crewMin: sh.crewMin, speed: sh.speed, handling: sh.handling, crewMax: sh.crewMax, gunsMax: sh.gunsMax, cargo: sh.cargo, hullMax: sh.hullMax, size: sh.size }), b = flagFacts(f);
+    var line = function (what, k, more) { var x = a[k], y = b[k]; return '<tr><td>' + what + "</td><td>" + gold(x) + "</td><td><b" + (x === y ? "" : ' class="' + ((more ? y > x : y < x) ? "good" : "bad") + '"') + ">" + gold(y) + "</b></td></tr>"; };
+    return '<table class="grid"><tr><th></th><th>' + esc(sh.name) + "</th><th>" + esc(f.name || f.cls) + "</th></tr>" + line("Speed", "speed", true) + line("Handling", "handling", true) + line("Hands to hunt", "min") + line("Hands to make port", "half") + line("Hull", "hull", true) + line("Gun ports", "guns", true) + line("Berths", "crewMax", true) + line("Hold", "hold", true) +
+      line("Port fee, " + esc(b.port), "fee") + line("Full repair, about", "repair") + "</table>";
+  }
+  UI.flagFacts = flagFacts;
   function shipOrders(f, lk, name) {
     // Any ship can carry the flag (1-30).
-    var fg = PC.hunt.canMakeFlagship(state, f.id), why = lk || (fg.ok ? null : fg.why), prize = f.kind !== "fleet", cc = prize ? PC.officers.canCommission(state, f.id) : null, noC = prize ? lk || (cc.ok ? null : cc.why) : null, asking = prize && !noC && fold === "captain:" + f.id;
-    var html = '<div class="fbody"><div class="fbtns' + (prize ? " odd" : "") + '"><button class="second" data-act="makeflag" data-ship="' + esc(f.id) + '"' + (why ? " disabled" : "") + ">Make her your flagship" + (why ? "<small>" + esc(why) + "</small>" : "") + "</button>" +
+    var fg = PC.hunt.canMakeFlagship(state, f.id), why = lk || (fg.ok ? null : fg.why), prize = f.kind !== "fleet", cc = prize ? PC.officers.canCommission(state, f.id) : null, noC = prize ? lk || (cc.ok ? null : cc.why) : null, asking = prize && !noC && fold === "captain:" + f.id, moving = !why && fold === "flag:" + f.id;
+    var html = '<div class="fbody"><div class="fbtns' + (prize ? " odd" : "") + '"><button class="second' + (moving ? " on" : "") + '" data-act="fold" data-k="flag:' + esc(f.id) + '" aria-expanded="' + moving + '"' + (why ? " disabled" : "") + ">Make her your flagship" + (why ? "<small>" + esc(why) + "</small>" : "") + "</button>" +
       (prize ? '<button class="second' + (asking ? " on" : "") + '" data-act="fold" data-k="captain:' + esc(f.id) + '" aria-expanded="' + asking + '"' + (noC ? " disabled" : "") + ">Make her a fleet ship" + (noC ? "<small>" + esc(noC) + "</small>" : "") + "</button>" : "") +
       '<button class="second" data-act="fold" data-k="rename:' + esc(f.id) + '"' + (lk ? " disabled" : "") + ">Rename her</button></div>" + renameRow(f.id, f.name || "");
+    if (moving) html += '<div class="unfold flagcmp">' + flagCompare(f) + '<button class="primary" data-act="makeflag" data-ship="' + esc(f.id) + '">Move your flag to the ' + esc(f.name || f.cls.toLowerCase()) + "</button></div>";
     if (asking) {
       // An officer from the flagship captains her (3-15). The Quartermaster is said to give up his post right here (1-34).
       var o = cc.officers.filter(function (x) { return x.id === captPick; })[0] || cc.officers[0], warn = PC.officers.qmWarning(o, "the " + (f.name || f.cls));

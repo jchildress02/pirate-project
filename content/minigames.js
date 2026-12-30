@@ -199,6 +199,8 @@
     // No cap on games a sitting: one action holds as many games as the
     // purse covers (B21 of the M5 playtest).
     STAKE_STEP: 5,            // the stake stepper moves in fives (B24)
+    WINTER_STAKES: 10,        // the Gaming Tables' top stake, times the table's own (ruled December 30)
+    highRoller: "PLACEHOLDER: The tavern goes quiet as you push the whole stack to the middle of the table. Whatever happens now, they'll be telling this one for years. (+1 Cards & Dice: High Roller)",
     STAKES: { "Very poor": [25, 50], "Poor": [25, 100], "Modest": [50, 150], "Wealthy": [50, 200] },
     // Playtest Pins 0.12, 2-19: he never calls an opening bid of this many dice or fewer,
     // and pushes one die past his raise this often against a cup of PRESS_SHORT_CUP dice or fewer.

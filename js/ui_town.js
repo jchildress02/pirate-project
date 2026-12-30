@@ -186,9 +186,9 @@
       html += '<h3 class="sc" style="margin:14px 0 6px">' + esc(S.winter) + "</h3>";
       var types = PC.rumors.gatherTypes(state);
       html += opts(PC.world.winterOptions(state).map(function (o) {
-        var meta = { carousing: "Crew morale +5" + (nd.freePort ? ", +5 more at a free port" : "") + ". Revelry.", careening: "The hull fully repaired, free; +1 Outrun in Spring.", officers: "Every officer warms to you a little.",
-          ear: "A free rumor at the start of Spring, of the kind you pick.", courting: "+3 Standing with " + (nd.faction === "avalon" ? "Avalon" : "Frisia") + ".", gaming: "One Liar's Dice session, stakes from your purse. Revelry.",
-          rest: "Clears Wounded, Fevered and Hangover." }[o.id] || "";
+        var meta = { carousing: "Crew morale +" + (nd.freePort ? "15" : "10") + ". Revelry.", careening: "The hull fully repaired, free; +1 Outrun and +1 Maneuver through Summer.", officers: "Every officer warms to you a full step, as far as Friend.",
+          ear: "Three free rumors at the start of Spring, of the kind you pick.", courting: "+10 Standing with " + (nd.faction === "avalon" ? "Avalon" : "Frisia") + ".", gaming: "One Liar's Dice session, stakes from your purse: up to " + gold(PC.liarsdice.stakes(state)[1] * PC.data.minigames.dice.WINTER_STAKES) + " gold a game. Revelry.",
+          rest: "Clears Wounded, Fevered and Hangover. 8 actions in Spring, not 7." }[o.id] || "";
         // Its kinds are buttons of their own, under it (Playtest Pins 0.15, 2-35).
         if (o.id === "ear") return earCard({ act: "nop", label: o.label, meta: meta, lines: '<div class="kinds"><span>Pick a kind:</span>' + types.map(function (t) { return '<button class="secondary" data-act="winterpick" data-opt="ear" data-type="' + esc(t) + '">' + esc(t) + "</button>"; }).join("") + "</div>" });
         return opt({ act: "winterpick", attrs: 'data-opt="' + o.id + '"', label: o.label, meta: meta });
@@ -566,6 +566,19 @@
     return html + "</div>";
   }
 
+  // Mending and arming any other ship of his, right here (Playtest Pins 0.15, 2-19).
+  function shipWork(f) {
+    if (N().shipwrightGreeting(state).refuse) return "";
+    var gap = Math.round(f.hullMax - f.hull), per = N().repairPerHp(state, f.id), most = Math.min(gap, afford(per)), rid = "q-fix-" + f.id, gid = "q-arm-" + f.id;
+    var room = Math.max(0, (f.gunsMax || 0) - (f.guns || 0)), gp = N().gunPrice(state), guns = Math.min(room, afford(gp)), bigOne = function (n) { return N().repairTakesAP(state, n, f.id); };
+    var buy = function (act, box, price, words) {
+      return '<button class="secondary buy" data-act="' + act + '" data-for="' + box + '" data-ship="' + esc(f.id) + '" aria-label="' + words + '">' + UI.COIN + totalSlot(function () { var n = val(box), b = document.querySelector('[data-act="' + act + '"][data-for="' + box + '"]'); if (b) b.disabled = !n || (act === "repair" && bigOne(n) && state.ap.left < 1); return "<b>" + gold(Math.round(n * price)) + "</b>" + (act === "repair" && bigOne(n) ? " · 1 action" : ""); }, "") + "</button>";
+    };
+    return '<h3 class="trade">Work on Her</h3><div class="trows">' +
+      trow({ id: rid, name: "Repairs", price: each(per).replace(" each", " a point"), left: gap > 0 ? gap + " to mend" : "sound", n: Math.max(1, most), max: Math.max(1, most), lock: gap <= 0 ? "Nothing to fix" : most <= 0 ? "Not enough crew gold" : null, after: gap > 0 && most > 0 ? buy("repair", rid, per, "Repair her") : "" }) +
+      trow({ id: gid, name: "Guns", price: each(gp), left: "room for " + room, n: Math.max(1, guns), max: Math.max(1, guns), lock: room <= 0 ? "Every port is full" : guns <= 0 ? "Not enough crew gold" : null, after: room > 0 && guns > 0 ? buy("guns", gid, gp, "Buy guns for her") : "" }) + "</div>";
+  }
+
   // His other ships, one open at a time: selling her is the main button (1-32),
   // with what it costs him said plainly; laying her up and moving guns beside.
   function shipsBody(fl) {
@@ -577,9 +590,9 @@
       var p = N().hullSalePrice(state, f), hh = N().hullSaleHold(state, f.id), lu = N().canLayUp(state, f.id), pr = lu.price || N().layUpPrice(state, f);
       html += yardShip(f.cls, dirtyName(f.name || f.cls, f.dirty, false, true), f, (f.name ? f.cls.toLowerCase() + ", " : "") + kind(f) + " · " + plural(f.guns, "gun") + " · " + plural(f.crew || 0, "hand"));
       html += '<button class="primary wide" data-act="sellhull" data-ship="' + esc(f.id) + '"' + (p.ok ? "" : " disabled") + ">Sell her" + (p.ok ? " · " + gold(p.total) : "<small>" + esc(p.why) + "</small>") + "</button>";
-      if (p.ok) html += '<p class="small cost2">You lose <b>' + hh.loses + " of your " + hh.capBefore + " hold</b>" + (hh.over ? ', and <b class="bad">' + hh.over + " slots of cargo go over the side</b>" : "") + "." + (f.crew ? " Her " + plural(f.crew, "hand") + " come" + (f.crew === 1 ? "s" : "") + " home, and any without a berth are paid off." : "") + "</p>";
+      if (p.ok) html += '<p class="small cost2">You lose <b>' + hh.loses + " of your " + hh.capBefore + " hold</b>" + (hh.over ? ', and <b class="bad">' + hh.over + " slots of cargo go over the side</b>" : "") + "." + (f.crew ? " Her " + plural(f.crew, "hand") + (f.crew === 1 ? " goes" : " go") + " to your flagship, then to any other ship with room; the rest are paid off." : "") + "</p>";
       html += '<div class="bothbig small2"><button class="second" data-act="layup" data-ship="' + esc(f.id) + '"' + (lu.ok ? "" : " disabled") + ">Lay her up<small>" + (lu.ok ? gold(pr.up) + " now, " + gold(pr.season) + " a season" : esc(lu.why)) + "</small></button>" +
-        '<button class="second" data-act="fleetopen" data-ship="' + esc(f.id) + '">Move guns<small>either way, free</small></button></div>';
+        '<button class="second" data-act="fleetopen" data-ship="' + esc(f.id) + '">Move hands and guns<small>either way, free</small></button></div>' + shipWork(f);
     }
     // Impounded here (§43.10): buy one back, from crew gold, then the purse.
     var held = PC.stash ? PC.stash.buyBacks(state) : [];
@@ -612,7 +625,7 @@
     // Broke and short of hands: men who'll come for a share (1-49).
     var share = N().shareOffer(state);
     if (share) html += '<p class="notice warn">You need ' + plural(share.n, "more hand") + " to sail, and you can't afford to sign them.</p>" +
-      opts([opt({ act: "signshare", label: "Offer them a share instead of pay", ap: 1, cost: "1 action", meta: plural(share.n, "Green hand") + ", for nothing up front.", lock: share.ok ? null : share.why })]);
+      opts([opt({ act: "signshare", label: "Offer them a share instead of pay", ap: share.ap || null, cost: share.ap ? "1 action" : null, meta: plural(share.n, "Green hand") + ", for nothing up front.", lock: share.ok ? null : share.why })]);
     var tiers = PC.data.economy.TIER_ORDER.filter(function (t) { return avail[t] || (N().season(state).pool[t]); });
     var why = N().poolReason(state); // 2-17: say why the pool is closed or thin
     if (why) html += '<p class="note">' + esc(why) + "</p>";
@@ -1070,13 +1083,13 @@
     },
     "repair": function (el) {
       var id = who("shipwright");
-      var hp = el.dataset.all ? state.ship.hullMax - state.ship.hull : qty(el);
-      var r = N().repair(state, hp);
+      var hp = el.dataset.all ? state.ship.hullMax - state.ship.hull : qty(el), hers = el.dataset.ship || null;
+      var r = N().repair(state, hp, hers);
       say(id, firstName(id), r.line, null, null, r.failed ? null : { chips: [textChip("hull", "Hull +" + hp, "good"), goldChip(-(r.cost || 0)), r.fixedRigging ? textChip("hull", "Frayed rigging fixed: Speed " + state.ship.speed, "good") : null] });
       bought(r, "Repaired " + hp + " hull");
     },
     "upgrade": function (el) { var id = who("shipwright"); var r = N().upgrade(state, el.dataset.track); say(id, firstName(id), r.line, null, null, r.failed ? null : { chips: [goldChip(-(r.cost || 0))] }); bought(r, "Upgrade bought"); },
-    "guns": function (el) { var id = who("shipwright"); var n = qty(el); var r = N().buyGuns(state, n); say(id, firstName(id), r.line, null, null, r.failed ? null : { chips: [textChip("hull", "+" + plural(n, "gun"), "good"), goldChip(-(r.cost || 0))] }); bought(r, "Bought " + plural(n, "gun")); },
+    "guns": function (el) { var id = who("shipwright"); var n = qty(el); var r = N().buyGuns(state, n, el.dataset.ship || null); say(id, firstName(id), r.line, null, null, r.failed ? null : { chips: [textChip("hull", "+" + plural(n, "gun"), "good"), goldChip(-(r.cost || 0))] }); bought(r, "Bought " + plural(n, "gun")); },
     // One Sign button for every tier (§41.8).
     "signshare": function () { var r = N().signForShare(state); say("hands", null, r.line, null, null, { chips: [textChip("officer", "+" + plural(r.n, "Green hand"), "good")] }); },
     "signhands": function (el) {

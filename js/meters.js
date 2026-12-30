@@ -311,6 +311,7 @@
   function poolMult(state, id) {
     var nd = PC.data.nodes[id];
     if (!nd) return 1;
+    if (nd.openPool) return 1; // Norfolk, until more ports have hands to hire (ruled December 30)
     if (nd.haven) return 1 + R().POOL_STEP * dreadBonus(state);
     if (nd.faction === "avalon" || nd.faction === "frisia") {
       var b = bonus(state.meters.standing[nd.faction]);

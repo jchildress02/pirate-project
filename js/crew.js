@@ -67,6 +67,9 @@
   // the flagship: a prize or fleet cutter hasn't got him aboard and keeps her
   // minimum. Ask this, never `ship.crewMin || 5` (which reads 0 as 5).
   function minAsFlagship(cls, crewMin) { return cls === "Cutter" ? 0 : crewMin || 5; }
+  // Half a crew can bring her to a port, but not hunt or fight a prize (ruled December 30).
+  function half(min) { return Math.ceil((min || 0) / 2); }
+  function limpMin(state) { return half(sailMin(state)); }
   function sailMin(state) { return minAsFlagship(state.ship.type, state.ship.crewMin); }
 
   function skill(state) {
@@ -284,8 +287,8 @@
   function canPay(state, amount) { return state.money.crew + state.money.purse >= amount; }
 
   // ---- Moving hands between your own ships (A3 of the M5 playtest) ---------
-  // Between the flagship and fleet ships only: a prize ship keeps exactly
-  // her minimum crew until she's sold. Free (no action) whenever no battle
+  // Between the flagship and any other ship of his, prizes too (Playtest Pins
+  // 0.15, 2-14). Free (no action) whenever no battle
   // is being fought. The greenest hands move first (DEFAULT).
   function shipCrew(state, id) {
     if (id === "flagship") return { id: id, crew: state.crew.count, wounded: state.crew.wounded || 0, min: PC.crew.sailMin(state), max: state.ship.crewMax, tiers: state.crew.tiers };
@@ -299,7 +302,6 @@
     if (g && g.kind === "hunt" && g.phase === "battle") return { ok: false, why: "Not during a battle", max: 0 };
     var a = shipCrew(state, from), b = shipCrew(state, to);
     if (!a || !b || from === to) return { ok: false, why: "No such ship", max: 0 };
-    if ((a.kind && a.kind !== "fleet") || (b.kind && b.kind !== "fleet")) return { ok: false, why: "A prize ship keeps her minimum crew until she's sold", max: 0 };
     var max = Math.min(a.crew - a.min, b.max - b.crew - b.wounded);
     if (max <= 0) return { ok: false, why: a.crew - a.min <= 0 ? "She can't spare a hand" : "No berths free", max: 0 };
     return { ok: true, max: max };
@@ -508,7 +510,7 @@
   }
 
   PC.crew = {
-    sailMin: sailMin, minAsFlagship: minAsFlagship,
+    sailMin: sailMin, limpMin: limpMin, half: half, minAsFlagship: minAsFlagship,
     BANDS: BANDS,
     band: band,
     addMorale: addMorale, floor: floor,

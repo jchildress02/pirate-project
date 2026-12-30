@@ -193,6 +193,8 @@
     });
     state.time.season += 1;
     if (state.time.season >= SEASONS.length) { state.time.season = 0; state.time.year += 1; }
+    // A Winter of rest is worth an action more in Spring (Playtest Pins 0.15).
+    state.ap.max = AP_PER_SEASON + (state.flags && state.flags.rested === stamp(state) ? 1 : 0);
     state.ap.left = state.ap.max;
     state.rerollsUsed = {};
     if (state.time.season === 0) state.yearStart = { year: state.time.year, purse: state.money.purse, crew: state.money.crew, prizes: (state.records && state.records.prizes) || 0 };

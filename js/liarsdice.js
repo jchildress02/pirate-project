@@ -29,6 +29,8 @@
 
   function stakes(state, node) { return D().STAKES[PC.node.nodeData(node || PC.node.here(state)).tier] || [25, 50]; }
 
+  // The Winter's Gaming Tables play for ten times the stakes (ruled December 30).
+  function limits(state, game) { var s = stakes(state, game.node), x = game.winter ? D().WINTER_STAKES : 1; return [s[0], s[1] * x]; }
   // opts.free: the Gaming Tables Winter (§26.10), no action spent.
   function canPlay(state, opts) {
     var id = PC.node.here(state);
@@ -63,7 +65,7 @@
     var key = [state.world.seed, PC.state.stamp(state), node, "gambler", state.minigames.diceSessions].join("|");
     var rec = PC.npcs.generate(state, { id: "gambler", role: D().pools[node].role, pool: PC.npcs.nodePool(node), node: null, key: key, gender: "m" });
     var game = {
-      kind: "dice", key: "dice|" + node + "|" + state.minigames.diceSessions, node: node,
+      kind: "dice", winter: free, key: "dice|" + node + "|" + state.minigames.diceSessions, node: node,
       opp: { name: rec.full, traits: rec.traits || [] },
       games: 0, won: 0, lost: 0, net: 0, sized: null, marks: 0, round: null, over: false, log: [],
       sessionRerolls: PC.items.has(state, "Loaded Dice") ? [{ name: "Loaded Dice", types: ["Cards & Dice"], op: "cheat" }] : [],
@@ -85,10 +87,16 @@
   function newGame(state, stake) {
     var game = state.minigame;
     if (game.round) throw new Error("A game is already on.");
-    var lim = stakes(state, game.node);
+    var lim = limits(state, game);
     stake = Math.round(stake);
     if (stake < lim[0] || stake > lim[1]) throw new Error("Stakes here are " + lim[0] + "-" + lim[1] + " gold.");
     if (state.money.purse < stake) throw new Error(LN(game.node).broke);
+    // All of it on one game: he's a High Roller from then on, win or lose.
+    if (game.winter && stake === lim[1] && state.captain.tags.indexOf("High Roller") < 0) {
+      state.captain.tags.push("High Roller");
+      M().say(state, game, D().highRoller);
+      PC.state.addLog(state, "Staked " + stake + " gold on one game of Liar's Dice: High Roller.");
+    }
     state.money.purse -= stake;
     game.games += 1;
     game.round = { stake: stake, myN: D().DICE, hisN: D().DICE, opener: "me", peeked: [], cheated: false, history: [] };
@@ -320,7 +328,7 @@
 
   function view(state, game) {
     var g = game.round;
-    var lim = stakes(state, game.node);
+    var lim = limits(state, game);
     return {
       opponent: game.opp.name, games: game.games, won: game.won, lost: game.lost, net: game.net, stakeStep: D().STAKE_STEP || 5,
       stakes: lim, purse: state.money.purse, sized: game.sized, marks: game.marks,

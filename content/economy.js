@@ -35,7 +35,8 @@
     GUN: 100,                 // a gun (§21.6)
     UPGRADE: { 2: 1500, 3: 4000, 4: 8000, 5: 8000 }, // §20.4 (levels 4-5 "from about 8,000")
     SIZE_UPGRADE: { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10 },     // §21.6
-    SIZE_REPAIR: { 1: 1, 2: 1.5, 3: 2, 4: 2.5, 5: 3 },   // §21.6
+    SIZE_REPAIR: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 },   // §21.6; one price for every ship (ruled December 30: a big ship already has more hull to mend)
+    SIZE_FEE: { 1: 1, 2: 1.5, 3: 2, 4: 2.5, 5: 3 },  // the port fee by size (ruled December 30; it was the size itself)
     BIG_REPAIR_SHARE: 0.25,   // a repair of 25%+ of the hull costs 1 AP (§21.6)
     HULL_PER_LEVEL: 0.15,     // Hull upgrade: max HP +15% a level above 1 (§21.6)
     FENCE_RATE: 0.55,         // §20.3

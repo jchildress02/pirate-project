@@ -159,7 +159,7 @@
     if (to === from) return { ok: false, why: "You're already here" };
     if (!state.articles) return { ok: false, why: "Sign the Articles before you sail", articles: true };
     if (splitWinter(state)) return { ok: false, why: "The split takes the whole Winter" };
-    if (state.crew.count < PC.crew.sailMin(state)) return { ok: false, why: "Not enough hands to sail her" };
+    if (state.crew.count < PC.crew.limpMin(state)) return { ok: false, why: "Not enough hands to sail her" };
     var n = PC.data.nodes[to];
     if (n && n.closedAt && PC.node.standingBand(state, n.faction).name === n.closedAt) return { ok: false, why: (n.lines.arrival || {}).turnedAway || "They won't let you in", closed: true };
     var cost = opts.free ? 0 : apCost(from, to);
@@ -545,7 +545,7 @@
     var n = PC.data.nodes[sp_at(state)] || {};
     var chips = [];
     if (id === "carousing") {
-      var m = 5 + (n.freePort ? 5 : 0);
+      var m = 10 + (n.freePort ? 5 : 0);
       PC.crew.addMorale(state, m);
       chips.push({ icon: "morale", text: "Crew morale +" + m, ink: "good" });
     } else if (id === "careening") {
@@ -553,25 +553,28 @@
       if (state.ship.rigging === "frayed") { state.ship.rigging = "sound"; state.ship.speed = state.ship.speedMax; }
       var t = state.captain.tags;
       if (t.indexOf("Careened") < 0) t.push("Careened");
-      // +1 Outrun for the Spring season: the tag lapses at Spring's end.
+      // +1 Outrun and Maneuver through Spring and Summer: the tag lapses at Summer's end.
       state.captain.tagsUntil = state.captain.tagsUntil || {};
-      state.captain.tagsUntil.Careened = (state.time.year + 1) + "-0";
-      chips.push({ icon: "hull", text: "Hull fully repaired · +1 Outrun in Spring", ink: "good" });
+      state.captain.tagsUntil.Careened = (state.time.year + 1) + "-1";
+      chips.push({ icon: "hull", text: "Hull fully repaired · +1 Outrun and Maneuver through Summer", ink: "good" });
     } else if (id === "officers") {
-      (state.officers || []).forEach(function (x) { if (!x.gone) x.approval = (x.approval || 0) + 1; });
-      chips.push({ icon: "person", text: "Every officer warms to you a little" });
+      // A full step warmer, as far as Friend: the last one has to be earned.
+      var V = PC.npcs.RUNG_VALUE, up = (state.officers || []).filter(function (x) { return !x.gone && (x.rung || 0) < V.Friend; });
+      up.forEach(function (x) { x.rung = (x.rung || 0) + 1; });
+      chips.push(up.length ? { icon: "person", text: up.map(function (x) { return x.first; }).join(", ") + (up.length === 1 ? " warms" : " warm") + " to you", ink: "good" } : { icon: "person", text: "Your officers are already your friends" });
     } else if (id === "ear") {
       state.flags.earToGround = opts.type || "World State";
-      chips.push({ icon: "rumor", text: "A rumor of your choosing at the start of Spring" });
+      chips.push({ icon: "rumor", text: "Three rumors of your choosing at the start of Spring" });
     } else if (id === "courting") {
-      PC.meters.addStanding(state, n.faction, 3);
-      chips.push({ icon: "standing", text: (n.faction === "avalon" ? "Avalon" : "Frisian") + " Standing +3", ink: "good" });
+      PC.meters.addStanding(state, n.faction, 10);
+      chips.push({ icon: "standing", text: (n.faction === "avalon" ? "Avalon" : "Frisian") + " Standing +10", ink: "good" });
     } else if (id === "gaming") {
       state.flags.winterTables = stamp(state);
-      chips.push({ icon: "ap", text: "One Liar's Dice session from your purse" });
+      chips.push({ icon: "ap", text: "One Liar's Dice session from your purse, for ten times the usual stakes" });
     } else if (id === "rest") {
       ["Wounded", "Fevered", "Hangover"].forEach(function (tg) { var i = state.captain.tags.indexOf(tg); if (i >= 0) state.captain.tags.splice(i, 1); });
-      chips.push({ icon: "person", text: "Wounds, fever and hangovers cleared", ink: "good" });
+      chips.push({ icon: "person", text: "Wounds, fever and hangovers cleared", ink: "good" }, { icon: "ap", text: "8 actions in Spring", ink: "good" });
+      state.flags.rested = (state.time.year + 1) + "-0";
     }
     sp.spent = { id: id, label: o.label, line: PC.text.render(o.line, state), chips: chips };
     sp.step = "done";

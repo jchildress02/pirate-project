@@ -719,6 +719,8 @@
         }).join("") + '</select> · then <label><input type="radio" name="h-oldfate" value="release" checked> let her go</label> <label><input type="radio" name="h-oldfate" value="scuttle"> sink her</label>' +
         (o.olds.some(function (x) { return x.over; }) ? '<p class="notice warn" style="margin:4px 0">Her hold is smaller than the one she replaces: what no longer fits goes over the side.</p>' : "") + "</div>";
       var note = o.note + (o.addsHold && o.id !== "swap" ? ". " + (o.addsHold > 0 ? "+" : "−") + Math.abs(o.addsHold) + " hold" : "");
+      // Before he moves his flag to her: what she's like to sail and to keep (B-4).
+      if (o.id === "flagship" || o.id === "swap") { var ff = UI.flagFacts(Object.assign({}, PC.data.hunt.CLASSES[p.cls], { cls: p.cls, gunsMax: p.gunsMax, hullMax: p.hullMax })); note += ". Speed " + ff.speed + ", " + (ff.min || "no") + " hands to hunt, a " + gold(ff.fee) + " port fee at " + ff.port + ", about " + gold(ff.repair) + " for a full repair"; }
       return '<div class="hullopt" data-locks="' + esc(JSON.stringify(o.locks)) + '" data-note="' + esc(note) + '">' + radio("h-hull", o.id, o.label, note, o.lock, o.id === "release") + (off ? '<div class="hullmore">' + off + "</div>" : "") + "</div>";
     }).join(""));
     // Her captain (§17.4.8, §17.4.4): a bounty target or a French straggler. His words come first, so his part is always open.
@@ -882,14 +884,14 @@
         // Her name in the question, so the right ship is sold (Playtest Pins 0.15, 2-9).
         var sold = (state.fleet || []).filter(function (x) { return x.id === el.dataset.ship; })[0] || {}, whom = "the " + (sold.name || String(sold.cls || "ship").toLowerCase());
         var txt = (pv.home ? plural(pv.home, "hand") + " come" + (pv.home === 1 ? "s" : "") + " home" /* pin 1-11: no "Her" (it isn't her whole crew) */ : "None of her hands can come home") +
-          (pv.paid ? "; " + pv.paid + " can't be berthed and " + (pv.paid === 1 ? "is" : "are") + " paid off (" + gold(pv.cost) + " gold)." : ".") +
+          (pv.across.length ? ", and " + pv.across.map(function (x) { return x.n + " go to the " + x.name; }).join(", ") : "") + (pv.paid ? "; " + pv.paid + " can't be berthed and " + (pv.paid === 1 ? "is" : "are") + " paid off (" + gold(pv.cost) + " gold)." : ".") +
           " Sale: " + gold(pv.sale) + ". Net: " + gold(pv.net) + ".";
         if (hh && hh.over) txt += "\n\nSelling her also takes " + hh.loses + " slots out of your hold. What's left won't fit, so this goes over the side:\n\n" +
           hh.plan.map(function (x) { return x.n + " " + (x.what === "provisions" ? "provisions lots" : x.what) + (x.dirty ? " (dirty)" : ""); }).join(", ") + "\n\nSell what you can first, or keep her.";
         if (confirmFirst(el, "Sell " + whom + "?", txt, hh && hh.over ? "Sell her anyway" : "Sell her")) return;
       }
       var r = N().sellHull(state, el.dataset.ship);
-      say(id, firstName(id), r.line, null, null, r.gold ? { chips: [goldChip(r.gold), r.home ? textChip("officer", plural(r.home, "hand") + " back aboard") : null, r.paid ? textChip("officer", plural(r.paid, "hand") + " paid off: no berths" + (r.paidFromPurse ? " (" + gold(r.paidFromPurse) + " from your purse)" : "") + (r.paidInGoods.length ? " (they took " + r.paidInGoods.join(", ") + ")" : "")) : null]
+      say(id, firstName(id), r.line, null, null, r.gold ? { chips: [goldChip(r.gold), r.home ? textChip("officer", plural(r.home, "hand") + " back aboard") : null].concat((r.across || []).map(function (x) { return textChip("officer", plural(x.n, "hand") + " to the " + x.name); })).concat([r.paid ? textChip("officer", plural(r.paid, "hand") + " paid off: no berths" + (r.paidFromPurse ? " (" + gold(r.paidFromPurse) + " from your purse)" : "") + (r.paidInGoods.length ? " (they took " + r.paidInGoods.join(", ") + ")" : "")) : null])
           .concat((r.jettisoned || []).map(function (x) { return textChip("cond", x.n + " " + x.what + " over the side", "bad"); })) } : null);
       if (r.gold) toast("Sold her · +" + gold(r.gold) + " crew gold");
     },

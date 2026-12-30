@@ -120,7 +120,9 @@
   // modifier here.
   // The minigames' tags and items (§14.5, §14.4, §32.12).
   // Careening over a split Winter (§26.10): +1 Outrun for the Spring season.
-  add("Careened", { edge: plus(["Outrun"], 1) });
+  add("Careened", { edge: plus(["Outrun", "Maneuver"], 1) });
+  // Earned by the biggest stake at the Winter tables (ruled December 30; "Gambler" is a flaw's name already).
+  add("High Roller", { edge: plus(["Cards & Dice"], 1) });
   add("Hangover", { edge: plus(["Keep Watch", "Notice Danger", "Read People"], -1) });
   add("Waterlogged", { edge: plus(["Endure"], -1) }); // placeholder (§14.5)
   add("Card Sharp", { reroll: reroll(["Cards & Dice"]) });
