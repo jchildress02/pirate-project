@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 27;
+  var SAVE_VERSION = 28;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -49,6 +49,8 @@
       settings: { showDice: false },
     };
     addMilestone2Fields(state, startNode);
+    state.towns = { at: startNode, n: {} }; // how often he's come to each town: Ocracoke's first visit is by day (build 0.14 PR 11)
+    if (startNode) state.towns.n[startNode] = 1;
     addMilestone3Fields(state);
     addMilestone4Fields(state);
     addMilestone5Fields(state);
@@ -396,6 +398,16 @@
       // first visit. An old save sees each one once more.
       data.visits = data.visits || {};
       data.saveVersion = 27;
+    }
+    if (data.saveVersion === 27) {
+      // Version 28 (build 0.14, PR 11): how often he's come to each town. An
+      // older save past Ocracoke's opening scene has had its day there.
+      var been = {};
+      Object.keys(data.nodes || {}).forEach(function (id) { been[id] = 2; });
+      if (data.location && data.location.node && !been[data.location.node]) been[data.location.node] = 2;
+      if (!(data.flags || {}).ocr_opening_done && been.ocracoke) been.ocracoke = 1;
+      data.towns = { at: (data.location || {}).node || null, n: been };
+      data.saveVersion = 28;
     }
     return data;
   }

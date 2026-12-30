@@ -18,8 +18,11 @@
     s.articles = { terms: PC.articles.defaults(), greed: 0, signed: { year: 1754, season: 0 } };
     s.money.crew = 5000; s.money.purse = 900;
     at(s, "ocracoke");
+    s.towns = { at: "ocracoke", n: { ocracoke: 2 } }; // past the first visit, so it's night
     return s;
   }
+  // Ocracoke's first visit, by day.
+  function first() { var s = base(); s.towns.n.ocracoke = 1; return s; }
   // Stand in a node (and a place) with everything there already seen.
   function at(s, node, place) {
     PC.node.initNode(s, node);
@@ -136,6 +139,18 @@
     ["prologue", null, ['[data-act="new"]'], null],
 
     ["ocracoke", base, [], "Hunt for Prizes"],
+    ["day-town", first, [], "Hunt for Prizes"],
+    ["day-docks", first, [go("docks")], "Ship Upgrades"],
+    ["day-graveyard", first, [go("graveyard")], "dive host"],
+    ["day-clerk", first, [go("clerk")], null],
+    ["day-stash", first, [go("stash")], "Nothing buried yet"],
+    ["day-merchant", first, [go("merchant")], "provisioner"],
+    ["day-sandbar", function () { var s = first(); s.seen = {}; PC.scenes.enterScene(s, "ocr_sandbar"); return s; }, [], null],
+    ["day-geezer", function () { var s = first(); PC.scenes.enterScene(s, "ocr_dpw_9"); return s; }, [], null],
+    ["day-dive", function () { var s = first(); s.location.place = "graveyard"; PC.salvage.startGraveyardDive(s, PC.salvage.wrecksOnOffer(s, "ocracoke")[0].id, false); return s; }, [], null],
+    ["day-foul", function () { var s = first(); s.time.season = 2; return s; }, [], "Hunt for Prizes"],
+    ["battle-day-escape", function () { return scene(base(), "sp1_pir_escape"); }, [], "already here"],
+    ["battle-day-prep", function () { return scene(base(), "sp1_pir_prep"); }, [], "preparing"],
     ["ocracoke-arrival-popup", function () { var s = base(); s.crew.wounded = 2; PC.node.arrive(s, "ocracoke", { fromHunt: true }); return s; }, [], null],
     // The bills (build 0.14, PR 6): crew gold covers it, the hold, the purse, not enough, a voyage's.
     ["arrival-bill-paid", function () { return bill(760, 310, { "Scotch whisky": 5 }); }, [], "Go ashore"],

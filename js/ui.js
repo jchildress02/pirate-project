@@ -70,7 +70,7 @@
     var art = /^(scene|event|jail|shipless|mutiny|split|landbattle)$/.test(screen) || (screen === "minigame" && state.minigame && state.minigame.kind === "hunt") ? UI.sceneArt() : null;
     // Over a backdrop the words sit on a solid panel; beside a picture they need none.
     if (art && art.kind === "backdrop" && screen !== "landbattle") content = '<div class="storypanel">' + content + "</div>";
-    UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + stageKind(screen, art) + '">' + (screen === "node" ? UI.scenery(PC.node.here(state), state.location.place) : art ? art.html : screen === "minigame" ? UI.gameBack(state.minigame.kind, PC.minigames.view(state)) : "") + content + "</main>" + tabBar()) +
+    UI.root.innerHTML = frame(topBar() + '<main class="stage st-' + screen + stageKind(screen, art) + '">' + (screen === "node" ? UI.scenery(PC.node.here(state), state.location.place) : art ? art.html : screen === "minigame" ? UI.gameBack(state.minigame.kind, Object.assign({ day: PC.node.firstDay(state) }, PC.minigames.view(state))) : "") + content + "</main>" + tabBar()) +
       popupHtml() + UI.huntSheetHtml() + UI.orderSheetHtml() + menuHtml();
     wire();
     if (screen === "map") UI.mapMounted();

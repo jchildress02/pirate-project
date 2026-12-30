@@ -97,13 +97,14 @@
 }
 /* Light: lawful ports by day. Dark brown text on cream. */
 .mood-daylight {
+  /* The accent is Crown gold (1-37, 5n), dark enough to read on the page; the gold itself is on Set Sail. */
   --bg0: #f4ead2; --bg1: #ecdcb6; --bg2: #e0c48e;
-  --ink: #2e1d10; --head: #2e1d10; --faded: #5a4632; --accent: #1d5a70;
+  --ink: #2e1d10; --head: #2e1d10; --faded: #5a4632; --accent: #7a5206;
   --good: #2c5a20; --mid: #6e4c04; --bad: #8a2618; --sea: #1a5268; --gilt: #a8741a;
   --frisia: #8f3f0e; --avalon: #6e4c04; --pirates: #2b2622;
   --rule: rgba(110,80,46,.6); --rule-soft: rgba(110,80,46,.3); --frame: #7a5a36;
-  --card: #fbf4e2; --card2: #fffaf0; --wash: #e3eadb; --pick: #fffaf0; --pickline: #7a5a36;
-  --solid: #efe1c0; --goline: #6e1a12; --btn1: #1f6f8b; --btn2: #1d5a70; --btnink: #fbf3df; --glow: rgba(44,143,176,.6);
+  --card: #fbf4e2; --card2: #fffaf0; --wash: #f6e4b0; --pick: #fffaf0; --pickline: #a57718;
+  --solid: #efe1c0; --goline: #6e1a12; --btn1: #e3b23c; --btn2: #d9a21c; --btnink: #2e1d10; --glow: rgba(217,162,28,.65);
   color-scheme: light;
 }
 /* Paper: popups, the chart, and anything else written on a sheet. */

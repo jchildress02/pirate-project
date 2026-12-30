@@ -266,6 +266,7 @@
   // own (§17.2); a place with a locked line shows as a locked row (the
   // Admiralty House in Milestone 7); a split Winter closes the town (§26.9).
   function places(state) {
+    trackTown(state);
     if (PC.ocrAfter) PC.ocrAfter.sync(state);
     var id = here(state), nd = nodeData(id);
     var ocr = id === "ocracoke";
@@ -310,6 +311,7 @@
 
   // Entering a location. Returns a scene to play first, if one fires.
   function enter(state, place) {
+    trackTown(state);
     if (PC.ocrAfter) PC.ocrAfter.sync(state);
     var p = places(state).filter(function (x) { return x.id === place; })[0];
     if (!p) throw new Error("No such place: " + place);
@@ -1545,9 +1547,27 @@
   // captives, holdings, then the port fee (§24.9). Returns the popup. Its
   // `lines` say everything; `tell` is what's left to say beside the bill
   // (`bill`, below), which holds every sum (PR 6 of build 0.14).
+  // ---- How often he's come to a town (build 0.14, PR 11) ----------------------
+  // state.towns: { at: where he is, n: { ocracoke: 2 } }. Every arrival counts,
+  // home from a hunt too; turning up some other way (an escape, a storm) counts
+  // when the place changes.
+  function trackTown(state, again) {
+    var t = (state.towns = state.towns || { at: null, n: {} }), id = here(state);
+    if (!id || (t.at === id && !again)) return;
+    t.at = id; t.n[id] = (t.n[id] || 0) + 1;
+  }
+  // Ocracoke's first visit is in daylight (Menu Design Rulings, "Day and
+  // weather"); it's night there from the next arrival on. Only for show: the
+  // sailing weather is what it is.
+  function firstDay(state, id) {
+    id = id || here(state);
+    return id === "ocracoke" && !!state.location && ((state.towns || {}).n || {})[id] === 1 && !(PC.ocrAfter && (PC.ocrAfter.ruined(state) || PC.ocrAfter.admiralty(state)));
+  }
+
   function arrive(state, id, opts) {
     opts = opts || {};
     id = id || here(state);
+    trackTown(state, true);
     if (PC.ocrAfter) PC.ocrAfter.sync(state);
     var nd = nodeData(id), L = nd.lines.arrival;
     var lines = [];
@@ -1693,7 +1713,7 @@
   PC.node = {
     sellProvisions: sellProvisions,
     provisionsSellPrice: provisionsSellPrice,
-    sellAll: sellAll,
+    sellAll: sellAll, trackTown: trackTown, firstDay: firstDay,
     sellPlan: sellPlan, sellable: sellable, sellEverything: sellEverything, sellBasket: sellBasket,
     buyPlan: buyPlan, buyBasket: buyBasket, fillPlan: fillPlan,
     visitSales: visitSales,

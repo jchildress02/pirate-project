@@ -53,6 +53,15 @@
         g('<circle cx="340" cy="760" r="190"/><circle cx="720" cy="830" r="260"/><circle cx="1080" cy="780" r="200"/>', 'fill="url(#scSmoke)" class="smokes"');
     },
     beach: function () { return shoreNight(true); },
+    // Ocracoke's first visit, by day (Menu Design Rulings 5a).
+    beach_day: function () {
+      var c = K.BRIGHT;
+      return wideSky("bdBcD", c.sky) + K.clouds([[230, 130, 130, 22], [310, 112, 76, 24], [1210, 150, 150, 24], [1120, 250, 100, 14], [700, 80, 90, 12]]) + K.gull(270, 270, 1) + K.gull(330, 240, 0.8) + K.gull(1150, 330, 0.9) + path("M0 540Q200 512 420 532T840 526T1440 536V570H0Z", c.land) + rect(0, 552, 1440, 180, c.sea) + at(1130, 0, 1, g(K.glitter(0, 560, 684, "#f0fafc", 0.7))) + at(1230, 604, 1.25, K.pirateSloop(c, "#4a2c1c"), 1) + at(320, 574, 0.7, K.pirateSloop(c)) + at(980, 560, 0.4, sloop("#5a3420", c.sail), 1) +
+        wide(692, c.foam, 1, "surf", 6) + path("M0 716C300 690 560 700 820 718S1260 730 1440 714V900H0Z", c.sand) + path("M0 790C260 766 560 780 780 796S1240 806 1440 790V900H0Z", c.sand2) + at(150, 744, 1.3, K.hut(c, 0)) + at(310, 738, 0.95, K.hut(c, 2, 1)) + at(1230, 818, 1.3, K.coldFire(c)) + at(1322, 842, 1, barrel("#8a5f38", "#4a321c")) + at(1160, 836, 1.35, K.person("#1f7a86", "#8a5a3c")) + at(1290, 830, 1.35, K.person("#c4372a", "#c99c77")) + at(40, 774, 1.6, palm(c.palm)) + at(1396, 774, 1.7, palm(c.palm), 1) + at(90, 880, 1.4, K.oats(c.oat));
+    },
+    grave_day: function () {
+      return wideSky("bdGrD", K.BRIGHT.sky) + K.clouds([[260, 120, 130, 20], [1180, 160, 150, 22], [700, 90, 90, 12]]) + K.gull(250, 250, 1) + K.gull(1160, 300, 0.9) + rect(0, 556, 1440, 350, K.BRIGHT.sea) + at(1130, 0, 1, g(K.glitter(0, 566, 660, "#f0fafc", 0.7))) + K.sunk(330, 596, 0.7, -12, 1, "#7e6c58") + K.sunk(1120, 592, 0.7, 9, 0, "#7e6c58") + K.sunk(150, 640, 1.5, 11, 1, "#5a422f") + K.sunk(1300, 640, 1.6, -9, 0, "#5a422f") + wide(676, "#2388a6", 0.9, "surf slow", 8) + wide(752, "#3eaab6", 0.92, "surf", 10) + wide(812, "#c6e6e8", 1, "surf", 6) + path("M0 836C260 806 560 818 780 834S1240 846 1440 828V900H0Z", K.BRIGHT.sand) + at(1240, 884, 1.2, tent("#f6eedb", "#d3c29c", "#6a5136")) + at(180, 890, 1.1, barrel("#8a5f38", "#4a321c"));
+    },
     // A spit of sand with nobody on it.
     isle: function () { return shoreNight(false); },
     ruin: function () {
@@ -140,8 +149,16 @@
   function shore(c1, c2) { return path("M0 640C160 616 330 622 480 640S740 652 820 638V800H0Z", c1) + path("M0 706C140 684 300 694 430 710S690 716 820 704V800H0Z", c2); }
   function redSea(id) { return K.sky(id, REDSKY) + g('<ellipse cx="320" cy="170" rx="300" ry="70"/><ellipse cx="640" cy="110" rx="280" ry="70"/><ellipse cx="560" cy="250" rx="240" ry="40"/>', 'fill="#120606" opacity=".7" class="cloud"') + rect(0, 478, 820, 170, "#2a0c0e") + K.glitter(520, 488, 606, "#ff9a5a", 1.4); }
   var PLATE = {
+    // The day of the battle (5e): the first visit's beach gone grey, the clouds
+    // black, the Admiralty's sails coming on and the pirates running for their boats.
     ocracoke_rearguard: function () {
-      return redSea("plFle") + fleet(500, "#0a0506") + swell(612, "#c98a6a", 0.35, "surf", 6) + shore("#5a3a28", "#3a241a") + at(250, 654, 0.95, shack("#0a0506", "#060304", "#ffb95a")) + at(780, 660, 1.2, palm("#060304"), 1) + at(330, 734, 1, bags(5, "#4a3426", "#3a281e")) + at(600, 748, 1, bags(5, "#4a3426", "#3a281e")) + [[360, 700, 1], [420, 706, 1.05], [560, 706, 1.05], [640, 712, 1.1]].map(function (p) { return at(p[0], p[1], p[2], man("#0c0606")); }).join("") + at(500, 716, 1.25, man("#1f6f6a", "#0c0606", rect(-15, -42, 30, 6, "#b8352a") + path("M14 -64L48 -96", "none", ' stroke="#c8c0b0" stroke-width="4"')));
+      var c = K.GREY;
+      return K.sky("plFle", c.sky) + g('<ellipse cx="150" cy="90" rx="330" ry="94"/><ellipse cx="620" cy="70" rx="360" ry="100"/><ellipse cx="470" cy="186" rx="260" ry="50"/>', 'fill="#20272d" opacity=".93" class="cloud"') + g('<ellipse cx="660" cy="330" rx="280" ry="30"/>', 'fill="#a3aeb2" opacity=".5" class="cloud"') +
+        path("M0 470Q120 446 230 462T470 458T820 466V500H0Z", c.land) + rect(0, 474, 820, 170, c.sea) + [[520, 0.13], [562, 0.16], [606, 0.15], [652, 0.2], [704, 0.18], [752, 0.23], [798, 0.2]].map(function (p) { return at(p[0], 476, p[1], frigate("#26303a", "#eef0ea")); }).join("") +
+        g(swell(532, c.foam, 0.5, "surf", 13) + swell(541, c.sea, 1, "surf", 13) + swell(576, c.foam, 0.5, "surf slow", 13) + swell(585, "#34505d", 1, "surf slow", 13)) + at(470, 540, 0.62, K.pirateSloop(c), 1) + at(340, 520, 0.4, sloop("#5a3420", c.sail)) + swell(612, c.foam, 1, "surf", 7) +
+        path("M0 640C160 616 330 622 480 640S740 652 820 638V800H0Z", c.sand) + path("M0 706C140 684 300 694 430 710S690 716 820 704V800H0Z", c.sand2) + at(166, 652, 0.7, K.hut(c, 1)) + at(250, 654, 1.02, K.hut(c, 0)) + at(394, 650, 0.82, K.hut(c, 2, 1)) + at(113, 684, 1.05, palm(c.palm)) + at(331, 660, 0.95, palm(c.palm)) + at(783, 668, 1.22, palm(c.palm), 1) +
+        at(450, 744, 0.75, barrel("#6a5440", "#3f3226")) + at(540, 738, 0.8, K.coldFire(c)) + [[470, 672, 0.6, "#54443c", "#8a6a54"], [520, 676, 0.62, "#3f5a60", "#7a5a48"], [586, 680, 0.66, "#6a3e38", "#a58268"], [648, 686, 0.7, "#4c4a44", "#7a5a48"]].map(function (p) { return at(p[0], p[1], p[2], '<g transform="rotate(9)">' + K.person(p[3], p[4], "#8a8272") + "</g>"); }).join("") +
+        at(612, 754, 1.02, K.person("#5e3f3c", "#a58268", "#d8d4c6")) + at(682, 760, 1.02, K.person("#37606a", "#7a5646", "#d8d4c6")) + at(66, 770, 1, K.oats(c.oat)) + at(748, 784, 1, K.oats(c.oat));
     },
     ocracoke_barrage: function () {
       return redSea("plBar") + fleet(498, "#0a0506", true) + at(420, 612, 0.8, splash("#d9b0a0")) + at(690, 618, 0.7, splash("#d9b0a0")) + swell(612, "#c98a6a", 0.35, "surf", 6) + shore("#4a2c20", "#2c1812") + [[250, 660, 1.15], [430, 652, 0.85]].map(function (p) { return at(p[0], p[1], p[2], path("M-52 0V-44L-40 -56L-34 -30L-22 -62L-10 -24L6 -58L12 -20L30 -48L52 -30V0Z", "#0a0505")); }).join("") + at(250, 660, 1.3, fire()) + at(436, 654, 0.9, fire()) + path("M560 700C540 620 570 560 548 500C590 540 600 520 620 470C628 540 660 560 640 640C664 610 676 620 684 600C690 660 676 690 668 708Z", "#6b4630", ' opacity=".85" class="shot" style="--d:-2.2s"') + at(320, 744, 1.05, bags(5, "#4a3426", "#3a281e")) + at(640, 752, 1.1, cannon("#0a0606", "#1c0f0a")) + at(520, 750, 1.1, path("M-40 0Q-36 -34 0 -36Q30 -36 34 -14L46 0Z", "#0c0606") + '<circle cx="-34" cy="-22" r="11" fill="#0c0606"/>') + at(400, 752, 1, path("M-40 0Q-36 -34 0 -36Q30 -36 34 -14L46 0Z", "#1f4f4c") + '<circle cx="-34" cy="-22" r="11" fill="#0c0606"/>') + K.embers(26);
@@ -174,7 +191,7 @@
     ocracoke_camp: function () {
       return K.sky("plCam", [[0, "#050304"], [0.5, "#1f0c0c"], [0.7, "#3c1712"]]) + g('<ellipse cx="280" cy="130" rx="300" ry="70"/><ellipse cx="640" cy="100" rx="300" ry="76"/>', 'fill="#0a0506" opacity=".8" class="cloud"') + [[80, 560, 380], [700, 556, 420], [790, 566, 470], [250, 552, 330]].map(function (t) { return at(t[0], t[1], 1, pine(t[2], "#120808")); }).join("") + path("M0 600Q220 570 430 590T820 584V800H0Z", "#2a1610") + at(300, 670, 1.15, tent("#8a6a4a", "#5a422e", "#ffb95a")) + at(700, 676, 1.2, tent("#8a6a4a", "#5a422e", "#ffb95a")) + at(505, 640, 0.8, tent("#6a5038", "#46321f", "#e89a48")) + path("M0 706Q200 684 420 704T820 696V800H0Z", "#1c0e0a") + at(500, 738, 1.25, fire()) + at(610, 752, 0.95, barrel("#5a3618", "#8a6426")) + at(660, 758, 0.85, barrel("#5a3618", "#8a6426")) + [[400, 748, 1.15], [350, 756, 1.1]].map(function (p) { return at(p[0], p[1], p[2], marine("#b8862b", "#140a06", "#6b4a36")); }).join("") + at(580, 766, 1.1, man("#0c0606"));
     },
-    geezer: function () { return K.DRAW.graveyard(); },
+    geezer: function () { return PC.node.firstDay(state) ? K.DRAW.graveyard_day() : K.DRAW.graveyard(); },
   };
 
   // Rough weather in a drawing: rain, and the far-off flash.
@@ -194,10 +211,13 @@
   function spotKey(node, place) {
     var k = UI.sceneryKey(node, place), A = PC.ocrAfter;
     if (place === "tavern" && k !== "tent") return "tavern";
+    var first = PC.node.firstDay(state, node);
+    if (first && place === "graveyard") return "grave_day";
     if (place === "graveyard" || place === "stash") return "grave";
     if (place === "admiralty" || place === "lounge") return "office";
     if ((PC.data.nodes[node] || {}).kind === "ocean") return "sea";
     if (node === "ocracoke" && A && A.ruined(state)) return "ruin";
+    if (first) return "beach_day";
     return node === "norfolk" || k === "tent" || (node === "ocracoke" && A && A.admiralty(state)) ? "harbor" : "beach";
   }
   function foul() { return PC.weather && state.location && PC.weather.outlook(state, PC.weather.zoneHere(state)) === "Foul"; }
@@ -230,7 +250,7 @@
   function strip(k, node, place) {
     var html = k === "storm" ? picture("storm", true) : k === "sea" ? UI.scenery("hatteras", null) : k === "ruin" ? UI.scenery("ocracoke", null) :
       SLICE[k] ? '<div class="scenery slice"' + clock() + '<svg viewBox="' + SLICE[k] + '" preserveAspectRatio="xMidYMid slice">' + K.LIGHTS + WIDE[k]() + "</svg></div>" :
-      UI.scenery(node, k === "tavern" ? "tavern" : k === "office" ? "admiralty" : k === "grave" ? "graveyard" : /^(docks|merchant|clerk)$/.test(place) ? place : null);
+      UI.scenery(node, k === "tavern" ? "tavern" : k === "office" ? "admiralty" : /^grave/.test(k) ? "graveyard" : /^(docks|merchant|clerk)$/.test(place) ? place : null);
     // The backdrop draws with the same names for its lights: these get their own.
     return '<div class="storystrip st-' + k + '">' + html.replace(/\bid="(\w+)"/g, 'id="$1x"').replace(/url\(#(\w+)\)/g, "url(#$1x)") + "</div>";
   }

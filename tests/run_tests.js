@@ -4998,6 +4998,7 @@ test("scenery: every port and place has a picture of its own, and a finished pai
     var U = globalThis.PC.ui, key = function (n, p) { var h = U.scenery(n, p); ok(h.length > 1500 && h.indexOf("undefined") < 0 && h.indexOf("NaN") < 0, n + "/" + p); return /sc-(\w+)/.exec(h)[1]; };
     Object.keys(PC.data.nodes).forEach(function (n) { key(n, null); Object.keys(PC.data.nodes[n].locations || {}).forEach(function (p) { key(n, p); }); });
     eq([key("ocracoke", null), key("norfolk", null), key("hatteras", null), key("ocracoke", "docks"), key("norfolk", "docks"), key("ocracoke", "merchant"), key("norfolk", "merchant"), key("ocracoke", "stash"), key("nassau", "stash")].join(), "ocracoke,norfolk,hatteras,docks_night,docks_day,merchant_night,merchant_day,stash,stash_cave");
+    s.location = { node: "ocracoke", place: null }; s.towns = { at: "ocracoke", n: { ocracoke: 1 } }; eq([key("ocracoke", null), key("ocracoke", "docks"), key("ocracoke", "graveyard"), key("ocracoke", "clerk"), key("ocracoke", "tavern"), key("ocracoke", "merchant")].join(), "ocracoke_day,docks_ocracoke_day,graveyard_day,clerk_day,tavern,merchant_night"); s.towns.n.ocracoke = 2;
     U.sceneryKeys.forEach(function (k) { ok(PC.data.art.slot("node/" + k), "an art slot for " + k); });
     PC.data.art.slot("node/norfolk").ready = true; ok(U.scenery("norfolk", null).indexOf('<img src="assets/nodes/norfolk.webp"') > 0);
   } finally { PC.data.art.slot("node/norfolk").ready = false; globalThis.PC.ui = ui; }
@@ -5091,9 +5092,26 @@ test("scouting: a calm counts in her speed, fog keeps her secrets, and the weath
   eq(PC.weather.scoutLine("Calm", "Sloop", ["Cutter"]), null); ok(/she has oars/.test(PC.weather.scoutLine("Calm", "Brig", ["Sloop"]).text)); ok(/either of you/.test(PC.weather.scoutLine("Calm", "Brig", ["Barque"]).text));
   eq(at("Fair").ships[0].legitShort.lead, "No letter:"); ok(/Avalon will hold it against you/.test(at("Fair").ships[0].legitShort.text));
 });
+test("Ocracoke is in daylight until he next arrives there, and an older save opens at night", function () {
+  var s = PC.state.newGame(PC.data.testCaptain, { seed: "day" }); PC.devtools.skipQuests(s);
+  s.location = { node: "ocracoke", place: null, queue: [] }; s.current = { screen: "node" };
+  ok(PC.node.firstDay(s)); PC.node.places(s); PC.node.enter(s, "docks"); ok(PC.node.firstDay(s), "walking about changes nothing");
+  var day = JSON.parse(JSON.stringify(s));
+  PC.node.arrive(s, "ocracoke", { fromHunt: true }); ok(!PC.node.firstDay(s), "home from a hunt, it's night");
+  // Away and back some other way (an escape): that counts too.
+  day.location = { node: "norfolk", place: null, queue: [] }; PC.node.initNode(day, "norfolk"); PC.node.trackTown(day);
+  day.location = { node: "ocracoke", place: null, queue: [] }; PC.node.trackTown(day); eq(day.towns.n.ocracoke, 2); ok(!PC.node.firstDay(day));
+  var old = JSON.parse(JSON.stringify(s)); old.saveVersion = 27; delete old.towns; old.flags.ocr_opening_done = true;
+  ok(!PC.node.firstDay(PC.state.deserialize(JSON.stringify(old))), "an old save past the opening");
+  old.flags.ocr_opening_done = false; ok(PC.node.firstDay(PC.state.deserialize(JSON.stringify(old))), "an old save still on the beach");
+});
 test("each screen takes its mood and its divider", function () {
   var s = PC.state.newGame(PC.data.testCaptain, { seed: "mood" }); PC.devtools.skipQuests(s);
   var at = function (node, place) { PC.node.initNode(s, node); s.location = { node: node, place: place || null, queue: [] }; s.current = { screen: "node" }; var m = PC.mood.of(s); return m.mood + " " + m.ornament; };
+  // Ocracoke's first visit: day out of doors, candlelight in (build 0.14, PR 11).
+  eq(at("ocracoke"), "daylight rope"); eq(at("ocracoke", "docks"), "daylight rope"); eq(at("ocracoke", "graveyard"), "daylight rope"); eq(at("ocracoke", "tavern"), "revelry rope"); eq(at("ocracoke", "merchant"), "revelry rope"); eq(at("ocracoke", "stash"), "grotto rope");
+  s.current = { screen: "scene", sceneId: "sp1_pir_escape" }; eq(PC.mood.of(s).mood, "storm", "the day of the battle"); s.current = { screen: "minigame" }; s.minigame = { kind: "dive" }; eq(PC.mood.of(s).mood, "daylight"); s.minigame = null;
+  s.towns.n.ocracoke = 2;
   eq(at("ocracoke"), "shore rope"); eq(at("ocracoke", "tavern"), "revelry rope"); eq(at("ocracoke", "docks"), "shore rope"); eq(at("ocracoke", "merchant"), "revelry rope"); eq(at("ocracoke", "graveyard"), "grotto rope"); eq(at("ocracoke", "stash"), "grotto rope");
   eq(at("norfolk"), "daylight iron"); eq(at("norfolk", "admiralty"), "daylight iron"); eq(at("norfolk", "tavern"), "revelry rope"); eq(at("hatteras"), "shore rope");
   at("ocracoke");
