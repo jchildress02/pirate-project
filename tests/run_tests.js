@@ -5811,6 +5811,7 @@ test("the opening prologue (§40.2, rewritten December 27): twelve screens, ten 
   eq(O.length, 12);
   eq(O.map(function (s) { return s.paras.length; }).join(), "2,2,2,2,2,2,1,1,1,1,1,2");
   eq(O.map(function (s) { return s.bg === "page" ? "p" : "n"; }).join(""), "nnnnnnnppppp");
+  eq(O[1].paras.map(function (p) { return p.html; }).join("|"), "There have always been desperate men with nothing to lose and a lust for gold.|But when the first ships from the New World began returning to Europe laden with treasure, everything changed.", "screen 2, ruled December 28");
   eq(O[5].paras[1].html, "The New World is next.");
   eq(O[6].paras[0].html, "1754");
   eq(O.slice(7).map(function (s) { return s.paras.map(function (p) { return p.cue; }).join("+"); }).join(), "powers,jackRaids,capeFear,route,dawn+ocracoke");
