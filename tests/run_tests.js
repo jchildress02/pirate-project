@@ -7640,7 +7640,7 @@ test("every choice and every result of the six plays, up to the battle it starts
 test("False Colors: a pirate crew on a merchantman, already Close; she fires first, or starts Shaken", function () {
   ev5("fc1", "ve_s10", function (s, V) {
     withForced(["partial"], function () { V.choose(s, 0); }); V.next(s); var b = s.minigame.battle, e = b.enemies[0];
-    eq(b.range, "close"); eq(e.cls, "Merchantman"); eq(e.flag, "Pirate"); ok(e.crew >= 0.7 * e.crewMax - 1); ok(e.guns >= 0.7 * e.gunsMax - 1); eq(s.ship.hull, s.ship.hullMax); eq(b.step, "position");
+    eq(b.range, "close"); eq(e.cls, "Merchantman"); eq(e.flag, "Pirate"); ok(e.crew >= 0.5 * e.crewMax - 1 && e.crew <= 0.7 * e.crewMax + 1); ok(e.guns >= 0.7 * e.gunsMax - 1); eq(s.ship.hull, s.ship.hullMax); eq(b.step, "position");
   });
   ev5("fc2", "ve_s10", function (s, V) { withForced(["setback"], function () { V.choose(s, 0); }); V.next(s); ok(s.ship.hull < s.ship.hullMax, "her broadside"); });
   ev5("fc3", "ve_s10", function (s, V) { withForced(["clean"], function () { V.choose(s, 1); }); V.next(s); eq(s.minigame.battle.enemies[0].shaken, 1); });
@@ -7658,8 +7658,8 @@ test("The Rendezvous: two boardings, the guns kept for the choice after; then bo
     ok(s.minigame && s.minigame !== g, "the second boarding"); out(s); goOn(s);
     var v = V.view(s); ok(/crates of muskets/.test(v.text)); eq(v.choices.length, 3); eq(s.voyage.cur.held.length, 2);
     PC.state.deserialize(PC.state.serialize(s));
-    V.choose(s, 0); eq(s.minigame.phase, "after"); eq(PC.hunt.currentPrize(s, s.minigame).loot.goods, { "Crated muskets and pistols": 20, "Gunpowder": 15 }); goOn(s);
-    eq(s.cargo.goods["Crated muskets and pistols"].dirty, 40); eq(s.location.node, "norfolk");
+    V.choose(s, 0); eq(s.minigame.phase, "after"); eq(PC.hunt.currentPrize(s, s.minigame).loot.goods, { "Crated muskets and pistols": 10, "Gunpowder": 15 }); goOn(s);
+    eq(s.cargo.goods["Crated muskets and pistols"].dirty, 20); eq(s.location.node, "norfolk");
   });
   ev5("rv2", "ve_f06", function (s, V) { V.choose(s, 0); V.next(s); out(s); goOn(s); out(s); goOn(s); var a = s.meters.standing.avalon; V.choose(s, 2); eq(s.meters.standing.avalon, a + 5); });
   ev5("rv3", "ve_f06", function (s, V) { V.choose(s, 0); V.next(s); out(s); goOn(s); out(s); goOn(s); V.choose(s, 1); eq(s.world.revolution, 1); });

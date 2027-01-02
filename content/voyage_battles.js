@@ -55,8 +55,8 @@
     N("Throw some of the cargo over the side.", ["Retreat"], "They stop to fish it out of the water. You don't stay to watch.", [{ cargoLost: 0.2 }, m(-3)]),
   ]);
 
-  // A merchantman with a pirate crew, 70-100% of her hands and guns, already Close.
-  var trick = function (x) { return Object.assign({ ships: [{ cls: "Merchantman", role: "Raider", flag: "Pirate", crew: [0.7, 1], guns: [0.7, 1], lootRole: "Trade" }], range: "close" }, x); };
+  // A merchantman with a pirate crew, already Close: 50-70% of her most hands, 70-100% of her guns (ruled January 2, 2027).
+  var trick = function (x) { return Object.assign({ ships: [{ cls: "Merchantman", role: "Raider", flag: "Pirate", crew: [0.5, 0.7], guns: [0.7, 1], lootRole: "Trade" }], range: "close" }, x); };
   var colors = E("S10", "False Colors", "ships", 3, {},
     "A merchantman is sailing a little too close. Her captain waves. Her crew wave.\n\nThere are quite a lot of them for a merchant's crew, and none of them seem to be doing any work.", [
     fight(fight(R("Take a closer look at her.", ["Keep Watch", 2], ["Caution"],
@@ -72,7 +72,7 @@
 
   // ---- The Rendezvous: two boardings, one after the other, and then what to do with the guns ----
   var LOST = { text: "You pull your men back and sail away empty-handed.", fx: [m(-5)] };
-  var smugglers = function (then) { return { ships: [{ cls: "Sloop", role: "Hybrid", flag: "Frisia", crew: [8, 12], level: 1, hold: { "Crated muskets and pistols": 20, "Gunpowder": 15 }, contraband: true, neverRuns: true }], board: true, hold: true, clear: true, then: { won: then, lost: LOST } }; };
+  var smugglers = function (then) { return { ships: [{ cls: "Sloop", role: "Hybrid", flag: "Frisia", crew: [8, 12], level: 1, hold: { "Crated muskets and pistols": 10, "Gunpowder": 15 }, contraband: true, neverRuns: true }], board: true, hold: true, clear: true, then: { won: then, lost: LOST } }; };
   var rendezvous = E("F06", "The Rendezvous", "world", 3, { once: true },
     "The lookout spots two Frisian-flagged sloops tethered together in the distance. As you get closer, you see through your spyglass that a battle is unfolding on the decks of both ships.\n\n“Those sloops are riding low in the water, Captain,” says [Quartermaster]. “They look like smuggling ships. And it doesn’t seem like things are going to plan.”", [
     fight(N("Capture both ships.", ["Risk", "Plunder"], "You pull your ship alongside the two sloops as the battle rages on both decks. As you do, the crews who were fighting each other all turn to fight you."), "result", smugglers({ fight: smugglers("won") })),
