@@ -130,7 +130,7 @@
     ["Hedgehog", "Uncommon", 400, "pet", "Unlocks naturalist dialogue", {}, { inert: "its scenes come with Talanee" }],
     ["Orange Cat", "Uncommon", 500, "pet", "Provisions burn -5%", { burnCut: 0.05 }],
     ["Tabby Cat", "Uncommon", 500, "pet", "Morale floor +5", { moraleFloor: 5 }],
-    ["Black Cat", "Uncommon", 500, "pet", "Dread floor +5; reroll Ghost Sense", { dreadFloor: 5, reroll: R(["Ghost Sense"]) }],
+    ["Black Cat", "Uncommon", 500, "pet", "Dread floor +5; reroll Ghost Sense; the superstitious are uneasy", { dreadFloor: 5, reroll: R(["Ghost Sense"]) }, { uneasy: true }],
     ["Loyal Spaniel", "Uncommon", 700, "pet", "Reroll Read People", { reroll: R(["Read People"]) }],
     ["Hunting Hound", "Uncommon", 900, "pet", "Reroll Notice Danger", { reroll: R(["Notice Danger"]) }],
     ["Green Parrot", "Uncommon", 900, "pet", "Reroll Tavern Talk", { reroll: R(["Tavern Talk"]) }],
@@ -158,6 +158,8 @@
     ["Secret Chart", "Uncommon", 200, "inventory", "None: an island on no other chart. Maelis buys it", {}, { curio: true, notSold: true }],
     ["Rough Chart", "Uncommon", 60, "inventory", "None: an island, more or less. Maelis buys it", {}, { curio: true, notSold: true }],
     ["Forged Treasure Map", "Uncommon", 40, "inventory", "None: a beautiful fake. Maelis buys it", {}, { curio: true }],
+    // The Captive (VE-S12). Price about 2,500.
+    ["Pearl Comb", "Rare", 2500, "trinket", "+1 Ghost Sense; the superstitious are uneasy", { edge: P(["Ghost Sense"], 1) }, { unique: true, notSold: true, uneasy: true }],
     // ---- Relics (§35.4): Very Rare, never sold in shops ----
     ["Giant Tooth", "Very Rare", 9000, "display", "While displayed: Dread floor +10", { dreadFloor: 10 }, { relic: true, notSold: true }],
     ["Black Scale", "Very Rare", 8000, "trinket", "+1 Smuggle; reroll Pilot Shoals", { edge: P(["Smuggle"], 1), reroll: R(["Pilot Shoals"]) }, { relic: true, notSold: true }],

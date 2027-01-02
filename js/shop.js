@@ -103,6 +103,7 @@
       chips.push({ icon: "gold", text: "−" + it.price + " from your purse" });
     }
     it.sold = true;
+    if (/^(hat|face|top|bottom)$/.test(d.slot)) state.flags.newClothes = it.name; // the crew will have opinions (VE-C17)
     var got = PC.items.gain(state, it.name);
     chips.push(PC.items.chip(got, "Bought"));
     PC.state.addLog(state, "Bought the " + it.name + " for " + it.price + " " + (from === "crew" ? "crew gold" : "from the purse") + ".");

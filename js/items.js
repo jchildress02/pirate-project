@@ -73,6 +73,10 @@
   }
 
   function active(state) { return activeOf(state.captain, state); }
+  // What makes the superstitious uneasy while he carries it or hangs it in his cabin:
+  // relics, the Black Cat and the Pearl Comb (ruled January 1, 2027). It ends when
+  // it's sold or stashed.
+  function uneasy(state) { return (state.captain.items || []).concat(cabin(state)).filter(function (n) { var d = def(n); return d && (d.relic || d.uneasy); }); }
   function has(state, name) { return active(state).indexOf(name) >= 0; }
   function worn(state) { return wornOf(state.captain); }
 
@@ -417,7 +421,7 @@
     KEYS: KEYS, def: def, emptyEquip: emptyEquip, baseSlot: baseSlot, fits: fits,
     activeOf: activeOf, active: active, has: has, worn: worn, wornOf: wornOf, owns: function (state, n) { return owns(state.captain, n); },
     count: function (state, n) { return count(state.captain, n); },
-    swapLock: swapLock, equip: equip, unequip: unequip, freeKey: freeKey,
+    uneasy: uneasy, swapLock: swapLock, equip: equip, unequip: unequip, freeKey: freeKey,
     gain: gain, lose: lose, chip: chip, autoEquip: autoEquip, armsLocker: armsLocker,
     meleeType: meleeType, guns: guns, extraKill: extraKill, moraleFloor: moraleFloor, breath: breath, burnCut: burnCut,
     usable: usable, use: use, hiddenItem: hiddenItem, bountyItem: bountyItem, view: view,

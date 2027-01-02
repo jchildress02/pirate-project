@@ -272,7 +272,7 @@
     var b = g && g.battle, a = g && g.after;
     return !!(b && a && !b.gaveUp && g.phase === "after" && b.captured && b.captured.length && wonSeen !== fightKey(g) && !(a.names || []).length && a.queue.length + (a.current ? 1 : 0) === b.captured.length);
   }
-  UI.seeWin = function (g) { wonSeen = fightKey(g); };
+  UI.seeWin = function (g) { wonSeen = fightKey(g); PC.voyageEvents.captiveAboard(state, g); };
   UI.fighting = function () { var g = state && state.current && state.current.screen === "minigame" && state.minigame; return !!(g && g.kind === "hunt" && g.battle && (g.phase === "battle" || wonNow(g))); };
 
   function pctOf(n, max) { return max ? Math.max(0, Math.min(100, 100 * n / max)) : 0; }

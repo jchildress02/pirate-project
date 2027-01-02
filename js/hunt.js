@@ -214,6 +214,12 @@
       grp = PC.bounties.targetShip(state, PC.bounties.notice(state, b.bounty), PC.rng.fromKey(M().key(state, game, "bounty-ship")));
     }
     else if (i === 0 && b.hunter) grp = G().sighting(state, game.waters, r, { kind: "hunter", flag: b.hunter });
+    // The drowned man's letter: her route, for two seasons (VE-D08).
+    else if (i === firstFree && !b.force && game.waters === "south" && state.flags.richPrizeUntil != null) {
+      var due = state.flags.richPrizeUntil >= state.time.year * 4 + state.time.season; delete state.flags.richPrizeUntil;
+      grp = due ? G().sighting(state, game.waters, r, { kind: "ship", flag: "Frisia", cls: "Merchantman", role: "Trade" }) : G().sighting(state, game.waters, r);
+      if (due) { grp.ships = [grp.ships[0]]; grp.shape = "single"; grp.ships[0].lootLevel = 3; M().say(state, game, L().letterShip || "PLACEHOLDER: There she is, just where the drowned man's letter said she'd be."); }
+    }
     else if (b.force && i === 0) grp = G().sighting(state, game.waters, r, b.force);
     else if (r() < G().density(state, b.condition) + (game.extraShips || 0) / 100 || (i === b.n - 1 && !b.found) || (b.wanted && i === firstFree && !b.found)) grp = G().sighting(state, game.waters, r);
     if (grp) {
@@ -502,6 +508,7 @@
   function rollPrize(state, game, id) {
       var e = game.battle.enemies.filter(function (x) { return x.id === id; })[0];
       var loot = G().rollLoot(state, e, M().rand(state, game, "loot"));
+      if (e.loot) loot = JSON.parse(JSON.stringify(e.loot)); // settled before he came aboard (the yacht)
       if (e.hold) { loot.goods = Object.assign({}, e.hold); loot.treasure = 0; loot.item = null; loot.captives = 0; } // a hold an event filled
       // A bounty target: Poor loot, and a 10% chance of an Uncommon item (§17.4.8).
       if (e.bounty) { var bn = PC.bounties.notice(state, e.bounty); loot.item = bn && bn.item ? PC.items.bountyItem(M().rand(state, game, "bountyitem")) : null; }
@@ -985,6 +992,8 @@
     if (!game.after.repairDone) throw new Error("Make your repairs first.");
     if (currentPrize(state, game)) throw new Error("Settle the prize first.");
     if (!game.after.treatDone) treat(state, game);
+    // The night with the captive aboard, before anything else (VE-S12).
+    if (game.captive) { var cp = game.captive; game.captive = null; PC.voyageEvents.aside(state, "ve_s12", { then: true, cur: { step: "night", place: cp.place, mem: cp.mem } }); return; }
     // A scripted battle (1B) ends here: no more sightings, back to the scene.
     if (game.event) { game.battle = null; game.after = null; game.sighting = null; game.phase = "encounterEnd"; game.over = true; return; } // the event goes on (js/voyage_events.js)
     if (game.script) { game.after = null; game.phase = "scripted"; game.over = true; return; }

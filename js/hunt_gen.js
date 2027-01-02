@@ -175,7 +175,7 @@
     }
     if (flag === "Frisia" && state.world.posture === "Hunter") { rw.Trade -= 15; rw.War += 15; }
     if (flag === "Frisia" && state.world.posture === "Distracted") { rw.War -= 10; rw.Trade += 10; }
-    var role = force.kind === "warship" ? "War" : force.kind === "convoy" || force.kind === "escort" ? "Trade" : weighted(r, rw);
+    var role = force.role || (force.kind === "warship" ? "War" : force.kind === "convoy" || force.kind === "escort" ? "Trade" : weighted(r, rw));
     if (flag === "Pirate" && role === "Trade") role = "Raider";
     var shape = "single";
     if (role === "Trade" && flag !== "Pirate") {

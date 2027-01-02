@@ -174,6 +174,8 @@
     // Heat raises the DR on Smuggle, Bribe and Ship Concealment (§28.4).
     var hs = PC.meters && state && state.meters ? PC.meters.heatStep(state, check) : null;
     if (hs) { parts.push(hs); meter += hs.value; }
+    // A relic (or the black cat) in his company: the pious are harder to persuade.
+    if (check.type === "Persuade" && ctx.conditions.indexOf("Pious NPC") >= 0 && PC.items && PC.items.uneasy) { var un = PC.items.uneasy(state)[0]; if (un) { parts.push({ label: "The " + un + " makes them uneasy", value: -1 }); meter -= 1; } }
     // Situational edge outside the captain cap: Strike First's opening (§11.4).
     var extra = 0;
     (check.extra || []).forEach(function (x) { parts.push({ label: x.label, value: x.value }); extra += x.value; });

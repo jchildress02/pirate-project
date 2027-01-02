@@ -8,7 +8,7 @@ var root = path.join(__dirname, "..");
 [
   "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/ocracoke_after.js", "js/mood.js", "js/devtools.js",
   "content/art.js", "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/voyage_minor.js", "content/voyage_battles.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js", "content/ocracoke_after.js",
+  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/voyage_minor.js", "content/voyage_battles.js", "content/voyage_major.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js", "content/ocracoke_after.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
@@ -2961,8 +2961,8 @@ test("the registry: written events have choices and results; every approved even
     ok(e.setup || e.openings, e.id + " has a setup");
     (e.choices || []).forEach(function (c) { ok(c.result || c.clean || c.bottle || c.founderSecond, e.id + ": " + c.label); });
   });
-  eq(V.written.length, 50);
-  ok(V.approved.length >= 15, "the placeholders");
+  eq(V.written.length, 60);
+  ok(V.approved.length >= 12, "the placeholders");
   ok(!V.approved.some(function (e) { return e.cat === "uncanny" && e.weight; }), "the unwritten spooky ones aren't drawn");
   ok(!/jolly boat/i.test(JSON.stringify(V)));
 });
@@ -7698,6 +7698,87 @@ test("a ship on the horizon: an opening line, a line when he lets her go, and a 
     cur.first = "odds"; ok(PC.voyageEvents.view(s).comes); var no = false; try { PC.voyageEvents.meet(s, true); } catch (e) { no = true; } ok(no);
     cur.first = null; PC.voyageEvents.meet(s, true); ok(/let her go/.test(PC.voyageEvents.view(s).result.text)); PC.voyageEvents.next(s); eq(s.location.node, "norfolk");
   });
+});
+
+// ---- Build 0.17, PR 6: the other majors ----
+console.log("Build 0.17, PR 6: the other majors, and two spooky ones");
+function ev6(seed, id, fn, prep) { ev5(seed, id, fn, function (s) { s.captain.items = ["Fancy Spyglass"]; s.captain.equip = {}; if (prep) prep(s); }); }
+test("the ten: every choice and every result plays, on every page", function () {
+  ["ve_s15", "ve_s18", "ve_c06", "ve_c07", "ve_c17", "ve_h08", "ve_d01", "ve_d08", "ve_d05", "ve_s12"].forEach(function (id) {
+    var e = PC.voyageEvents.byId(id), pages = [[null, e]].concat(Object.keys(e.steps || {}).map(function (k) { return [k, e.steps[k]]; }));
+    pages.forEach(function (pg) {
+      pg[1].choices.forEach(function (c, i) {
+        (c.check ? ["clean", "partial", "setback"] : ["result"]).forEach(function (o) {
+          ev6(["mj", id, pg[0], i, o].join("|"), id, function (s, V) {
+            if (pg[0]) s.voyage.cur.step = pg[0];
+            if (id === "ve_s12") { s.voyage.cur.shipType = "brig"; s.voyage.cur.place = "hold"; }
+            var v = V.view(s), x = v.choices.filter(function (y) { return y.index === i; })[0]; ok(x && !x.lock, id + " " + pg[0] + " " + i);
+            var r = withForced([o], function () { return V.choose(s, i); });
+            [v.text, x.label, r.text].forEach(function (t) { ok(!/undefined|null|\[[A-Za-z]|\{[a-zA-Z.:|]+\}/.test(t), id + ": " + t); });
+            r.chips.forEach(function (ch) { ok(ch.text && !/undefined|NaN|null/.test(ch.text), id + " chip " + ch.text); });
+            PC.state.deserialize(PC.state.serialize(s));
+            if (s.voyage.cur && s.voyage.cur.phase === "result") V.next(s);
+          }, function (s) { s.flags.wilmington_open = true; s.flags.newClothes = "Gentleman's Coat"; });
+        });
+      });
+    });
+  });
+});
+test("the thief takes something he owns and isn't wearing, and it comes back or it doesn't; pairs read as pairs", function () {
+  ev6("th1", "ve_c06", function (s, V) {
+    var own = function () { return s.captain.items.filter(function (n) { return !/^Ship's/.test(n); }); }; eq(own(), []); ok(/your Fancy Spyglass\./.test(V.view(s).text)); withForced(["clean"], function () { V.choose(s, 0); }); eq(V.view(s).choices.length, 3); ok(/stealing the spyglass/.test(V.view(s).text));
+    V.choose(s, 2); eq(own(), ["Fancy Spyglass"]); ok(JSON.stringify(s.captain.equip).indexOf("Spyglass") < 0);
+  });
+  ev6("th2", "ve_c06", function (s, V) { ok(/they’re nowhere/.test(V.view(s).text)); withForced(["setback"], function () { V.choose(s, 0); }); ok(s.captain.items.indexOf("Reader's Spectacles") < 0); }, function (s) { s.captain.items = ["Reader's Spectacles"]; });
+  var s = m7("th3"), sp = PC.voyageEvents._spareItems; s.captain.equip = {}; s.captain.items = ["Black Scale", "Blackpowder Grenade", "Carved Ivory Mermaid", "Black Cat", "Inca Crown"]; eq(sp(s), []);
+  PC.items.gain(s, "Fancy Spyglass"); eq(sp(s), [], "he's wearing it"); PC.items.gain(s, "Clay Pipe", { noEquip: true }); eq(sp(s), ["Clay Pipe"]);
+});
+test("the yacht: what her hold shows is what the prize screen gives; the planter's ransom waits for Wilmington", function () {
+  ev6("yt1", "ve_s18", function (s, V) {
+    var L = s.voyage.cur.held[0].loot, t = V.view(s).text; Object.keys(L.goods).forEach(function (g) { ok(new RegExp(L.goods[g] + " units? of " + g, "i").test(t), t); });
+    V.choose(s, 0); ok(!V.view(s).choices.some(function (c) { return /ransom/.test(c.label); })); var a = s.meters.standing.avalon;
+    V.choose(s, 3); eq(s.meters.standing.avalon, a - 10); V.next(s); eq(s.minigame.phase, "after"); eq(PC.hunt.currentPrize(s, s.minigame).loot.goods, L.goods); goOn(s); eq(s.location.node, "norfolk");
+    ok(s.world.hiddenTags.indexOf("Killed Horatio Gibbons") >= 0);
+  });
+});
+test("the stragglers' captain is Howe's prisoner; the drowned man's letter puts a Rich merchantman on the next hunt south, within two seasons", function () {
+  ev6("sg1", "ve_s15", function (s, V) { V.choose(s, 1); V.choose(s, 4); eq(s.prisoners.length, 1); eq(s.prisoners[0].kind, "straggler"); ok(s.prisoners[0].name); });
+  ok(!PC.voyageEvents._test(Object.assign(m7("sg2"), { time: { year: 1756, season: 1 } }), null, { before: [1756, 1] }));
+  ve("sg3", function (s, V) {
+    quietSea(V); s.flags.richPrizeUntil = 1754 * 4 + 2; var g = PC.hunt.start(s); ok(s.flags.richPrizeUntil != null, "not in the north"); g.waters = "south"; g.batch.next = 0; g.batch.hunter = null; g.batch.bounty = null; g.batch.wanted = false; g.phase = "empty"; PC.hunt.next(s, g);
+    eq(g.sighting.ships[0].cls, "Merchantman"); eq(g.sighting.ships[0].role, "Trade"); eq(g.sighting.ships[0].lootLevel, 3); eq(s.flags.richPrizeUntil, undefined);
+  });
+});
+test("the cabin boy signs on after two years; the stowaway comes only after leaving a port", function () {
+  ev6("cb1", "ve_c07", function (s, V) { V.choose(s, 0); V.next(s); var n = s.crew.count, o = { lines: [], chips: [] }; PC.voyageEvents._season(s, o); eq(s.crew.count, n); s.time.year += 2; PC.voyageEvents._season(s, o); eq(s.crew.count, n + 1); eq(o.lines.length, 1); PC.voyageEvents._season(s, o); eq(s.crew.count, n + 1); });
+  var s = rich(m7("cb2")); ok(pool(s).ve_c07); ok(!pool(s, { from: "hatteras" }).ve_c07);
+});
+test("new clothes: the crew talk on the first voyage after he buys them", function () {
+  ve("nc1", function (s, V) { V.SLOT_CHANCE = 1; s.flags.newClothes = "Eyepatch"; PC.world.sail(s, "norfolk"); eq(s.voyage.cur.id, "ve_c17"); ok(/I wish I had an eyepatch like that,/.test(PC.voyageEvents.view(s).text)); eq(s.flags.newClothes, undefined); });
+  ve("nc2", function (s, V) { quietSea(V); s.flags.newClothes = "Silk Breeches"; PC.world.sail(s, "norfolk"); eq(s.flags.newClothes, undefined, "too late after that"); });
+});
+test("the castaway wrote the letter in the bottle, and there's no more bottle from him once he's found", function () {
+  ev6("ca1", "ve_d01", function (s, V) { V.choose(s, 0); ok(/You got my letter/.test(V.view(s).text)); V.choose(s, 1); V.next(s); eq(s.location.popup.potGold, 150); }, function (s) { s.flags.bottle_plea = true; });
+  ev6("ca2", "ve_d01", function (s, V) { V.choose(s, 0); ok(!/You got my letter/.test(V.view(s).text)); });
+  ve("ca3", function (s, V) { quietSea(V); s.world.veOnce = { ve_d01: true }; s.world.bottleUsed = { wreck: true, love: true, fool: true, map: true }; s.flags.devForceEvent = "ve_d02_bottle"; PC.world.sail(s, "norfolk"); PC.voyageEvents.choose(s, 1); ok(!/stranded on an island/.test(PC.voyageEvents.view(s).result.text)); });
+});
+test("The Captive: between the boarding and the prize screen, then the night once she's settled, and the hunt goes on", function () {
+  ve("cp1", function (s, V) {
+    quietSea(V); V.CAPTIVE_CHANCE = 1;
+    try {
+      var g = PC.hunt.start(s), r = PC.rng.fromKey("cp"); g.sighting = { ships: [PC.huntGen.makeShip(s, { cls: "Brig", role: "Trade", flag: "Frisia" }, r)], shape: "single" }; g.phase = "scout"; PC.hunt.engage(s, g); g.battle.enemies[0].boarded = true; out(s);
+      ok(PC.voyageEvents.captiveAboard(s, g)); eq(s.current.screen, "event"); var V2 = PC.voyageEvents; V2.choose(s, 1); ok(V2.view(s).said && V2.view(s).choices[1].asked); V2.choose(s, 4); ok(/hardtack you gave her/.test(V2.view(s).text));
+      ok(/captured brig/.test(V2.view(s).choices[0].label)); V2.choose(s, 1); V2.next(s); eq(s.current.screen, "minigame"); eq(s.minigame.phase, "after"); ok(!PC.voyageEvents.captiveAboard(s, g), "once");
+      s = PC.state.deserialize(PC.state.serialize(s)); g = s.minigame; while (PC.hunt.currentPrize(s, g)) PC.hunt.settlePrize(s, g, { hull: "release", crew: "release", captives: "free" }); PC.hunt.carryOn(s, g);
+      eq(s.current.screen, "event"); ok(/seeing that the woman is no longer/.test(V2.view(s).text)); V2.choose(s, 0); V2.choose(s, 3); ok(/behind your bookshelf/.test(V2.view(s).result.text)); ok(s.captain.items.indexOf("Pearl Comb") >= 0); ok(s.rumors.some(function (x) { return x.id === "banshee" && x.text.indexOf(s.ship.name) >= 0; }));
+      V2.next(s); eq(s.current.screen, "minigame"); ok(s.minigame.phase !== "after"); eq(s.voyage, null);
+    } finally { V.CAPTIVE_CHANCE = 0.05; }
+  });
+});
+test("uneasy: Superstitious officers cool 2 points a season while he carries it, and the pious are harder to persuade", function () {
+  var s = rich(m7("un1")), o = s.officers.filter(function (x) { return x.voice === "Superstitious"; })[0]; o.approval = 0; o.rung = 0; s.captain.items = [];
+  var e = PC.checks.assess(s, { type: "Persuade", dr: 2 }, { conditions: ["Pious NPC"] }).edge; PC.voyageEvents._season(s, { lines: [], chips: [] }); eq(o.approval, 0);
+  s.captain.items = ["Black Scale"]; PC.voyageEvents._season(s, { lines: [], chips: [] }); eq(o.approval, -2); eq(PC.checks.assess(s, { type: "Persuade", dr: 2 }, { conditions: ["Pious NPC"] }).edge, e - 1); eq(PC.checks.assess(s, { type: "Persuade", dr: 2 }, {}).edge, e);
 });
 
 test("every game file parses, the drawing ones too", function () {

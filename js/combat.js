@@ -1143,7 +1143,7 @@
   // ---- Boarding (§21.12) -------------------------------------------------------------
 
   function newBoard(state, b, meBoarding) {
-    var e = lead(b);
+    var e = lead(b); e.boarded = true;
     return { meBoarding: meBoarding, clash: 0, sf: 0, rallied: false, demanded: false, enemyNext: 0, shotDone: false,
       startMe: state.crew.count, startEn: e.crew, enemy: e.id };
   }
