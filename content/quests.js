@@ -86,6 +86,7 @@
         key_defeat: "The marines were thrown back into the sea. Ocracoke is still in pirate hands.",
         key_watched: "You watched the marines get thrown back into the sea. Ocracoke is still in pirate hands.",
         key_bolted: "You left the fleet to its fate. The marines were thrown back, and Ocracoke is still in pirate hands.",
+        key_deserted: "You slipped away from the fleet in the night. The marines took Ocracoke without you.",
         default: "You never came. The marines took Ocracoke without you.",
       },
     },

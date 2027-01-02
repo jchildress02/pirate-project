@@ -1336,10 +1336,20 @@
       .sort(function (a, c) { return c.rung - a.rung; })[0];
     if (saver) {
       saver.sacrificed = true;
-      var name = [saver.first, saver.last].filter(Boolean).join(" ");
-      if (saver.unique !== "Ironclad" && PC.mutiny && PC.mutiny.killOfficer) PC.mutiny.killOfficer(state, saver, "died saving you in battle");
-      say(state, game, L().mortal.sacrifice.replace(/\[Name\]/g, name));
-      chips.push({ icon: "wound", text: name + " took the blow meant for you", ink: "bad" }); note(name + " died taking a blow meant for you");
+      var name = [saver.first, saver.last].filter(Boolean).join(" "), dies = saver.unique !== "Ironclad", text = PC.officers.sacrificeLine(saver);
+      say(state, game, text);
+      var took = { icon: "wound", text: name + " took the blow meant for you", ink: "bad" }, show = [took];
+      if (dies) {
+        text += "\n\n" + PC.officers.deathScene(state, saver);
+        show.push({ icon: "morale", text: "Crew morale −" + PC.mutiny.killOfficer(state, saver, "died saving you in battle"), ink: "bad" });
+      }
+      chips.push(took); note(name + (dies ? " died taking" : " took") + " a blow meant for you");
+      // A popup of its own over the battle (Fill-In Sheet 5, 11D), after one already open.
+      if (state.location) {
+        var pop = state.location.popup;
+        if (pop) { pop.text += "\n\n" + text; pop.chips = (pop.chips || []).concat(show); }
+        else state.location.popup = { title: dies ? "[Name] is dead".replace("[Name]", name) : name + " saves you", text: text, chips: show };
+      }
       return false;
     }
     say(state, game, L().mortal.setback);

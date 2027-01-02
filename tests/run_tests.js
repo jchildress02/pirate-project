@@ -4045,7 +4045,7 @@ test("the outside: a ship waiting at an Admiralty port is impounded after six ce
   var t = PC.prison.seasonTurn(s);
   eq(s.jail.ship, "impounded"); ok(s.shipless); eq(s.crew.count, hands + 9, "both crews wait ashore"); eq(s.money.crew, 900, "the crew keep their gold");
   eq(PC.stash.impounded(s).length, 2, "both ships on the books"); eq(PC.stash.impounded(s)[1].ship.type, "Sloop"); eq(s.officers[0].aboard, "flagship", "her captain comes ashore");
-  ok(t.lines.some(function (l) { return /Tern/.test(l) && /kept their gold/.test(l); })); eq(PC.prison.view(s).ashore, hands + 9);
+  ok(t.lines.some(function (l) { return /Tern/.test(l) && /with their gold/.test(l); })); eq(PC.prison.view(s).ashore, hands + 9);
   // Held, with a season crossed and no food aboard: she's still there.
   var h = atNorfolk("pj12h"); h.meters.heat.avalon = 5; h.ap.left = 1; h.money.crew = 5000; h.provisions = 0;
   PC.prison.enter(h, { node: "norfolk", faction: "avalon", how: "port" }); eq(PC.prison.impoundIn(h), null);
@@ -5136,8 +5136,8 @@ test("each screen takes its mood and its divider", function () {
   s.world.ocracoke = { holder: "admiralty", since: PC.state.stamp(s) }; PC.ocrAfter.sync(s); eq(at("ocracoke"), "daylight iron"); s.world.ocracoke = null; PC.ocrAfter.sync(s);
 });
 
-test("the build label reads Build 0.16", function () {
-  ok(/var BUILD = "Build 0\.16"/.test(uiSource()));
+test("the build label reads Build 0.17", function () {
+  ok(/var BUILD = "Build 0\.17"/.test(uiSource()));
 });
 
 
@@ -6610,7 +6610,7 @@ test("to the boats: the land battle with the bombardment's carry-ins, then the s
     if (s.flags.ocr_key_defeat) { lost = true; eq(s.world.sp1Key.pay, 1500); }
     // back at Norfolk: the report-back pays into the purse
     PC.world.sail(s, "norfolk"); s.location.popup = null; var purse = s.money.purse, pay = s.world.sp1Key.pay;
-    eq(keyEnter(s), "sp1_key_report"); spPlay(s, {}); eq(s.money.purse, purse + pay); ok(s.world.sp1Key.paid);
+    eq(keyEnter(s), s.flags.ocr_key_victory ? "sp1_key_report" : "sp1_key_report_lost"); spPlay(s, {}); eq(s.money.purse, purse + pay); ok(s.world.sp1Key.paid);
   }
   ok(won || lost, "the battle ends one way or the other");
 });
@@ -6644,6 +6644,107 @@ test("staying on the island: Ollie tied to a tree turns Enemy and closes the Gra
   var t = keyReady6("k6b"); t.world.lastLandBattle = { band: "Win", won: true, side: "navy", plan: "navy", flags: { turncoat: true } };
   PC.scenes.enterScene(t, "sp1_key_tide_end"); spPlay(t, { sp1_key_tide_end: "stay", sp1_key_island: "rest", sp1_key_night: "what" });
   ok(t.captain.tags.indexOf("Turncoat") >= 0 && t.captain.tags.indexOf("Key's Man") < 0); ok(t.captain.items.indexOf("Carved Ivory Mermaid") >= 0);
+});
+
+// ---- Build 0.17, PR 1: the author's lines ----
+console.log("Build 0.17, PR 1: the author's lines");
+function keyAfter(seed, fl, owe) {
+  var s = keyReady6(seed, { flags: Object.assign({ sp1_key_joined: true, sp1_settled: true, howe_named: true }, fl) });
+  if (owe) s.world.sp1Key = { pay: owe, regard: 1, paid: false };
+  return s;
+}
+function readAll(s, picks) { // every page's words, to the end
+  var out = [];
+  for (var i = 0; i < 30 && s.current.screen === "scene" && /^sp1_/.test(s.current.sceneId); i++) {
+    var v = PC.scenes.viewScene(s), sc = PC.scenes.sceneById(v.id);
+    if (s.current.phase !== "choosing") { out.push(v.result ? v.result.text || "" : ""); PC.scenes.commit(s, "crew"); continue; }
+    out.push(v.setup, v.choices.map(function (c) { return c.label; }).join(" | "));
+    var open = v.choices.filter(function (x) { return x.status === "open"; });
+    var ch = open.filter(function (x) { return sc.choices[x.index].id === picks[v.id]; })[0] || open.filter(function (x) { return !sc.choices[x.index].info; })[0];
+    PC.scenes.choose(s, ch.index);
+  }
+  return out.join("\n");
+}
+function withDavey(s) { PC.officers.joinNamed(s, "davey"); return s.officers.filter(function (o) { return o.id === "davey"; })[0]; }
+test("Davey knocks on the second night, only when he's aboard; the journey is told once", function () {
+  var s = keyReady6("dv1"); s.officers = s.officers.filter(function (o) { return o.id !== "davey"; });
+  PC.scenes.enterScene(s, "sp1_key_wharf"); PC.scenes.choose(s, 1); PC.scenes.commit(s, "crew");
+  eq(s.current.sceneId, "sp1_key_bombard"); ok(/The journey to Ocracoke takes two days/.test(PC.scenes.viewScene(s).setup));
+  var t = keyReady6("dv1b"); withDavey(t);
+  PC.scenes.enterScene(t, "sp1_key_wharf"); PC.scenes.choose(t, 1); PC.scenes.commit(t, "crew");
+  eq(t.current.sceneId, "sp1_key_davey"); var v = PC.scenes.viewScene(t);
+  ok(/The journey to Ocracoke takes two days/.test(v.setup) && /monkeys/.test(v.setup)); ok(!/good standing/.test(v.choices[0].label), "no letter");
+  t.money.purse = 60; var d = t.officers.filter(function (o) { return o.id === "davey"; })[0], a = d.approval || 0;
+  PC.scenes.choose(t, 2); PC.scenes.commit(t, "crew");
+  eq(t.money.purse, 10); eq(d.approval, a + 1); eq(t.current.sceneId, "sp1_key_bombard");
+  var b = PC.scenes.viewScene(t).setup; ok(!/takes two days/.test(b) && /You awake to a bell/.test(b));
+});
+test("Davey: each answer's three results lead on to the bombardment; short of gold, the purse choice is locked", function () {
+  ["persuade", "intimidate"].forEach(function (id, n) {
+    ["clean", "partial", "setback"].forEach(function (o) {
+      var s = keyReady6("dv2" + id + o), d = withDavey(s); s.money.purse = 20; PC.scenes.enterScene(s, "sp1_key_davey");
+      eq(PC.scenes.viewScene(s).choices[2].status, "locked");
+      forced(o, function () { PC.scenes.choose(s, n); }); PC.scenes.commit(s, "crew"); eq(s.current.sceneId, "sp1_key_bombard");
+      eq(Math.sign(d.approval || 0), id === "persuade" ? { clean: 1, partial: 0, setback: -1 }[o] : { clean: 0, partial: -1, setback: -1 }[o]);
+    });
+  });
+});
+test("turning back with Davey: Key and Avalon cool, both sides close, the Admiralty takes Ocracoke, and Howe turns him away once", function () {
+  var s = keyReady6("dv3"), d = withDavey(s), r0 = PC.letters.regard(s, "key"), a0 = s.meters.standing.avalon || 0, g0 = d.rung;
+  s.flags.sp1_key_joined = true; s.flags.sp1_storm_struck = true;
+  PC.scenes.enterScene(s, "sp1_key_davey"); PC.scenes.choose(s, 3); PC.scenes.commit(s, "crew");
+  eq(s.current.screen, "node"); eq(PC.node.here(s), "hatteras"); eq(PC.letters.regard(s, "key"), r0 - 2); eq(s.meters.standing.avalon, a0 - 5); eq(d.rung, Math.min(3, g0 + 1));
+  ok(PC.ocrAfter.admiralty(s) && PC.setpiece.triggered(s) && !PC.setpiece.keyReady(s)); ok(!s.flags.sp1_storm_struck, "Hurricane still strikes");
+  ok(PC.quests.journal(s).some(function (q) { return /slipped away from the fleet/.test(JSON.stringify(q)); }));
+  var out = { lines: [], chips: [] }; PC.ocrAfter.seasonEnd(s, out); ok(/has taken Ocracoke/.test(out.lines.join())); ok(!s.flags.ocr_default);
+  PC.world.sail(s, "norfolk"); s.location.popup = null; s.location.place = null;
+  eq(keyEnter(s), "sp1_key_snub"); ok(/abandon the fleet\.$/.test(readAll(s, {}).split("\n").filter(function (l) { return /Evidently/.test(l); })[0]));
+  s.location.place = null; ok(keyEnter(s) !== "sp1_key_snub", "once");
+});
+test("Let's Bolt: the same season he's let in, and turned away", function () {
+  var s = keyAfter("rk0", { ocr_key_bolted: true }); eq(keyEnter(s), "sp1_key_snub"); ok(/flee the battle/.test(readAll(s, {})));
+});
+test("Reporting to Key after a win: the sleeping Howe, the desk, the letter, the coffee and the chest", function () {
+  var s = keyAfter("rk1", { ocr_key_victory: true, howe_caught_ledger: true }, 2000), p = s.money.purse, r = PC.letters.regard(s, "key");
+  eq(keyEnter(s), "sp1_key_report");
+  PC.scenes.choose(s, 0); PC.scenes.commit(s, "crew"); eq(s.current.sceneId, "sp1_key_report"); ok(PC.scenes.viewScene(s).choices[0].asked, "asked already");
+  var t = readAll(s, { sp1_key_report: "desk", sp1_key_report_3: "blame" });
+  ok(/silver locket/.test(t) && /second time I’ve caught you/.test(t) && /disobeyed a direct order/.test(t) && /castigate/.test(t) && /lion rampant/.test(t) && /haul it back to your ship/.test(t));
+  ok(s.flags.howe_locket_clean || s.flags.howe_locket_partial || s.flags.howe_locket_setback);
+  eq(s.money.purse, p + 2000); eq(PC.letters.regard(s, "key"), r + 1); ok(s.world.sp1Key.paid); 
+  s.location.place = null; ok(!/^sp1_/.test(keyEnter(s) || ""), "once");
+});
+test("Reporting to Key after a defeat, and after watching on: who landed changes what he says", function () {
+  var s = keyAfter("rk2", { ocr_key_defeat: true }, 1500), p = s.money.purse; eq(keyEnter(s), "sp1_key_report_lost");
+  var t = readAll(s, {}); ok(/bright spots on a dark day/.test(t) && /Almost\*? every account\?/.test(t) && /quick thinking/.test(t) && !/spectacle/.test(t)); eq(s.money.purse, p + 1500);
+  var w = keyAfter("rk3", { ocr_key_watched: true }, 1500); keyEnter(w);
+  var u = readAll(w, {}); ok(/spectacle/.test(u) && !/bright spots/.test(u) && !/every account/.test(u) && !/quick thinking/.test(u));
+});
+test("Howe has no name until he gives it, or Key does over the coffee", function () {
+  var s = PC.state.newGame ? keyReady6("hw") : null; delete s.flags.howe_named; if (s.npcs.howe) s.npcs.howe.met = false;
+  PC.scenes.enterScene(s, "nor_lounge"); var k = PC.data.scenes.nor_lounge.choices; PC.scenes.choose(s, k.length - 1); PC.scenes.commit(s, "crew");
+  ok(!PC.npcs.known(s, "howe"));
+  PC.scenes.enterScene(s, "sp1_key_2"); ok(/before the Lieutenant edges/.test(PC.scenes.viewScene(s).setup));
+  PC.scenes.choose(s, 0); PC.scenes.commit(s, "crew"); ok(/Lieutenant Howe thinks I drink too much coffee/.test(PC.scenes.viewScene(s).setup));
+  PC.scenes.choose(s, 2); PC.scenes.commit(s, "crew"); ok(PC.npcs.known(s, "howe") && s.flags.howe_named);
+});
+test("Freddy's way of marooning a captain, and his greeting at Ocracoke afterward", function () {
+  var s = spReady("fm1"); PC.prison.maroon(s, { officers: [], by: "Pirate", freddy: true });
+  ok(/walk the plank/.test(s.jail.log[0]) && s.flags.freddy_marooned);
+  var t = spReady("fm2"); PC.prison.maroon(t, { officers: [], by: "Pirate" }); ok(/They row you/.test(t.jail.log[0]) && !t.flags.freddy_marooned);
+  var id = Object.keys(PC.data.scenes).filter(function (k) { return /gold-toothed grin/.test(JSON.stringify(PC.data.scenes[k].setup)); })[0]; ok(id);
+  var u = spReady("fm3", { flags: { freddy_marooned: true, wanted_spared: true } }); PC.scenes.enterScene(u, id); var v = PC.scenes.viewScene(u).setup;
+  ok(/gold-toothed grin/.test(v) && !/We’ve met/.test(v));
+});
+test("an officer who takes the blow gets a popup, with his last words; every voice has some", function () {
+  var s = m7("sac"), g = PC.hunt.start(s); g.lastRoll = { chips: [] }; g.battle = { step: "board" }; s.captain.tags.push("Wounded"); s.location.popup = null;
+  var o = s.officers[0]; Object.assign(o, { id: "x1", first: "Ann", rung: 2, aboard: "flagship", unique: null, mentor: false, voice: "Kindly", gender: "f" });
+  forced("setback", function () { PC.combat._woundCaptain(s, g); });
+  var p = s.location.popup; ok(/between you and the killing blow/.test(p.text) && /With a cry, she falls/.test(p.text) && /“You were always good to me, Captain,” she says softly/.test(p.text));
+  PC.data.creator.OFFICER_TRAITS.forEach(function (t) { ok(PC.data.officerDeath.lastWords[t.id], t.id); });
+  ok(/monkeys|friends,” he says/.test(PC.officers.deathScene(s, { id: "davey", first: "Davey", gender: "m", voice: "Oddball" })));
+  ok(/“Should've\.\.\. reloaded faster,” he says/.test(PC.officers.deathScene(s, { id: "godfrey", first: "Nicholas", gender: "m" })));
+  ok(/nothing left to teach you, l/.test(PC.officers.deathScene(s, { id: "m", first: "Old", gender: "m", mentor: true })));
 });
 
 // ---- Milestone 10, PR 7: Ocracoke after the battle (Post-Setpiece Ocracoke) ----

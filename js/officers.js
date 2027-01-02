@@ -416,6 +416,20 @@
   // battle. The promoted officer gains a rung; Ambitious or Proud officers
   // passed over (the others on the flagship) lose one. Promoting the
   // Quartermaster opens the post (the Acting Quartermaster holds it, §25.9).
+  // His death scene, with his last words (§25.12): a Named officer's own, the
+  // mentor's last lesson, or his voice's. A period gives way to a comma before "he says".
+  function deathScene(state, o) {
+    var D = PC.data.officerDeath, own = (PC.data.namedOfficers[o.id] || {}).lastWords;
+    var line = own || (o.mentor ? D.mentor : D.lastWords[o.voice]) || D.lastWords.Lonesome;
+    line = line.replace(/^"|"$/g, function (q, at) { return at ? "”" : "“"; }).replace(/([^.])\.”$/, "$1,”");
+    var scene = o.gender === "f" ? forWoman(D.scene) : D.scene;
+    return PC.text.render(scene.replace(/\[Name\]/g, o.first).replace("[Line]", function () { return line; }), state);
+  }
+  function sacrificeLine(o) {
+    var t = PC.data.mutiny.lines.sacrifice.replace(/\[Name\]/g, o.first);
+    return o.gender === "f" ? forWoman(t) : t;
+  }
+
   function traitsOf(o) { return [o.voice, o.secondary, o.third, o.unique].filter(Boolean); }
   function freeCaptains(state) {
     // The Quartermaster last, so nobody hands his post away by not looking (1-34).
@@ -478,6 +492,7 @@
   }
 
   PC.officers = {
+    deathScene: deathScene, sacrificeLine: sacrificeLine,
     fearsFor: fearsFor,
     commission: commission, canCommission: canCommission, makeFleetShip: makeFleetShip,
     ensureQuartermaster: ensureQuartermaster, restoreQuartermaster: restoreQuartermaster, freeCaptains: freeCaptains, qmWarning: qmWarning,

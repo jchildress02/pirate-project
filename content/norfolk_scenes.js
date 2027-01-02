@@ -380,7 +380,7 @@
     choices: [
       K("Let me take a look.", [], { type: "Repair & Refit", dr: 2 },
         R("By sundown the planks sit flush. Christoph runs his hand along the seams. \"Not bad. Not bad at all.\"", [{ ladder: { npc: "christoph", delta: 1 } }, DONE, { ap: -1 }]),
-        R("The planks sit flush at last, but only after you've split half a stack of good timber. Christoph sighs. \"Well. They're flush.\"", [{ ladder: { npc: "christoph", delta: 1 } }, DONE, { ap: -1 }]),
+        R("The planks sit flush at last, but not before you've wasted half a stack of good timber. Christoph sighs. \"You could stand to be more efficient. But this'll do.\"", [{ ladder: { npc: "christoph", delta: 1 } }, DONE, { ap: -1 }]),
         APP_SET.setback, NEED_AP),
       C("Would a more experienced assistant help? I've got a hand who knows his way around a hull.", ["Generosity"],
         R("Within the hour, the boys are following your man's lead. \"Now this is more like it,\" Christoph says. \"I owe you, Captain.\"", [{ hook: "lose_hand" }, { ladder: { npc: "christoph", delta: 2 } }, DONE]),

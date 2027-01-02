@@ -65,7 +65,7 @@
     var p = planList(state).filter(function (x) { return x.id === id; })[0];
     if (!p) throw new Error("Not a plan here.");
     var j = state.jail;
-    if ((j.done || {})[id]) throw new Error(DONE[id] + ".");
+    if ((j.done || {})[id]) throw new Error(DONE[id]);
     PC.prison.cellAction(state);
     var r = PC.checks.resolve(state, p.check, key(state, "plan-" + id), { conditions: id === "grease" ? ["Official"] : [] });
     var out = { lines: [E().lines.plan[id][r.outcome]], chips: [], outcome: r.outcome };
@@ -75,8 +75,8 @@
     return PC.prison.afterCellAction(state, out);
   }
 
-  // What a plan that's come off says in place of its odds (PLACEHOLDER lines).
-  var DONE = { study: "You know their rounds", lock: "The lock is ready", grease: "He's told you all he knows", dog: "The dog knows you" };
+  // What a plan that's come off says in place of its odds (the author's, Fill-In Sheet 5, 13L-13O).
+  var DONE = { study: "You've timed the guards' rounds down to the minute.", lock: "The lock is ready to break open.", grease: "He's told you all he knows.", dog: "The dog wags his tail happily upon seeing you." };
   var THIRDS = { 1: "A third of an escape point", 2: "Two thirds of an escape point" };
 
   function tick(state, n, out) {

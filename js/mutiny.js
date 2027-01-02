@@ -378,8 +378,8 @@
     var s = loyal(state).filter(function (o) { return !o.sacrificed; }).sort(function (a, b) { return b.rung - a.rung; })[0];
     if (s) {
       s.sacrificed = true;
-      res.lines.push(L().sacrifice.replace(/\[Name\]/g, oName(s)));
-      if (s.unique !== "Ironclad") killOfficer(state, s, "died saving you");
+      res.lines.push(PC.officers.sacrificeLine(s));
+      if (s.unique !== "Ironclad") { res.lines.push(PC.officers.deathScene(state, s)); killOfficer(state, s, "died saving you"); }
       wound(state); res.chips.push({ icon: "person", text: "You are Wounded", ink: "bad" });
       return lose(state, "marooned", res);
     }

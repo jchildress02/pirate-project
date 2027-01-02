@@ -313,7 +313,7 @@
       5: ["She runs out every gun she has and her crew mans their stations.", "A hard crew under a hard captain."],
     },
     hull: { sound: "sound", damaged: "damaged", low: "low in the water" },
-    // Fill-In Sheet Part 5, section 10 (10A-10N, 10T): stand-ins, PLACEHOLDER, the author's to write.
+    // Fill-In Sheet Part 5, section 10 (10A-10N, 10T): the author's, or approved as they stood (January 1, 2027).
     struckClose: "Her captain takes one look down your guns, and her flag comes down.",
     bold: { cautious: "Her captain is keeping his distance.", steady: "Her captain watches you, and holds his course.", bold: "Her captain has turned straight for you." },
     tooFar: "too far away",
@@ -325,9 +325,9 @@
     fled: { clean: "The wind fills your sails as you leave your enemy behind.", partial: "You get away, but not before she lands a parting shot on your stern.", setback: "She runs you down. There's no escaping this fight." },
     pressed: "You stay close behind, giving up time you could spend searching.",
     position: {
-      closeClean: "You're on her before her gunners can swing their guns around.",
-      closeIn: "You close in until you can see the whites of their eyes.", // PLACEHOLDER (no volley any more, 1-28)
-      slips: "You try to close in, but she slips away from you.",
+      closeClean: "You're on her quickly, before her gunners can adjust their range.",
+      closeIn: "You close in until you can see the whites of their eyes.", // no volley any more, 1-28
+      slips: "You try to close in, but she catches the wind and keeps her distance.",
       keep: "You take the wind and keep her at a distance.",
       caught: "You try to pull away, but she cuts across your bow.",
       stay: "She twists and turns, but you stay right beside her.",
@@ -351,12 +351,11 @@
     lead: { clean: "You lead the charge and your men pile in behind you.", partial: "You lead the charge and carve out a foothold.", setback: "A blade finds you as you lead the charge." },
     rally: { clean: "Your crew roars back at you.", partial: "The men steady at your shout.", setback: "Your shout is lost in the din." },
     hold: { clean: "Your crew forms an unbreakable line on the deck.", partial: "Your crew holds the line, barely.", setback: "The line buckles." },
-    // PLACEHOLDER lines (2-10): the mortal-wound check.
+    // The mortal-wound check (2-10; approved).
     mortal: {
       clean: "A second blade finds you. You stagger, but stay on your feet.",
       partial: "A second wound drops you to the deck. You'll live, but you'll carry it the rest of your days.",
       setback: "A second wound drops you to the deck, and this time you don't get up.",
-      sacrifice: "[Name] throws himself between you and the blow, and falls in your place.",
     },
     duel: { clean: "You beat their captain to his knees. His crew sees it.", partial: "You trade cuts with their captain until the melee pulls you apart.", setback: "Their captain's blade opens your arm, and his crew cheers." },
     // The Quartermaster's vote (§25.9, §25.15): the result is the S25 appendix's text.
@@ -375,15 +374,15 @@
     repair: { clean: "The crew patches her up well.", partial: "You stop the worst of the leaks.", setback: "The patches won't hold. She'll need a real shipwright." },
     treat: { clean: "The surgeon stitches you up properly. You'll live.", partial: "The surgeon does what he can. It'll hold until port.", setback: "The surgeon shakes his head. Your wound will have to heal on its own." }, // #5: the author rewords these
     hunters: "Your lookout yells and points. [N] hunters, coming straight for you.", // PLACEHOLDER (mockup 8k)
-    // Fill-In Sheet Part 5, 10S and 10U: stand-ins, PLACEHOLDER.
-    sinkHer: "Her crew row clear as she goes down. By nightfall there's nothing left of her.",
+    // Fill-In Sheet Part 5, 10S (the author's) and 10U (approved).
+    sinkHer: "Her forlorn crew row away as you send their ship to the bottom of the sea.",
     struckSight: "Somebody aboard knows your flag. Hers comes down before you've fired a shot.",
-    // Fill-In Sheet Part 5, 10O-10R: stand-ins, PLACEHOLDER.
-    // By how her shot went (Playtest Pins 0.15, 2-16; PLACEHOLDER but for the partials).
+    // Fill-In Sheet Part 5, 10O-10R: the author's, or approved.
+    // By how her shot went (Playtest Pins 0.15, 2-16; approved).
     orders: { with: { clean: "{ship} rakes {target} from end to end.", partial: "{ship} pours her fire into {target} alongside you.", setback: "{ship} fires on {target}, but her shots miss." },
-      take: { clean: "{ship} lands a full broadside on {target}.", partial: "{ship} trades shots with {target}.", setback: "{ship} fires on {target} and misses, and takes a broadside in return." }, cut: "{ship} circles wide, waiting for someone to run." },
+      take: { clean: "{ship} lands a full broadside on {target}.", partial: "{ship} trades cannon fire with {target}.", setback: "{ship} fires on {target} and misses, and takes a broadside in return." }, cut: "{ship} circles wide, waiting for someone to run." },
     drawsFire: "The enemy's shot slams into {ship} instead.",
-    cutLoose: "You call your men back and cut the ropes. She fires into you as you pull away.",
+    cutLoose: "You call your men back and cut the ropes. The enemy fires a parting volley onto your deck as you pull away.",
     home: "You bring her back across the sandbar into Ocracoke.",
     gameOver: {
       captured: "PLACEHOLDER: Irons, a dark hold and a long voyage to a gallows or a prison hulk. Your story ends here, for now.",
@@ -431,34 +430,34 @@
 
   // The pirates left at Ocracoke who sign on after a win there, up to every
   // ship's minimum. They join as the greenest tier (DEFAULT).
-  // A fleet ship lost in a battle (Playtest Pins 0.15, 2-29; PLACEHOLDER, the author's to write).
+  // A fleet ship lost in a battle (Playtest Pins 0.15, 2-29; approved).
   PC.data.fleetLost = {
     takenTitle: "The [Ship] Is Taken", sunkTitle: "The [Ship] Is Sunk", manyTitle: "Your Fleet Is Broken",
-    taken: "PLACEHOLDER: The [Ship] has nothing left to fight with. Her colors come down, and the enemy's boats are already pulling toward her.",
-    sunk: "PLACEHOLDER: The [Ship] rolls onto her side, and the sea closes over her.",
-    officerTaken: "PLACEHOLDER: [Officer] was in command of her. The last you see of him, he's on her deck with his hands up. They've taken him alive.",
-    officerLost: "PLACEHOLDER: [Officer] was in command of her. You don't see him in the water.",
+    taken: "The [Ship] has nothing left to fight with. Her colors come down, and the enemy's boats are already pulling toward her.",
+    sunk: "The [Ship] rolls onto her side, and the sea closes over her.",
+    officerTaken: "[Officer] was in command of her. The last you see of him, he's on her deck with his hands up. They've taken him alive.",
+    officerLost: "[Officer] was in command of her. You don't see him in the water.",
   };
   PC.data.volunteers = {
     title: "New Hands",
     tier: "Green",
-    text: "PLACEHOLDER: You've lost too many men to sail. A handful of the pirates left on the beach have no ship to go back to, and they ask to come aboard.",
+    text: "You've lost too many men to sail. A handful of the pirates left on the beach have no ship to go back to, and they ask to come aboard.",
   };
 
   // A prize or fleet ship without the hands to sail (P-1): the warning, and
   // the town's notice. [Ship] is her name, [N] the price or the hands short.
   PC.data.shortPrize = {
     // The ways out of having too few hands (Playtest Pins 0.13, 1-49; Fill-In Sheet 5, 7E and 7F).
-    leaveYours: "PLACEHOLDER: You haven't the hands for both ships. Your crew carries what it can across, and you leave the [Ship] to the sea.",
-    forShare: "PLACEHOLDER: You can't pay them, but a few men at the docks have nowhere better to be. They'll sail for a share of the next prize.",
+    leaveYours: "You don't have enough hands to crew both ships. Your crew carries what it can across, and you abandon the [Ship] at sea.",
+    forShare: "You can't pay them, but you manage to find a few rough-looking men at the docks who are desperate to leave. They lack experience, but they'll sail for a share of the next prize.",
     title: "Not Enough Hands",
-    notice: "PLACEHOLDER: The [Ship] needs [N] to put to sea. Hire them before you leave, or you'll have to give her up.",
-    sold: "PLACEHOLDER: You don't have the hands to sail the [Ship]. Go back and hire more, or sell her to the yard for [N] gold.",
-    sea: "PLACEHOLDER: You don't have the hands left to sail the [Ship]. You'll have to bring her crew back aboard and let her go.",
-    closed: "PLACEHOLDER: You don't have the hands to sail the [Ship], and the yard is closed. Go back, or leave her where she lies.",
-    refuses: "PLACEHOLDER: You don't have the hands to sail the [Ship], and the shipwright won't deal with you. Go back and hire more, or leave her where she lies.",
-    dirty: "PLACEHOLDER: You don't have the hands to sail the [Ship], and this yard won't touch a dirty hull. Go back and hire more, or leave her where she lies.",
-    noYard: "PLACEHOLDER: You don't have the hands to sail the [Ship], and there's no yard here to buy her. Go back, or leave her where she lies.",
+    notice: "The [Ship] needs [N] to sail. Hire them before you leave, or you'll have to abandon her.",
+    sold: "You don't have enough hands to sail the [Ship]. Hire more at the docks or sell her to the shipwright for [N] gold.",
+    sea: "You don't have enough hands left to sail the [Ship]. You'll have to bring her crew back aboard your flagship and let her go.",
+    closed: "You don't have enough hands to sail the [Ship], and the shipyard is closed. You'll have to abandon her here.",
+    refuses: "You don't have enough hands to sail the [Ship], and the shipwright won't deal with you. Hire more hands at the docks or let her go.",
+    dirty: "You don't have the hands to sail the [Ship], and this shipyard won't buy your stolen hull. Hire more hands at the docks or abandon her here.",
+    noYard: "You don't have the hands to sail the [Ship], and there's no yard here to buy her. Go back, or leave her where she lies.",
     okSell: "Sell her and sail", okLeave: "Leave her and sail", okMany: "Give them up and sail", okSea: "Let her go",
   };
 })();

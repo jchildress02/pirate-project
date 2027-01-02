@@ -266,7 +266,9 @@
       W(FREDDY, [
         "As you and Twopenny head down the beach, you see crews frantically jumping into their skiffs and rowing out to the assorted sloops anchored just offshore. In the midst of the chaos, however, a scarred, heavily-tattooed pirate with a clean bald head and golden hoop earrings is smoking a fat cigar, seemingly unbothered by the scene unfolding around him. Twopenny seems to recognize him.\n\n",
         "“Ah! Freddy Fearless,” Twopenny addresses him. “Just the man I was hoping to see. Freddy, this is Captain {captain.last}.” ",
-        W({ not: fn("sp1_freddyMet") }, "Freddy grunts a greeting."), W(fn("sp1_freddyMet"), "“We’ve met,” Freddy grunts."), "\n\n",
+        // The captain he marooned (Fill-In Sheet 5, 6D), one who let him go, or a stranger.
+        W(fl("freddy_marooned"), "Freddy smiles a gold-toothed grin as you approach. “Thought we’d seen the last of you,” he says. “Let bygones be bygones, I say.”"),
+        W({ all: [nf("freddy_marooned"), { not: fn("sp1_freddyMet") }] }, "Freddy grunts a greeting."), W({ all: [nf("freddy_marooned"), fn("sp1_freddyMet")] }, "“We’ve met,” Freddy grunts."), "\n\n",
         P("“Where’s your crew?” Twopenny asks.",
           "“They ran,” Freddy says matter-of-factly. “Took the boat with ’em.”",
           "Twopenny scrunches his face. “Well, Captain {captain.last} and I are preparing to mount a heroic rearguard action, if you’d like to join us.”",
@@ -373,7 +375,7 @@
     setup: [
       P("When the storm finally clears and the water calms, the [Ship Name] is intact, and you’ve survived. Off in the distance, you spot Twopenny’s two-coin flag still flying strong atop his sloop. You let out the sail and close the distance.",
         "His crew is as battered as yours, but they’ve survived. Twopenny is all smiles as he rows over to the [Ship Name] in his ship’s boat.") + "\n\n",
-      // PLACEHOLDER (Playtest Pins 0.15, 2-28): his crew make up the hands, before anything about being short of them.
+      // Playtest Pins 0.15, 2-28 (approved): his crew make up the hands, before anything about being short of them.
       W(fn("sp1_anyShort"), "He looks along your deck, counting what’s left of your crew, and for a moment the smile slips. “You can’t sail her with that.” He whistles, and a boatload of his own men climb aboard.\n\n"),
       P("“We made it! Of course we did!” He slaps you hard on the shoulder. “I couldn’t have done it without you. Well, I could have. But I’m glad I didn’t!”",
         "“I’ll never forget this, Captain {captain.last}. I’ll pay you back in full one day, but for now, I’d like you to have this.”",
@@ -488,9 +490,9 @@
     ],
     choices: [
       // Between the barrages (B4): Caution / Honor / Glory. Each opens on its own line:
-      // PLACEHOLDER (Playtest Pins 0.12, 2-41; Fill-In Sheet Part 5, slots 3A-3C).
+      // Playtest Pins 0.12, 2-41; Fill-In Sheet Part 5, slots 3A-3C.
       { id: "dry", label: [W(POS_G, "Ensure your cannon is dry."), W({ not: POS_G }, "Ensure your musket is dry.")], hiddenUnless: HOLDING, approval: ["Caution"],
-        result: { text: [[W(POS_G, "You wipe down the touchhole and pull a tarp over the powder. Whatever the rain does, your gun will fire."), W({ not: POS_G }, "You check your flint and pan, and tuck your powder horn under your coat. Whatever the rain does, your musket will fire.")], "\n\n", SECOND_BARRAGE], effects: [{ minigame: { land: true, b4: 0 } }], exit: "hub" } },
+        result: { text: [[W(POS_G, "You pull a tarp over the powder. Whatever the rain does, your gun will fire."), W({ not: POS_G }, "You wipe down your flint and pan and tuck your powder horn under your coat. Whatever the rain does, your musket will fire.")], "\n\n", SECOND_BARRAGE], effects: [{ minigame: { land: true, b4: 0 } }], exit: "hub" } },
       { id: "repair", label: "Repair your defenses.", hiddenUnless: HOLDING, approval: ["Honor"],
         result: { text: ["You and the men drag the burst sandbags back into line and pack fresh sand into the gaps.", "\n\n", SECOND_BARRAGE], effects: [{ minigame: { land: true, b4: 1 } }], exit: "hub" } },
       { id: "rally", label: "Rally the men.", hiddenUnless: HOLDING, approval: ["Glory"],
