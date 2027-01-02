@@ -359,10 +359,10 @@
     var html = storyHead(v.where + " · " + v.title);
     if (settings.dev) html += '<p class="note">' + esc((v.reg || "") + (v.slots ? " · slot " + v.slot + " of " + v.slots : "")) + "</p>";
     var cont = '<div class="actions"><button class="primary" data-top="1" data-act="evnext">Continue</button></div>';
-    if (v.encounter) {
+    if (v.encounter && v.phase !== "result") {
       html += '<div class="prose">' + prose(v.text) + "</div>";
-      return html + '<div class="' + (v.encounter === "hunter" ? "actions" : "bothbig") + '"><button class="primary" data-act="evmeet">' + (v.encounter === "hunter" ? "Face her" : "Close and look her over") + "</button>" +
-        (v.encounter === "hunter" ? "" : '<button class="second" data-act="evpass">Let her pass</button>') + "</div>";
+      return html + '<div class="' + (v.comes ? "actions" : "bothbig") + '"><button class="primary" data-act="evmeet">' + (v.comes ? "Face her" : "Close and look her over") + "</button>" +
+        (v.comes ? "" : '<button class="second" data-act="evpass">Let her pass</button>') + "</div>";
     }
     if (v.phase === "placeholder") return html + '<div class="prose">' + prose(v.text) + "</div>" + cont;
     if (v.phase === "vote") {
@@ -483,6 +483,7 @@
     "evchoose": function (el) {
       var i = Number(el.dataset.i), c = PC.voyageEvents.view(state).choices.filter(function (x) { return x.index === i; })[0];
       if (c && c.breach && confirmFirst(el, "Break the Articles?", PC.data.voyageEvents.lines.breach, "Do it anyway")) return; // §26.7
+      if (c && c.warn && confirmFirst(el, c.warn.title, c.warn.text, c.warn.ok)) return;
       PC.voyageEvents.choose(state, i);
     },
     "evnext": function (el) { PC.voyageEvents.next(state, el.dataset.pot); },

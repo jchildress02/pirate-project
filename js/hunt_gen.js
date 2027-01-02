@@ -234,10 +234,11 @@
   // across one bulk and one fine good from her flag's lists (a build
   // simplification: §22.6 names the lists, not how many lines).
   function rollLoot(state, s, r) {
+    var role = s.lootRole || s.role; // a treasure galleon fights like a warship and carries like a merchant
     var lvl = s.lootLevel, yr = yearOf(state);
     var fill = H().FILL[yr][lvl];
     var units = s.cargo * between(r, fill[0], fill[1]);
-    var comp = H().COMP[s.role];
+    var comp = H().COMP[role];
     if (!Array.isArray(comp)) comp = comp[yr];
     var p = comp[0], b = comp[1], f = comp[2] * (H().FINE_MULT[s.flag] || 1), t = comp[3];
     var tot = p + b + f + t;
@@ -251,12 +252,12 @@
     add(pick(r, G.bulk), bulk);
     add(pick(r, G.fine), fine);
     if (prec) add(pick(r, G.precious), prec);
-    var chestLvl = clamp(lvl + (s.role === "War" || s.role === "Raider" ? 1 : 0), 0, 4);
+    var chestLvl = clamp(lvl + (role === "War" || role === "Raider" ? 1 : 0), 0, 4);
     var loot = {
       level: lvl, provisions: 0, goods: goods,
       treasure: Math.round(treas * PC.data.economy.TREASURE_PER_SLOT), // slots × 5 units a slot
       chest: Math.round(H().CHEST_BASE * s.size * H().CHEST_MULT[chestLvl]),
-      captives: r() < (H().CAPTIVES[s.role] || 0) ? 1 + Math.floor(r() * 6) : 0,
+      captives: r() < (H().CAPTIVES[role] || 0) ? 1 + Math.floor(r() * 6) : 0,
       item: null,
     };
     var ip = H().HIDDEN_ITEM[lvl] + (s.flag === "Sicily" ? H().HIDDEN_ITEM_SICILY : 0);

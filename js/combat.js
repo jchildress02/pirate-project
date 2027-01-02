@@ -510,6 +510,32 @@
     return b;
   }
 
+  // A battle an event starts (build 0.17, PR 5): already upon each other, with no
+  // setup and no chance for her to run. o.range, o.shaken (steps), o.first (she gets a
+  // broadside in), o.board: a boarding and nothing else, and throwing him back ends it.
+  function openEvent(state, game, o) {
+    var b = game.battle;
+    b.event = true;
+    if (o.range) b.range = o.range;
+    if (o.shaken) b.enemies.forEach(function (e) { shake(e, o.shaken); });
+    if (o.board) { b.boardOnly = true; b.range = "close"; b.round = 1; b.board = newBoard(state, b, true); toStrikeFirst(state, game); return; }
+    if (o.first) { hitShown(state, game, b, lead(b).id, "flagship", false, "round", b.range); afterBeat(state, game); if (b.over) return; }
+    startRound(state, game);
+  }
+  // Ships that gave up without a fight, to be settled like any prize.
+  function surrendered(state, game) {
+    var b = game.battle;
+    b.event = true; b.fired = false; b.gaveUp = true;
+    b.enemies.forEach(function (e) { e.out = "struck"; });
+    endBattle(state, game);
+  }
+  // Thrown back from a boarding that was all the fight there was.
+  function standOff(state, game) {
+    var b = game.battle;
+    b.board = null; b.over = "repelled"; b.step = "over";
+    fightingEnemies(b).forEach(function (e) { e.out = "left"; });
+  }
+
   // Who fights whom, from the flagship's target and each fleet ship's order
   // (ruled December 29): "with" fights beside him, "take" fights one enemy
   // alone, "cut" holds her fire and cuts off whoever runs. An enemy nobody is
@@ -1238,7 +1264,7 @@
     list.push({ id: "demand", label: "Demand surrender", check: { type: "Intimidate", dr: clamp(effResolve(en), 0, 8), cond: ["Demand Surrender"] },
       lock: fl || (bd && bd.demanded ? "they've refused your demand" : null), note: "it could end here; they may laugh" });
     // Cut the boarding short; she gets a shot in as he pulls away.
-    if (bd && bd.meBoarding) list.push({ id: "back", label: "Fall back", check: null, lock: fl, note: "cut loose; she gets a shot in" });
+    if (bd && bd.meBoarding) list.push({ id: "back", label: "Fall back", check: null, lock: fl, note: b.boardOnly ? "pull your men back and leave; they get a shot in" : "cut loose; she gets a shot in" });
     return list;
   }
 
@@ -1254,6 +1280,7 @@
       hitShown(state, game, b, lead(b).id, "flagship", false, "grape");
       b.board = null;
       afterBeat(state, game);
+      if (b.boardOnly && !b.over) { standOff(state, game); return; }
       if (!b.over && b.step !== "retarget") startRound(state, game);
       return;
     }
@@ -1462,13 +1489,13 @@
     // Alone from the start (a captain with no hands): one lost clash is enough
     // to throw him back, or to take him on his own deck (Playtest Pins 0.13, 1-51).
     if (state.crew.count < H().CREW_LINE * bd.startMe || (!bd.startMe && r.outcome === "setback")) {
-      if (bd.meBoarding) { say(state, game, L().repelled); b.board = null; afterBeat(state, game); if (!b.over && b.step !== "retarget") startRound(state, game); return; }
+      if (bd.meBoarding) { say(state, game, L().repelled); b.board = null; afterBeat(state, game); if (b.boardOnly && !b.over) { standOff(state, game); return; } if (!b.over && b.step !== "retarget") startRound(state, game); return; }
       say(state, game, L().overrun);
       return flagshipLost(state, game, "overrun");
     }
     afterBeat(state, game);
     if (b.over || b.step === "retarget") return;
-    if (bd.clash >= 3) { say(state, game, L().fallBack); b.board = null; return startRound(state, game); }
+    if (bd.clash >= 3 && !b.boardOnly) { say(state, game, L().fallBack); b.board = null; return startRound(state, game); }
     b.step = "clash";
   }
 
@@ -1588,7 +1615,7 @@
       ca: en && !en.out ? pairCA(state, b, "flagship", en.id) : null, fleetCA: fightingEnemies(b).length ? fleetCA(state, b) : null,
       fleetSpeed: fleetSpeed(state, b), range: b.range, lastRange: b.lastRange || null, fleeMorale: fleeMorale(b), grapeLock: rangeLock(b, "grape"), boardLock: rangeLock(b, "board"), exMod: b.exMod || 0, closeBonus: b.closeBonus || 0, runBonus: b.runBonus || 0, gunnersEye: hasTag(state, "Gunner's Eye"),
       lastExchange: b.lastExchange || null, lastClash: b.lastClash || null, lastStrike: b.lastStrike || null,
-      board: b.board ? { clash: b.board.clash, meBoarding: b.board.meBoarding, sf: b.board.sfOutcome || null } : null,
+      board: b.board ? { clash: b.board.clash, meBoarding: b.board.meBoarding, sf: b.board.sfOutcome || null, only: !!b.boardOnly } : null,
       fleetOrder: b.fleetOrder, chaseMode: b.chase ? b.chase.mode : null,
       canPress: b.step === "press",
       orders: b.over ? [] : myFighters(state).filter(function (id) { return id !== "flagship"; }).map(function (id) { return orderChoices(state, b, id); }).filter(Boolean),
@@ -1608,6 +1635,7 @@
   }
 
   PC.combat = {
+    openEvent: openEvent, surrendered: surrendered,
     rollEffect: rollEffect, prizeRung: prizeRung,
     _woundCaptain: woundCaptain, // for the tests (Bug Log B5)
     _knockOut: knockOut, // for the tests (#31)

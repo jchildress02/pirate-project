@@ -99,6 +99,9 @@
     "Ambergris": { base: 400, kind: "fine" },
     "Pearls": { base: 600, kind: "fine" },
     "Silver bars": { base: 150, kind: "precious" },
+    // Contraband (§20.9), from The Rendezvous on: taken dirty, whatever letter he holds, and the arms can't be forged clean.
+    "Crated muskets and pistols": { base: 80, kind: "fine", alwaysDirty: true },
+    "Gunpowder": { base: 40, kind: "bulk" },
     // Prize goods (§20.9, §22.6), added with the hunt (Milestone 5).
     "Scottish broadcloth": { base: 40, kind: "bulk" },
     "Pepper": { base: 90, kind: "fine" },

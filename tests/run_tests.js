@@ -8,7 +8,7 @@ var root = path.join(__dirname, "..");
 [
   "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/ocracoke_after.js", "js/mood.js", "js/devtools.js",
   "content/art.js", "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/voyage_minor.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js", "content/ocracoke_after.js",
+  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/voyage_minor.js", "content/voyage_battles.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js", "content/ocracoke_after.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
@@ -2961,7 +2961,7 @@ test("the registry: written events have choices and results; every approved even
     ok(e.setup || e.openings, e.id + " has a setup");
     (e.choices || []).forEach(function (c) { ok(c.result || c.clean || c.bottle || c.founderSecond, e.id + ": " + c.label); });
   });
-  eq(V.written.length, 44);
+  eq(V.written.length, 50);
   ok(V.approved.length >= 15, "the placeholders");
   ok(!V.approved.some(function (e) { return e.cat === "uncanny" && e.weight; }), "the unwritten spooky ones aren't drawn");
   ok(!/jolly boat/i.test(JSON.stringify(V)));
@@ -7614,6 +7614,90 @@ test("the hull: scraped is +1 to outrun and maneuver until the season ends and c
 test("a store is opened drink first and cheapest first, and the offer goes when there's nothing to open", function () {
   one("mi16", "ve_c13", function (s, V) { var r = s.cargo.goods["Kill-devil rum"].clean; V.choose(s, 2); ok(s.cargo.goods["Kill-devil rum"].clean < r); });
   one("mi17", "ve_c13", function (s, V) { ok(!V.view(s).choices.some(function (c) { return /Drink to them/.test(c.label); })); }, function (s) { s.cargo.goods = { Tobacco: { clean: 5, dirty: 0 } }; });
+});
+
+// ---- Build 0.17, PR 5: battles from events ----
+console.log("Build 0.17, PR 5: battles that start from an event");
+function out(s) { var g = s.minigame; g.battle.enemies.forEach(function (e) { if (!e.out) e.out = "captured"; }); g.pending = null; g.battle.over = "done"; g.battle.step = "over"; g.battle.captured = g.battle.enemies.map(function (e) { return e.id; }); PC.hunt.checkBattleOver(s, g); }
+function goOn(s) { var g = s.minigame; while (PC.hunt.currentPrize(s, g)) PC.hunt.settlePrize(s, g, { hull: "release", crew: "release", captives: "free" }); PC.hunt.carryOn(s, g); PC.minigames.leave(s); }
+function ev5(seed, id, fn, prep) { one(seed, id, fn, function (s) { s.ship.hull = s.ship.hullMax; s.fleet = []; if (prep) prep(s); }); }
+test("every choice and every result of the six plays, up to the battle it starts", function () {
+  ["ve_s02", "ve_s03", "ve_s09", "ve_s10", "ve_f06", "ve_s21"].forEach(function (id) {
+    var e = PC.voyageEvents.byId(id);
+    e.choices.forEach(function (c, i) {
+      (c.check ? ["clean", "partial", "setback"] : ["result"]).forEach(function (o) {
+        ev5(["bt", id, i, o].join("|"), id, function (s, V) {
+          withForced([o], function () { V.choose(s, i); });
+          var f = (c[o] || c.result).fight, r = s.voyage.cur && s.voyage.cur.result;
+          if (r) { ok(r.text && !/undefined|\[[A-Z]/.test(r.text), id + " " + r.text); V.next(s); }
+          eq(!!s.minigame, !!f, id + " " + i + " " + o);
+          if (f) { ok(s.voyage.fight); PC.state.deserialize(PC.state.serialize(s)); if (f.storm) eq(s.minigame.condition, "Storm"); }
+        }, function (s) { s.captain.stats.Daring = 3; s.world.devOutlook = { stamp: PC.state.stamp(s), north: "Foul" }; });
+      });
+    });
+  });
+});
+test("False Colors: a pirate crew on a merchantman, already Close; she fires first, or starts Shaken", function () {
+  ev5("fc1", "ve_s10", function (s, V) {
+    withForced(["partial"], function () { V.choose(s, 0); }); V.next(s); var b = s.minigame.battle, e = b.enemies[0];
+    eq(b.range, "close"); eq(e.cls, "Merchantman"); eq(e.flag, "Pirate"); ok(e.crew >= 0.7 * e.crewMax - 1); ok(e.guns >= 0.7 * e.gunsMax - 1); eq(s.ship.hull, s.ship.hullMax); eq(b.step, "position");
+  });
+  ev5("fc2", "ve_s10", function (s, V) { withForced(["setback"], function () { V.choose(s, 0); }); V.next(s); ok(s.ship.hull < s.ship.hullMax, "her broadside"); });
+  ev5("fc3", "ve_s10", function (s, V) { withForced(["clean"], function () { V.choose(s, 1); }); V.next(s); eq(s.minigame.battle.enemies[0].shaken, 1); });
+});
+test("a hunter's card: the storm clouds only when the weather's bad; losing her there costs no morale; the setback is a fight in a storm", function () {
+  ev5("ph1", "ve_s02", function (s, V) { eq(V.view(s).choices.length, 1); V.choose(s, 1); eq(s.minigame.phase, "hunter"); }, function (s) { s.world.devOutlook = { stamp: PC.state.stamp(s), north: "Fair" }; });
+  var foul = function (s) { s.world.devOutlook = { stamp: PC.state.stamp(s), north: "Foul" }; };
+  ev5("ph2", "ve_s02", function (s, V) { var mo = s.crew.morale; withForced(["clean"], function () { V.choose(s, 0); }); V.next(s); eq(s.location.node, "norfolk"); eq(s.crew.morale, mo); }, foul);
+  ev5("ph3", "ve_s02", function (s, V) { withForced(["setback"], function () { V.choose(s, 0); }); V.next(s); eq(s.minigame.phase, "hunter"); ok(s.minigame.sighting.hunter); }, foul);
+});
+test("The Rendezvous: two boardings, the guns kept for the choice after; then both ships are settled, their cargo dirty", function () {
+  ev5("rv1", "ve_f06", function (s, V) {
+    V.choose(s, 0); V.next(s); var g = s.minigame, b = g.battle; eq(b.range, "close"); ok(b.board && b.boardOnly); ok(b.enemies[0].crew >= 8 && b.enemies[0].crew <= 12);
+    s.minigame.pending = null; out(s); eq(PC.hunt.currentPrize(s, g), null, "nothing to settle yet"); PC.hunt.carryOn(s, g); PC.minigames.leave(s);
+    ok(s.minigame && s.minigame !== g, "the second boarding"); out(s); goOn(s);
+    var v = V.view(s); ok(/crates of muskets/.test(v.text)); eq(v.choices.length, 3); eq(s.voyage.cur.held.length, 2);
+    PC.state.deserialize(PC.state.serialize(s));
+    V.choose(s, 0); eq(s.minigame.phase, "after"); eq(PC.hunt.currentPrize(s, s.minigame).loot.goods, { "Crated muskets and pistols": 20, "Gunpowder": 15 }); goOn(s);
+    eq(s.cargo.goods["Crated muskets and pistols"].dirty, 40); eq(s.location.node, "norfolk");
+  });
+  ev5("rv2", "ve_f06", function (s, V) { V.choose(s, 0); V.next(s); out(s); goOn(s); out(s); goOn(s); var a = s.meters.standing.avalon; V.choose(s, 2); eq(s.meters.standing.avalon, a + 5); });
+  ev5("rv3", "ve_f06", function (s, V) { V.choose(s, 0); V.next(s); out(s); goOn(s); out(s); goOn(s); V.choose(s, 1); eq(s.world.revolution, 1); });
+  ev5("rv4", "ve_f06", function (s, V) {
+    V.choose(s, 0); V.next(s); var g = s.minigame; g.pending = null; g.battle.step = "clash"; var mo = s.crew.morale;
+    PC.hunt.battle(s, g, "doAction", "back"); eq(g.outcome, "lost"); ok(!g.gameOver, "thrown back, not taken"); goOn(s);
+    ok(/empty-handed/.test(V.view(s).result.text)); V.next(s); eq(s.location.node, "norfolk");
+  });
+});
+test("the treasure fleet: three battles in a row, losses carried over, and he can break off between them", function () {
+  ev5("tf1", "ve_s21", function (s, V) {
+    ok(V.view(s).choices[0].warn, "a warning first"); V.choose(s, 0); var n = function () { return s.minigame.battle.enemies.map(function (e) { return e.cls; }).join(); };
+    eq(n(), "Frigate,Frigate,Frigate"); eq(s.world.grudge.France, 3); s.ship.hull = 10; out(s); goOn(s); ok(s.ship.hull < s.ship.hullMax);
+    V.choose(s, 0); eq(n(), "Galleon,Galleon,Galleon"); s.minigame.battle.enemies.forEach(function (e) { eq(e.lootLevel, 4); }); out(s); goOn(s);
+    V.choose(s, 0); eq(n(), "Galleon,Galleon,Sloop"); out(s); goOn(s); eq(s.location.node, "norfolk");
+  });
+  ev5("tf2", "ve_s21", function (s, V) { V.choose(s, 0); out(s); goOn(s); V.choose(s, 1); V.next(s); eq(s.location.node, "norfolk"); });
+  ev5("tf3", "ve_s21", function (s, V) { var ap = s.ap.left; ok(!V.view(s).choices[2]); }, function (s) { s.captain.stats.Daring = 1; });
+});
+test("a battle on a hunt's way out: the hunt waits, and goes on after it", function () {
+  ve("hl5", function (s, V) {
+    quietSea(V); s.ship.hull = s.ship.hullMax; s.flags.devForceEvent = "ve_s10"; var g = PC.hunt.start(s);
+    withForced(["partial"], function () { PC.voyageEvents.choose(s, 0); }); PC.voyageEvents.next(s); ok(s.minigame !== g && s.minigame.event);
+    s = PC.state.deserialize(PC.state.serialize(s)); out(s); goOn(s); eq(s.minigame.key, g.key); ok(s.minigame.batch, "the batch has started"); eq(s.current.screen, "minigame");
+  });
+});
+test("when the six come up: the navy at Heat 50 with these waters' own, the wolves only off a pirate St. Augustine with a full hold, the fleet only in the Channel", function () {
+  var s = rich(m7("wh5")); s.fleet = []; s.meters.heat.avalon = 0; s.meters.heat.frisia = 60;
+  var p = pool(s); ok(!p.ve_s03); ok(pool(s, { zone: "south" }).ve_s03); ok(!p.ve_s02, "never from the general pool"); ok(!p.ve_s09 && !p.ve_s21); ok(p.ve_s10 && p.ve_f06);
+  ok(pool(s, { zone: "south", mode: "leg" }).ve_s21); s.world.staugustine = { holder: "pirate" }; ok(pool(s, { zone: "south" }).ve_s09); s.cargo.goods = {}; s.cargo.treasure = { clean: 0, dirty: 0 }; ok(!pool(s, { zone: "south" }).ve_s09);
+});
+test("a ship on the horizon: an opening line, a line when he lets her go, and a pirate who comes for him can't be waved by", function () {
+  ve("sh1", function (s, V) {
+    V.SLOT_CHANCE = 1; V.ENCOUNTER_CHANCE = 1; noStorms(V); V.OFFICER_CHANCE = 0; s.meters.heat.avalon = 0; PC.world.sail(s, "norfolk");
+    var v = PC.voyageEvents.view(s), cur = s.voyage.cur; ok(V.encounters.ship.openings.concat(V.encounters.ship.pirate).some(function (t) { return PC.text.render(t, s) === v.text; }));
+    cur.first = "odds"; ok(PC.voyageEvents.view(s).comes); var no = false; try { PC.voyageEvents.meet(s, true); } catch (e) { no = true; } ok(no);
+    cur.first = null; PC.voyageEvents.meet(s, true); ok(/let her go/.test(PC.voyageEvents.view(s).result.text)); PC.voyageEvents.next(s); eq(s.location.node, "norfolk");
+  });
 });
 
 test("every game file parses, the drawing ones too", function () {
