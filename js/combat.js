@@ -82,7 +82,7 @@
   // Gunnery (§21.4): gun quality, a Gunner aboard, crew drill; clamp 0-4.
   // Gunner's Eye adds +1 on the first Exchange only (in exchange()).
   function playerGunnery(state) {
-    var g = gunQuality(state) + (onFlagship(state, "Gunner") ? 1 : 0) + (PC.crew.drilled(state) ? 1 : 0);
+    var g = gunQuality(state) + (onFlagship(state, "Gunner") ? 1 : 0) + (PC.crew.drilled(state) ? 1 : 0) - (state.flags.dampPowder || 0);
     return clamp(g, 0, 4);
   }
   function hasTag(state, t) { return (state.captain.tags || []).indexOf(t) >= 0; }

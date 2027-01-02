@@ -50,6 +50,8 @@
       apUsed: 0, batch: null, phase: "setout", sighting: null, battle: null, after: null,
       prizesTaken: 0, prizeMorale: 0, captives: 0, force: opts.force || null, home: state.location.node,
     };
+    // A privateer sent the wrong way leaves more ships for this hunt (VE-F05).
+    if (state.flags.nextHuntDensity) { game.extraShips = state.flags.nextHuntDensity; delete state.flags.nextHuntDensity; }
     M().start(state, game, "node");
     if (dep) dep.lines.forEach(function (l) { M().say(state, game, l); });
     M().say(state, game, L().setOut);
@@ -213,7 +215,7 @@
     }
     else if (i === 0 && b.hunter) grp = G().sighting(state, game.waters, r, { kind: "hunter", flag: b.hunter });
     else if (b.force && i === 0) grp = G().sighting(state, game.waters, r, b.force);
-    else if (r() < G().density(state, b.condition) || (i === b.n - 1 && !b.found) || (b.wanted && i === firstFree && !b.found)) grp = G().sighting(state, game.waters, r);
+    else if (r() < G().density(state, b.condition) + (game.extraShips || 0) / 100 || (i === b.n - 1 && !b.found) || (b.wanted && i === firstFree && !b.found)) grp = G().sighting(state, game.waters, r);
     if (grp) {
       b.found += 1; game.sighting = grp; game.phase = grp.hunter ? "hunter" : "scout";
       if (PC.runlog && PC.runlog.on) PC.runlog.note("Sighted · " + grp.ships.map(function (s) { return (s.name ? s.name + ", " : "") + s.flag + " " + s.cls + " (" + s.role + ", hull " + s.hull + ", guns " + s.guns + ", crew " + s.crew + ")"; }).join(" + ") + " · " + game.phase);
@@ -356,6 +358,8 @@
     var start = b.startCrew.flagship || 1;
     var mloss = Math.floor(100 * killed / start / 2);
     if (mloss) { PC.crew.addMorale(state, -mloss); battleChips.push({ icon: "morale", text: "Morale −" + mloss + " for the dead", ink: "bad" }); chips.push(Object.assign(mchip("morale", "morale", -mloss, "Crew morale {+n}"), { why: "for the dead" })); }
+    PC.crew.noteDead(state, killed);
+    if (fought) delete state.flags.dampPowder; // damp powder lasts one battle (§44; build 0.17)
     if (killed) battleChips.push({ icon: "cond", text: plural(killed, "hand") + " killed", ink: "bad" });
     var w = Object.keys(b.woundedTiers).reduce(function (a, k) { return a + b.woundedTiers[k]; }, 0);
     if (w) battleChips.push({ icon: "cond", text: plural(w, "hand") + " wounded" });

@@ -181,6 +181,8 @@
         towed: "They tow you as far as [Place] and cut you loose.",
       },
       // The shipless popup (§43.13)
+      // Set ashore from a wreck (build 0.17).
+      shiplessWreck: "PLACEHOLDER: You're alive, but you've got no ship and very little else.",
       shipless: "You're free, but you've got no ship and very little else.",
       // The crew who waited for him ashore (2-16; Fill-In Sheet 5, 8B).
       crewWaiting: "Your crew never left. They're waiting for you on the docks.",

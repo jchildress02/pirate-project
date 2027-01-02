@@ -32,6 +32,15 @@
     return s;
   }
   function met(s) { [].slice.call(arguments, 1).forEach(function (id) { (s.npcs[id] = s.npcs[id] || {}).met = true; }); return s; }
+  // A hurricane played with its rolls set: picks are the choices, and every roll fails
+  // but the Endure at the end, when there is one.
+  function hurricane(picks, n) {
+    var s = base(), real = PC.checks.resolve; s.time.season = 2; s.fleet = []; s.flags.devForceEvent = "ve_w02_hurricane"; PC.world.sail(s, "norfolk");
+    PC.checks.resolve = function (st, ch, key, ctx) { return { assessment: PC.checks.assess(st, ch, ctx), dice: [1, 2], total: 3, outcome: ch.type === "Endure" ? "clean" : "setback", key: key }; };
+    try { for (var i = 0; i < n; i++) PC.voyageEvents.choose(s, picks[i]); } finally { PC.checks.resolve = real; }
+    return s;
+  }
+
   function scene(s, id, node) { at(s, node || "ocracoke"); PC.scenes.enterScene(s, id); return s; }
   // Home from a hunt with this much crew gold and purse, and all that's hurt maimed.
   function bill(crew, purse, goods) {
@@ -260,6 +269,11 @@
     ["hurricane-popup", function () { var s = base(); s.time.season = 2; s.flags.sp1_started = true; return s; }, ['[data-act="endseason"]', '[data-act="confirmok"]'], "begins"],
     ["shipless", function () { var s = base(); s.ship.lost = true; s.shipless = { why: "lost" }; s.current = { screen: "shipless" }; return s; }, [], "Without a Ship"],
     ["marooned", function () { var s = base(); PC.prison.maroon ? PC.prison.maroon(s) : null; return s; }, [], null],
+    ["hurricane", function () { var s = base(); s.time.season = 2; s.flags.devForceEvent = "ve_w02_hurricane"; PC.world.sail(s, "norfolk"); return s; }, [], "She’s a hurricane"],
+    ["hurricane-breaking", function () { return hurricane([0, 0], 1); }, [], "minutes, not hours"],
+    ["hurricane-plank", function () { return hurricane([0, 0, 1], 2); }, [], "shattered plank"],
+    ["hurricane-wrecked", function () { return hurricane([1, 0], 2); }, [], "against the shoals"],
+    ["hurricane-ashore", function () { var s = hurricane([1, 0], 2); PC.voyageEvents.next(s); return s; }, [], "You’re alive"],
     ["voyage-event", function () { var s = base(); s.flags.devForceEvent = "ve_w01_noreaster"; PC.world.sail(s, "norfolk"); return s; }, [], "Nor’easter"],
 
     ["hunt-scout", function () { return weather("Fair", { kind: "ship", flag: "Avalon", cls: "Barque" }); }, [], "No letter"],

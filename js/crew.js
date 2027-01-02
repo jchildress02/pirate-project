@@ -375,6 +375,9 @@
     c.count -= n;
   }
 
+  // Hands who've died since his last port (Burial at Sea reads it; a port clears it).
+  function noteDead(state, n) { if (n > 0) state.world.deadSincePort = (state.world.deadSincePort || 0) + n; }
+
   function berths(state) { return Math.max(0, state.ship.crewMax - state.crew.count - (state.crew.wounded || 0)); }
 
   // ---- Crew actions (§24.12) -----------------------------------------------
@@ -510,6 +513,7 @@
   }
 
   PC.crew = {
+    noteDead: noteDead,
     sailMin: sailMin, limpMin: limpMin, half: half, minAsFlagship: minAsFlagship,
     BANDS: BANDS,
     band: band,

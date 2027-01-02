@@ -46,6 +46,8 @@ var root = path.join(__dirname, "..");
   "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/voyage_events.js", "content/norfolk.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js",
 ].forEach(function (f) { try { require(path.join(root, f)); } catch (e) { if (e.code !== "MODULE_NOT_FOUND") throw e; } });
 var PC = globalThis.PC;
+// The Battle of Ocracoke isn't played here, so nobody has taken the island.
+["sp1_atAdmOcracoke", "sp1_admHeld"].forEach(function (k) { PC.sceneFns.addCond(k, function () { return false; }); });
 
 var CAPTAIN = require("./sea_captain.js"), CAPTAINS = require("./captains.js").CAPTAINS, draftFor = require("./captains.js").draftFor;
 var argv = process.argv.slice(2);
@@ -89,7 +91,7 @@ function playEvent(s) {
     if (v.phase === "choose" && v.choices && v.choices.length) {
       var best = null, be = -99;
       v.choices.forEach(function (c) {
-        if (c.lock) return;
+        if (c.lock || c.asked) return;
         var e = c.check ? edgeOf(s, c.check, []) : -0.5; // a choice with no roll ranks below an even roll
         if (e > be) { be = e; best = c; }
       });
@@ -100,7 +102,19 @@ function playEvent(s) {
     PC.voyageEvents.next(s);
   }
   if (s.gameOver) return "over";
-  return "ok";
+  return s.shipless ? "wrecked" : "ok";
+}
+
+// Set ashore without a ship (build 0.17): he buys a cutter when he can, and works
+// in town till then, two seasons at most.
+function shipAgain(s) {
+  for (var i = 0; i < 8 && s.shipless; i++) {
+    var o = PC.prison.shiplessOptions(s), buy = o.filter(function (x) { return x.id === "buy" && x.ok; })[0];
+    PC.prison.shiplessChoose(s, buy ? "buy" : "work");
+    if (s.jail || s.gameOver || s.ended) return false;
+    if (s.location) s.location.popup = null;
+  }
+  return !s.shipless;
 }
 
 // A scene queued at an arrival (inspections, port beats): the open choice
@@ -472,6 +486,7 @@ function runOne(cp, seed) {
       out.idleRun = 0;
       var r = playHunt(s, g, false);
       if (TRACE) console.log("    hunt: " + r + ", crew " + c0 + " -> " + s.crew.count + " (+" + (s.crew.wounded || 0) + " wounded), gold " + g0 + " -> " + s.money.crew + ", prizes " + g.prizesTaken + (s.flags.firstStormSeen ? ", storm seen" : "") + "; log: " + (s.log || []).slice(l0).map(function (l) { return l.text || l; }).join(" / "));
+      if (r === "wrecked") { out.wrecks = (out.wrecks || 0) + 1; if (!shipAgain(s)) { end = "storm"; break; } s.current = { screen: "node" }; continue; }
       if (r !== "ok") { end = r; break; }
       var ar = arrivedClean(s);
       if (ar !== "ok") { end = ar === "jailed" ? "jailed at an inspection" : ar; break; }
