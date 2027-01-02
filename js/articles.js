@@ -65,6 +65,11 @@
         if (eff.pressure) { state.crew.pressure += eff.pressure; out.effects.push("Crew pressure +" + eff.pressure); }
       }
     }
+    // He promised them better terms (The Crew Presses to Amend).
+    if (state.flags.promisedTerms != null) {
+      if (g >= state.flags.promisedTerms) { PC.crew.addMorale(state, -10); out.effects.push("A broken promise: Crew morale -10"); }
+      delete state.flags.promisedTerms;
+    }
     state.articles = {
       terms: JSON.parse(JSON.stringify(terms)),
       greed: g,

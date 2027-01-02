@@ -75,6 +75,10 @@
   //   flag / notFlag · type (an officer) · voice · trait or tag (the captain's, either
   //   list) · profession · mem / notMem (what this event remembers, cur.mem) · qm
   //   (the Quartermaster's warmth) · fleet · hidden (a hidden tag) · fromPort ·
+  //   flaw · letter (true, or whose) · standing ([faction, least]) · aloft ("prize" or
+  //   "battle": one this season) · stores (true, or "drink": a store he can open) ·
+  //   cat · chaplain · greed (at least) · minAp · foodUnder (legs) · uncareened (seasons) · banks (the
+  //   Hatteras Banks) · posture · wolves (a pirate St. Augustine) ·
   //   minCargo (slots of goods and treasure) · dead (hands lost since the last port) ·
   //   all, any, not.
   function test(state, v, w) {
@@ -95,6 +99,20 @@
         case "fleet": return !!company(state) === x;
         case "hidden": return (state.world.hiddenTags || []).indexOf(x) >= 0;
         case "fromPort": return !!v && (v.mode === "voyage" || v.mode === "leg" && v.dir === "out") && !PC.node.isOcean(v.from) === x;
+        case "flaw": return (cap.flaws || []).indexOf(x) >= 0;
+        case "letter": var lt = PC.letters.letter(state); return x === true ? !!lt : !!lt && lt.faction === x;
+        case "standing": return (state.meters.standing[x[0]] || 0) >= x[1];
+        case "aloft": return x === "prize" ? state.flags.prizeStamp === stamp(state) : state.flags.foughtStamp === stamp(state);
+        case "stores": return !PC.crew.usedThisSeason(state, "stores") && storeToOpen(state, x === "drink") != null;
+        case "cat": return !!petCat(state);
+        case "chaplain": return !!chaplain(state);
+        case "greed": return !!state.articles && (state.articles.greed || 0) >= x;
+        case "minAp": return !!v && v.ap >= x;
+        case "foodUnder": return PC.crew.food(state) < legLots(state, x);
+        case "uncareened": return seasonIndex(state) - (state.world.careenedAt != null ? state.world.careenedAt : 1754 * 4) >= x;
+        case "banks": return !!v && (v.mode === "leg" ? v.zone === "north" : v.from === "hatteras" || v.to === "hatteras") === x;
+        case "posture": return state.world.posture === x;
+        case "wolves": return ((state.world.staugustine || {}).holder === "pirate") === x;
         case "minCargo": return cargoSlots(state) >= x;
         case "dead": return (state.world.deadSincePort || 0) >= Math.max(x, state.crew.count / 10);
         case "all": return x.every(function (y) { return test(state, v, y); });
@@ -103,6 +121,17 @@
       }
       throw new Error("Unknown condition in a voyage event: " + k);
     });
+  }
+  function chaplain(state) { return aboard(state).filter(function (o) { return (o.flags || {}).chaplain; })[0] || null; }
+  function petCat(state) { return (state.captain.items || []).filter(function (n) { return / Cat$/.test(n); })[0] || null; }
+  // Every pet is a he or a she, the same all game (the handoff, §2.7).
+  function petShe(state, name) { return PC.rng.fromKey([state.world.seed, "pet", name].join("|"))() < 0.5; }
+  // What he'd open first: drink before tobacco, and the cheapest.
+  function storeToOpen(state, drinkOnly) {
+    var G = PC.data.goods, drink = function (x) { return G[x.good].kind === "drink" ? 0 : 1; };
+    var list = PC.crew.storeChoices(state).filter(function (x) { return !drinkOnly || !drink(x); });
+    list.sort(function (a, b) { return drink(a) - drink(b) || G[a.good].base - G[b.good].base; });
+    return list[0] ? list[0].good : null;
   }
   // Text in pieces: a string, { when, text }, or a list of either.
   function textOf(state, v, t) {
@@ -160,6 +189,7 @@
     if (when.conditionMult && when.conditionMult[o]) w *= when.conditionMult[o];
     if (when.voiceMult) Object.keys(when.voiceMult).forEach(function (k) { if (hasVoice(state, k)) w *= when.voiceMult[k]; });
     if (when.officerMult) Object.keys(when.officerMult).forEach(function (k) { if (ofType(state, k)) w *= when.officerMult[k]; });
+    if (when.postureMult && when.postureMult[state.world.posture]) w *= when.postureMult[state.world.posture];
     if (when.pressureMult && (state.crew.pressure || 0) >= 1) w *= when.pressureMult;
     if (when.lowHullMult && state.ship.hull < state.ship.hullMax / 2) w *= when.lowHullMult;
     if (when.afterStormMult && afterStorm(state, v)) w *= when.afterStormMult;
@@ -400,6 +430,11 @@
       if (o) { o.done = o.done || {}; o.done[e.trigger] = true; }
     }
     v.cur = { id: e.id, officer: card.officer || null, phase: isWritten(e) ? "choose" : "placeholder" };
+    // One opening of several, among those that fit.
+    if (e.openings) {
+      var fit = e.openings.filter(function (o) { return test(state, v, o.when); });
+      v.cur.opening = e.openings.indexOf(fit[Math.floor(rnd(state, v, "opening" + v.i)() * fit.length)]);
+    }
     if (e.vote) { v.cur.phase = "vote"; }
     v.events.push(e.id);
     var cd = (state.world.veCooldown = state.world.veCooldown || {});
@@ -412,6 +447,18 @@
   }
   // Where he is in the event: its own page, or one of its steps.
   function page(cur) { var e = byId(cur.id); return cur.step ? e.steps[cur.step] : e; }
+  function choicesOf(state, pg) {
+    if (pg.build !== "loosen") return pg.choices || [];
+    // Every term he could loosen now (§26.6).
+    var out = [];
+    PC.data.articles.SLOTS.forEach(function (s) {
+      if (s.noGreed) return;
+      s.options.forEach(function (o) {
+        if (PC.articles.amendCheck(state, s.id, o.id).ok) out.push({ label: s.name + ": " + o.label + ". " + o.text + ".", result: { text: pg.done, fx: [{ amend: [s.id, o.id] }] } });
+      });
+    });
+    return out;
+  }
 
   // The passage line for a quiet slot (§44 appendix §2): by outlook, then
   // zone and season; never the same line twice in a row.
@@ -474,11 +521,13 @@
       "Ship Name": ctx.gotAway || state.ship.name, "Ship": state.ship.name,
       "Node": PC.world.placeName(v.to === "hatteras" || v.to === "bahama" ? v.from : v.to).replace(/^the /, ""),
       "Wreck Ship": "Santa Clara",
+      "Prize Ship": (function (p) { return p ? p.name || p.cls : ""; })((state.fleet || []).filter(function (x) { return x.kind === "prize" && !x.out; })[0]),
+      "She": petCat(state) && !petShe(state, petCat(state)) ? "He" : "She", "she": petCat(state) && !petShe(state, petCat(state)) ? "he" : "she",
     };
     var t = String(text || "").replace(/\[Officer:([^\]]+)\]/g, function (m, k) {
       if (k === "warm") return warmOf(["warm"]);
       if (k === "warm or neutral") return warmOf(["warm", "neutral"]);
-      var byT = ofType(state, k) || hasVoice(state, k);
+      var byT = ofType(state, k) || hasVoice(state, k) || (k === "Devout" ? chaplain(state) : null);
       if (byT) return oName(byT);
       if (k === "Navigator") return fills.Mentor;
       if (k === "Carpenter") return fills.Quartermaster;
@@ -491,6 +540,11 @@
     t = t.replace(/\{(?:qm|officer)\.(He|he|His|his|Him|him)\}/g, function (m, f) {
       var map = { He: fem ? "She" : "He", he: fem ? "she" : "he", His: fem ? "Her" : "His", his: fem ? "her" : "his", Him: fem ? "Her" : "Him", him: fem ? "her" : "him" };
       return map[f];
+    });
+    // {his:Gunner}: the pronoun of whoever [Officer:Gunner] turned out to be.
+    t = t.replace(/\{(He|he|His|his|Him|him):([^}]+)\}/g, function (m, f, k) {
+      var x = ofType(state, k) || hasVoice(state, k) || (k === "Devout" ? chaplain(state) : k === "Navigator" ? mentor(state) : k === "Carpenter" ? q : null);
+      return x && x.gender === "f" ? { He: "She", he: "she", His: "Her", his: "her", Him: "Her", him: "her" }[f] : f;
     });
     if (fem && o) t = t.replace(/\b(he|his|him|He|His|Him|himself)\b/g, function (w) { return { he: "she", his: "her", him: "her", He: "She", His: "Her", Him: "Her", himself: "herself" }[w]; });
     t = t.replace(/(^|\.\s+|"\s*)one of the hands/g, function (m, a) { return a + "One of the hands"; });
@@ -512,6 +566,7 @@
     if (!c.check) return null;
     var ch = c.check, dr = ch.dr, extra = [];
     if (ch.foulDr != null && outlookOf(state, v) === "Foul") dr = ch.foulDr;
+    if (ch.drIf && test(state, v, ch.drIf.test)) dr = ch.drIf.dr;
     if (ch.gunnerDr != null && ofType(state, "Gunner")) dr = ch.gunnerDr;
     if (ch.smallShip && (state.ship.size || 1) <= 2) extra.push({ label: "A small ship", value: ch.smallShip });
     if (ch.type === "Ride Out Storm") {
@@ -540,7 +595,7 @@
     out.id = e.id; out.reg = e.reg || e.id; out.title = e.name; out.group = e.group;
     if (cur.phase === "placeholder") { out.text = "PLACEHOLDER (" + e.name + "): " + e.placeholder; return out; }
     if (cur.phase === "vote") return voteView(state, v, e, out);
-    var pg = page(cur), setup = e.id === "ve_c01_grumbling" && state.flags.soreGotAway ? e.setupGotAway : pg.setup;
+    var pg = page(cur), setup = e.id === "ve_c01_grumbling" && state.flags.soreGotAway ? e.setupGotAway : cur.opening != null && !cur.step ? e.openings[cur.opening].text : pg.setup;
     if (pg.name) out.title = pg.name;
     out.conditions = conditionsOf(e);
     out.said = cur.said || null; // what he just did, above the page it led to
@@ -551,7 +606,7 @@
       if (x.when.voice && hasVoice(state, x.when.voice)) out.text += "\n\n" + tokens(state, v, x.text, ctx);
     });
     if (cur.phase === "result") { out.result = cur.result; return out; }
-    out.choices = (pg.choices || []).map(function (c, i) {
+    out.choices = choicesOf(state, pg).map(function (c, i) {
       if (!choiceShown(state, v, c)) return null;
       var label = c.labelBy ? c.labelBy[(state.articles && state.articles.terms.quarrels) || "captains_judgment"] : c.label;
       var lock = null;
@@ -562,11 +617,12 @@
       if (c.needsGuns && state.ship.guns < c.needsGuns) lock = "Needs " + plural(c.needsGuns, "gun");
       if (c.needsBerth && !PC.crew.berths(state)) lock = "No free berths";
       return { index: i, label: tokens(state, v, textOf(state, v, label), ctx), check: checkOf(state, v, c), lock: lock, asked: asked(cur, i),
-        meta: (c.breachIf && state.articles && state.articles.terms.discipline === c.breachIf ? "Breaks your Lenient Articles." : null), cost: c.cost && c.cost.purse ? c.cost.purse + " purse gold" : c.cost && c.cost.crew ? c.cost.crew + " crew gold" : null };
+        breach: breaches(state, c), meta: (breaches(state, c) ? "Breaks your Lenient Articles." : null), cost: c.cost && c.cost.purse ? c.cost.purse + " purse gold" : c.cost && c.cost.crew ? c.cost.crew + " crew gold" : null };
     }).filter(Boolean);
     return out;
   }
 
+  function breaches(state, c) { return !!(c.breachIf && state.articles && state.articles.terms.discipline === c.breachIf); }
   function asked(cur, i) { return (cur.asked || []).indexOf((cur.step || "") + ":" + i) >= 0; }
 
   function ctxOf(state, v) {
@@ -597,7 +653,7 @@
   function choose(state, index, opts) {
     var v = state.voyage;
     if (!v || !v.cur || v.cur.phase !== "choose") throw new Error("Nothing to choose.");
-    var e = byId(v.cur.id), c = page(v.cur).choices[index], ctx = ctxOf(state, v);
+    var e = byId(v.cur.id), c = choicesOf(state, page(v.cur))[index], ctx = ctxOf(state, v);
     if (!c || !choiceShown(state, v, c)) throw new Error("No such choice.");
     var shut = view(state).choices.filter(function (x) { return x.index === index; })[0].lock;
     if (shut) throw new Error(shut + ".");
@@ -620,6 +676,8 @@
     res.text = tokens(state, v, textOf(state, v, branch.text), ctx);
     if (c.spendAp) { state.ap.left = Math.max(0, state.ap.left - c.spendAp); res.chips.push({ icon: "ap", text: plural(c.spendAp, "action") }); }
     applyAll(state, v, branch.fx || [], res, ctx);
+    // Breaking the Articles costs the same every time (§26.7).
+    if (breaches(state, c)) { res.chips.push({ icon: "cond", text: "You broke the Articles", ink: "bad" }); applyOne(state, v, { morale: -20 }, res, {}, null); applyOne(state, v, { pressure: 2 }, res, {}, null); }
     if (e.storm) state.flags.firstStormSeen = true;
     // Foundering (§44.7): the Hurricane at Sea's setback breaks her up; a
     // second setback, she founders.
@@ -747,7 +805,7 @@
 
   function applyAll(state, v, fx, res, ctx) {
     var r = rnd(state, v, "fx" + v.i + (v.cur ? v.cur.id : ""));
-    (fx || []).forEach(function (f) { applyOne(state, v, f, res, ctx, r); });
+    (fx || []).forEach(function (f) { if (test(state, v, f.when)) applyOne(state, v, f, res, ctx, r); });
   }
 
   function applyOne(state, v, f, res, ctx, r) {
@@ -790,7 +848,7 @@
     // A tag the player never sees, for a later scene to read.
     if ("hiddenTag" in f) { var ht = (state.world.hiddenTags = state.world.hiddenTags || []); if (ht.indexOf(f.hiddenTag) < 0) ht.push(f.hiddenTag); }
     // A line (and what comes with it) at his next arrival in a port.
-    if ("arrival" in f) (state.world.arrivals = state.world.arrivals || []).push({ line: tokens(state, v, f.arrival, ctx), purse: f.purseThen || 0 });
+    if ("arrival" in f) (state.world.arrivals = state.world.arrivals || []).push({ line: tokens(state, v, f.arrival, ctx), purse: f.purseThen || 0, pot: f.potThen || 0 });
     // Damp powder: a worse Gunnery in his next battle (js/combat.js).
     if ("damp" in f) { state.flags.dampPowder = Math.max(state.flags.dampPowder || 0, f.damp); chips.push({ icon: "hull", text: "Damp powder: −" + f.damp + " Gunnery in your next battle", ink: "bad" }); }
     // More ships on his next hunt (js/hunt.js).
@@ -818,7 +876,8 @@
     }
     if ("rumor" in f) {
       var weights = RUMOR_WEIGHTS[f.rumor] || RUMOR_WEIGHTS.C;
-      var rec = state.location ? PC.rumors.draw(state, weights, [state.world.seed, stamp(state), v.key, "rumor", v.i].join("|"), "at sea", null, { noA: true }) : null;
+      var rec = state.location ? PC.rumors.draw(state, weights, [state.world.seed, stamp(state), v.key, "rumor", v.i].concat(res.rumors ? [res.rumors] : []).join("|"), "at sea", null, { noA: true }) : null;
+      res.rumors = (res.rumors || 0) + 1;
       chips.push({ icon: "rumor", text: rec ? "A rumor heard · added to your Rumors" : "Nothing new to hear", ink: rec ? null : "mid" });
     }
     if ("rumorLine" in f) {
@@ -835,12 +894,34 @@
     }
     if (f.captainWounded) { PC.scenes.applyEffect(state, { tag: "Wounded", untilSeasonEnd: true }); chips.push({ icon: "person", text: "You're Wounded", ink: "bad" }); }
     if ("guns" in f) { var g = Math.min(sh.guns, Math.abs(f.guns)); sh.guns -= g; if (g) chips.push({ icon: "hull", text: plural(g, "gun") + " lost", ink: "bad" }); }
-    if ("good" in f) { var gn = Math.min(f.n, PC.crew.slotsFree(state)); if (gn) { PC.crew.addGood(state, f.good, gn, false); chips.push({ icon: "treasure", text: "+" + gn + " " + f.good, ink: "good" }); } }
-    if (f.openStores) {
-      var ch = PC.crew.storeChoices ? PC.crew.storeChoices(state) : [];
-      var ok = ch.filter(function (x) { return x.ok !== false && (!f.drink || (PC.data.goods[x.good] || {}).kind === "drink"); })[0];
-      if (ok && !PC.crew.usedThisSeason(state, "stores")) { var gm = PC.crew.openStores(state, ok.good || ok.id || ok); chips.push({ icon: "morale", text: "The stores are opened · morale +" + gm, ink: "good" }); }
+    if ("good" in f) {
+      // "bulk" and "fine": whatever the waters' own ships carry, one kind at random.
+      var gl = PC.data.hunt.GOODS[v.zone === "south" ? "Frisia" : "Avalon"][f.good], gk = gl ? gl[Math.floor(r() * gl.length)] : f.good, gw = Array.isArray(f.n) ? f.n[0] + Math.floor(r() * (f.n[1] - f.n[0] + 1)) : f.n;
+      var gn = Math.min(gw, PC.crew.slotsFree(state));
+      if (gn) { PC.crew.addGood(state, gk, gn, !!f.dirty); chips.push({ icon: "treasure", text: "+" + gn + " " + gk + (f.dirty ? " (dirty)" : ""), ink: "good" }); }
+      if (gn < gw) chips.push({ icon: "cargo", text: gn ? "No room for the rest" : "No room in the hold", ink: "mid" });
     }
+    if ("treasure" in f) { var tu = Math.min(f.treasure, PC.crew.treasureRoom(state)); if (tu) { state.cargo.treasure[f.dirty ? "dirty" : "clean"] += tu; chips.push({ icon: "treasure", text: "+" + tu + " " + (f.dirty ? "dirty" : "clean") + " treasure", ink: "good" }); } }
+    if (f.openStores) {
+      var ok = PC.crew.usedThisSeason(state, "stores") ? null : storeToOpen(state, !!f.drink);
+      if (ok) { var gm = PC.crew.openStores(state, ok); chips.push({ icon: "morale", text: ok + " from the stores · morale +" + gm, ink: "good" }); }
+    }
+    // A sum he can't talk his way out of: the purse first, then the crew's.
+    if ("toll" in f) { var tp = Math.min(state.money.purse, f.toll), tc = Math.min(state.money.crew, f.toll - tp); state.money.purse -= tp; state.money.crew -= tc; chips.push({ icon: "gold", text: "−" + (tp + tc) + " gold" + (tc ? tp ? " (" + tc + " of it the crew's)" : " of the crew's" : " from your purse"), ink: "bad" }); }
+    // A hand who'll live, but is finished: he leaves at the next port, paid off (§26.3).
+    if ("maim" in f) { var mm = wound(state, f.maim); state.crew.maimed = (state.crew.maimed || 0) + mm; if (mm) chips.push({ icon: "officer", text: plural(mm, "hand") + " maimed", ink: "bad" }); }
+    if ("amend" in f) { var am = PC.articles.amend(state, f.amend[0], f.amend[1]); if (am.morale) chips.push({ icon: "morale", text: "Crew morale +" + am.morale, ink: "good" }); }
+    // Better terms at the next signing, or he pays for it (js/articles.js).
+    if (f.promiseTerms) { state.flags.promisedTerms = state.articles ? state.articles.greed : 0; chips.push({ icon: "cond", text: "A promise: better terms at the next signing", ink: "mid" }); }
+    if (f.hullTag) {
+      var ht2 = f.hullTag, tg2 = state.captain.tags, good = ht2 === "Scraped Hull";
+      if (good) { state.world.careenedAt = seasonIndex(state); tg2 = state.captain.tags = tg2.filter(function (x) { return x !== "Fouled Hull"; }); }
+      if (!good || tg2.indexOf("Careened") < 0) { PC.scenes.applyEffect(state, { tag: ht2, untilSeasonEnd: true }); chips.push({ icon: "hull", text: (good ? "+1" : "−1") + " Outrun and Maneuver (until the season ends)", ink: good ? "good" : "bad" }); }
+    }
+    // The first prize ship in company: damaged, or lost with a share of her crew.
+    if (f.prizeShip) { var ps = (state.fleet || []).filter(function (x) { return x.kind === "prize" && !x.out; })[0];
+      if (ps && f.prizeShip === "hull") { var ph = Math.min(ps.hull - 1, Math.round(ps.hullMax * f.pct)); ps.hull -= ph; chips.push({ icon: "hull", text: "The " + (ps.name || ps.cls) + ": hull −" + ph, ink: "bad" }); }
+      else if (ps) PC.node.losePrize(state, ps, f.drown || 0).forEach(function (c) { chips.push(c); }); }
     if ("item" in f) { state.captain.items.push(f.item); chips.push({ icon: "item", text: f.item, ink: "good" }); }
     if ("points" in f) { var o1 = target(); if (o1) { points(state, o1, f.points); chips.push({ icon: "person", text: oName(o1) + (f.points > 0 ? " approves" : " disapproves") }); } }
     if ("rung" in f) { var o2 = target(); if (o2) { rung(state, o2, f.rung); chips.push({ icon: "person", text: oName(o2) + (f.rung > 0 ? " thinks better of you" : " thinks less of you"), ink: f.rung > 0 ? "good" : "bad" }); } }

@@ -648,7 +648,8 @@
     if (b.breach) html += '<p class="redbox"><b>You broke the Articles.</b> The maimed are still owed ' + gold(b.breach) + ". Morale −20, and the crew are closer to mutiny.</p>";
     if (b.stocks) html += '<p class="linebox"><b>You can\'t pay the port fee.</b> A night in ' + esc(b.stocks) + " costs you 1 action.</p>";
     return '<div class="modal popup orn-rope"><div class="panel popcard mood-paper bill">' + WAX + "<h2>" + esc(p.head || p.title) + "</h2>" + html +
-      '<div class="actions"><button class="primary" data-act="' + (p.ok || "closepopup") + '">' + esc(p.okLabel || (p.ok || b.sea ? "Continue" : "Go ashore")) + "</button></div></div></div>";
+      (p.potGold ? '<h3 class="potask">Where does the ' + gold(p.potGold) + ' gold go?</h3><div class="bothbig"><button class="primary" data-act="arrivalpot" data-pot="purse">Your purse</button><button class="second" data-act="arrivalpot" data-pot="crew">The crew</button></div>' :
+      '<div class="actions"><button class="primary" data-act="' + (p.ok || "closepopup") + '">' + esc(p.okLabel || (p.ok || b.sea ? "Continue" : "Go ashore")) + "</button></div>") + "</div></div>";
   }
 
   function popupHtml() {
@@ -713,6 +714,12 @@
       PC.crew.jettison(state, el.dataset.what, n, el.dataset.dirty === "1"); fold = null;
     },
     "jetconfirm": function () { var j = jettisonOk; jettisonOk = null; state.location.popup = null; if (j) { PC.crew.jettison(state, j.what, j.n, j.dirty); fold = null; } },
+    // Gold someone he brought in hands over: his or the crew's, then ashore as usual.
+    "arrivalpot": function (el) {
+      var p = state.location.popup;
+      state.money[el.dataset.pot === "purse" ? "purse" : "crew"] += p.potGold; p.potGold = 0;
+      UI.handlers[p.ok || "closepopup"](el);
+    },
     "jetcancel": function () { jettisonOk = null; state.location.popup = null; },
     "renameship": function (el) {
       var box = document.getElementById("rn-" + el.dataset.ship);

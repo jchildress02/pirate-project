@@ -1,0 +1,403 @@
+/* Voyage events: the minor ones (Voyage Event Records Part 3, approved by the
+ * author January 1, 2027; build 0.17, PR 4). The words are the author's, unchanged
+ * but for pronouns that follow the officer ({qm.his}, {his:Gunner}). Format:
+ * the header of content/voyage_events.js. The ones that end in a battle are in
+ * content/voyage_battles.js.
+ *
+ *   R(label, [type, dr, more], approval, clean, partial, setback, more)   a roll
+ *   N(label, approval, text, fx, more)                                    no roll
+ * where clean, partial and setback are [text, effect, effect…].
+ */
+(function () {
+  "use strict";
+  var PC = (globalThis.PC = globalThis.PC || {}), D = PC.data.voyageEvents;
+
+  function res(a) { return { text: a[0], fx: a.slice(1) }; }
+  function R(label, chk, approval, clean, partial, setback, more) {
+    return Object.assign({ label: label, check: Object.assign({ type: chk[0], dr: chk[1] }, chk[2]), approval: approval, clean: res(clean), partial: res(partial), setback: res(setback) }, more);
+  }
+  function N(label, approval, text, fx, more) { return Object.assign({ label: label, approval: approval, result: { text: text, fx: fx || [] } }, more); }
+  function E(id, name, cat, weight, when, setup, choices, more) {
+    return Object.assign({ id: "ve_" + id.toLowerCase(), reg: "VE-" + id, name: name, group: "S", cat: cat, weight: weight, cooldown: 4, when: when, setup: setup, choices: choices }, more);
+  }
+  // Shared with the other event files.
+  D.make = { R: R, N: N, E: E };
+
+  // Effects that come up often.
+  var m = function (n) { return { morale: n }; }, hull = function (p) { return { hullPct: -p / 100 }; }, hurt = function (n) { return { wounded: n }; },
+    HALF = { prov: -0.5 }, LEG = { prov: -1 }, ME = { captainWounded: true }, WET = { tag: "Waterlogged" };
+  var ROUGH = ["Unsettled", "Foul"];
+  var zoneHeat = function (n) { return { heatZone: n }; }, zoneStanding = function (n) { return { standing: "zone", delta: n }; };
+
+  D.written.push(
+    // ---- Weather and sea ----
+    E("W04", "Fog Bank", "weather", 8, { zone: "north", seasons: ["Spring"], outlooks: ["Unsettled"] },
+      "The fog comes in so thick that you can't see two ship-lengths in front of you. The men have gone quiet, and somewhere out in the mist, a bell rings once.\n\n[Quartermaster] cocks {qm.his} head. \"That's not ours.\"", [
+      R("Post extra lookouts and listen.", ["Keep Watch", 2], ["Caution"],
+        ["A dark shape slides past, close enough to hear her crew arguing about supper. She's a warship, by the size of her. She never knows you're there.", m(2)],
+        ["You hear her before you see her, and turn just in time. Her hull scrapes down your side, and somebody aboard her swears at you through the fog.", hull(5)],
+        ["By the time the lookout shouts, it's too late. The two ships grind together with a sickening crunch before drifting apart again, and both crews spend a long while shouting obscenities at one another.", hull(10), hurt(1)]),
+      R("Full sail. It can't last forever.", ["Navigate", 3, { stat2: "Daring" }], ["Risk"],
+        ["You burst out into bright sunshine, half a day ahead of where you should be.", { prov: 0.5 }, m(2)],
+        ["You come out the other side in one piece, and a long way off course.", HALF],
+        ["The bow hits something solid. A log, probably. A big one.", hull(10)]),
+      N("Slow down and ring the bell.", ["Order"], "You ring the bell every few minutes, day and night. Nothing hits you. Nobody sleeps, either.", [HALF, m(-1)]),
+    ]),
+    E("W06", "Waterspout", "weather", 5, { zone: "south", seasons: ["Summer", "Hurricane"] },
+      "A swirling gray finger reaches down from the clouds and touches the sea. Where it lands, the water climbs up to meet it. One of the hands remarks on how pretty it is.\n\nThen it turns toward you, and he stops talking.", [
+      R("Turn and outrun it.", ["Outrun", 2], ["Risk"],
+        ["You swing away at the last moment, and it wanders off across the sea like a drunk who's forgotten where he lives.", m(2)],
+        ["It clips the stern on its way past and takes a few planks with it.", hull(5)],
+        ["It goes straight over you. When it's gone, so is a good length of the rail, and there are fish in the rigging.", hull(10), hurt(1)]),
+      R("Give it a broadside.", ["Gambit", 2], ["Glory"],
+        ["The guns roar. Several shots hit the spout, which wobbles, then falls apart into rain. Nobody ashore will ever believe this.", m(5)],
+        ["You can't tell whether the guns did anything, but it drifts away. The gun crews take the credit.", m(2), hull(5)],
+        ["It doesn't seem to notice. It tears across the deck while the gun crews are still reloading.", hull(10), m(-2)], { needsGuns: 2 }),
+      N("Everyone below! Let it come.", ["Caution"], "The ship spins halfway around, and something heavy crashes over the deck. When you climb back up, the sea is flat and there's a hole in the mainsail.", [hull(5)]),
+    ]),
+    E("W08", "Diamond Shoals in Poor Light", "weather", 6, { test: { banks: true } },
+      "You scan the sea as twilight falls. Ahead, waves are breaking white where there shouldn't be any waves at all.\n\n\"Diamond Shoals,\" says [Quartermaster]. \"Those shifting sandbars have claimed many a ship. We should proceed cautiously.\"", [
+      R("Pick your way through.", ["Pilot Shoals", 2], ["Risk"],
+        ["You find the way through by the color of the water, with the last of the daylight. One of the older hands kneels down and kisses the deck.", m(3)],
+        ["She scrapes the bottom once, and every man aboard holds his breath until she slides free.", hull(5)],
+        ["She hits the sandbar hard. You spend half the night throwing barrels over the side to float her off.", hull(10), HALF]),
+      R("Send a boat ahead to find the channel.", ["Small Boat Handling", 1, { stat2: "Command" }], ["Order"],
+        ["The boat crew call out the depth the whole way, and you follow them through like a cow behind a farmer."],
+        ["It works, but it takes most of the night.", HALF],
+        ["A wave flips the boat over. You fish the men out one by one, and it's a long night for everyone.", hurt(1), HALF]),
+      N("Drop anchor and wait for morning.", ["Caution"], "Morning comes. The shoals are exactly where you thought they were, which is no comfort to the men who wanted to be well clear of them by now.", [HALF, m(-1)]),
+    ]),
+    E("W09", "Lightning in the Rigging", "weather", 5, { outlooks: ROUGH },
+      "There's no warning. The mainmast turns white with a tremendous crack, and when you can see again, the top of it is on fire. Burning scraps of sail drift down onto the deck.", [
+      R("Climb up and cut the burning sail loose yourself.", ["Chase & Climb", 2], ["Glory", "Risk"],
+        ["You hack the sail free, and it drops hissing into the sea. The men cheer you all the way down.", m(5)],
+        ["You cut it free, but climb down with singed eyebrows.", m(2), hull(5)],
+        ["The rope holding you aloft burns through before you're done. You land with a thud on top of one of the hands.", ME, hull(5), hurt(1)]),
+      R("Form a line with buckets!", ["Leadership", 2], ["Order"],
+        ["The buckets fly up the rigging hand to hand, and the fire never reaches the deck."],
+        ["The fire goes out, but not before it's eaten most of the mainsail.", hull(5)],
+        ["The line of crewmen breaks when the second mast catches fire. It takes a long while to put the fire out.", hull(10), hurt(1)]),
+      N("Let it burn. The rain will put it out.", ["Faith"], "The rain takes its time about it.", [hull(10)]),
+    ]),
+    E("W12", "Winter Cold Snap", "weather", 8, { zone: "north", seasons: ["Winter"] },
+      "The water in the barrels has frozen solid, and so has the lookout's beard. The men on watch stand with their hands jammed in their armpits.\n\nNobody has sung, sworn or complained since breakfast, which worries [Quartermaster] more than the cold does.", [
+      R("Keep them moving. Everyone works, everyone stays warm.", ["Rally Crew", 2], ["Order"],
+        ["You have them scrub a deck that's already clean. It's pointless, and it works.", m(1)],
+        ["They stay warm enough to complain about it.", m(-2)],
+        ["Two of them slip on the ice, and one doesn't get up on his own.", hurt(1), m(-2)]),
+      R("Stand on watch with them.", ["Endure", 2], ["Honor"],
+        ["You stand in the wind for four hours without a word. Watching you take the cold without a complaint, nobody else can bring himself to grumble.", m(4)],
+        ["You last most of the watch before they carry you below and prop you up by the stove.", m(1)],
+        ["You wake up by the galley stove with no memory of how you got there. The men think it's very funny.", { tag: "Chilled" }, m(1)]),
+      N("Break out the stores.", ["Revelry"], "The crew warm themselves up with something from the stores, and the singing starts again inside the hour.", [{ openStores: true }], { shows: { test: { stores: true } } }),
+      N("Tell them they've had worse.", ["Cruelty"], "They have. They remember every one of those times, and now they'll remember this one.", [m(-4)]),
+    ]),
+
+    // ---- Ships met at sea ----
+    E("S07", "Frisian Sweep", "ships", 4, { zone: "south", postureMult: { Hunter: 2 } },
+      "Three orange flags are spread across the horizon in a neat line. The Frisians are combing their own waters, and you're in the comb.\n\nThe nearest one signals for you to stay where you are.", [
+      N("You’re on their side. There’s nothing to worry about.", ["Honor"],
+        ["A young officer boards your ship and gives you a chance to explain. ", { when: { letter: "frisia" }, text: "The officer reads every word of your letter, twice, then hands it back. " }, "\"Fair winds, Captain.\" He sounds disappointed."], [],
+        { shows: { test: { any: [{ letter: "frisia" }, { standing: ["frisia", 20] }] } } }),
+      R("You're a cheese merchant. Tell them all about it.", ["Bluff & Disguise", 2], ["Deceit"],
+        ["A young officer boards your ship and gives you a chance to explain. By the fifth type of cheese, he's backing away toward his boat."],
+        ["A young officer boards your ship and gives you a chance to explain. He believes you, but there's a fee for being believed.", { toll: 50 }],
+        ["A young officer boards your ship and gives you a chance to explain. \"Which cheese?\" he asks, and you hesitate a moment too long. You get away before they can board you, but they'll have your description in every port by the end of the week.", zoneHeat(5), hull(5)]),
+      R("Sail straight through the gap between them.", ["Outrun", 3, { stat2: "Daring" }], ["Risk", "Glory"],
+        ["You slip through with all three crews shouting at you, and at each other. None of them can fire without hitting the others.", m(4)],
+        ["You get through the gap, but not before they put a hole in the side of your ship.", hull(10)],
+        ["One of them has a better captain than the others and pursues you. You manage to lose him, eventually, but not before several shots rip through your rigging.", hull(15), zoneHeat(5)]),
+      N("Turn around and avoid them entirely.", ["Retreat"], "It takes several days to skirt around them without attracting attention.", [LEG, m(-1)]),
+    ]),
+    E("S08", "A Fellow Pirate Hails", "ships", 6, { test: { standing: ["pirates", -9] } },
+      "A sloop slides alongside you, flying a black flag. They signal a friendly greeting. Her captain leans over the rail with a bottle in his hand.\n\n\"Any news, Captain?\" he shouts. \"And is there anything left to hunt?\"", [
+      R("Trade stories over his bottle.", ["Tavern Talk", 1], ["Revelry"],
+        ["He's been everywhere, and he's kept his eyes open.", { rumor: "B" }, m(1)],
+        ["He's been everywhere, but mostly drunk.", { rumor: "C" }],
+        ["He does all the talking. It's mostly about his mother."]),
+      R("Offer to buy some food off him.", ["Haggle", 1], ["Honor"],
+        ["He's got more salt pork than he knows what to do with. You can guess where he got it.", { prov: 1 }],
+        ["He counts the coins twice before handing over a few barrels of provisions.", { prov: 0.5 }],
+        ["You open the first barrel once he's gone. It's mostly salt.", { prov: 0.25 }], { cost: { crew: 60 } }),
+      R("Keep smiling, and watch his hands.", ["Read People", 2], ["Caution"],
+        ["There are a dozen men lying flat behind that rail. When you mention it, he laughs, wishes you luck, and leaves in a hurry.", m(2)],
+        ["You can't put your finger on it. He notices you peering over his rail, and puts the bottle away. He smiles, wishes you luck, and leaves in a hurry.", m(-1)],
+        ["He was only being friendly. He won't be again.", { standing: "pirates", delta: -2 }]),
+      N("Wave, and keep sailing.", ["Retreat"], "He salutes you with the bottle, and takes a deep swig."),
+    ]),
+    E("S11", "Merchant in Distress", "ships", 6, { afterStormMult: 2 },
+      "You encounter a merchant ship wallowing in the water with her mainmast split in two and her stern beginning to sink. Her captain waves a white shirt at you.\n\n\"Thank God!\" he calls out. \"We were hit by a storm! Could you spare us a hand? Or perhaps...\" His voice trails off as he gets a look at your flag.", [
+      R("Send your men over to help.", ["Repair & Refit", 2], ["Mercy"],
+        ["By sundown she can sail again. The captain shakes your hand, then presses a purse into it.", { potGold: 100 }, zoneStanding(2)],
+        ["It takes two days, and most of your spare rope. The captain hands over a pouch of gold in return.", { potGold: 50 }, zoneStanding(2), HALF],
+        ["Despite your best efforts, she goes down anyway. You bring her crew aboard your ship and offer to drop them at the next port.", HALF, zoneStanding(1), { arrival: "The merchant's crew go ashore. A few of them nod to you on the way past." }]),
+      R("Offer to help, for a price.", ["Negotiate", 2], ["Plunder"],
+        ["He pays it without arguing, and you get his ship afloat again.", { potGold: 200 }],
+        ["He argues over every coin while his ship sinks underneath him. Regardless, you manage to get her afloat.", { potGold: 100 }],
+        ["He'd rather drown than be shaken down, he says. You wait to see whether he means it. He does.", m(-1)]),
+      N("Rob her.", ["Plunder", "Cruelty"], "\"I thought as much,\" he says, and helps your men find the good barrels.", [{ good: "bulk", n: 10, dirty: true }, m(2), zoneHeat(3), zoneStanding(-2)]),
+      N("Sail on.", ["Caution"], "You can hear him shouting for a long time.", [m(-2)]),
+    ]),
+
+    // ---- Crew, morale and the Articles ----
+    E("C02", "A Hand Breaks an Article", "crew", 6, {}, "", [
+      R("Read him the Article, in front of everyone.", ["Pirate Code", 2], ["Honor"],
+        ["The men nod along. They signed the same paper.", m(2)],
+        ["He takes his punishment, and you make sure everyone sees him take it.", m(-1)],
+        ["He argues about the wording, and half the crew think he has a point.", { morale: -4, lowPressure: 1 }]),
+      N("Twelve lashes, by the book.", ["Order"], "The men count them out loud, up to about seven. Then they watch in silence.", [m(-3)], { breachIf: "lenient" }),
+      N("Let the crew choose his punishment.", ["Revelry"], "They vote to make him the cook's assistant for a month. He protests, but seeing that nobody is swayed, eventually gives up.", [m(1)]),
+      N("Pretend you didn't see it.", ["Mercy"], "By nightfall, everyone aboard knows that you did.", [{ morale: -3, lowPressure: 1 }]),
+    ], { openings: [
+      { when: { aloft: "prize" }, text: "[Quartermaster] turns one of the hands upside down on the deck and shakes him. Six gold coins and a silver spoon fall out of his boots. \"From the prize,\" says [Quartermaster]. \"Our prize.\"" },
+      { text: "One of the hands has been limping for a week, and has asked twice about the payment for a lost leg. This morning, [Quartermaster] caught him dancing." },
+      { when: { aloft: "battle" }, text: "One of the hands has been caught wearing a dead man's ring. The trouble is, the man wasn't dead until after he surrendered." },
+      { text: "Two of the hands went below at midnight with knives and came back up with bandages. One of them won. Neither will say which." },
+      { text: "One of the hands told [Quartermaster] exactly where {qm.he} could put {qm.his} orders. He was very specific, and the whole watch heard it." },
+    ] }),
+    E("C03", "The Crew Presses to Amend", "crew", 5, { greedAtLeast: 2 },
+      "A sheet of paper has been nailed to the mast. It's a list of the Articles, with several corrections. Somebody has underlined the word \"fair\" so hard that the pen went through.\n\n[Quartermaster] clears {qm.his} throat. \"They'd like a word about the Articles, Captain.\"", [
+      R("Remind them what they signed.", ["Pirate Code", 2, { drIf: { test: { greed: 5 }, dr: 3 } }], ["Order"],
+        ["Every mark on the old paper belongs to a man standing in front of you. One by one, they find something else to look at."],
+        ["They go back to work, but the paper stays up.", m(-3)],
+        ["\"We signed it hungry,\" somebody complains, and nobody shouts him down.", m(-5), { pressure: 1 }]),
+      R("Promise them better terms at the next signing.", ["Persuade", 2, { stat2: "Command" }], ["Honor"],
+        ["They take the paper down themselves.", { promiseTerms: true }],
+        ["They'll believe it when it's in ink.", m(-2), { promiseTerms: true }],
+        ["\"Next signing,\" someone repeats sarcastically, as though he's heard a good joke.", m(-4)]),
+      { label: "Pick up a pen and change one.", approval: ["Generosity"], result: { text: "", fx: [], to: "loosen" } },
+      N("Tear it down, and ask whose handwriting it is.", ["Cruelty"], "Nobody can remember.", [m(-5), { pressure: 1 }]),
+    ], { steps: { loosen: { setup: "Which one?", build: "loosen", done: "You cross out a line, write a better one above it, and sign your name." } } }),
+    E("C04", "Dicing for Shares", "crew", 6, { test: { aloft: "prize" } },
+      "Below decks, a ring of men are crouched around a lantern and a pair of dice. Nobody's been paid yet, but that hasn't stopped them.\n\nOne of the hands has just lost his next three shares, and his boots.",
+      [[25, 75, 25, { not: { flaw: "Gambler" } }], [50, 150, 50, { flaw: "Gambler" }]].map(function (g) { // a Gambler plays for double
+        return R("Sit down and roll with them.", ["Cards & Dice", 2], ["Revelry", "Risk"],
+          ["You clean them out, then buy the poor man his boots back.", { purse: g[1] }, m(2)],
+          ["You leave with exactly what you came with, which nobody else can say.", { purse: g[2] }, m(1)],
+          ["You lose, badly, to a man without boots. They'll be telling this one for weeks.", m(3)], { cost: { purse: g[0] }, shows: { test: g[3] } });
+      }).concat([
+        R("Take the dice away.", ["Discipline", 1], ["Order"],
+          ["The dice go over the side. There's some muttering, but the man with no boots looks relieved."],
+          ["They hand over the dice, slowly, and with a good deal of sighing.", m(-2)],
+          ["They hand over the dice. By midnight, you can hear another pair being rolled below.", m(-3)]),
+        N("Cancel every debt. Nobody bets what he hasn't earned.", ["Mercy"], "The winners groan. The losers are grateful."),
+        N("Leave them to it.", ["Caution"], "By morning, one man has cleaned out half the crew. He's insufferable about it.", [m(-3)]),
+      ])),
+    E("C12", "Fall from the Rigging", "crew", 6, { outlooks: ROUGH },
+      "You hear the man before you see him: a short yell from above, then a thud. One of the hands is lying on the deck with his leg pointing the wrong way. He looks down at it with horror.\n\n\"That's not right,\" he says, and faints.", [
+      R("Set the leg yourself.", ["Treat Wounds", 2], ["Mercy"],
+        ["You pull, something clicks, and he wakes up long enough to shout a string of obscenities at you. He'll keep the leg.", hurt(1), { sure: 1 }, m(3)],
+        ["It's straight, more or less.", hurt(1)],
+        ["It goes black with infection within two days. He doesn't live out the week.", { crewLost: 1 }, m(-3)]),
+      N("Send for [Officer:Surgeon].", ["Order"], "[Officer:Surgeon] has it set before the man wakes up, grateful.", [hurt(1), { sure: 1 }, m(1)], { shows: { test: { type: "Surgeon" } } }),
+      N("Hold him down. The leg has to come off.", ["Caution"], "It's quick and painful. He'll live, but he's finished with the sailor’s life.", [{ maim: 1 }, m(-1)]),
+      N("Give him rum, and hope for the best.", ["Faith"], "He sings loudly for two days straight. He sleeps clean through the third.", [hurt(1), m(-1)]),
+    ]),
+    E("C13", "Burial at Sea", "crew", 0, { test: { dead: 3 } },
+      "The dead have been sewn into their hammocks, each with a cannonball at his feet. The crew stand somberly in the wind, waiting.\n\nThey're looking at you.", [
+      R("Say a few words for each of them.", ["Rally Crew", 2, { stat2: "Charm" }], ["Honor"],
+        ["You get every name right, and you remember something about each of them. Even the cook is crying by the end.", m(5)],
+        ["You run out of words before you run out of names.", m(2)],
+        ["You get one of the names wrong. A friend of his corrects you, quietly.", m(-3)]),
+      N("Ask [Officer:Devout] to say a prayer.", ["Faith"], "{He:Devout} knows it by heart. A few of the men say it along with {him:Devout}.", [m(3)], { shows: { test: { any: [{ voice: "Devout" }, { chaplain: true }] } } }),
+      N("Drink to them, and tell stories until dawn.", ["Revelry"], "The crew wake up with a mean hangover, but everyone agrees it was a fitting remembrance.", [{ openStores: true, drink: true }, m(2)], { shows: { test: { stores: "drink" } } }),
+      N("Get it over with. There's work to do.", ["Order"], "The men say their goodbyes quickly, then go back to work without looking at you.", [m(-4)]),
+    ], { forced: true }),
+    E("C15", "Green Hands, Green Faces", "crew", 6, { greenCrew: true },
+      "Half of the new men are vomiting over the rail, and the other half are stumbling about as they wait for a space. One of them asks [Quartermaster] how long it takes to get your sea legs.\n\n\"Depends,\" says [Quartermaster] curtly.", [
+      R("Drill them anyway.", ["Discipline", 2], ["Order"],
+        ["They haul lines until they're too tired to be sick. By the end of it, a few of them even look like sailors.", { raise: 2 }],
+        ["One of them gets the hang of it. The others will take a while longer.", { raise: 1 }, m(-2)],
+        ["Somebody gets sick on the gun deck. Then somebody slips in it.", hurt(1), m(-2)]),
+      N("Have the cook brew them something for it.", ["Mercy"], "It's hot, brown and full of ginger. It works like a charm.", [HALF, m(1)]),
+      N("Leave them to it.", ["Caution"], "Every one of them learns to be sick on the side the wind isn't blowing from. Most of them learn it the hard way.", [m(-2)]),
+    ]),
+    E("C16", "A Bad Omen", "crew", 5, { test: { any: [{ voice: "Superstitious" }, { flaw: "Superstitious" }] } },
+      ["A black bird lands on the ship's wheel and refuses to be chased off. It looks curiously at each of the men, who keep their distance.\n\n\"That's a death coming,\" says ",
+        { when: { voice: "Superstitious" }, text: "[Officer:Superstitious]. One of the hands asks whose." }, { when: { not: { voice: "Superstitious" } }, text: "one of the hands. Another asks whose." },
+        "\n\nThe bird turns its head to look at you."], [
+      R("Draw your pistol.", ["Marksmanship", 2], ["Defiance"],
+        ["A mess of feathers floats down onto the deck. The crew disperse with a chuckle.", m(3)],
+        ["You miss, and it flaps away in no great hurry. The men agree not to discuss it.", m(-1)],
+        ["You miss, and hit the ship's bell. The bird doesn't even blink.", m(-4)]),
+      R("Offer it a biscuit and a place in the crew.", ["Persuade", 1], ["Revelry", "Faith"],
+        ["By evening it has a name, a perch, and half a share.", m(4)],
+        ["It takes the biscuit and leaves. It doesn't seem like the behavior of a messenger of death.", m(1)],
+        ["It takes the biscuit, and a piece of your finger, before flying off.", m(-3)]),
+      N("It's a bird. Get back to work.", ["Order"], "They get back to work, all of them walking the long way around the wheel.", [m(-3)]),
+    ]),
+
+    // ---- Health and provisions ----
+    E("H02", "Rats", "health", 6, {},
+      "[Quartermaster] sets an empty flour sack down on your table. Or rather, it isn't quite empty. There's a rat asleep in it, and it's the size of a boot.\n\n\"It’s too fat to run,\" {qm.he} says. \"There's a lot more of them down there, Captain. It’s about time we did something about it.\"", [
+      R("A prize for the man who brings you the most rat tails.", ["Plan & Ambush", 2], ["Revelry"],
+        ["It's the best day's sport they've had in months. The winner brings you forty-one, tied with a ribbon.", { provPct: -0.05 }, m(3)],
+        ["The men catch quite a few. The remaining rats eat a good deal in the meantime.", { provPct: -0.10 }, m(1)],
+        ["The men catch eleven. At night, you can hear the others squirming in the hold, eating their fill.", { provPct: -0.20 }]),
+      R("Seal the stores until you find where they’re hiding.", ["Ration Stores", 2], ["Order"],
+        ["You find the hole, and you nail a plate over it.", { provPct: -0.05 }],
+        ["You find the hole. There are many others.", { provPct: -0.15 }],
+        ["You seal the stores up tight, with the rats inside.", { provPct: -0.25 }]),
+      N("Burn sulfur in the hold until they suffocate, and sleep on deck.", ["Caution"], "Nobody sleeps, and everything you eat for a week tastes of hell. The rats, at least, are gone.", [{ provPct: -0.10 }, m(-2)]),
+      N("Send in the cat.", ["Caution"], "[She] doesn't come out for two days. When [she] does, [she]’s so fat that [she] needs help with the ladder.", [m(3)], { shows: { test: { cat: true } } }),
+    ]),
+    E("H03", "Scurvy Signs", "health", 6, { test: { any: [{ minAp: 3 }, { foodUnder: 1 }] } },
+      "One of the hands smiles at you, with two fewer teeth than he had last week. His gums are black.\n\n\"It's nothing, Captain,\" he says, and spits blood over the side. He isn't the only one with a similar affliction. It’s almost certainly scurvy.", [
+      R("Go ashore and find something green.", ["Wilderness Survival", 2], ["Mercy"],
+        ["You boil it up into something bitter, and make every man drink a cup. They complain, which means they're feeling better.", m(2)],
+        ["It takes you two days to find enough.", HALF],
+        ["Wrong leaves. The men end up sicker than when they started.", { sick: 2 }, HALF]),
+      N("Share the lemons from your own cabin.", ["Generosity"], "They were meant to last you the season. The men suck them down to the rind, and they quickly heal.", [m(3)], { cost: { purse: 40 } }),
+      N("Push on. You'll be in port soon enough.", ["Risk"], "The sickness worsens.", [{ sick: 0.1 }, m(-3)]),
+    ]),
+    E("H05", "Foul Water", "health", 5, { seasons: ["Summer"] },
+      "The cook taps a fresh barrel of water, and everyone in the galley takes a step back. It's green. Something in it is moving.\n\n\"We could strain it,\" says the cook.", [
+      R("Send a boat ashore to find fresh water.", ["Small Boat Handling", 2], ["Caution"],
+        ["They're back by noon, soaked and laughing, with every barrel full.", m(2)],
+        ["They find some, eventually.", HALF],
+        ["They find a stream. They also find the beast living beside it, and have the scars to prove it.", HALF, hurt(2)]),
+      R("Take the first cup yourself.", ["Cast-Iron Stomach", 2], ["Risk"],
+        ["You wipe your mouth and hand the cup to the next man. After that, nobody dares refuse.", m(3)],
+        ["You keep it down until nobody's looking. Then it comes back up.", m(1), HALF],
+        ["You don't keep it down. Neither does anyone who followed you.", { sick: 3 }, m(-2)]),
+      N("Cut the ration to half a cup a day, from good barrels.", ["Order"], "By the third day, the men are drinking their ration with parched lips.", [m(-4)]),
+    ]),
+
+    // ---- Ship trouble ----
+    E("T01", "The Leak", "ship", 6, { lowHullMult: 2 },
+      "[Officer:Carpenter] runs over frantically.\n\n\"We've sprung a leak, below the waterline,\" {he:Carpenter} says, out of breath. \"There's a fish in the hold, Captain. A live one.\"", [
+      R("Patch it from the inside.", ["Repair & Refit", 2], ["Order"],
+        ["You fix it with a sheet of lead. The cook takes the fish."],
+        ["It holds, as long as nobody leans on it.", hull(5)],
+        ["The patch goes in, and the plank beside it pops out. It takes a while to nail it back down.", hull(15)]),
+      R("Dive over the side and plug it from outside.", ["Dive", 3], ["Glory", "Risk"],
+        ["The sea does the work for you, and sucks the canvas into the hole. The men haul you up by the collar, cheering.", m(4)],
+        ["It takes four tries, and you swallow something slimy on the third.", m(2), WET],
+        ["You lose the canvas, then the knife, then your sense of which way is up. You wake up on deck, coughing up seawater.", hull(10), WET]),
+      N("Keep the pumps going until you make port.", ["Caution"], "The men work day and night, in turns, until they’re pumping in their sleep.", [hull(5), m(-3)]),
+    ]),
+    E("T02", "Fouled Bottom", "ship", 5, { test: { uncareened: 4 } },
+      "The [Ship Name] has been sailing slow for weeks, and this morning you see why. When she rolls, there's a garden growing on her belly: weeds as long as a man, and barnacles the size of your fist.", [
+      R("Pull her ashore and scrape her clean.", ["Repair & Refit", 2], ["Order"],
+        ["She slides smoothly back into the water with a fresh coat of pitch on her hull.", { hullTag: "Scraped Hull" }, HALF],
+        ["You get most of it off before the tide comes back.", HALF],
+        ["As you work, the tide goes out farther than you'd like, and stays there for quite a while. You wait until it comes back.", hull(5), HALF]),
+      R("Take a knife in your teeth and go over the side.", ["Dive", 2], ["Risk"],
+        ["You come up for the last time with your arms scraped raw and a clean ship above you.", { hullTag: "Scraped Hull" }, m(2)],
+        ["You manage to scrape off the biggest barnacles, but they scrape you up good.", WET],
+        ["You're not the only thing under there. You spot a large hammerhead shark swimming in your direction, and quickly hop out.", { hullTag: "Fouled Hull" }]),
+      N("Live with it until port.", ["Caution"], "The [Ship Name] crawls along at a snail’s pace.", [{ hullTag: "Fouled Hull" }]),
+    ]),
+    E("T04", "Fire in the Galley", "ship", 5, {},
+      "You smell bacon. Then you smell it burning. Then the shouting begins.\n\nSmoke is pouring out of the galley. The cook is standing outside it with his apron on fire, explaining that it wasn't his fault.", [
+      R("Wrap yourself in a wet blanket and go in.", ["Endure", 2], ["Risk", "Glory"],
+        ["You put it out and return black from head to toe, carrying the crispy bacon with you.", m(4)],
+        ["You put it out, though the galley will never be quite the same shape.", hull(5)],
+        ["You knock over a lamp and the flames grow higher. The entire crew work hard to keep it from spreading, and thankfully they do, but you've burned both your hands.", ME, hull(5)]),
+      R("Make sure the powder is secure, then fight the fire.", ["Leadership", 2], ["Order"],
+        ["The barrels go up one ladder as the water comes down the other. The men work efficiently until the fire is out."],
+        ["When the fire is finally put out, the powder's safe. The biscuits aren't.", { provPct: -0.10 }],
+        ["Two men meet in the middle of a ladder, and neither will back down. You break up the argument, but not until plenty of time has been wasted.", hull(10), hurt(1)]),
+      N("Flood the galley.", ["Caution"], "The fire's washed out. So is the cook, who won't speak to you for the rest of the voyage. Everything he had in there is now soup.", [{ provPct: -0.15 }]),
+    ]),
+    E("T05", "Damp Powder", "ship", 5, { outlooks: ROUGH },
+      "[Officer:Gunner] reaches into a barrel of gunpowder and pulls out a fistful of mud. {He:Gunner} lets it drip through {his:Gunner} fingers onto your boots, so that you can appreciate the problem.\n\n\"There's six more like it,\" {he:Gunner} says.", [
+      R("Spread it out on deck to dry. Nobody lights a pipe.", ["Discipline", 2], ["Order"],
+        ["Nobody smokes for two days. Nobody explodes, either."],
+        ["Nobody smokes for two days, and nobody lets you forget it.", m(-2)],
+        ["Somebody lights a pipe, and a stray ember sets half the deck aflame.", hurt(2), hull(5)]),
+      R("Pick through it, and save what you can.", ["Appraise", 2], ["Plunder"],
+        ["It’s not as bad as you feared. You clean out the wet powder and re-seal the barrels, tighter this time."],
+        ["You save enough for a fight. A short one.", { damp: 1 }],
+        ["You save the wrong half.", { damp: 2 }]),
+      N("Over the side with it. We’ll have to buy more.", ["Caution"], "The sea turns gray behind you, and somewhere below, the fish are having a strange afternoon.", [{ damp: 1 }]),
+    ]),
+    E("T06", "The Prize Crew Signals Distress", "ship", 6, { prizeShips: true },
+      "There's a flag flying upside down from the [Prize Ship]'s mast, and your men are jumping up and down underneath it, waving their arms. Either they're in trouble, or they've found the wine.\n\nYou raise your spyglass. She's lower in the water than she was this morning.", [
+      R("Send men across to save her.", ["Repair & Refit", 2, { drIf: { test: { type: "Carpenter" }, dr: 1 } }], ["Mercy"],
+        ["It was one leak, and a good deal of panic. She's sailing again by supper."],
+        ["She's saved, though she'll need work before anyone wants to buy her.", { prizeShip: "hull", pct: 0.25 }],
+        ["You get everyone off her, and all the cargo you can. You all watch as she sinks beneath the waves as twilight falls.", { prizeShip: "lost" }]),
+      R("Stay with her, and encourage them to keep bailing water out.", ["Rally Crew", 2], ["Order"],
+        ["You shout across the water until you lose your voice. She stays afloat, possibly out of spite.", m(2)],
+        ["She stays afloat, and so do the men, though they're too tired to be happy about it.", m(-2), HALF],
+        ["They bail until their hands bleed, and she goes down anyway. You pull them out of the water.", { prizeShip: "lost" }, m(-3)]),
+      N("Bring them back, and let her sink.", ["Caution"], "Your men row over in silence as the ship sinks behind them. You save all the cargo you can.", [{ prizeShip: "lost" }, m(-2)]),
+      N("Keep sailing. They'll have to manage.", ["Cruelty"], "They don't manage, and the prize ship goes down, along with her cargo and any man you aren’t able to fish out.", [{ prizeShip: "lost", drown: 0.5 }, m(-6)]),
+    ]),
+    E("T08", "Hard Aground", "ship", 5, { zone: "north", maxAp: 1 },
+      "There isn't a crash. The ship just stops, and everyone aboard her stands still.\n\nShe’s sitting on a sandbar, as comfortable as a hen on an egg. A crab walks sideways past her bow.", [
+      R("Grab the ropes, drop a boat down, and pull her away.", ["Leadership", 2], ["Order"],
+        ["She comes loose with a squelching noise like a giant pulling his boot out of the mud."],
+        ["She comes loose, and leaves a few planks behind.", hull(5)],
+        ["The rope snaps, and takes two men off their feet with it.", hull(5), hurt(2)]),
+      R("Study the tide, and pick your moment.", ["Pilot Shoals", 1], ["Caution"],
+        ["The water rises, she lifts, and you're off before the crab gets back."],
+        ["You wait quite a while for the water to come back.", HALF],
+        ["That *was* high tide. You’re stuck there for a while before the wind pushes you free.", LEG, m(-2)]),
+      N("Throw things over the side until she floats.", ["Retreat"], "She floats. So does your cargo, in every direction.", [Object.assign({ when: { not: { minCargo: 1 } } }, HALF), { cargoLost: 0.1 }]),
+    ]),
+
+    // ---- Discovery and flotsam ----
+    E("D03", "Floating Wreckage", "discovery", 6, { afterStormMult: 2 },
+      "Planks. Barrels. A chair. Something went down here, and not long ago.\n\nThe chair drifts past you, perfectly upright, as if somebody had only just stood up.", [
+      R("Put the boats out, and pick through it.", ["Small Boat Handling", 1], ["Plunder"],
+        ["The barrels are sound, and most of them are full. The men bring the chair back too, for you.", { good: "bulk", n: 8 }, m(1)],
+        ["You get what you can before it sinks below.", { good: "bulk", n: 4 }],
+        ["One of the barrels rolls in the swell and crushes a man's hand. It's full of nails.", hurt(1)]),
+      R("Search for survivors.", ["Keep Watch", 2], ["Mercy"],
+        ["There's a man clinging to a piece of driftwood, half dead and still arguing with somebody who isn't there. Once he’s healed, he quickly becomes one of your best hands.", { join: 1, tier: "Able" }, m(2)],
+        ["You find someone floating among the wreckage, but you're an hour too late. The men close his eyes, and share out what's in his pockets.", { crewGold: 20 }, m(-1)],
+        ["You call out until dark. Nobody calls back.", m(-2)]),
+      N("Sail around it.", ["Caution"], "The chair follows you for a while before going its own way."),
+    ]),
+    E("D04", "A Longboat of Survivors", "discovery", 4, {},
+      "You come across a boat adrift, with four men and one oar in it. They've made a sail out of their shirts, and their backs are burned the color of brick.\n\nThe man at the back wears a captain's hat. He's looking at your flag, and trying to decide whether he wants to be rescued.", [
+      R("Offer them places in your crew.", ["Recruit", 2], ["Generosity"],
+        ["Three of them step forward before their captain can open his mouth. The captain relents, too.", { join: 4, tier: "Able" }, HALF],
+        ["Two of them look at their captain, and then at your dinner.", { join: 2, tier: "Able" }, HALF],
+        ["The suspicious men will take the dinner, but refuse to stay any longer. You push them back out to sea.", HALF], { needsBerth: true }),
+      R("Ask the captain what he's worth.", ["Negotiate", 2], ["Plunder"],
+        ["His employers would pay a good deal, it turns out. He's a little hurt that it isn't more.", zoneStanding(-2), { arrival: "PLACEHOLDER: The captain's employers count out his price on the dock, and he counts it again after them.", potThen: 200 }],
+        ["He has some coins sewn into his coat. He'd like to keep the coat.", { potGold: 75 }],
+        ["He's never been worth anything to anyone, he explains, at length, until you're sorry you asked.", HALF]),
+      N("Take them all to the next port, for nothing.", ["Mercy"], "They eat like ravenous wolves, and won’t stop thanking you.", [LEG, zoneStanding(5), { arrival: "The four castaways shake your hand, one after another, and go ashore." }]),
+      N("Give them some water, and point the way.", ["Caution"], "\"That way,\" you tell them. They hang their heads and row on with their single oar.", [m(-2)]),
+    ]),
+    E("D07", "An Uncharted Cay", "discovery", 4, { zone: "south" },
+      "There's an island where the chart has only a blank space. It has one hill, one beach, and about forty goats.\n\nAbove the beach stands a small stone hut. The door is open.", [
+      R("Row over and look inside.", ["Notice Danger", 2], ["Risk"],
+        ["You step over the string across the doorway. Whoever tied it there isn't coming back, and he's left his savings under the hearth.", { treasure: 4 }],
+        ["The string across the doorway is tied to a very old musket. It goes off, and misses you by an inch. There are a few coins under the hearth.", { treasure: 1 }, m(-1)],
+        ["There was a string across the doorway, and you trip over it.", ME, { treasure: 1 }]),
+      R("Put it on the chart.", ["Navigate", 2], ["Order"],
+        ["You row all the way around it and chart it precisely. Somebody will pay for this information.", { item: "Secret Chart" }],
+        ["You chart the island. It's close enough.", HALF, { item: "Rough Chart" }],
+        ["You go around it twice, but you can’t make heads or tails of what you’ve drawn. You end up tossing it out.", HALF]),
+      N("Never mind the hut. Look at all those goats.", ["Revelry"], "The goats put up more of a fight than most merchants. But you eat them on the beach until nobody can stand.", [{ prov: 0.5 }, m(2)]),
+    ]),
+
+    // ---- World and faction ----
+    E("F01", "News from a Passing Ship", "world", 8, {},
+      "A mail ship slows down to pass you the news, which her captain delivers through a speaking trumpet. You can make out about one word in three.\n\n\"...MARRIED!\" he bellows. \"...ON FIRE! ...A VERY GOOD PRICE ON...\"", [
+      R("Row over, and ask him to start again.", ["Tavern Talk", 1], ["Revelry"],
+        ["He's delighted. Nobody ever rows over.", { rumor: "B" }, { rumor: "C" }],
+        ["It takes him an hour, and it's mostly about somebody’s wedding.", { rumor: "C" }],
+        ["It was his cousin who got married."]),
+      R("Relieve him of his mailbags.", ["Intimidate", 1], ["Plunder"],
+        ["You spend the evening reading other people's letters aloud. Some of them are filthy. Many of them are useful.", { rumor: "B" }, { rumor: "B" }, zoneHeat(5)],
+        ["He gets half of them over the side before your men reach him.", { rumor: "B" }, zoneHeat(5)],
+        ["He gets all of them over the side, and for a moment, looks very proud of himself. Then he realizes what he’s done.", zoneHeat(5)]),
+      N("Invite him to dinner.", ["Generosity"], "He talks through dinner and doesn’t shut up. At one point, though, he does reveal something useful.", [{ rumor: "B" }], { cost: { purse: 20 } }),
+      N("Wave, and keep sailing.", ["Caution"], "You'll never know what was on fire."),
+    ]),
+    E("F05", "A Friend Under the Same Letter", "world", 5, { test: { letter: true } },
+      "A sloop comes up beside you, and her captain holds a paper out over the rail. You recognize the seal. You've got one just like it.\n\n\"Always a pleasure to meet a colleague!\" he shouts. \"Tell me, where are all the fat prizes?\"", [
+      R("Send him the wrong way.", ["Bluff & Disguise", 2], ["Deceit"],
+        ["He thanks you warmly, and vanishes over the wrong horizon.", { density: 10 }],
+        ["He thanks you, but he's frowning at his chart as he leaves.", { density: 5 }],
+        ["\"I've just come from there,\" he says. He looks over his shoulder suspiciously as he sails off.", { standing: "issuer", delta: -2 }]),
+      N("Tell him the truth and ask him the same question.", ["Honor"], "You trade what you know across the rail. His information is better than yours, but he doesn't seem to mind.", [{ rumor: "B" }]),
+    ])
+  );
+})();

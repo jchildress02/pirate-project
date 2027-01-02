@@ -1113,6 +1113,8 @@ div.backdrop > svg { position: absolute; inset: 0; width: 100%; height: 100%; di
 .pcargo .holdbar { max-width: none; } .pcargo .holdkey { display: none; } .pbar { display: block; } .pbar .redbox { margin-top: 8px; } .pfate { display: flex; flex-direction: column; gap: 8px; } .pfate .person p { margin: 0; } .pfopts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 7px; }
 /* The bill on an arrival's parchment (4b-4e, 4j) */
 .bill h2 { margin-bottom: 10px; } .bill > p { margin: 0 0 10px; font-size: 18px; line-height: 1.45; } .bill h3 { font: 400 25px/1.1 var(--title); margin: 16px 0 0; padding-bottom: 5px; border-bottom: 2px solid var(--rule); color: var(--head); }
+.bill h3.potask { border-bottom: 0; margin-top: 18px; }
+.bill .potask + .bothbig { margin-top: 8px; }
 .brow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 16px; padding: 8px 0; border-bottom: 1px solid var(--rule-soft); font-size: 18px; line-height: 1.3; } .brow .bn { font-size: 20px; white-space: nowrap; } .brow small { grid-column: 1; font-size: 16px; color: var(--faded); } .brow.red .bn { color: var(--bad); } .brow.sum { border-bottom: 0; padding-top: 11px; } .brow.sum .bn { font-size: 23px; }
 .bill .redbox { margin: 12px 0 0; } .linebox { border: 2px solid var(--bad); border-radius: 3px; padding: 9px 12px; } .bill > .linebox { margin: 12px 0 0; } .bill > .actions { margin-top: 18px; } .bill > .actions .primary { width: 100%; min-height: 58px; font-size: 26px; }
 
