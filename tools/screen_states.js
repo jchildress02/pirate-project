@@ -17,6 +17,7 @@
     s.flags.ocr_first_tavern_done = true;
     s.articles = { terms: PC.articles.defaults(), greed: 0, signed: { year: 1754, season: 0 } };
     s.money.crew = 5000; s.money.purse = 900;
+    s.world.veOnce = { ve_s12: true }; // no captive turns up in the middle of another screen
     at(s, "ocracoke");
     s.towns = { at: "ocracoke", n: { ocracoke: 2 } }; // past the first visit, so it's night
     return s;
@@ -46,7 +47,7 @@
     if (!s.minigame) PC.voyageEvents.next(s);
     return s;
   }
-  function won(s) {
+  function winAndSettle(s) {
     var g = s.minigame, b = g.battle; g.pending = null;
     b.enemies.forEach(function (e) { e.out = "captured"; }); b.over = "done"; b.step = "over"; b.captured = b.enemies.map(function (e) { return e.id; }); PC.hunt.checkBattleOver(s, g);
     while (PC.hunt.currentPrize(s, g)) PC.hunt.settlePrize(s, g, { hull: "release", crew: "release", captives: "free" });
@@ -56,7 +57,7 @@
   function captive() {
     var s = hunt(base(), { kind: "ship", flag: "Frisia", cls: "Brig", role: "Trade" }), g = s.minigame, D = PC.data.voyageEvents, was = D.CAPTIVE_CHANCE;
     PC.hunt.engage(s, g); var b = g.battle; g.pending = null; b.enemies.forEach(function (e) { e.out = "captured"; e.boarded = true; }); b.over = "done"; b.step = "over"; b.captured = b.enemies.map(function (e) { return e.id; }); PC.hunt.checkBattleOver(s, g);
-    D.CAPTIVE_CHANCE = 1; PC.voyageEvents.captiveAboard(s, g); D.CAPTIVE_CHANCE = was; return s;
+    s.world.veOnce = {}; D.CAPTIVE_CHANCE = 1; PC.voyageEvents.captiveAboard(s, g); D.CAPTIVE_CHANCE = was; return s;
   }
   // A hurricane played with its rolls set: picks are the choices, and every roll fails
   // but the Endure at the end, when there is one.
@@ -313,10 +314,10 @@
     ["fight-hunter-card", function () { return event("ve_s02", function (s) { s.world.devOutlook = { stamp: PC.state.stamp(s), north: "Foul", south: "Foul" }; }); }, [], "storm clouds"],
     ["fight-false-colors", function () { return eventFight("ve_s10", 1, 1); }, [], "Close"],
     ["fight-rendezvous", function () { var s = eventFight("ve_f06", 0); s.minigame.pending = null; s.minigame.battle.step = "clash"; return s; }, [], "Fall back"],
-    ["fight-rendezvous-won", function () { var s = eventFight("ve_f06", 0); won(s); won(s); return s; }, [], "Confiscate"],
-    ["fight-rendezvous-settle", function () { var s = eventFight("ve_f06", 0); won(s); won(s); PC.voyageEvents.choose(s, 0); return s; }, [], "Crated muskets"],
+    ["fight-rendezvous-won", function () { var s = eventFight("ve_f06", 0); winAndSettle(s); winAndSettle(s); return s; }, [], "Confiscate"],
+    ["fight-rendezvous-settle", function () { var s = eventFight("ve_f06", 0); winAndSettle(s); winAndSettle(s); PC.voyageEvents.choose(s, 0); return s; }, [], "Crated muskets"],
     ["fight-treasure-warning", function () { return event("ve_s21"); }, ['[data-act="evchoose"]:has-text("Full sails")'], "Attack the treasure fleet"],
-    ["fight-treasure-between", function () { var s = event("ve_s21"); PC.voyageEvents.choose(s, 0); won(s); return s; }, [], "Press on"],
+    ["fight-treasure-between", function () { var s = event("ve_s21"); PC.voyageEvents.choose(s, 0); winAndSettle(s); return s; }, [], "Press on"],
     ["fight-let-her-pass", function () { var V = PC.data.voyageEvents, a = V.SLOT_CHANCE, b = V.ENCOUNTER_CHANCE, c = V.STORM; V.SLOT_CHANCE = V.ENCOUNTER_CHANCE = 1; V.STORM = { Fair: 0, Unsettled: 0, Foul: 0, hurricaneFloor: 0, perExtraAp: 0 }; var s = base(); s.meters.heat.avalon = 0; PC.world.sail(s, "norfolk"); V.SLOT_CHANCE = a; V.ENCOUNTER_CHANCE = b; V.STORM = c; s.voyage.cur.first = null; return s; }, ['[data-act="evpass"]'], "You let her go"],
 
     ["major-stragglers", function () { return event("ve_s15"); }, ['[data-act="evchoose"]:has-text("Board her")'], "four men"],
