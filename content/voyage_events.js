@@ -14,7 +14,17 @@
  *   hullPct · crewLost · wounded · purse · dread · heatZone · pressure ·
  *   rumor: tier · apRefund · flag · tag (temporary) · captainWounded ·
  *   guns · good+n · openStores · item · stormTable · hullOrMorale ·
- *   points/rung with who (officer, qm, winner).
+ *   points/rung with who (officer, qm, winner). Since build 0.17: repair ·
+ *   join+tier · raise (up a tier) · sick (a number, or a share of the crew) ·
+ *   sure · cargoLost (a share, +ruined) · standing (a faction, "zone" or
+ *   "issuer")+delta · regard+delta · potGold (he says whose) · hiddenTag ·
+ *   arrival: a line · damp · density.
+ * A page that leads on (build 0.17): `steps: { id: { name, setup, choices } }`,
+ * and `to: "id"` on a result; `info: true` on a question, which greys out and
+ * leaves him where he was; `mem: "x"` on a result for the event to remember.
+ * Any text can be pieces: a list of strings and { when, text }. The conditions
+ * (also a choice's `shows.test` and an event's `when.test`) are test() in
+ * js/voyage_events.js. `forced: true` goes ahead of the other events.
  */
 (function () {
   "use strict";
@@ -31,7 +41,7 @@
         clean: { text: "The men fight the canvas for hours, and she comes through with nothing worse than a wet hold.", fx: [{ prov: -1 }] },
         partial: { text: "She comes through, but not without a beating.", fx: [{ prov: -1 }, { hullOrMorale: true }] },
         setback: { text: "By the time the wind drops, you're still counting what it cost.", fx: [{ prov: -1 }, { stormTable: true }] } },
-      { label: "Run before the wind.", shows: { minAp: 2 }, check: { type: "Ride Out Storm", dr: dr + 1, foulDr: dr + 2 }, approval: ["Risk", "Glory"],
+      { label: "Run before the wind.", shows: { minAp: 2 }, check: { type: "Ride Out Storm", stat2: "Daring", dr: dr + 1, foulDr: dr + 2 }, approval: ["Risk", "Glory"],
         clean: { text: "She flies before it, and you reach land well ahead of schedule, a few planks the worse for wear.", fx: [{ apRefund: 1 }, { hullPct: -0.05 }, { prov: -1 }] },
         partial: { text: "You make good time, but she groans the whole way.", fx: [{ apRefund: 1 }, { hullPct: -0.10 }, { prov: -1 }] },
         setback: { text: "The wind takes her where it likes, and it isn't kind about it.", fx: [{ prov: -1 }, { stormTable: true }] } },
@@ -57,7 +67,7 @@
           clean: { text: "The men row in time to a rude song about the governor, and you lose barely a day.", fx: [] },
           partial: { text: "You make headway, but the men are sore and sour about it.", fx: [{ morale: -2 }] },
           setback: { text: "Arms give out long before the wind comes back.", fx: [{ morale: -4 }, { prov: -1 }] } },
-        { label: "Tow her with the boats.", check: { type: "Small Boat Handling", dr: 2 }, approval: ["Risk"],
+        { label: "Tow her with the boats.", check: { type: "Small Boat Handling", stat2: "Grit", dr: 2 }, approval: ["Risk"],
           clean: { text: "The boats drag her into a breath of wind by evening.", fx: [{ morale: -1 }] },
           partial: { text: "It works, slowly.", fx: [{ prov: -0.5 }] },
           setback: { text: "The towline snaps twice, and the boat crews come back blistered and furious.", fx: [{ prov: -1 }, { morale: -3 }] } },
@@ -120,7 +130,7 @@
           clean: { text: "By the end, they're banging their cups on the table.", fx: [] },
           partial: { text: "They quiet down. They don't cheer.", fx: [{ morale: -3, low: -2 }] },
           setback: { text: "Somebody laughs at the wrong moment, and it spreads.", fx: [{ morale: -6, lowPressure: 1 }] } },
-        { label: "Promise them you'll capture a prize soon.", check: { type: "Leadership", dr: 1 }, approval: ["Honor"],
+        { label: "Promise them you'll capture a prize soon.", check: { type: "Leadership", stat2: "Charm", dr: 1 }, approval: ["Honor"],
           clean: { text: "They take you at your word.", fx: [{ flag: "promise_next_prize" }] },
           partial: { text: "They'll believe it when they see it.", fx: [{ morale: -2 }, { flag: "promise_next_prize" }] },
           setback: { text: "\"Heard that before,\" someone mutters.", fx: [{ morale: -4, lowPressure: 1 }] } },
@@ -163,7 +173,7 @@
     { id: "ve_c09_shanty", reg: "VE-C09", name: "Give Us a Song", group: "S", cat: "crew", weight: 8, cooldown: 4, when: { minBand: "Steady" },
       setup: "The men are hauling up the mainsail in sullen silence. One of the hands calls out from the line: \"Give us a song, Captain! Something to pull to!\" A few of the others laugh. They don't think you'll do it.",
       choices: [
-        { label: "Lead them in a shanty.", check: { type: "Rally Crew", dr: 1 }, approval: ["Revelry"],
+        { label: "Lead them in a shanty.", check: { type: "Rally Crew", stat2: "Charm", dr: 1 }, approval: ["Revelry"],
           clean: { text: "By the second verse the whole ship is roaring it.", fx: [{ morale: 4 }] },
           partial: { text: "You're badly off-key, and they love you for it.", fx: [{ morale: 2 }] },
           setback: { text: "You forget the second verse. And then the third. Someone hums it every time you walk past for the rest of the voyage.", fx: [{ morale: -1 }] } },
@@ -239,35 +249,44 @@
       ] },
   ];
 
-  // ---- The Hurricane at Sea (VE-W02): approved, unwritten. Its mechanics
-  // are §44.7's (foundering); its words are PLACEHOLDERS (PH11). DRs from
-  // the rebalance (S31 R1, B1): Take in sail 2 / Foul 3, Run before it
-  // 3 / Foul 4, She's Breaking Up 2 with no small-ship +1.
-  var hurricane = { id: "ve_w02_hurricane", reg: "VE-W02", name: "Hurricane at Sea", group: "M", cat: "weather", storm: true, hurricane: true, status: "approved",
-    setup: "PLACEHOLDER (VE-W02, the author's Major event): The sky turns green, then black. By nightfall the sea is a mountain range, and every man aboard knows this is no ordinary storm.",
-    choices: [
-      { label: "PLACEHOLDER: Take in sail and ride it out.", check: { type: "Ride Out Storm", dr: 2, foulDr: 3 }, approval: ["Order"], founder: true,
-        clean: { text: "PLACEHOLDER: She comes through it, battered and half-drowned.", fx: [{ prov: -1 }] },
-        partial: { text: "PLACEHOLDER: She comes through, but the sea takes its toll.", fx: [{ prov: -1 }, { hullOrMorale: true }] },
-        setback: { text: "PLACEHOLDER: A sea stoves in her side. She's breaking up.", fx: [{ prov: -1 }, { breakingUp: true }] } },
-      { label: "PLACEHOLDER: Run before it.", shows: { minAp: 2 }, check: { type: "Ride Out Storm", dr: 3, foulDr: 4 }, approval: ["Risk", "Glory"], founder: true,
-        clean: { text: "PLACEHOLDER: She flies before the hurricane and outruns the worst of it.", fx: [{ apRefund: 1 }, { hullPct: -0.05 }, { prov: -1 }] },
-        partial: { text: "PLACEHOLDER: You outrun it, but she groans the whole way.", fx: [{ apRefund: 1 }, { hullPct: -0.10 }, { prov: -1 }] },
-        setback: { text: "PLACEHOLDER: The hurricane catches her. She's breaking up.", fx: [{ prov: -1 }, { breakingUp: true }] } },
-    ] };
-  var BU = function (label, type, appr) {
-    return { label: label, check: { type: type, dr: 2 }, approval: appr, founderSecond: true,
-      clean: { text: "PLACEHOLDER: She holds together. By dawn the wind has dropped, and she's still afloat.", fx: [{ hullPct: -0.10 }] },
-      partial: { text: "PLACEHOLDER: She holds, just. Half the crew are at the pumps until land is sighted.", fx: [{ hullPct: -0.20 }, { morale: -5 }] },
-      setback: { text: "PLACEHOLDER: The last of her strength gives out.", fx: [] } };
+  // ---- The Hurricane at Sea (VE-W02): the author's record (Voyage Event Records
+  // Part 2, §1; approved January 1, 2027). DR 2 on every outlook; outrunning it is 3.
+  var BU = function (label, type) {
+    return { label: label, check: { type: type, dr: 2 }, founderSecond: true,
+      clean: { text: "Inch by inch, she comes upright. By dawn the wind has dropped, and she’s still afloat.", fx: [{ hullPct: -0.10 }] },
+      partial: { text: "She holds, barely. Half the crew are still at the pumps when the sky clears.", fx: [{ hullPct: -0.20 }, { morale: -5 }] },
+      setback: { text: "", fx: [] } };
   };
-  var breakingUp = { id: "ve_w02_breaking", name: "She's Breaking Up", group: "M", cat: "weather", status: "approved",
-    setup: "PLACEHOLDER (VE-W02): Timbers scream below decks. Water is coming in faster than the pumps can throw it out. She's breaking up.",
+  // Her last page. The Battle of Ocracoke's storm opens with the same words.
+  var breakingUp = { name: "She’s Breaking Up",
+    setup: "The hold is filling faster than the men can empty it, and every wave pushes her a little farther over. She has minutes, not hours.",
     choices: [
-      BU("PLACEHOLDER: Hold her together.", "Ride Out Storm", ["Order"]),
-      BU("PLACEHOLDER: Shore her up from below.", "Repair & Refit", ["Caution"]),
-      BU("PLACEHOLDER: Keep the men at the pumps.", "Leadership", ["Order"]),
+      BU("Steer directly into the waves.", "Ride Out Storm"),
+      BU("Head below to shore up the hull.", "Repair & Refit"),
+      BU("Keep every man at the pumps.", "Leadership"),
     ] };
+  var hurricane = { id: "ve_w02_hurricane", reg: "VE-W02", name: "Hurricane at Sea", group: "M", cat: "weather", storm: true, hurricane: true,
+    setup: "A still, eerie calm has given way to a tremendous storm that continues to build in intensity. Black clouds smother the sky and dump sheets of rain as fierce winds rake the deck. “She’s a hurricane!” shouts [Quartermaster].",
+    choices: [
+      { label: "Take in the sail, batten the hatches, and pray.", check: { type: "Ride Out Storm", dr: 2 }, approval: ["Order"],
+        clean: { text: "The storm batters the [Ship Name] for the better part of two days as you and the soaking wet crew huddle down below. She’s held, but much of her side has been stripped away and many of your provisions are waterlogged.", fx: [{ prov: -1 }, { hullPct: -0.05 }] },
+        partial: { text: "The storm batters the [Ship Name] for the better part of two days as you and the soaking wet crew desperately pump water out of the hold to keep her afloat. She’s survived, but she’s taken heavy damage, and much of your hold is ruined.", fx: [{ prov: -2 }, { hullPct: -0.15 }, { cargoLost: 0.10, ruined: true }] },
+        setback: { text: "As you and the crew huddle below deck, a massive wave crashes against the hull and you’re tossed sideways against the wall. As the water rushes in and she begins to sink, panic sets in. “Every man for himself!” a desperate hand screams.", fx: [], to: "breaking" } },
+      { label: "Make for deeper waters.", check: { type: "Navigate", dr: 2 }, approval: ["Caution"],
+        clean: { text: "You know better than to be near rocky shores during a storm like this. You make for open water and lose sight of land before the worst of the storm hits. After two full days of being tossed about, the storm finally clears and the crew collectively exhale.", fx: [{ prov: -1 }] },
+        partial: { text: "You make for open water as fast as you can before the storm forces you to bring in the sails. In the process, one of your hands is thrown off the rigging into the deep black sea. The storm batters you for two days, but finally passes.", fx: [{ prov: -1 }, { hullPct: -0.05 }, { crewLost: 1 }] },
+        setback: { text: "You try to get some additional distance between you and the rocky coastline, but don’t manage to get far before the storm hits you hard. It tosses you helplessly straight back towards the coastline.", fx: [], mem: "deep", to: "breaking" } },
+      { label: "Try to outrun it.", check: { type: "Outrun", stat: "Seamanship", stat2: "Daring", dr: 3 }, approval: ["Risk"],
+        clean: { text: "You shout for full sail, and the crew work quickly. You run along the edge of the storm for the better part of two days, but the worst of the storm never catches up. Eventually, it weakens, and you’re left with just a few waterlogged provisions.", fx: [{ prov: -0.5 }] },
+        partial: { text: "The crew desperately try to bring the ship to full sail in the roaring storm. You watch helplessly as a hand loses his grip on the rigging and is thrown into the void. But finally, her sails catch the wind and launch you across the sea, ahead of the worst of it, before it weakens.", fx: [{ prov: -0.5 }, { crewLost: 1 }, { morale: -2 }] },
+        setback: { text: "As the crew scale the rigging to bring her to full sail, the wind rips a sail free of its mast and a colossal wave sends the ship careening sideways. Several of the hands drop from the rigging into the pitch-black water as she begins to take on water. “She’s taken on too much water!” [Quartermaster] cries. “She’s going under!”", fx: [{ crewLost: [2, 5] }], to: "breaking" } },
+      { label: "Read the winds, and steer for the edge of the storm.", check: { type: "Read Weather", dr: 2 }, approval: ["Glory"],
+        shows: { test: { any: [{ type: "Navigator" }, { trait: "Weatherwise" }, { tag: "Storm-Born" }, { tag: "Dead Reckoner" }] } },
+        clean: { text: "The swirling clouds are your guide as you steer the [Ship Name] towards the edge of the storm. The rain steadily weakens, then clears, as you watch the storm pass behind you.", fx: [] },
+        partial: { text: "You follow the clouds to the edge of the storm, through torrential walls of rain and colossal waves that crash over the deck. You’re able to weather the storm with only slight damage.", fx: [{ hullPct: -0.05 }, { prov: -0.5 }] },
+        setback: { text: "You take the helm and attempt to find the edge of the storm, with no luck. All you get is thrashed and thrown, before finally, a colossal wave crashes against the side of the [Ship Name] and throws her sideways. The water roars into her hold and she begins to sink as you hold on desperately to the railing.", fx: [], to: "breaking" } },
+    ],
+    steps: { breaking: breakingUp } };
 
   // ---- Ships met at sea: the encounter's card (§44.4); the battle is the hunt's.
   var encounters = {
@@ -283,7 +302,6 @@
     ph("ve_w08", "Diamond Shoals in Poor Light", "S", "weather", 6, { zone: "north" }, "Shoals ahead in failing light. Pick a way through or stand off and lose time."),
     ph("ve_w09", "Lightning in the Rigging", "S", "weather", 5, { outlooks: ["Unsettled", "Foul"] }, "Lightning strikes the mast and fire breaks out aloft. Fight it, cut it away, or pray."),
     ph("ve_w12", "Winter Cold Snap", "S", "weather", 8, { zone: "north", seasons: ["Winter"] }, "Bitter cold at sea. Open the stores, keep the men moving, or let them suffer through it."),
-    ph("ve_w13", "The Christmas Winds", "S", "weather", 6, { zone: "south", seasons: ["Winter"], outlooks: ["Fair"] }, "The steady winter trades blow warm and fair. A good passage lifts spirits and saves time."),
     ph("ve_s03", "Navy Ship Bears Down", "S", "ships", 6, { minHeat: 50 }, "A navy warship turns toward you. Fight, flee, or run into a squall."),
     ph("ve_s04", "The Named Hunter", "M", "ships", 0, {}, "A famous hunter has come for you by name."),
     ph("ve_s05", "The Sicilians Come Looking", "M", "ships", 0, {}, "Sicilian ships hunt the captain who took one of theirs."),
@@ -292,37 +310,29 @@
     ph("ve_s09", "Wolf Pack", "S", "ships", 0, {}, "Several pirate sloops shadow you, after your cargo. They'll attack if they like the odds."),
     ph("ve_s10", "False Colors", "S", "ships", 3, {}, "A friendly-looking ship that isn't. Spot the trick before she's alongside."),
     ph("ve_s11", "Merchant in Distress", "S", "ships", 6, {}, "A crippled merchant signals for help. Rescue her, rob her, or sail on."),
-    ph("ve_s12", "Captives on Another Ship", "M", "ships", 3, {}, "Another ship carries captives. What you do about it is up to you."),
-    ph("ve_s14", "The Swedish Blockade Runner", "M", "ships", 4, {}, "A Swedish runner slipping guns through. Help her, ignore her, or sell her out."),
-    ph("ve_s15", "Dettman's Straggler", "M", "ships", 4, { maxYear: 1755 }, "One of Dettman's French pirates, limping home alone."),
-    ph("ve_s16", "Jack's Colors", "M", "ships", 0, {}, "Amber Jack's colors on the horizon."),
+    ph("ve_s12", "The Captive", "M", "ships", 3, {}, "Another ship carries captives. What you do about it is up to you."),
+    ph("ve_s15", "Deadman's Stragglers", "M", "ships", 4, { maxYear: 1755 }, "One of Deadman's French pirates, limping home alone."),
     ph("ve_s18", "The Rich Man's Yacht", "M", "ships", 3, {}, "A wealthy passenger's vessel. Ransom, charm or let pass."),
-    ph("ve_s19", "The Frisian Treasure Fleet", "M", "ships", 1, { zone: "south" }, "The Frisian treasure fleet passes, far too strong to touch."),
-    ph("ve_s20", "Someone Flying Your Name", "M", "ships", 0, {}, "Someone is raiding under your name."),
     ph("ve_s21", "The French Treasure Fleet", "M", "ships", 1, { zone: "south" }, "The French treasure fleet passes, far too strong to touch."),
     ph("ve_c02", "A Hand Breaks an Article", "S", "crew", 6, {}, "A hand is caught breaking one of the Articles. Punish him by the book, go easy, or look away."),
     ph("ve_c03", "The Crew Presses to Amend", "S", "crew", 5, { greedAtLeast: 2 }, "The crew wants the Articles changed in their favor. Give ground or hold firm."),
     ph("ve_c04", "Dicing for Shares", "S", "crew", 6, {}, "The hands are gambling their shares below decks. Join in, stop it, or let it run."),
-    ph("ve_c06", "A Thief in the Forecastle", "M", "crew", 6, {}, "Something's been stolen from a hand's sea chest. Find the thief and decide his fate."),
+    ph("ve_c06", "A Thief in the Cabin", "M", "crew", 6, {}, "Something's been stolen from your cabin. Find the thief and decide his fate."),
     ph("ve_c07", "The Stowaway", "M", "crew", 4, {}, "A stowaway turns up in the hold. Who is he, and what do you do with him?"),
-    ph("ve_c11", "A Man Wants His Share Now", "S", "crew", 5, {}, "A hand demands his share early. Pay, refuse, or settle it by the Articles."),
     ph("ve_c12", "Fall from the Rigging", "S", "crew", 6, { outlooks: ["Unsettled", "Foul"] }, "A hand falls from aloft. Treat him, and decide what the ship can spare."),
     ph("ve_c13", "Burial at Sea", "S", "crew", 0, {}, "The dead are buried at sea. Say a few words, or get it done."),
     ph("ve_c15", "Green Hands, Green Faces", "S", "crew", 6, { greenCrew: true }, "The new hands are seasick and useless. Drill them, coddle them, or leave them to it."),
     ph("ve_c16", "A Bad Omen", "S", "crew", 5, { voice: "Superstitious" }, "The crew sees a bad omen. Reassure them, mock it, or take it seriously."),
     ph("ve_c17", "The Captain's Fine Coat", "M", "crew", 0, {}, "The crew has opinions about the captain's expensive new clothes."),
-    ph("ve_c18", "Crossing the Line", "S", "crew", 3, { once: true }, "An old sailors' ceremony for the new hands. Join the fun or put a stop to it."),
     ph("ve_h02", "Rats", "S", "health", 6, {}, "Rats have got into the stores. Hunt them down or cut your losses."),
     ph("ve_h03", "Scurvy Signs", "S", "health", 0, {}, "Bleeding gums and loose teeth among the crew. Find fresh food or push on."),
     ph("ve_h05", "Foul Water", "S", "health", 5, { seasons: ["Summer"] }, "The water casks have gone bad. Ration, detour for fresh water, or drink it anyway."),
-    ph("ve_h07", "Bad Rum", "S", "health", 4, { storesOpened: true }, "A bad barrel of rum makes the men sick. Strong stomachs only."),
     ph("ve_h08", "Turtle Island", "M", "health", 3, { zone: "south" }, "An island of sea turtles: fresh meat, if you'll spend the time."),
-    ph("ve_t01", "A Sprung Plank", "S", "ship", 6, { lowHullMult: 2 }, "A plank springs and the ship takes on water. Patch it, pump, or make for port."),
+    ph("ve_t01", "The Leak", "S", "ship", 6, { lowHullMult: 2 }, "A plank springs and the ship takes on water. Patch it, pump, or make for port."),
     ph("ve_t02", "Fouled Bottom", "S", "ship", 5, {}, "Weed and barnacles slow the ship. Scrape what you can, or live with it until port."),
     ph("ve_t04", "Fire in the Galley", "S", "ship", 5, {}, "Fire in the galley. Put it out fast before it reaches the powder."),
     ph("ve_t05", "Damp Powder", "S", "ship", 5, { outlooks: ["Unsettled", "Foul"] }, "Seawater has got into the powder. Dry it, or fight the next battle with what's left."),
     ph("ve_t06", "The Prize Crew Signals Distress", "S", "ship", 6, { prizeShips: true }, "One of your prize ships is in trouble. Help her or leave her."),
-    ph("ve_t07", "The Prize Crew Wants Her", "M", "ship", 3, { prizeShips: true }, "Your prize crew wants to keep the ship for themselves."),
     ph("ve_t08", "Hard Aground", "S", "ship", 5, { zone: "north" }, "The ship runs aground on a sandbar. Haul her off or lighten her."),
     ph("ve_d01", "The Castaway", "M", "discovery", 0, {}, "A castaway on a spit of sand. Who is he, and what does he know?"),
     ph("ve_d03", "Floating Wreckage", "S", "discovery", 6, {}, "Wreckage in the water. Salvage what you can; sometimes there's a survivor."),
@@ -331,19 +341,17 @@
     ph("ve_d07", "An Uncharted Cay", "S", "discovery", 4, { zone: "south" }, "A small island on no chart. Explore it, chart it, or leave it alone."),
     ph("ve_d08", "The Drowned Man's Letter", "M", "discovery", 0, {}, "A drowned man with a letter in his coat."),
     ph("ve_d09", "Canoes off the Coast", "M", "discovery", 0, {}, "Native canoes come out to meet the ship."),
-    ph("ve_u01", "Ghost Ship", "M", "uncanny", 2, { conditionMult: { Fog: 3 } }, "A silent ship drifts out of the fog."),
-    ph("ve_u04", "The Whale Carcass", "M", "uncanny", 1, {}, "A dead whale with an enormous bite taken out of it."),
-    ph("ve_u05", "Something Came Aboard", "M", "uncanny", 1, {}, "Something came aboard in the night."),
-    ph("ve_u06", "Serpent in the Wake", "M", "uncanny", 1, {}, "Something long and dark keeps pace with the ship."),
-    ph("ve_u07", "Serpent Across the Bow", "M", "uncanny", 1, {}, "A serpent crosses the bow in the fog."),
-    ph("ve_u09", "The Singing", "M", "uncanny", 1, { zone: "south" }, "Singing on the water at night. A hand goes to the rail."),
-    ph("ve_u10", "The Arm on the Rail", "M", "uncanny", 1, {}, "A huge arm slides over the rail in the dark."),
-    ph("ve_u11", "Lights Under the Water", "M", "uncanny", 3, {}, "Lights glow beneath the sea, and nobody can explain them."),
-    ph("ve_u12", "Lilyhook's Yarn", "M", "uncanny", 3, { near: "ocracoke" }, "A crew yarn about Lilyhook on a dark night."),
+    ph("ve_u02", "The Skeleton Crew", "M", "uncanny", 0, {}, "A ship crewed only by skeletons, still at their posts."),
+    ph("ve_u03", "The Hunger", "M", "uncanny", 0, {}, "Something's eaten every man aboard. You may even catch a glimpse of it."),
+    ph("ve_u04", "The Whale Carcass", "M", "uncanny", 0, {}, "A dead whale with an enormous bite taken out of it."),
+    ph("ve_u05", "Something Came Aboard", "M", "uncanny", 0, {}, "Something came aboard in the night."),
+    ph("ve_u06", "Serpent in the Wake", "M", "uncanny", 0, {}, "Something long and dark keeps pace with the ship."),
+    ph("ve_u07", "Serpent Across the Bow", "M", "uncanny", 0, {}, "A serpent crosses the bow in the fog."),
+    ph("ve_u09", "The Singing", "M", "uncanny", 0, { zone: "south" }, "Singing on the water at night. A hand goes to the rail."),
+    ph("ve_u10", "Tentacles", "M", "uncanny", 0, {}, "A huge arm slides over the rail in the dark."),
+    ph("ve_u11", "Lights Under the Water", "M", "uncanny", 0, {}, "Lights glow beneath the sea, and nobody can explain them."),
+    ph("ve_u12", "Lilyhook's Yarn", "M", "uncanny", 0, { near: "ocracoke" }, "A crew yarn about Lilyhook on a dark night."),
     ph("ve_f01", "News from a Passing Ship", "S", "world", 8, {}, "A passing ship shares the latest news from Europe and the colonies."),
-    ph("ve_f02", "Key's Buildup", "M", "world", 0, {}, "Signs that Admiral Key is gathering ships."),
-    ph("ve_f03", "French Sails off Florida", "M", "world", 0, {}, "French sails where they shouldn't be."),
-    ph("ve_f04", "After the Battle", "M", "world", 0, {}, "The wreckage and survivors of a great battle."),
     ph("ve_f05", "A Friend Under the Same Letter", "S", "world", 0, {}, "A privateer under the same letter hails you as a friend."),
     ph("ve_f06", "The Rendezvous", "M", "world", 0, {}, "A smugglers' meeting at sea that isn't going to plan."),
   ];
@@ -538,14 +546,19 @@
     PORT_OFFICER_CHANCE: 0.25,       // DEFAULT: §44.3 ties port events to AP spent; the same 25% a place
     COOLDOWN: 4,
     STORM_SETBACK: { hull: [0.10, 0.15], hands: [1, 3], hurricaneHull: [0.15, 0.25], hurricaneHands: [2, 5] },
-    FOUNDER: { fleetCrewLost: [0.25, 0.50], fleetOfficerLost: 0.10, aloneOfficerSurvive: 0.50, aloneCrewSurvive: [0.10, 0.30] },
-    written: written, hurricane: hurricane, breakingUp: breakingUp, encounters: encounters, approved: approved,
+    FOUNDER: { fleetCrewLost: [0.25, 0.50], fleetOfficerLost: 0.10, aloneOfficerSurvive: 0.50, aloneCrewSurvive: [0.10, 0.30],
+      wreckCrewLost: [0.40, 0.60], wreckOfficerLost: 0.25, WRECK_AP: 2 },
+    written: written, hurricane: hurricane, encounters: encounters, approved: approved,
     officerAtSea: officerAtSea, officerInPort: officerInPort, afterEscape: afterEscape, fearLines: fearLines, voteReact: voteReact,
     lines: {
-      founderedFleet: "PLACEHOLDER: She goes down at last. Your men scramble across to the [Ship] as the sea takes your flagship.",
-      founderedAlone: "PLACEHOLDER: She goes down, and you go into the sea with her.",
-      rescued: "PLACEHOLDER: A passing ship hauls you out of the water and sets you ashore at [Node], shipless.",
-      drowned: "PLACEHOLDER: The sea closes over you.",
+      founderedFleet: "You cross to the [New Flagship], watching on helplessly as the [Ship Name] goes under.",
+      // The plank, from the Battle of Ocracoke's storm (§39.2; the handoff, January 2, 2027).
+      founderedAlone: "You’re thrown from the deck, along with the rest of your crew, and plunge into the murky depths. As you’re tossed in all directions by the waves, you manage to grab onto a large wooden plank from the shattered deck, and hold on for dear life, taking every opportunity to get your head above water and take a deep breath.\n\nFor what seems like days, you’re at the mercy of the storm. All you can do is hold onto your plank and try to remain afloat.",
+      // The last paragraph is the author's with the ship and the port changed: PLACEHOLDER until Nassau is in the game.
+      rescued: "Finally, the storm clears, the winds die down, and the sea calms. You are alive, but alone. Climbing aboard your shattered plank, you float aimlessly across the blue-green sea for another full day, throat caking with thirst and skin beginning to blister and crack under the bright sun.\n\nAt last, you spot a pair of sails on the horizon. You wave your arms frantically as they come closer, and the ship seems to spot you. She’s an Avalon-flagged merchantman, and her crew haul you aboard and provide you with desperately needed food and water. They’re headed to [Port] and resolve to drop you there upon arrival.",
+      drowned: "The plank slips out of your hands and you sink into the murky depths, never to be seen again.",
+      wrecked: "The storm dashes the [Ship Name] against the shoals. You awake to a bloodbath—everything heavier than a man has been thrown loose, and many of the crew have been crushed to death. Screams fill the air as dying men plead for aid.",
+      wreckedFleet: "PLACEHOLDER: By morning the [New Flagship] has found you, and her boats take the living off the shoals.",
       stormTable: { hull: "PLACEHOLDER: A sea stoves in planking along her side.", hands: "PLACEHOLDER: [number] hands are swept overboard.", cargo: "PLACEHOLDER: You throw cargo over the side to keep her afloat.", mast: "PLACEHOLDER: The mainmast is sprung. She'll be slow until a yard fixes it." },
       quietTitle: "At sea",
     },

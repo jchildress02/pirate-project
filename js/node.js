@@ -1620,6 +1620,10 @@
     if (ledger) got.push("The Trade Master hands over your trade ship's earnings: " + ledger + " gold, into your purse.");
     var hl = PC.holdings ? PC.holdings.collect(state, id) : null;
     if (hl) got.push(hl);
+    // Whoever he brought in goes ashore (voyage events), with what they leave him.
+    (state.world.arrivals || []).forEach(function (a) { if (a.purse) state.money.purse += a.purse; got.push(a.line + (a.purse ? " (+" + a.purse + " gold, into your purse)" : "")); });
+    state.world.arrivals = [];
+    state.world.deadSincePort = 0;
     var c = state.crew;
     var bill = { hunt: !!opts.fromHunt, owe: [], from: { crew: 0, purse: 0, worth: 0, taken: [] }, crew0: state.money.crew, purse0: state.money.purse };
     var sums = []; // the lines the bill says in figures
@@ -1637,7 +1641,10 @@
       if (c.cordial) { rate = PC.data.items.CORDIAL_RECOVERY; c.cordial = false; }
       var r = PC.rng.fromKey([state.world.seed, PC.state.stamp(state), id, "arrival", state.rolls.arrival = (state.rolls.arrival || 0) + 1].join("|"));
       var back = 0;
-      for (var i = 0; i < c.wounded; i++) if (r() < rate) back++;
+      // The sick, and a leg set well, recover for certain (voyage events).
+      var sure = Math.min(c.sure || 0, c.wounded);
+      for (var i = sure; i < c.wounded; i++) if (r() < rate) back++;
+      back += sure; c.sure = 0;
       var maimed = c.wounded - back;
       // Recovered hands rejoin at their own tier (the hunt tracks the
       // wounded by tier, §24.9); any untracked rejoin as Green.

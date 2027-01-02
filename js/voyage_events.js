@@ -31,7 +31,7 @@
   function byId(id) {
     if (!BY_ID) {
       BY_ID = {};
-      V().written.concat([V().hurricane, V().breakingUp], V().approved, V().officerAtSea, V().officerInPort, V().afterEscape || []).forEach(function (e) { BY_ID[e.id] = e; });
+      V().written.concat([V().hurricane], V().approved, V().officerAtSea, V().officerInPort, V().afterEscape || []).forEach(function (e) { BY_ID[e.id] = e; });
     }
     return BY_ID[id];
   }
@@ -70,6 +70,55 @@
   }
   function rung(state, o, n) { if (o) o.rung = clamp((o.rung || 0) + n, -3, 3); }
 
+  // A condition on the save, for an event's `when.test`, a choice's `shows.test` and a
+  // piece of text (build 0.17, PR 3). An object passes when every part does:
+  //   flag / notFlag · type (an officer) · voice · trait or tag (the captain's, either
+  //   list) · profession · mem / notMem (what this event remembers, cur.mem) · qm
+  //   (the Quartermaster's warmth) · fleet · hidden (a hidden tag) · fromPort ·
+  //   minCargo (slots of goods and treasure) · dead (hands lost since the last port) ·
+  //   all, any, not.
+  function test(state, v, w) {
+    if (!w) return true;
+    var cap = state.captain, mem = (v && v.cur && v.cur.mem) || {};
+    return Object.keys(w).every(function (k) {
+      var x = w[k];
+      switch (k) {
+        case "flag": return !!state.flags[x];
+        case "notFlag": return !state.flags[x];
+        case "type": return !!ofType(state, x);
+        case "voice": return !!hasVoice(state, x);
+        case "trait": case "tag": return (cap.traits || []).concat(cap.tags || []).indexOf(x) >= 0;
+        case "profession": return cap.profession === x;
+        case "mem": return !!mem[x];
+        case "notMem": return !mem[x];
+        case "qm": return warmth(qm(state) || {}) === x;
+        case "fleet": return !!company(state) === x;
+        case "hidden": return (state.world.hiddenTags || []).indexOf(x) >= 0;
+        case "fromPort": return !!v && (v.mode === "voyage" || v.mode === "leg" && v.dir === "out") && !PC.node.isOcean(v.from) === x;
+        case "minCargo": return cargoSlots(state) >= x;
+        case "dead": return (state.world.deadSincePort || 0) >= Math.max(x, state.crew.count / 10);
+        case "all": return x.every(function (y) { return test(state, v, y); });
+        case "any": return x.some(function (y) { return test(state, v, y); });
+        case "not": return !test(state, v, x);
+      }
+      throw new Error("Unknown condition in a voyage event: " + k);
+    });
+  }
+  // Text in pieces: a string, { when, text }, or a list of either.
+  function textOf(state, v, t) {
+    if (Array.isArray(t)) return t.map(function (p) { return textOf(state, v, p); }).join("");
+    if (t && typeof t === "object") return test(state, v, t.when) ? textOf(state, v, t.text) : "";
+    return t || "";
+  }
+  // The ship that can take him aboard if he loses his own: a fleet ship first, then a prize.
+  function company(state) {
+    var mine = function (k) { return (state.fleet || []).filter(function (f) { return f.kind === k && !f.out && !f.ally; })[0]; };
+    return mine("fleet") || mine("prize") || null;
+  }
+  function cargoSlots(state) { return Math.max(0, PC.crew.slotsUsed(state) - PC.crew.food(state)); }
+  // A storm came through these waters this season (Merchant in Distress, Floating Wreckage).
+  function afterStorm(state, v) { return (state.world.stormSeen || {})[v.zone] === stamp(state); }
+
   // ---- Weights and conditions -------------------------------------------------------
 
   var BAND_ORDER = ["Mutinous", "Sullen", "Steady", "Eager", "Devoted"];
@@ -95,6 +144,7 @@
     if (w.minYear && state.time.year < w.minYear) return false;
     if (w.maxYear && state.time.year > w.maxYear) return false;
     if (w.greedAtLeast && !(state.articles && (state.articles.greed || 0) >= w.greedAtLeast)) return false;
+    if (w.test && !test(state, v, w.test)) return false;
     if (w.once && (state.world.veOnce || {})[e.id]) return false;
     var cd = (state.world.veCooldown || {})[e.id];
     if (cd != null && seasonIndex(state) - cd < (e.cooldown || V().COOLDOWN)) return false;
@@ -112,6 +162,7 @@
     if (when.officerMult) Object.keys(when.officerMult).forEach(function (k) { if (ofType(state, k)) w *= when.officerMult[k]; });
     if (when.pressureMult && (state.crew.pressure || 0) >= 1) w *= when.pressureMult;
     if (when.lowHullMult && state.ship.hull < state.ship.hullMax / 2) w *= when.lowHullMult;
+    if (when.afterStormMult && afterStorm(state, v)) w *= when.afterStormMult;
     if (when.afterHurricaneMult && state.flags.hurricaneZone === stamp(state) + "-" + v.zone) w *= when.afterHurricaneMult;
     return w;
   }
@@ -139,7 +190,7 @@
     var out = {};
     all();
     V().written.concat(V().approved).forEach(function (e) {
-      if (e.storm || !eligible(state, v, e)) return;
+      if (e.storm || e.forced || !eligible(state, v, e)) return;
       var w = weightOf(state, v, e);
       if (w > 0) out[e.id] = w;
     });
@@ -226,6 +277,9 @@
     // The Vote is a duty, not a chance: the next event after the post falls vacant.
     if (PC.officers.votePending(state) && !v.voteDone) { v.voteDone = true; read.officer = "vo_vote"; return { card: { id: "vo_vote" } }; }
     if (!fires) { read.quiet = true; return { quiet: true }; }
+    // An event that goes ahead of the others when its moment has come (Burial at Sea).
+    var duty = V().written.filter(function (e) { return e.forced && eligible(state, v, e); })[0];
+    if (duty) { read.event = duty.id; return { card: { id: duty.id } }; }
     // The storm check: once a voyage (one a hunt trip).
     if (!v.stormChecked) {
       v.stormChecked = true;
@@ -351,8 +405,13 @@
     var cd = (state.world.veCooldown = state.world.veCooldown || {});
     cd[e.id] = seasonIndex(state);
     if ((e.when || {}).once) (state.world.veOnce = state.world.veOnce || {})[e.id] = true;
-    if (e.storm) state.flags.firstStormSeen = state.flags.firstStormSeen || "pending";
+    if (e.storm) {
+      state.flags.firstStormSeen = state.flags.firstStormSeen || "pending";
+      (state.world.stormSeen = state.world.stormSeen || {})[v.zone] = stamp(state);
+    }
   }
+  // Where he is in the event: its own page, or one of its steps.
+  function page(cur) { var e = byId(cur.id); return cur.step ? e.steps[cur.step] : e; }
 
   // The passage line for a quiet slot (§44 appendix §2): by outlook, then
   // zone and season; never the same line twice in a row.
@@ -444,6 +503,7 @@
     if (s.sweeps && !(PC.weather && PC.weather.hasSweeps(state.ship.type))) return false;
     if (s.storesUnopened && PC.crew.usedThisSeason(state, "stores")) return false;
     if (s.low && !grumbleLow(state)) return false;
+    if (s.test && !test(state, v, s.test)) return false;
     if (s.tag && (state.captain.tags || []).indexOf(s.tag) < 0) return false;
     return true;
   }
@@ -459,8 +519,11 @@
       if (aboard(state).some(function (o) { return o.type === "Navigator" && (o.level || 1) >= 2; })) extra.push({ label: "Navigator", value: 1 });
       if (hasVoice(state, "Old Salt")) extra.push({ label: "Old Salt aboard", value: 1 });
     }
-    return { type: ch.type, dr: dr, extra: extra };
+    return { type: ch.type, dr: dr, stat: ch.stat, stat2: ch.stat2, extra: extra };
   }
+
+  // What a roll in this event is made under.
+  function conditionsOf(e) { return e.storm ? ["Storm"] : e.cat === "uncanny" ? ["Uncanny"] : []; }
 
   function view(state) {
     var v = state.voyage;
@@ -477,26 +540,34 @@
     out.id = e.id; out.reg = e.reg || e.id; out.title = e.name; out.group = e.group;
     if (cur.phase === "placeholder") { out.text = "PLACEHOLDER (" + e.name + "): " + e.placeholder; return out; }
     if (cur.phase === "vote") return voteView(state, v, e, out);
-    var setup = e.id === "ve_c01_grumbling" && state.flags.soreGotAway ? e.setupGotAway : e.setup;
-    out.text = tokens(state, v, setup, ctx);
+    var pg = page(cur), setup = e.id === "ve_c01_grumbling" && state.flags.soreGotAway ? e.setupGotAway : pg.setup;
+    if (pg.name) out.title = pg.name;
+    out.conditions = conditionsOf(e);
+    out.said = cur.said || null; // what he just did, above the page it led to
+    out.text = tokens(state, v, textOf(state, v, setup), ctx);
     if (e.trigger === "fear" && ctx.officer) out.text = tokens(state, v, "[Name]: \"" + V().fearLines[e.fear] + "\"", ctx) + "\n\n" + out.text;
-    (e.variants || []).forEach(function (x) {
+    (cur.step ? [] : e.variants || []).forEach(function (x) {
       if (x.when.firstStorm && state.flags.firstStormSeen === "pending") out.text += "\n\n" + tokens(state, v, x.text, ctx);
       if (x.when.voice && hasVoice(state, x.when.voice)) out.text += "\n\n" + tokens(state, v, x.text, ctx);
     });
     if (cur.phase === "result") { out.result = cur.result; return out; }
-    out.choices = (e.choices || []).map(function (c, i) {
+    out.choices = (pg.choices || []).map(function (c, i) {
       if (!choiceShown(state, v, c)) return null;
       var label = c.labelBy ? c.labelBy[(state.articles && state.articles.terms.quarrels) || "captains_judgment"] : c.label;
       var lock = null;
       if (c.cost && c.cost.purse && state.money.purse < c.cost.purse) lock = "Needs " + c.cost.purse + " gold in your purse";
       if (c.needsPurse && state.money.purse < c.needsPurse) lock = "Needs " + c.needsPurse + " gold in your purse";
       if (c.needsAp && state.ap.left < c.needsAp) lock = "Needs an action";
-      return { index: i, label: tokens(state, v, label, ctx), check: checkOf(state, v, c), lock: lock,
-        meta: (c.breachIf && state.articles && state.articles.terms.discipline === c.breachIf ? "Breaks your Lenient Articles." : null), cost: c.cost && c.cost.purse ? c.cost.purse + " purse gold" : null };
+      if (c.cost && c.cost.crew && state.money.crew < c.cost.crew) lock = "Needs " + c.cost.crew + " crew gold";
+      if (c.needsGuns && state.ship.guns < c.needsGuns) lock = "Needs " + plural(c.needsGuns, "gun");
+      if (c.needsBerth && !PC.crew.berths(state)) lock = "No free berths";
+      return { index: i, label: tokens(state, v, textOf(state, v, label), ctx), check: checkOf(state, v, c), lock: lock, asked: asked(cur, i),
+        meta: (c.breachIf && state.articles && state.articles.terms.discipline === c.breachIf ? "Breaks your Lenient Articles." : null), cost: c.cost && c.cost.purse ? c.cost.purse + " purse gold" : c.cost && c.cost.crew ? c.cost.crew + " crew gold" : null };
     }).filter(Boolean);
     return out;
   }
+
+  function asked(cur, i) { return (cur.asked || []).indexOf((cur.step || "") + ":" + i) >= 0; }
 
   function ctxOf(state, v) {
     var cur = v.cur || {};
@@ -526,30 +597,43 @@
   function choose(state, index, opts) {
     var v = state.voyage;
     if (!v || !v.cur || v.cur.phase !== "choose") throw new Error("Nothing to choose.");
-    var e = byId(v.cur.id), c = e.choices[index], ctx = ctxOf(state, v);
+    var e = byId(v.cur.id), c = page(v.cur).choices[index], ctx = ctxOf(state, v);
     if (!c || !choiceShown(state, v, c)) throw new Error("No such choice.");
+    var shut = view(state).choices.filter(function (x) { return x.index === index; })[0].lock;
+    if (shut) throw new Error(shut + ".");
     if (c.cost && c.cost.purse) { if (state.money.purse < c.cost.purse) throw new Error("Not enough in your purse."); state.money.purse -= c.cost.purse; }
-    var res = { label: tokens(state, v, c.labelBy ? c.labelBy[(state.articles && state.articles.terms.quarrels) || "captains_judgment"] : c.label, ctx), approval: c.approval || [], chips: [], text: "" };
+    if (c.cost && c.cost.crew) state.money.crew -= c.cost.crew;
+    var res = { label: tokens(state, v, c.labelBy ? c.labelBy[(state.articles && state.articles.terms.quarrels) || "captains_judgment"] : textOf(state, v, c.label), ctx), approval: c.approval || [], chips: [], text: "" };
     // What it cost and from which pot, on every result (Playtest Pins 0.10, 2-10).
     if (c.cost && c.cost.purse) res.chips.push({ icon: "gold", text: "Paid " + c.cost.purse + " gold from your purse", ink: "bad" });
+    if (c.cost && c.cost.crew) res.chips.push({ icon: "gold", text: "Paid " + c.cost.crew + " crew gold", ink: "bad" });
     if (c.bottle) return bottle(state, v, e, c, res);
     var outcome = null, branch;
     if (c.check) {
-      var key = [state.world.seed, stamp(state), v.key, e.id, "check", index].join("|");
-      var r = PC.checks.resolve(state, checkOf(state, v, c), key, { conditions: e.storm ? ["Storm"] : [] });
+      var key = [state.world.seed, stamp(state), v.key, e.id, "check"].concat(v.cur.step ? [v.cur.step] : [], index).join("|");
+      var r = PC.checks.resolve(state, checkOf(state, v, c), key, { conditions: conditionsOf(e) });
       outcome = r.outcome; res.roll = { dice: r.dice, edge: r.assessment.edge, total: r.total };
       branch = c[outcome];
     } else branch = c.result;
     res.outcome = outcome || "result";
-    res.text = tokens(state, v, branch.text, ctx);
+    if (branch.mem) (v.cur.mem = v.cur.mem || {})[branch.mem] = true;
+    res.text = tokens(state, v, textOf(state, v, branch.text), ctx);
     if (c.spendAp) { state.ap.left = Math.max(0, state.ap.left - c.spendAp); res.chips.push({ icon: "ap", text: plural(c.spendAp, "action") }); }
     applyAll(state, v, branch.fx || [], res, ctx);
     if (e.storm) state.flags.firstStormSeen = true;
     // Foundering (§44.7): the Hurricane at Sea's setback breaks her up; a
     // second setback, she founders.
     if (c.founderSecond) { if (outcome === "setback") founder(state, v, res); }
-    v.cur.phase = "result";
-    v.cur.result = res;
+    // A question leaves him where he was; an answer can lead to another page. Either
+    // way what happened stands above it. Otherwise the result is a page of its own.
+    if (c.info || branch.to) {
+      if (c.info && !asked(v.cur, index)) (v.cur.asked = v.cur.asked || []).push((v.cur.step || "") + ":" + index);
+      if (branch.to) v.cur.step = branch.to;
+      v.cur.said = res;
+    } else {
+      v.cur.phase = "result";
+      v.cur.result = res;
+    }
     PC.state.addLog(state, "At sea: " + e.name + " — " + res.label + (outcome ? " (" + outcome + ")" : "") + ".");
     return res;
   }
@@ -596,11 +680,14 @@
   }
 
   // Continue after a result or a placeholder card: the voyage runs on.
-  function next(state) {
+  function next(state, pot) {
     var v = state.voyage;
     if (!v) return;
-    if (v.cur && v.cur.queue) { var q = v.cur.queue; v.cur = null; openCard(state, v, { id: q }); return; }
+    // Gold he can keep or share (one result, one answer): the crew's unless he says so.
+    var won = v.cur && v.cur.result && v.cur.result.potGold;
+    if (won) { state.money[pot === "purse" ? "purse" : "crew"] += won; v.cur.result.potGold = 0; }
     v.cur = null;
+    if (v.ashore) { ashore(state, v); return; }
     if (state.gameOver) { v.slots = v.i; }
     run(state, v);
   }
@@ -633,6 +720,7 @@
   function loseCrew(state, n) {
     var c = state.crew, lost = 0;
     PC.data.economy.TIER_ORDER.forEach(function (t) { var k = Math.min(n - lost, c.tiers[t] || 0); if (k > 0) { c.tiers[t] -= k; c.count -= k; lost += k; } });
+    PC.crew.noteDead(state, lost);
     return lost;
   }
   function wound(state, n) {
@@ -641,6 +729,17 @@
     PC.data.economy.TIER_ORDER.forEach(function (t) { var k = Math.min(n - done, c.tiers[t] || 0); if (k > 0) { c.tiers[t] -= k; c.count -= k; c.wounded = (c.wounded || 0) + k; c.woundedTiers[t] = (c.woundedTiers[t] || 0) + k; done += k; } });
     return done;
   }
+
+  // Goods and treasure only (never the food), the cheapest first. Returns the plan taken.
+  function takeCargo(state, share) {
+    var food = state.provisions;
+    state.provisions = 0;
+    var plan = PC.crew.jettisonPlan(state, Math.ceil(cargoSlots(state) * share));
+    plan.forEach(function (x) { if (x.what === "treasure") state.cargo.treasure[x.dirty ? "dirty" : "clean"] -= x.n; else PC.crew.removeGood(state, x.what, x.n, x.dirty); });
+    state.provisions = food;
+    return plan;
+  }
+  var FACTION = { avalon: "Avalon", frisia: "Frisia", pirates: "Pirates" };
 
   function factionOfZone(zone) { return zone === "south" ? "frisia" : "avalon"; }
 
@@ -669,9 +768,36 @@
       if (m) { PC.crew.addMorale(state, m); chips.push({ icon: "morale", text: "Crew morale " + (m > 0 ? "+" : "−") + Math.abs(m), ink: m > 0 ? "good" : "bad" }); }
     }
     if ("hullPct" in f) { var h = Math.max(1, Math.round(sh.hullMax * Math.abs(f.hullPct))); sh.hull = Math.max(1, sh.hull - h); chips.push({ icon: "hull", text: "Hull −" + h, ink: "bad" }); }
+    if ("repair" in f) { var fixd = Math.min(sh.hullMax - sh.hull, Math.round(sh.hullMax * f.repair)); if (fixd > 0) { sh.hull += fixd; chips.push({ icon: "hull", text: "Hull +" + fixd, ink: "good" }); } }
+    // Hands who join, as many as there are berths for.
+    if ("join" in f) { var jn = Math.min(f.join, PC.crew.berths(state)); if (jn) { PC.crew.addHands(state, f.tier || "Able", jn); chips.push({ icon: "officer", text: plural(jn, (f.tier || "Able") + " hand") + (jn === 1 ? " joins" : " join"), ink: "good" }); } else chips.push({ icon: "officer", text: "No berth free for them", ink: "mid" }); }
+    // Hands who learn: up a tier each, the greenest first.
+    if ("raise" in f) {
+      var T = PC.data.economy.TIER_ORDER, up = f.raise, went = {};
+      T.slice(0, -1).forEach(function (t, i) { var k = Math.min(up, state.crew.tiers[t] || 0); if (k) { went[i] = k; up -= k; } });
+      Object.keys(went).forEach(function (i) { i = Number(i); state.crew.tiers[T[i]] -= went[i]; state.crew.tiers[T[i + 1]] = (state.crew.tiers[T[i + 1]] || 0) + went[i]; chips.push({ icon: "officer", text: plural(went[i], T[i] + " hand") + (went[i] === 1 ? " becomes " : " become ") + T[i + 1], ink: "good" }); });
+    }
+    // Sick hands always recover; so does a hand whose leg was set well.
+    if ("sick" in f) { var sk = wound(state, f.sick < 1 ? Math.max(1, Math.round(state.crew.count * f.sick)) : f.sick); state.crew.sure = (state.crew.sure || 0) + sk; if (sk) chips.push({ icon: "officer", text: plural(sk, "hand") + " sick", ink: "bad" }); }
+    if (f.sure) state.crew.sure = (state.crew.sure || 0) + f.sure;
+    if ("cargoLost" in f) { var cl = takeCargo(state, f.cargoLost); if (cl.length) chips.push({ icon: "treasure", text: (f.ruined ? "Ruined: " : "Over the side: ") + cl.map(function (x) { return x.n + " " + x.what; }).join(", "), ink: "bad" }); }
+    if ("standing" in f) {
+      var sf = f.standing === "zone" ? factionOfZone(v.zone) : f.standing === "issuer" ? (PC.letters.letter(state) || {}).faction : f.standing;
+      if (sf) { PC.meters.addStanding(state, sf, f.delta); chips.push({ icon: "standing", text: (FACTION[sf] || sf) + " " + (f.delta > 0 ? "+" : "−") + Math.abs(f.delta), ink: f.delta > 0 ? "good" : "bad" }); }
+    }
+    if ("regard" in f) PC.letters.addRegard(state, f.regard, f.delta);
+    if ("potGold" in f) res.potGold = (res.potGold || 0) + f.potGold;
+    // A tag the player never sees, for a later scene to read.
+    if ("hiddenTag" in f) { var ht = (state.world.hiddenTags = state.world.hiddenTags || []); if (ht.indexOf(f.hiddenTag) < 0) ht.push(f.hiddenTag); }
+    // A line (and what comes with it) at his next arrival in a port.
+    if ("arrival" in f) (state.world.arrivals = state.world.arrivals || []).push({ line: tokens(state, v, f.arrival, ctx), purse: f.purseThen || 0 });
+    // Damp powder: a worse Gunnery in his next battle (js/combat.js).
+    if ("damp" in f) { state.flags.dampPowder = Math.max(state.flags.dampPowder || 0, f.damp); chips.push({ icon: "hull", text: "Damp powder: −" + f.damp + " Gunnery in your next battle", ink: "bad" }); }
+    // More ships on his next hunt (js/hunt.js).
+    if ("density" in f) { state.flags.nextHuntDensity = f.density; chips.push({ icon: "dsea", text: "More ships on your next hunt", ink: "good" }); }
     if (f.hullOrMorale) { if (r() < 0.5) applyOne(state, v, { hullPct: -0.05 }, res, ctx, r); else applyOne(state, v, { morale: -3 }, res, ctx, r); }
     if (f.stormTable) stormTable(state, v, res, r);
-    if ("crewLost" in f) { var l = loseCrew(state, f.crewLost); if (l) chips.push({ icon: "officer", text: plural(l, "hand") + " lost", ink: "bad" }); }
+    if ("crewLost" in f) { var l = loseCrew(state, Array.isArray(f.crewLost) ? f.crewLost[0] + Math.floor(r() * (f.crewLost[1] - f.crewLost[0] + 1)) : f.crewLost); if (l) chips.push({ icon: "officer", text: plural(l, "hand") + " lost", ink: "bad" }); }
     if ("wounded" in f) { var w = wound(state, f.wounded); if (w) chips.push({ icon: "officer", text: plural(w, "hand") + " hurt", ink: "bad" }); }
     if ("purse" in f) { state.money.purse = Math.max(0, state.money.purse + f.purse); chips.push({ icon: "gold", text: (f.purse > 0 ? "+" : "−") + Math.abs(f.purse) + " your purse", ink: f.purse > 0 ? "good" : "mid" }); }
     if ("crewGold" in f) { state.money.crew = Math.max(0, state.money.crew + f.crewGold); chips.push({ icon: "gold", text: (f.crewGold > 0 ? "+" : "−") + Math.abs(f.crewGold) + " crew gold", ink: f.crewGold > 0 ? "good" : "mid" }); }
@@ -707,12 +833,12 @@
       state.captain.tagsUntil = state.captain.tagsUntil || {}; state.captain.tagsUntil[f.tag] = stamp(state);
       chips.push({ icon: "tag", text: f.tag + " (until the season ends)", ink: "bad" });
     }
-    if (f.captainWounded) { var tg = state.captain.tags; if (tg.indexOf("Wounded") < 0) tg.push("Wounded"); chips.push({ icon: "person", text: "You're Wounded", ink: "bad" }); }
+    if (f.captainWounded) { PC.scenes.applyEffect(state, { tag: "Wounded", untilSeasonEnd: true }); chips.push({ icon: "person", text: "You're Wounded", ink: "bad" }); }
     if ("guns" in f) { var g = Math.min(sh.guns, Math.abs(f.guns)); sh.guns -= g; if (g) chips.push({ icon: "hull", text: plural(g, "gun") + " lost", ink: "bad" }); }
     if ("good" in f) { var gn = Math.min(f.n, PC.crew.slotsFree(state)); if (gn) { PC.crew.addGood(state, f.good, gn, false); chips.push({ icon: "treasure", text: "+" + gn + " " + f.good, ink: "good" }); } }
     if (f.openStores) {
       var ch = PC.crew.storeChoices ? PC.crew.storeChoices(state) : [];
-      var ok = ch.filter(function (x) { return x.ok !== false; })[0];
+      var ok = ch.filter(function (x) { return x.ok !== false && (!f.drink || (PC.data.goods[x.good] || {}).kind === "drink"); })[0];
       if (ok && !PC.crew.usedThisSeason(state, "stores")) { var gm = PC.crew.openStores(state, ok.good || ok.id || ok); chips.push({ icon: "morale", text: "The stores are opened · morale +" + gm, ink: "good" }); }
     }
     if ("item" in f) { state.captain.items.push(f.item); chips.push({ icon: "item", text: f.item, ink: "good" }); }
@@ -721,7 +847,6 @@
     if ("officerFlag" in f) { var o3 = ctx.officer; if (o3) { o3.flags = o3.flags || {}; o3.flags[f.officerFlag] = true; } }
     if ("season" in f) chips.push({ icon: "officer", text: "The new hands are drilled hard (seasoning isn't built yet)", ink: "mid" });
     if ("spendAp" in f) { state.ap.left = Math.max(0, state.ap.left - f.spendAp); chips.push({ icon: "ap", text: plural(f.spendAp, "action") }); }
-    if (f.breakingUp) { v.cur.queue = "ve_w02_breaking"; chips.push({ icon: "hull", text: "She's breaking up", ink: "bad" }); }
   }
 
   // The storm setback table (§44.7): one roll; Hurricane season hits harder.
@@ -750,32 +875,70 @@
     }
   }
 
-  // She founders (§44.7). With a fleet, survivors cross to a fleet ship;
-  // alone, the captain's Endure check (§21.8). A captain rescued alone is
-  // set ashore shipless, which the game can't play yet: the run ends there.
+  // She founders (§44.7; the record's three endings). In company, the survivors
+  // cross to another ship of his (a fleet ship, or a prize: DEFAULT). Alone, he's in
+  // the water with a plank, and his Endure decides it (§21.8). After "Make for deeper
+  // waters" she's wrecked on the shoals instead, and he always lives.
   function founder(state, v, res) {
-    var F = V().FOUNDER, r = rnd(state, v, "founder");
-    var fleetShip = (state.fleet || []).filter(function (f) { return f.kind === "fleet" && !f.out; })[0];
-    if (fleetShip) {
-      var lost = Math.round(state.crew.count * (F.fleetCrewLost[0] + r() * (F.fleetCrewLost[1] - F.fleetCrewLost[0])));
-      loseCrew(state, lost);
-      (state.officers || []).forEach(function (o) { if (!o.gone && (o.aboard || "flagship") === "flagship" && r() < F.fleetOfficerLost) { o.gone = true; o.goneHow = "lost at sea"; } });
-      PC.hunt.promoteFleetShip(state, fleetShip);
-      res.text += "\n\n" + V().lines.founderedFleet.replace("[Ship]", state.ship.name);
-      res.chips.push({ icon: "hull", text: "Your flagship is lost; " + plural(lost, "hand") + " drowned", ink: "bad" });
-      return;
+    var F = V().FOUNDER, L = V().lines, r = rnd(state, v, "founder"), deep = !!(v.cur.mem || {}).deep, other = company(state);
+    var put = function (t) { return tokens(state, v, t.replace(/\[New Flagship\]/g, other ? other.name || other.cls : "").replace(/\[Port\]/g, PC.world.placeName(port)), {}); };
+    var port = PC.prison.towPort(state), between = function (x) { return x[0] + r() * (x[1] - x[0]); };
+    var say = function (t) { res.text = (res.text ? res.text + "\n\n" : "") + put(t); };
+    if (!deep && !other) {
+      say(L.founderedAlone);
+      var e = PC.checks.resolve(state, { type: "Endure", dr: 2 }, [state.world.seed, stamp(state), v.key, "founder-endure"].join("|"), { conditions: ["Storm"] });
+      res.chips.push({ icon: "person", text: "Endure: " + { clean: "clean", partial: "partial success", setback: "setback" }[e.outcome], ink: e.outcome === "setback" ? "bad" : "mid" });
+      if (e.outcome === "setback") { say(L.drowned); state.gameOver = { how: "died", line: "drowned" }; return; }
+      say(L.rescued);
+      if (e.outcome === "partial") applyOne(state, v, { captainWounded: true }, res, {}, r);
+    } else say(deep ? L.wrecked + (other ? "\n\n" + L.wreckedFleet.replace(/^PLACEHOLDER: /, "") : "") : L.founderedFleet);
+    var lost = loseShip(state, r, {
+      to: other, crew: between(deep ? F.wreckCrewLost : other ? F.fleetCrewLost : [1 - F.aloneCrewSurvive[1], 1 - F.aloneCrewSurvive[0]]),
+      officer: deep ? F.wreckOfficerLost : other ? F.fleetOfficerLost : 1 - F.aloneOfficerSurvive,
+      crewGold: deep ? 0.5 : other ? 0 : 1, purse: !deep && !other,
+    });
+    res.chips.push({ icon: "hull", text: "The " + lost.ship + " is lost", ink: "bad" });
+    if (lost.hands) res.chips.push({ icon: "officer", text: plural(lost.hands, "hand") + " lost", ink: "bad" });
+    lost.officers.forEach(function (n) { res.chips.push({ icon: "officer", text: n + " is lost", ink: "bad" }); });
+    if (lost.gold) res.chips.push({ icon: "gold", text: "−" + lost.gold.toLocaleString("en-US") + " gold", ink: "bad" });
+    if (other) return;
+    if (deep) { var walk = Math.min(state.ap.left, F.WRECK_AP); if (walk) { state.ap.left -= walk; res.chips.push({ icon: "ap", text: plural(walk, "action") + " to walk to " + PC.world.placeName(port), ink: "bad" }); } }
+    v.ashore = port; // once he's read it
+  }
+
+  // His ship is gone. o.to: the ship of his that takes him aboard, or none; crew and
+  // officer: the share of hands, and each officer's chance, lost with her; crewGold:
+  // the share of crew gold lost; purse: whether the purse goes too. Used by the
+  // Battle of Ocracoke's storm as well (js/setpiece.js).
+  function loseShip(state, r, o) {
+    var out = { ship: state.ship.name || state.ship.type, hands: 0, officers: [], gold: 0 };
+    out.hands = loseCrew(state, Math.min(state.crew.count, Math.round(state.crew.count * o.crew)));
+    (state.officers || []).forEach(function (x) {
+      if (x.gone || (x.aboard || "flagship") !== "flagship" || r() >= o.officer) return;
+      if (x.quartermaster) { x.quartermaster = false; PC.officers.vacate(state); }
+      x.gone = true; x.goneHow = "lost at sea"; out.officers.push((x.first + " " + (x.last || "")).trim());
+    });
+    var cg = Math.round(state.money.crew * o.crewGold); state.money.crew -= cg; out.gold = cg;
+    if (o.purse) { out.gold += state.money.purse; state.money.purse = 0; }
+    if (PC.items) PC.items.loseCabin(state);
+    if (o.to) { PC.hunt.promoteFleetShip(state, o.to); PC.officers.ensureQuartermaster(state); }
+    else {
+      state.crew.wounded = 0; state.crew.woundedTiers = {}; state.crew.sure = 0; state.captives = 0;
+      state.cargo = { treasure: { clean: 0, dirty: 0 }, goods: {} }; state.provisions = 0;
     }
-    res.text += "\n\n" + V().lines.founderedAlone;
-    var e = PC.checks.resolve(state, { type: "Endure", dr: 2 }, [state.world.seed, stamp(state), v.key, "founder-endure"].join("|"), { conditions: ["Storm"] });
-    res.chips.push({ icon: "person", text: "Endure: " + e.outcome, ink: e.outcome === "setback" ? "bad" : "mid" });
-    if (e.outcome === "setback") {
-      res.text += "\n\n" + V().lines.drowned;
-      state.gameOver = { how: "died", line: "drowned" };
-    } else {
-      res.text += "\n\n" + V().lines.rescued.replace("[Node]", PC.world.placeName(v.to));
-      if (e.outcome === "partial") { var t = state.captain.tags; if (t.indexOf("Wounded") < 0) t.push("Wounded"); }
-      state.gameOver = { how: "captured", line: "shipwrecked" };
-    }
+    PC.state.addLog(state, "The " + out.ship + " was lost in a storm" + (o.to ? "; the survivors crossed to the " + state.ship.name + "." : "."));
+    return out;
+  }
+
+  // Set ashore without a ship (§43.13): the voyage, and any hunt it was part of, is over.
+  function ashore(state, v) {
+    state.world.lastReadout = v.readout;
+    state.voyage = null; state.minigame = null;
+    state.location = { node: v.ashore, place: null, queue: [] };
+    PC.node.initNode(state, v.ashore);
+    PC.node.trackTown(state, true);
+    state.shipless = true; state.flags.wreckedAshore = true;
+    state.current = { screen: "shipless" };
   }
 
   // ---- Port events (§44.3) -----------------------------------------------------------------
@@ -801,6 +964,7 @@
   PC.voyageEvents = {
     afterEscape: afterEscape,
     byId: byId, all: all, isWritten: isWritten, voyage: voyage, huntLeg: huntLeg, run: run, view: view, choose: choose, next: next,
+    _test: test, _textOf: textOf, loseShip: loseShip, conditionsOf: conditionsOf,
     vote: vote, voteReact: voteReact, meet: meet, resume: resume, portLeave: portLeave,
     stormChance: stormChance, generalPool: generalPool, _grumbleWeight: grumbleWeight, triggered: triggered, passage: passage, points: points, finish: finish,
   };

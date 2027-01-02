@@ -8,7 +8,7 @@
   "use strict";
   var PC = (globalThis.PC = globalThis.PC || {});
 
-  var SAVE_VERSION = 29;
+  var SAVE_VERSION = 30;
   var STORAGE_KEY = "pirate-chronicle-save";
   var SEASONS = ["Spring", "Summer", "Hurricane", "Winter"];
   var AP_PER_SEASON = 7; // §4; under review in playtesting
@@ -420,6 +420,12 @@
         Object.keys(x).forEach(function (k) { walk(x[k]); });
       })(data);
       data.saveVersion = 29;
+    }
+    if (data.saveVersion === 29) {
+      // Version 30 (build 0.17, PR 3): She's Breaking Up is a page of the Hurricane.
+      var cur = data.voyage && data.voyage.cur, old = "ve_w02_breaking";
+      if (cur && (cur.id === old || cur.queue === old)) data.voyage.cur = { id: "ve_w02_hurricane", step: "breaking", phase: cur.id === old && cur.phase === "result" ? "result" : "choose", result: cur.id === old ? cur.result : undefined };
+      data.saveVersion = 30;
     }
     return data;
   }

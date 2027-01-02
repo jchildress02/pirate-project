@@ -2955,14 +2955,15 @@ function noStorms(V) { V.STORM = { Fair: 0, Unsettled: 0, Foul: 0, hurricaneFloo
 
 test("the registry: written events have choices and results; every approved event is listed; ids are unique; no jolly boats", function () {
   var V = PC.data.voyageEvents, seen = {};
-  V.written.concat([V.hurricane, V.breakingUp], V.approved, V.officerAtSea, V.officerInPort).forEach(function (e) {
+  V.written.concat([V.hurricane], V.approved, V.officerAtSea, V.officerInPort).forEach(function (e) {
     ok(!seen[e.id], "duplicate " + e.id); seen[e.id] = true;
     if (e.placeholder) return;
     ok(e.setup, e.id + " has a setup");
     (e.choices || []).forEach(function (c) { ok(c.result || c.clean || c.bottle || c.founderSecond, e.id + ": " + c.label); });
   });
   eq(V.written.length, 15);
-  ok(V.approved.length >= 60, "the placeholders");
+  ok(V.approved.length >= 45, "the placeholders");
+  ok(!V.approved.some(function (e) { return e.cat === "uncanny" && e.weight; }), "the unwritten spooky ones aren't drawn");
   ok(!/jolly boat/i.test(JSON.stringify(V)));
 });
 
@@ -3116,10 +3117,10 @@ test("the Hurricane at Sea: a setback breaks her up; a second setback founders h
     quietSea(V); s.time.season = 2; s.flags.devForceEvent = "ve_w02_hurricane";
     PC.world.sail(s, "norfolk");
     withDice([1, 1], function () { PC.voyageEvents.choose(s, 0); });
-    PC.voyageEvents.next(s);
-    eq(PC.voyageEvents.view(s).title, "She's Breaking Up");
+    var br = PC.voyageEvents.view(s);
+    eq(br.title, "She’s Breaking Up"); ok(/Every man for himself/.test(br.said.text), "what happened stands above the page it led to");
     withDice([1, 1], function () { PC.voyageEvents.choose(s, 0); });
-    ok(s.gameOver, "lost with her");
+    ok(s.gameOver, "lost with her"); ok(/The plank slips out of your hands/.test(PC.voyageEvents.view(s).result.text));
     PC.voyageEvents.next(s);
     eq(s.current.screen, "end");
   });
@@ -3154,6 +3155,114 @@ test("the Vote comes at the next voyage event after the post falls vacant; the c
     eq(s.crew.morale, m + 3);
     PC.voyageEvents.next(s);
     eq(s.location.node, "norfolk"); ok(!PC.officers.votePending(s));
+  });
+});
+
+// ---- Build 0.17, PR 3: what the events run on, and the Hurricane ----
+console.log("Build 0.17, PR 3: what the events run on, and the Hurricane");
+function hurr(seed, fn, prep) {
+  ve(seed, function (s, V) {
+    quietSea(V); s.time.season = 2; s.flags.devForceEvent = "ve_w02_hurricane"; s.money.crew = 1000; s.money.purse = 300;
+    if (prep) prep(s);
+    PC.world.sail(s, "norfolk"); fn(s, PC.voyageEvents);
+  });
+}
+function hpick(s, re) { return PC.voyageEvents.view(s).choices.filter(function (c) { return re.test(c.label); })[0]; }
+function withForced(list, fn) { // one outcome a roll, in order
+  var real = PC.checks.resolve, i = 0;
+  PC.checks.resolve = function (state, check, key, ctx) { var o = list[Math.min(i++, list.length - 1)]; return { assessment: PC.checks.assess(state, check, ctx), dice: [1, 1], total: 0, outcome: o, key: key }; };
+  try { return fn(); } finally { PC.checks.resolve = real; }
+}
+test("the Hurricane: DR 2 in any weather (3 to outrun it, on two stats); the fourth choice only for a captain who can read it", function () {
+  hurr("hu1", function (s) {
+    var v = PC.voyageEvents.view(s); eq(v.choices.length, 3); eq(v.conditions, ["Storm"]);
+    eq(v.choices.map(function (c) { return c.check.dr; }), [2, 2, 3]);
+    eq(PC.checks.assess(s, v.choices[2].check, {}).stats, ["Seamanship", "Daring"]);
+  }, function (s) { s.officers.forEach(function (o) { if (o.type === "Navigator") o.type = "Gunner"; }); s.captain.traits = []; s.captain.tags = []; s.world.devOutlook = { stamp: PC.state.stamp(s), north: "Foul" }; });
+  hurr("hu1b", function (s) { ok(hpick(s, /Read the winds/)); }, function (s) { s.captain.tags.push("Dead Reckoner"); });
+});
+test("the Hurricane: each choice's results take what the record says", function () {
+  hurr("hu2", function (s, V) {
+    var h = s.ship.hull, c = s.cargo.goods.Cotton.clean;
+    withForced(["partial"], function () { V.choose(s, 0); });
+    eq(s.ship.hull, h - Math.round(s.ship.hullMax * 0.15)); ok(s.cargo.goods.Cotton.clean < c, "a tenth of the cargo, never the food");
+  }, function (s) { s.cargo.goods = { Cotton: { clean: 10, dirty: 0 } }; s.provisions = 10; });
+  hurr("hu3", function (s, V) { var n = s.crew.count; withForced(["partial"], function () { V.choose(s, 1); }); eq(s.crew.count, n - 1); eq(s.world.deadSincePort, 1); V.next(s); eq(s.world.deadSincePort, 0, "a port clears it"); });
+  hurr("hu4", function (s, V) { var n = s.crew.count; withForced(["setback", "clean"], function () { V.choose(s, 2); ok(n - s.crew.count >= 2 && n - s.crew.count <= 5); eq(V.view(s).title, "She’s Breaking Up"); V.choose(s, 2); }); V.next(s); eq(s.location.node, "norfolk"); ok(!s.shipless); });
+});
+test("foundering alone: a clean or partial Endure sets him ashore without a ship, and the game goes on", function () {
+  ["clean", "partial"].forEach(function (o) {
+    hurr("hu5" + o, function (s, V) {
+      var n = s.crew.count;
+      withForced(["setback", "setback", o], function () { V.choose(s, 0); V.choose(s, 1); });
+      ok(!s.gameOver); ok(/shattered plank/.test(V.view(s).result.text) && /headed to Norfolk/.test(V.view(s).result.text));
+      eq(s.captain.tags.indexOf("Wounded") >= 0, o === "partial"); ok(s.crew.count <= Math.round(n * 0.3) + 1); eq(s.money.crew + s.money.purse, 0);
+      var back = PC.state.deserialize(PC.state.serialize(s)); ok(back.voyage.ashore, "saved on the last page");
+      V.next(s); eq(s.current.screen, "shipless"); eq(s.location.node, "norfolk"); eq(s.voyage, null); ok(s.shipless);
+      if (o === "partial") { PC.state.advanceSeason(s); ok(s.captain.tags.indexOf("Wounded") < 0, "healed when the season ends"); }
+    });
+  });
+});
+test("foundering after Make for deeper waters: wrecked ashore alive, the purse and half the crew gold kept, 2 actions to walk out", function () {
+  hurr("hu6", function (s, V) {
+    var n = s.crew.count, ap = s.ap.left;
+    withForced(["setback"], function () { V.choose(s, 1); V.choose(s, 0); });
+    ok(!s.gameOver); ok(/against the shoals/.test(V.view(s).result.text)); eq(s.money.purse, 300); eq(s.money.crew, 500); eq(s.ap.left, ap - 2);
+    ok(s.crew.count >= Math.floor(n * 0.4) && s.crew.count <= Math.ceil(n * 0.6)); V.next(s); ok(s.shipless && s.flags.wreckedAshore);
+    s.money.crew = 3000; PC.prison.shiplessChoose(s, "buy"); ok(!s.shipless && !s.flags.wreckedAshore && s.ship.type === "Cutter");
+  });
+  hurr("hu6b", function (s, V) { withForced(["setback"], function () { V.choose(s, 1); V.choose(s, 0); }); eq(s.ap.left, 0); ok(!s.gameOver); }, function (s) { s.ap.left = 2; });
+});
+test("foundering in company: the survivors cross to the other ship, named, and the voyage goes on", function () {
+  [0, 1].forEach(function (c) {
+    hurr("hu7" + c, function (s, V) {
+      var gold = s.money.crew;
+      withForced(["setback"], function () { V.choose(s, c); V.choose(s, 0); });
+      ok(new RegExp(c ? "Lucky Star\\* has found you|Lucky Star has found you" : "cross to the \\*?Lucky Star").test(V.view(s).result.text), V.view(s).result.text);
+      eq(s.ship.name, "Lucky Star"); eq(s.money.crew, c ? gold / 2 : gold); ok(!s.shipless); V.next(s); eq(s.location.node, "norfolk");
+    }, function (s) { s.fleet = [{ id: "f9", kind: "fleet", cls: "Sloop", name: "Lucky Star", hull: 30, hullMax: 42, guns: 6, gunsMax: 8, crew: 10, crewMin: 5, crewMax: 30, crewTiers: { Able: 10 }, cargo: 20, size: 2, speed: 4 }]; });
+  });
+});
+test("the Hurricane on a hunt's way out: wrecked, and the hunt is over", function () {
+  ve("hu8", function (s, V) {
+    quietSea(V); s.time.season = 2; s.flags.devForceEvent = "ve_w02_hurricane"; PC.hunt.start(s);
+    withForced(["setback"], function () { PC.voyageEvents.choose(s, 1); PC.voyageEvents.choose(s, 0); }); PC.voyageEvents.next(s);
+    ok(s.shipless); eq(s.minigame, null); eq(s.current.screen, "shipless");
+  });
+});
+test("an event's pages: questions grey out, answers lead on, and the event remembers", function () {
+  ve("st1", function (s, V) {
+    quietSea(V);
+    var e = { id: "ve_test", name: "Test", group: "M", weight: 1, when: {}, cat: "uncanny",
+      setup: ["A door. ", { when: { voice: "Nobody" }, text: "HIDDEN" }, { when: { not: { voice: "Nobody" } }, text: "It's shut." }],
+      choices: [
+        { label: "Knock.", info: true, result: { text: "Nothing.", mem: "knocked" } },
+        { label: "Open it.", check: { type: "Ghost Sense", dr: 1 }, clean: { text: "It opens.", to: "in" }, partial: { text: "It opens.", to: "in" }, setback: { text: "It opens.", to: "in" } },
+        { label: "Pay.", cost: { crew: 50 }, result: { text: "Gone." } }, { label: "Fire.", needsGuns: 99, result: { text: "" } } ],
+      steps: { in: { setup: [{ when: { mem: "knocked" }, text: "You knocked." }], choices: [{ label: "Take it.", result: { text: "Yours.", fx: [{ potGold: 100 }, { hiddenTag: "Good Samaritan" }, { arrival: "They shake your hand.", purseThen: 25 }, { sick: 2 }, { join: 2, tier: "Seasoned" }, { raise: 1 }, { standing: "zone", delta: 2 }, { damp: 2 }, { density: 10 }, { repair: 0.1 }] } }] } } };
+    V.written.push(e); PC.voyageEvents.all()[e.id] = e;
+    try {
+      s.money.crew = 20; s.crew.tiers = { Green: 6, Able: 6, Seasoned: 0, Veteran: 0 }; s.crew.count = 12; s.crew.wounded = 0; s.ship.hull = 10;
+      s.flags.devForceEvent = "ve_test"; PC.world.sail(s, "norfolk");
+      var v = PC.voyageEvents.view(s); eq(v.text, "A door. It's shut."); eq(v.conditions, ["Uncanny"]);
+      ok(/crew gold/.test(v.choices[2].lock) && /99 guns/.test(v.choices[3].lock));
+      var threw = false; try { PC.voyageEvents.choose(s, 2); } catch (x) { threw = true; } ok(threw && s.money.crew === 20, "a locked choice changes nothing");
+      PC.voyageEvents.choose(s, 0); v = PC.voyageEvents.view(s); ok(v.choices[0].asked && v.phase === "choose"); eq(v.said.text, "Nothing.");
+      PC.voyageEvents.choose(s, 1); v = PC.voyageEvents.view(s); eq(v.text, "You knocked."); eq(v.said.text, "It opens.");
+      var a = s.meters.standing.avalon || 0, hull = s.ship.hull; PC.voyageEvents.choose(s, 0);
+      eq(s.crew.wounded, 2); eq(s.crew.sure, 2); eq(s.crew.tiers.Seasoned, 2); eq(s.crew.tiers.Able, 7); eq(s.meters.standing.avalon, a + 2); ok(s.ship.hull > hull);
+      eq(s.world.hiddenTags, ["Good Samaritan"]); eq(s.flags.dampPowder, 2); ok(!/Samaritan/.test(JSON.stringify(PC.voyageEvents.view(s).result.chips)), "a hidden tag stays hidden");
+      var purse = s.money.purse, crew = s.crew.count; s.money.crew = 5000; s.seen.nor_fv1 = true;
+      PC.voyageEvents.next(s, "purse"); eq(s.crew.count, crew + 2, "the sick all recover"); eq(s.money.purse, purse + 125); eq(s.world.arrivals, []);
+      ok(JSON.stringify(s.location.popup).indexOf("They shake your hand.") >= 0);
+      var g = PC.hunt.start(s); eq(g.extraShips, 10); ok(!s.flags.nextHuntDensity);
+    } finally { V.written.pop(); delete PC.voyageEvents.all()[e.id]; }
+  });
+});
+test("save 30: an old save halfway through She's Breaking Up opens on the Hurricane's page", function () {
+  hurr("sv30", function (s) {
+    var old = JSON.parse(PC.state.serialize(s)); old.saveVersion = 29; old.voyage.cur = { id: "ve_w02_breaking", phase: "choose", officer: null };
+    var b = PC.state.deserialize(JSON.stringify(old)); eq(PC.voyageEvents.view(b).title, "She’s Breaking Up"); eq(PC.voyageEvents.view(b).choices.length, 3);
   });
 });
 
@@ -5572,11 +5681,10 @@ test("Ocracoke under the Admiralty: its people are there at once for a captain a
 
 // ---- Build 0.11: the rebalance (S31 §8; §37.12 B1-B9) ----------------------
 
-test("B1: Hurricane at Sea's DRs come down and She's Breaking Up loses the small-ship +1", function () {
-  var src = require("fs").readFileSync(__dirname + "/../content/voyage_events.js", "utf8");
-  ok(/Take in sail and ride it out\.", check: \{ type: "Ride Out Storm", dr: 2, foulDr: 3 \}/.test(src), "Take in sail 2 / 3");
-  ok(/Run before it\.", shows: \{ minAp: 2 \}, check: \{ type: "Ride Out Storm", dr: 3, foulDr: 4 \}/.test(src), "Run before it 3 / 4");
-  ok(/check: \{ type: type, dr: 2 \}/.test(src), "Breaking Up DR 2, no smallShip");
+test("B1, then the author's record (build 0.17): the Hurricane's DRs are flat, and She's Breaking Up has no small-ship +1", function () {
+  var h = PC.data.voyageEvents.hurricane;
+  eq(h.choices.map(function (c) { return c.check.dr; }), [2, 2, 3, 2]); ok(h.choices.every(function (c) { return c.check.foulDr == null; }));
+  ok(h.steps.breaking.choices.every(function (c) { return c.check.dr === 2 && !c.check.smallShip; }));
 });
 
 test("B2, B4, B7, B8: the uncovered Heat, the French grudge cap, density and Bobby's cap", function () {

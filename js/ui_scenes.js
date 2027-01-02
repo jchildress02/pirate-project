@@ -199,7 +199,7 @@
     if (waiting && state.crew.count > PC.data.hunt.CLASSES.Cutter.crewMax) meta.buy += " She has berths for " + PC.data.hunt.CLASSES.Cutter.crewMax + " of your crew.";
     if (PC.stash && PC.stash.isHere(state) && PC.stash.gold(state)) meta.buy += " Your stash here makes up the rest.";
     return turnHead(nd.name, "Without a Ship", !UI.jailSay) + jailResult() +
-      '<div class="prose' + (UI.jailSay ? "" : " dropcap") + '">' + prose(L.shipless + (waiting ? "\n\n" + L.crewWaiting : "")) + "</div>" +
+      '<div class="prose' + (UI.jailSay ? "" : " dropcap") + '">' + prose((state.flags.wreckedAshore ? L.shiplessWreck.replace(/^PLACEHOLDER: /, "") : L.shipless) + (waiting ? "\n\n" + L.crewWaiting : "")) + "</div>" +
       '<p class="small">' + gold(state.money.crew + state.money.purse) + " gold on hand · " + plural(state.crew.count, "hand") + (waiting ? " waiting for you on the docks" : " with you") + ".</p>" +
       opts(O.map(function (o) {
         if (o.id === "buyback") return opt({ act: "jship", attrs: 'data-id="buyback" data-index="' + o.index + '"', label: o.label, lock: o.ok ? null : o.why,
@@ -375,11 +375,17 @@
       if (v.voteStep === "result") return html + opts(v.reactions.map(function (r) { return opt({ act: "evreact", attrs: 'data-react="' + r.id + '"', label: r.label }); }));
       return html + allBits(v.result) + cont;
     }
-    if (v.phase === "result") return html + allBits(v.result) + cont;
+    if (v.phase === "result") {
+      if (v.result.potGold) cont = '<h3 class="potask">Where does the ' + gold(v.result.potGold) + ' gold go?</h3><div class="bothbig"><button data-act="evnext" data-pot="purse" data-top="1" class="primary">Your purse</button>' +
+        '<button data-act="evnext" data-pot="crew" data-top="1" class="second">The crew</button></div>';
+      return html + allBits(v.result) + cont;
+    }
+    // What he just did, above the page it led to (or the question he asked).
+    if (v.said) html += saidBox(resultBits(v.said), v.said);
     html += '<div class="prose">' + prose(v.text) + "</div>";
     return html + opts(v.choices.map(function (c) {
-      var check = c.check ? PC.checks.assess(state, c.check, { conditions: [] }) : null;
-      return opt({ act: "evchoose", attrs: 'data-i="' + c.index + '"', label: c.label, check: check, lock: c.lock, meta: [named(check, v.choices), c.meta ? esc(c.meta) : ""].filter(Boolean).join(" · ") || null, cost: c.cost || null });
+      var check = c.check ? PC.checks.assess(state, c.check, { conditions: v.conditions || [] }) : null;
+      return opt({ act: "evchoose", attrs: 'data-i="' + c.index + '"', label: c.label, check: check, lock: c.lock, done: c.asked, meta: [named(check, v.choices), c.meta ? esc(c.meta) : ""].filter(Boolean).join(" · ") || null, cost: c.cost || null });
     }));
   }
 
@@ -475,7 +481,7 @@
     "mutcarry": function () { UI.mgMark = 0; PC.mutiny.carryOn(state); },
     "mutafter": function () { PC.mutiny.afterLoss(state); },
     "evchoose": function (el) { PC.voyageEvents.choose(state, Number(el.dataset.i)); },
-    "evnext": function () { PC.voyageEvents.next(state); },
+    "evnext": function (el) { PC.voyageEvents.next(state, el.dataset.pot); },
     "evvote": function (el) { PC.voyageEvents.vote(state, el.dataset.forOfficer || null); },
     "evreact": function (el) { PC.voyageEvents.voteReact(state, el.dataset.react); },
     "evmeet": function () { PC.voyageEvents.meet(state, false); },

@@ -608,7 +608,7 @@
   Object.keys(S).forEach(function (k) { PC.data.scenes[k] = S[k]; });
 
   // "She's breaking up": VE-W02's step text (§44 appendix).
-  if (PC.data.voyageEvents && PC.data.voyageEvents.breakingUp) S.sp1_pir_storm_breaking.setup = PC.data.voyageEvents.breakingUp.setup;
+  if (PC.data.voyageEvents) S.sp1_pir_storm_breaking.setup = PC.data.voyageEvents.hurricane.steps.breaking.setup;
 
   // The Tavern fires the setpiece (Part 1 §1): the speech in Hurricane 1754,
   // the reveal in Spring or Summer. They go ahead of the Tavern's own

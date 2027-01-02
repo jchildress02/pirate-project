@@ -710,6 +710,7 @@
     if (state.crew.count < c.crewMin) PC.crew.addHands(state, "Green", c.crewMin - state.crew.count);
     state.provisions = Math.max(state.provisions, P().CUTTER_PROVISIONS);
     state.shipless = false;
+    delete state.flags.wreckedAshore;
     state.current = { screen: "node" };
     PC.officers.ensureQuartermaster && PC.officers.ensureQuartermaster(state);
     PC.state.addLog(state, "A new ship: the cutter " + nm + ".");
@@ -739,6 +740,7 @@
     var opt = shiplessOptions(state).filter(function (o) { return o.id === id; })[0];
     if (id === "buyback") {
       var bb = PC.stash.buyBack(state, index);
+      delete state.flags.wreckedAshore;
       var o2 = { lines: [bb.line], chips: [{ icon: "gold", text: "−" + bb.price + " gold" + (bb.fromStash ? " (" + bb.fromStash + " from your stash)" : ""), ink: "mid" }] };
       fitCrew(state);
       crewBack(state, before, o2);

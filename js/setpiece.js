@@ -290,29 +290,18 @@
         var FD = PC.data.voyageEvents.FOUNDER, r = rnd(state, "founder");
         var fleetShip = (state.fleet || []).filter(function (f) { return f.kind === "fleet" && !f.out && !f.ally; })[0];
         if (fleetShip) {
-          var lost = Math.round(state.crew.count * (FD.fleetCrewLost[0] + r() * (FD.fleetCrewLost[1] - FD.fleetCrewLost[0])));
-          if (lost) PC.hunt.takeHands(state, Math.min(lost, state.crew.count));
-          (state.officers || []).forEach(function (o) { if (!o.gone && (o.aboard || "flagship") === "flagship" && r() < FD.fleetOfficerLost) { o.gone = true; o.goneHow = "lost at sea"; } });
-          if (PC.items) PC.items.loseCabin(state);
-          PC.hunt.promoteFleetShip(state, fleetShip);
+          PC.voyageEvents.loseShip(state, r, { to: fleetShip, crew: FD.fleetCrewLost[0] + r() * (FD.fleetCrewLost[1] - FD.fleetCrewLost[0]), officer: FD.fleetOfficerLost, crewGold: 0 });
           state.flags.sp1_foundered_fleet = true;
-          PC.state.addLog(state, "The flagship foundered; the survivors crossed to the " + state.ship.name + ".");
           return null;
         }
         var keep = FD.aloneCrewSurvive[0] + r() * (FD.aloneCrewSurvive[1] - FD.aloneCrewSurvive[0]);
-        var drown = state.crew.count - Math.round(state.crew.count * keep);
-        if (drown > 0) PC.hunt.takeHands(state, drown);
-        state.crew.wounded = 0; state.crew.woundedTiers = {};
-        (state.officers || []).forEach(function (o) { if (!o.gone && r() >= FD.aloneOfficerSurvive) { o.gone = true; o.goneHow = "lost at sea"; } });
-        state.cargo = { treasure: { clean: 0, dirty: 0 }, goods: {} };
-        state.money.purse = 0; state.money.crew = 0;
-        if (PC.items) PC.items.loseCabin(state);
+        PC.voyageEvents.loseShip(state, r, { crew: 1 - keep, officer: 1 - FD.aloneOfficerSurvive, crewGold: 1, purse: true });
         if (state.captain.tags.indexOf("Wounded") < 0) PC.scenes.applyEffect(state, { tag: "Wounded", untilSeasonEnd: true });
         state.flags.sp1_foundered = true;
         state.shipless = true;
         state.location = { node: "ocracoke", place: null, queue: [] };
         PC.node.initNode(state, "ocracoke");
-        PC.state.addLog(state, "The flagship foundered in the storm. Set ashore at Ocracoke, shipless.");
+        PC.state.addLog(state, "Set ashore at Ocracoke, shipless.");
         return null;
       },
       chip: function () { return { icon: "hull", text: "Your flagship founders", ink: "bad" }; },
