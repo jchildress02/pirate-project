@@ -75,7 +75,7 @@
   //   flag / notFlag · type (an officer) · voice · trait or tag (the captain's, either
   //   list) · profession · mem / notMem (what this event remembers, cur.mem) · qm
   //   (the Quartermaster's warmth) · fleet · hidden (a hidden tag) · fromPort ·
-  //   outlook (a list) · zoneHeat · stat ([stat, least]) · channel (the Bahama
+  //   before ([year, season]) · spareItem · outlook (a list) · zoneHeat · stat ([stat, least]) · channel (the Bahama
   //   Channel) · flaw · letter (true, or whose) · standing ([faction, least]) · aloft ("prize" or
   //   "battle": one this season) · stores (true, or "drink": a store he can open) ·
   //   cat · chaplain · greed (at least) · minAp · foodUnder (legs) · uncareened (seasons) · banks (the
@@ -100,6 +100,8 @@
         case "fleet": return !!company(state) === x;
         case "hidden": return (state.world.hiddenTags || []).indexOf(x) >= 0;
         case "fromPort": return !!v && (v.mode === "voyage" || v.mode === "leg" && v.dir === "out") && !PC.node.isOcean(v.from) === x;
+        case "before": return seasonIndex(state) < x[0] * 4 + x[1];
+        case "spareItem": return spareItems(state).length > 0;
         case "outlook": return x.indexOf(outlookOf(state, v)) >= 0;
         case "zoneHeat": return (state.meters.heat[factionOfZone(v.zone)] || 0) >= x;
         case "stat": return (cap.stats[x[0]] || 0) >= x[1];
@@ -127,6 +129,20 @@
       throw new Error("Unknown condition in a voyage event: " + k);
     });
   }
+  // What a thief would take (A Thief in the Cabin): an Uncommon or Rare thing he owns
+  // and isn't wearing; never a relic, a keepsake, a one-of-a-kind or a consumable.
+  function spareItems(state) {
+    var C = PC.data.items.catalog, w = PC.items.worn(state), on = {};
+    Object.keys(w).forEach(function (k) { on[w[k]] = (on[w[k]] || 0) + 1; });
+    return (state.captain.items || []).filter(function (n) {
+      var d = C[n];
+      if (on[n]) { on[n] -= 1; return false; }
+      return d && /^(Uncommon|Rare)$/.test(d.tier) && !d.relic && !d.unique && !d.consumable && d.slot !== "pet";
+    });
+  }
+  // "cutlass" for a Buccaneer's Cutlass: its last word, unless the list knows better.
+  function shortNoun(n) { return V().nouns[n] || n.split(" ").pop().toLowerCase(); }
+  function plural_(n) { return n === "dice" || /s$/.test(n) && !/ss$/.test(n) && V().oneOf.indexOf(n) < 0; }
   function chaplain(state) { return aboard(state).filter(function (o) { return (o.flags || {}).chaplain; })[0] || null; }
   function petCat(state) { return (state.captain.items || []).filter(function (n) { return / Cat$/.test(n); })[0] || null; }
   // Every pet is a he or a she, the same all game (the handoff, §2.7).
@@ -440,6 +456,7 @@
       var fit = e.openings.filter(function (o) { return test(state, v, o.when); });
       v.cur.opening = e.openings.indexOf(fit[Math.floor(rnd(state, v, "opening" + v.i)() * fit.length)]);
     }
+    prepare(state, v, e);
     if (e.vote) { v.cur.phase = "vote"; }
     v.events.push(e.id);
     var cd = (state.world.veCooldown = state.world.veCooldown || {});
@@ -449,6 +466,27 @@
       state.flags.firstStormSeen = state.flags.firstStormSeen || "pending";
       (state.world.stormSeen = state.world.stormSeen || {})[v.zone] = stamp(state);
     }
+  }
+  // What an event settles before its first page: a ship that gives up to him with her
+  // hold, a stolen item, what's in an empty ship's hold, the clothes he bought.
+  function prepare(state, v, e) {
+    var P = e.prepare, cur = v.cur, r = rnd(state, v, "prepare" + v.i);
+    if (!P) return;
+    if (P.ships) { cur.held = fleetOf(state, v, r, P).ships; cur.held.forEach(function (s) { s.loot = PC.huntGen.rollLoot(state, s, r); s.loot.item = null; s.loot.captives = 0; }); }
+    if (P.item) { var S = spareItems(state), n = S.length ? S[Math.floor(r() * S.length)] : null; if (n) { PC.items.lose(state, n); cur.item = n; } }
+    if (P.find) {
+      var k = r() < 0.5 ? "bulk" : "fine", G = PC.data.hunt.GOODS[v.zone === "south" ? "Frisia" : "Avalon"][k], x = P.find[k];
+      cur.find = { good: G[Math.floor(r() * G.length)], n: x[0] + Math.floor(r() * (x[1] - x[0] + 1)) };
+    }
+    if (P.clothes) { cur.item = state.flags.newClothes || "Gentleman's Coat"; delete state.flags.newClothes; }
+  }
+  // "Rice" is rice in a sentence, but Scotch whisky keeps its capital.
+  function lowerGood(g) { return /^(Scot|Frisian|French|Bengali|Burgundian|Ming|Nassau|Abyssinian)/.test(g) ? g : g.charAt(0).toLowerCase() + g.slice(1); }
+  function holdWords(s) {
+    var L = s && s.loot, out = L ? Object.keys(L.goods).map(function (g) { return plural(L.goods[g], "unit") + " of " + lowerGood(g); }) : [];
+    if (L && L.treasure) out.push(plural(L.treasure, "piece") + " of treasure");
+    if (L && L.provisions) out.push(plural(L.provisions, "lot") + " of provisions");
+    return out.length > 1 ? out.slice(0, -1).join(", ") + " and " + out[out.length - 1] : out[0] || "nothing worth the trouble";
   }
   // A ship met at sea: who she is, whether she comes for him, and the opening line.
   function sightShip(state, v) {
@@ -499,7 +537,7 @@
     state.world.lastReadout = v.readout;
     if (v.mode === "voyage") {
       // The sore flag lasts until the next voyage ends (§44.9).
-      state.flags.soreFlag = false; state.flags.soreGotAway = null;
+      state.flags.soreFlag = false; state.flags.soreGotAway = null; delete state.flags.newClothes; // the first voyage only
       if (v.refund) { state.ap.left = Math.min(state.ap.max, state.ap.left + v.refund); v.refund = 0; }
       v.events.forEach(function (id) { var e = byId(id); if (e) v.chips.push({ icon: "dsea", text: "At sea: " + e.name }); });
       v.events = [];
@@ -509,6 +547,7 @@
       PC.world.arriveFrom(state, v);
       return;
     }
+    if (v.mode === "aside") { state.voyage = v.prev || null; state.current = { screen: "minigame" }; if (v.then) PC.hunt.carryOn(state, state.minigame); return; }
     state.voyage = null;
     if (v.mode === "leg") { PC.hunt.afterLeg(state, v); return; }
     if (v.mode === "escape") { state.current = { screen: "node" }; return; }
@@ -529,13 +568,15 @@
       var x = aboard(state).filter(function (a) { return want.indexOf(warmth(a)) >= 0; })[0];
       return x ? oName(x) : "one of the hands";
     };
-    var q = qm(state);
+    var q = qm(state), cur = v.cur || {};
     var fills = {
       "Quartermaster": q ? (q.first ? oName(q) : q.full) : "One of the hands",
       "Mentor": mentor(state) ? oName(mentor(state)) : "One of the old hands",
       "Name": oName(o), "A": oName(o),
       "Ship Name": ctx.gotAway || state.ship.name, "Ship": state.ship.name,
       "Node": PC.world.placeName(v.to === "hatteras" || v.to === "bahama" ? v.from : v.to).replace(/^the /, ""),
+      "full item name": cur.item, "item": cur.item ? shortNoun(cur.item) : null, "an item": cur.item ? (plural_(shortNoun(cur.item)) ? "" : /^[aeiou]/.test(shortNoun(cur.item)) ? "an " : "a ") + shortNoun(cur.item) : null, "her hold": holdWords((cur.held || [])[0]),
+      "find": cur.find ? cur.find.n + " crates of " + lowerGood(cur.find.good) : null, "ship type": cur.shipType || null, "place": cur.place || null,
       "Wreck Ship": "Santa Clara",
       "Prize Ship": (function (p) { return p ? p.name || p.cls : ""; })((state.fleet || []).filter(function (x) { return x.kind === "prize" && !x.out; })[0]),
       "She": petCat(state) && !petShe(state, petCat(state)) ? "He" : "She", "she": petCat(state) && !petShe(state, petCat(state)) ? "he" : "she",
@@ -557,6 +598,9 @@
       var map = { He: fem ? "She" : "He", he: fem ? "she" : "he", His: fem ? "Her" : "His", his: fem ? "her" : "his", Him: fem ? "Her" : "Him", him: fem ? "her" : "him" };
       return map[f];
     });
+    // {it|them}: after an item that's one thing or a pair.
+    var many = cur.item ? plural_(shortNoun(cur.item)) : false;
+    t = t.replace(/\{([^|{}]*)\|([^|{}]*)\}/g, function (m, a, b) { return many ? b : a; });
     // {his:Gunner}: the pronoun of whoever [Officer:Gunner] turned out to be.
     t = t.replace(/\{(He|he|His|his|Him|him):([^}]+)\}/g, function (m, f, k) {
       var x = ofType(state, k) || hasVoice(state, k) || (k === "Devout" ? chaplain(state) : k === "Navigator" ? mentor(state) : k === "Carpenter" ? q : null);
@@ -600,7 +644,7 @@
     var v = state.voyage;
     if (!v || !v.cur) return null;
     var cur = v.cur;
-    var where = v.mode === "port" ? PC.world.placeName(v.to) : v.mode === "escape" ? "At sea" : v.mode === "leg" ? "At sea · " + PC.data.hunt.WATERS[v.waters].name : "At sea · bound for " + PC.world.placeName(v.to);
+    var where = v.mode === "port" ? PC.world.placeName(v.to) : v.mode === "escape" ? "At sea" : v.mode === "leg" || v.mode === "aside" ? "At sea · " + PC.data.hunt.WATERS[v.waters].name : "At sea · bound for " + PC.world.placeName(v.to);
     var out = { where: where, phase: cur.phase, mode: v.mode, slot: v.i, slots: v.slots };
     if (cur.encounter) {
       var E = V().encounters[cur.encounter];
@@ -616,7 +660,7 @@
     var pg = page(cur), setup = e.id === "ve_c01_grumbling" && state.flags.soreGotAway ? e.setupGotAway : cur.opening != null && !cur.step ? e.openings[cur.opening].text : pg.setup;
     if (pg.name) out.title = pg.name;
     out.conditions = conditionsOf(e);
-    out.said = cur.said || null; // what he just did, above the page it led to
+    out.said = cur.said && (cur.said.text || cur.said.chips.length || cur.said.approval.length) ? cur.said : null; // what he just did, above the page it led to
     out.text = tokens(state, v, textOf(state, v, setup), ctx);
     if (e.trigger === "fear" && ctx.officer) out.text = tokens(state, v, "[Name]: \"" + V().fearLines[e.fear] + "\"", ctx) + "\n\n" + out.text;
     (cur.step ? [] : e.variants || []).forEach(function (x) {
@@ -720,6 +764,7 @@
     var d = 1 + Math.floor(r() * 6);
     var used = (state.world.bottleUsed = state.world.bottleUsed || {});
     var key = d <= 2 ? "wreck" : d === 3 ? "love" : d === 4 ? "fool" : d === 5 ? "map" : "plea";
+    if ((state.world.veOnce || {}).ve_d01) used.plea = true; // the castaway has been found
     if (used[key]) key = ["love", "fool", "wreck", "map", "plea"].filter(function (k) { return !used[k]; })[0] || "fool";
     used[key] = true;
     var R = e.results[key];
@@ -770,6 +815,38 @@
     run(state, v);
   }
 
+  // An event in the middle of a hunt, with the hunt waiting (The Captive). then: the
+  // hunt goes on with its next sighting when it's over.
+  function aside(state, id, o) {
+    var g = state.minigame, v = newRun(state, { mode: "aside", from: g.home, to: g.home, ap: 1, slots: 0, zone: g.waters, waters: g.waters, lines: [], chips: [], prev: state.voyage || null, then: !!o.then });
+    state.voyage = v; state.current = { screen: "event" };
+    openCard(state, v, { id: id });
+    Object.assign(v.cur, o.cur || {});
+    v.pending = true;
+    return v;
+  }
+  // 5% after a boarding, with some of her crew alive to keep quiet about it, once a game.
+  function captiveAboard(state, game) {
+    var b = game.battle, e = byId("ve_s12");
+    if (PC.voyageEvents.off || !e || game.swept || game.event || game.script || (state.world.veOnce || {})[e.id]) return null;
+    game.swept = true;
+    var x = b.enemies.filter(function (s) { return b.captured.indexOf(s.id) >= 0 && s.boarded && s.crew > 0 && !s.wanted && !s.bounty; })[0];
+    if (!x || PC.rng.fromKey([state.world.seed, game.key, b.enemies[0].id, "captive"].join("|"))() >= V().CAPTIVE_CHANCE) return null;
+    return aside(state, e.id, { cur: { shipType: x.cls.toLowerCase() } });
+  }
+
+  // ---- The season's turn ---------------------------------------------------------------
+  // The cabin boy grows up; Superstitious officers cool while he carries something uneasy.
+  function season(state, out) {
+    var since = state.world.hiddenTagSince || {}, W = state.world;
+    var boy = ["Cabin Boy, welcomed", "Cabin Boy, put to work"].filter(function (t) { return since[t] != null; })[0];
+    if (boy && !W.cabinBoyGrown && seasonIndex(state) - since[boy] >= V().CABIN_BOY_SEASONS && PC.crew.berths(state) > 0) {
+      W.cabinBoyGrown = true; PC.crew.addHands(state, "Able", 1); out.lines.push(V().lines.cabinBoy); out.chips.push({ icon: "officer", text: "1 Able hand joins", ink: "good" });
+    }
+    if (PC.items.uneasy(state).length) aboard(state).forEach(function (o) { if (o.voice === "Superstitious" || o.secondary === "Superstitious") points(state, o, -2); });
+  }
+  if (PC.world && PC.world.hook) PC.world.hook("afterTurn", season);
+
   // ---- Encounters -------------------------------------------------------------------------
 
   // Meet the ship: the hunt's scouting card and battle, run as a hunt game
@@ -809,7 +886,7 @@
         if (d.crew) s.crew = s.startCrew = pick(d.crew, s.crewMax);
         if (d.guns) s.guns = Math.min(s.gunsMax, pick(d.guns, s.gunsMax));
         if (d.level != null) s.lootLevel = d.level;
-        ["hold", "contraband", "neverRuns", "lootRole"].forEach(function (k) { if (d[k]) s[k] = d[k]; });
+        ["hold", "contraband", "neverRuns", "lootRole", "captain"].forEach(function (k) { if (d[k]) s[k] = d[k]; });
         out.push(s);
       }
     });
@@ -885,7 +962,7 @@
 
   function applyOne(state, v, f, res, ctx, r) {
     var chips = res.chips, sh = state.ship;
-    var target = function () { return f.who === "qm" ? qm(state) : f.who === "winner" ? ctx.winner : ctx.officer; };
+    var target = function () { return f.who === "qm" ? qm(state) : f.voice ? hasVoice(state, f.voice) : f.who === "winner" ? ctx.winner : ctx.officer; };
     if ("prov" in f) {
       var legs = f.prov * (f.fisherman && (state.captain.tags || []).indexOf("Fisherman") >= 0 ? 1.5 : 1);
       var n = legLots(state, Math.abs(legs));
@@ -921,7 +998,7 @@
     if ("regard" in f) PC.letters.addRegard(state, f.regard, f.delta);
     if ("potGold" in f) res.potGold = (res.potGold || 0) + f.potGold;
     // A tag the player never sees, for a later scene to read.
-    if ("hiddenTag" in f) { var ht = (state.world.hiddenTags = state.world.hiddenTags || []); if (ht.indexOf(f.hiddenTag) < 0) ht.push(f.hiddenTag); }
+    if ("hiddenTag" in f) { var ht = (state.world.hiddenTags = state.world.hiddenTags || []); if (ht.indexOf(f.hiddenTag) < 0) { ht.push(f.hiddenTag); (state.world.hiddenTagSince = state.world.hiddenTagSince || {})[f.hiddenTag] = seasonIndex(state); } }
     // A line (and what comes with it) at his next arrival in a port.
     if ("arrival" in f) (state.world.arrivals = state.world.arrivals || []).push({ line: tokens(state, v, f.arrival, ctx), purse: f.purseThen || 0, pot: f.potThen || 0 });
     // Damp powder: a worse Gunnery in his next battle (js/combat.js).
@@ -956,7 +1033,7 @@
       chips.push({ icon: "rumor", text: rec ? "A rumor heard · added to your Rumors" : "Nothing new to hear", ink: rec ? null : "mid" });
     }
     if ("rumorLine" in f) {
-      state.rumors.push({ id: "bottle_wreck", type: "Legend", text: f.rumorLine, source: "a bottle", heard: { year: state.time.year, season: state.time.season }, expires: null });
+      state.rumors.push({ id: f.rumorId || "bottle_wreck", type: "Legend", text: tokens(state, v, f.rumorLine, ctx), source: f.rumorFrom || "a bottle", heard: { year: state.time.year, season: state.time.season }, expires: null });
       chips.push({ icon: "rumor", text: "Added to your Rumors" });
     }
     if ("apRefund" in f) { v.refund = (v.refund || 0) + f.apRefund; chips.push({ icon: "ap", text: "+" + plural(f.apRefund, "action") + " back", ink: "good" }); }
@@ -1000,6 +1077,15 @@
     // The Revolution's strength: hidden until its questline starts (pin: Charleston).
     if ("revolution" in f) state.world.revolution = (state.world.revolution || 0) + f.revolution;
     if ("grudge" in f) { var gr = PC.huntGen.grudge(state); gr[f.grudge] = (gr[f.grudge] || 0) + f.n; }
+    if (f.itemBack && v.cur.item) { PC.items.gain(state, v.cur.item, { noEquip: true }); chips.push({ icon: "item", text: v.cur.item + ": recovered", ink: "good" }); }
+    if (f.itemGone && v.cur.item) chips.push({ icon: "item", text: v.cur.item + ": gone", ink: "bad" });
+    if (f.find && v.cur.find) applyOne(state, v, { good: v.cur.find.good, n: v.cur.find.n }, res, ctx, r);
+    // A prisoner for Lieutenant Howe (§17.4.4).
+    if (f.straggler) PC.bounties.takePrisoner(state).forEach(function (c) { chips.push(c); });
+    // A Rich merchantman on his next hunt in the Bahama Channel, for two seasons (js/hunt.js).
+    if (f.richPrize) state.flags.richPrizeUntil = seasonIndex(state) + 2;
+    // Where the captive went: the night comes once the prize is settled (js/hunt.js).
+    if (f.captive) { v.cur.place = f.captive; (state.minigame || {}).captive = { place: f.captive, mem: v.cur.mem || {} }; }
     if ("item" in f) { state.captain.items.push(f.item); chips.push({ icon: "item", text: f.item, ink: "good" }); }
     if ("points" in f) { var o1 = target(); if (o1) { points(state, o1, f.points); chips.push({ icon: "person", text: oName(o1) + (f.points > 0 ? " approves" : " disapproves") }); } }
     if ("rung" in f) { var o2 = target(); if (o2) { rung(state, o2, f.rung); chips.push({ icon: "person", text: oName(o2) + (f.rung > 0 ? " thinks better of you" : " thinks less of you"), ink: f.rung > 0 ? "good" : "bad" }); } }
@@ -1124,7 +1210,7 @@
     afterEscape: afterEscape,
     byId: byId, all: all, isWritten: isWritten, voyage: voyage, huntLeg: huntLeg, run: run, view: view, choose: choose, next: next,
     _test: test, _textOf: textOf, loseShip: loseShip, conditionsOf: conditionsOf,
-    vote: vote, voteReact: voteReact, launch: launch, _fleetOf: fleetOf, meet: meet, resume: resume, portLeave: portLeave,
+    vote: vote, voteReact: voteReact, launch: launch, aside: aside, captiveAboard: captiveAboard, _season: season, _spareItems: spareItems, _fleetOf: fleetOf, meet: meet, resume: resume, portLeave: portLeave,
     stormChance: stormChance, generalPool: generalPool, _grumbleWeight: grumbleWeight, triggered: triggered, passage: passage, points: points, finish: finish,
   };
 })();

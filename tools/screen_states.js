@@ -52,6 +52,12 @@
     while (PC.hunt.currentPrize(s, g)) PC.hunt.settlePrize(s, g, { hull: "release", crew: "release", captives: "free" });
     PC.hunt.carryOn(s, g); PC.minigames.leave(s);
   }
+  // The Captive, found aboard a ship just boarded.
+  function captive() {
+    var s = hunt(base(), { kind: "ship", flag: "Frisia", cls: "Brig", role: "Trade" }), g = s.minigame, D = PC.data.voyageEvents, was = D.CAPTIVE_CHANCE;
+    PC.hunt.engage(s, g); var b = g.battle; g.pending = null; b.enemies.forEach(function (e) { e.out = "captured"; e.boarded = true; }); b.over = "done"; b.step = "over"; b.captured = b.enemies.map(function (e) { return e.id; }); PC.hunt.checkBattleOver(s, g);
+    D.CAPTIVE_CHANCE = 1; PC.voyageEvents.captiveAboard(s, g); D.CAPTIVE_CHANCE = was; return s;
+  }
   // A hurricane played with its rolls set: picks are the choices, and every roll fails
   // but the Endure at the end, when there is one.
   function hurricane(picks, n) {
@@ -312,6 +318,15 @@
     ["fight-treasure-warning", function () { return event("ve_s21"); }, ['[data-act="evchoose"]:has-text("Full sails")'], "Attack the treasure fleet"],
     ["fight-treasure-between", function () { var s = event("ve_s21"); PC.voyageEvents.choose(s, 0); won(s); return s; }, [], "Press on"],
     ["fight-let-her-pass", function () { var V = PC.data.voyageEvents, a = V.SLOT_CHANCE, b = V.ENCOUNTER_CHANCE, c = V.STORM; V.SLOT_CHANCE = V.ENCOUNTER_CHANCE = 1; V.STORM = { Fair: 0, Unsettled: 0, Foul: 0, hurricaneFloor: 0, perExtraAp: 0 }; var s = base(); s.meters.heat.avalon = 0; PC.world.sail(s, "norfolk"); V.SLOT_CHANCE = a; V.ENCOUNTER_CHANCE = b; V.STORM = c; s.voyage.cur.first = null; return s; }, ['[data-act="evpass"]'], "You let her go"],
+
+    ["major-stragglers", function () { return event("ve_s15"); }, ['[data-act="evchoose"]:has-text("Board her")'], "four men"],
+    ["major-yacht", function () { return event("ve_s18"); }, [], "turn up"],
+    ["major-yacht-settle", function () { return event("ve_s18"); }, ['[data-act="evchoose"]:has-text("paranoid")'], "Her cargo"],
+    ["major-thief", function () { return event("ve_c06", function (s) { s.captain.items = ["Buccaneer's Cutlass"]; s.captain.equip = {}; }); }, [], "Cutlass"],
+    ["major-coat", function () { return event("ve_c17", function (s) { s.flags.newClothes = "Gentleman's Coat"; }); }, [], "pompous ass"],
+    ["major-empty-ship", function () { return event("ve_d05"); }, ['[data-act="evchoose"]:has-text("survivors")'], "rats"],
+    ["major-captive", function () { return captive(); }, ['[data-act="evchoose"]:has-text("food")'], "hardtack"],
+    ["major-captive-night", function () { var s = captive(); PC.voyageEvents.choose(s, 4); PC.voyageEvents.choose(s, 1); PC.voyageEvents.next(s); var g = s.minigame; while (PC.hunt.currentPrize(s, g)) PC.hunt.settlePrize(s, g, { hull: "release", crew: "release", captives: "free" }); PC.hunt.carryOn(s, g); return s; }, ['[data-act="evchoose"]:has-text("scream")'], "never mind"],
 
     ["hunt-scout", function () { return weather("Fair", { kind: "ship", flag: "Avalon", cls: "Barque" }); }, [], "No letter"],
     ["hunt-convoy", function () { return weather("Fair", { kind: "convoy" }); }, [], "in convoy"],

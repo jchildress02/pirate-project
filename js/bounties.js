@@ -28,6 +28,12 @@
   function B(state) {
     return (state.bounties = state.bounties || { notices: [], seen: 0, collected: 0, regardGiven: false, refreshed: null, seq: 0 });
   }
+  // A French captain given up without a fight (Deadman's Stragglers, VE-S15).
+  function takePrisoner(state) {
+    var who = PC.npcs.generate(state, { id: null, role: "Pirate Captain", pool: "french", node: null, key: [state.world.seed, "straggler", state.time.year, state.time.season].join("|"), persistent: false });
+    prisoners(state).push({ id: "pve" + state.time.year + state.time.season, kind: "straggler", name: who.full, gender: "m" });
+    return [{ icon: "person", text: who.full + " held prisoner, for Lieutenant Howe", ink: "good" }];
+  }
   function prisoners(state) { return (state.prisoners = state.prisoners || []); }
 
   // The board is open from Key's introduction; generated notices post once
@@ -384,6 +390,7 @@
   }
 
   PC.bounties = {
+    takePrisoner: takePrisoner,
     boardOpen: boardOpen, posting: posting, refresh: refresh, board: board, seen: seen, take: take, taken: taken, notice: noticeOf, render: render,
     rumorTargets: rumorTargets, heardRumor: heardRumor, batchTarget: batchTarget, targetShip: targetShip, maybeFrench: maybeFrench, sunk: sunk,
     captainOptions: captainOptions, settleCaptain: settleCaptain, prisoners: prisoners, releasePrisoner: releasePrisoner,
