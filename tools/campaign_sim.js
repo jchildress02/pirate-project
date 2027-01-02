@@ -1,6 +1,6 @@
 /* Pirate Chronicle — whole campaigns, played automatically (§31, §37.6).
  *
- *   node tools/campaign_sim.js [runs] [--captain Name] [--no-ashore] [--seasons 12] [--why]
+ *   node tools/campaign_sim.js [runs] [--captain Name] [--no-ashore] [--seasons 12] [--why] [--plain]
  *
  * Rebuilt in build 0.11 (PR 1b, §37.12 B10). The rebalancing chat's
  * original (November 26) was a chat download that was never committed;
@@ -20,6 +20,13 @@
  * Time ashore (S31 §1): each captain spends 1-3 actions a season ashore as
  * a stand-in for quests, dives and scenes, paying §16.6's planning band
  * (150-450 a action) into the purse. --no-ashore is the stress test.
+ *
+ * Since build 0.17 he runs his ships as a player does: he keeps a fleet ship
+ * under an officer (hiring one when he has none to spare), arms, mends and
+ * mans her, sells her for a stronger one, moves to a better fighting ship
+ * whenever he can crew her (leaving his own behind if he can't crew both),
+ * and turns down a bounty at worse than even odds. --plain is the captain of
+ * builds 0.11 to 0.16, who did none of it: run both to read older tables.
  *
  * Not played (as in S31): optional node scenes, rumors, minigames, the
  * stash, the Battle of Ocracoke, prison past the arrest (a captured or
@@ -48,6 +55,7 @@ var ONLY = arg("--captain", null);
 var ASHORE = argv.indexOf("--no-ashore") < 0;
 var SEASONS = Number(arg("--seasons", 12));
 var WHY = argv.indexOf("--why") >= 0;
+var PLAIN = argv.indexOf("--plain") >= 0;
 var LABEL = arg("--label", "");
 var TRACE = argv.indexOf("--trace") >= 0;
 
@@ -140,6 +148,62 @@ function playMutiny(s) {
   return "ok";
 }
 
+// ---- His ships (not with --plain) ----------------------------------------------------
+
+function fleetShips(s) { return (s.fleet || []).filter(function (f) { return f.kind === "fleet" && !f.out && !f.ally; }); }
+// An officer to spare: never the Quartermaster, whose post would fall open.
+function spareOfficer(s) { return PC.officers.freeCaptains(s).filter(function (o) { return !o.quartermaster; })[0] || null; }
+function fighter(f) { return { gunsMax: f.gunsMax || f.guns, hullMax: f.hullMax }; }
+// Worth keeping beside him: she can take a fight, not just watch one.
+function worthKeeping(s, role, sh) { return role !== "Trade" && strength(sh) >= 0.5 * strength(s.ship); }
+
+// In port: the officer, the commission, then her repairs, guns and hands.
+function tendFleet(s, keep) {
+  var mine = fleetShips(s), ready = (s.fleet || []).filter(function (f) { return f.kind === "prize" && f.keep && !f.out; }).sort(function (a, b) { return strength(fighter(b)) - strength(fighter(a)); })[0];
+  if (ready && !mine.length) {
+    if (!spareOfficer(s) && s.money.crew > PC.officers.FEE + keep + 300) {
+      var at = s.location.place, c = PC.officers.candidates(s)[0];
+      s.location.place = "tavern";
+      try { if (c) PC.officers.hire(s, c.id); } catch (e) { /* not today */ }
+      s.location.place = at;
+    }
+    var o = spareOfficer(s);
+    if (o && PC.officers.canCommission(s, ready.id).ok) { PC.officers.makeFleetShip(s, ready.id, o.id); STAT.fleet++; }
+    else ready.keep = false; // nobody to captain her: she's sold with the rest
+  } else if (ready) ready.keep = false;
+  fleetShips(s).forEach(function (f) {
+    var fix = Math.min(f.hullMax - f.hull, Math.floor(Math.max(0, s.money.crew - keep) / PC.node.repairPerHp(s, f.id)));
+    if (fix > 0 && (!PC.node.repairTakesAP(s, fix, f.id) || s.ap.left >= 2)) { try { PC.node.repair(s, fix, f.id); } catch (e) { /* no action left */ } }
+    var guns = Math.min(f.gunsMax - f.guns, Math.floor(Math.max(0, s.money.crew - keep) / PC.node.gunPrice(s)));
+    if (guns > 0) { try { PC.node.buyGuns(s, guns, f.id); } catch (e) { /* refused */ } }
+  });
+}
+function manFleet(s) {
+  fleetShips(s).forEach(function (f) {
+    var want = Math.round(0.75 * f.crewMax) - f.crew, can = PC.crew.canMoveHands(s, "flagship", f.id);
+    var spare = s.crew.count - Math.round(0.75 * s.ship.crewMax), n = Math.min(want, can.max || 0, Math.max(spare, f.crewMin - f.crew));
+    if (can.ok && n > 0) PC.crew.moveHands(s, "flagship", f.id, n);
+  });
+}
+
+// Before he sails: every ship to her minimum, giving up what he can't man. What
+// he needs to sail comes before food money, out of the purse too; with no gold for
+// hands, they sign for a share.
+function muster(s) {
+  if ((s.fleet || []).length) PC.node.giveUpShips(s);
+  var need = function () { return (s.ship.crewMin || 5) - s.crew.count; };
+  if (need() > 0 && !PC.node.poolClosed(s)) {
+    var pool = PC.node.poolAvailable(s);
+    ["Green", "Able", "Seasoned", "Veteran"].forEach(function (t) {
+      var n = Math.min(need(), pool[t] || 0), cost = n > 0 ? Math.ceil(PC.node.signingCost(s, t) * n) : 0;
+      if (n <= 0) return;
+      if (s.money.crew < cost && s.money.purse) PC.crew.give(s, Math.min(s.money.purse, cost - s.money.crew));
+      try { PC.node.recruit(s, t, n); } catch (e) { /* refused */ }
+    });
+  }
+  if (need() > 0 && PC.node.shareOffer(s)) PC.node.signForShare(s);
+}
+
 // ---- The hunt --------------------------------------------------------------------
 
 function scoutOk(s, cp, sc) {
@@ -164,13 +228,27 @@ function settle(s, g, v, cp) {
   var hull = "release";
   var fl = hopts.filter(function (o) { return o.id === "flagship" && !o.lock; })[0];
   // A fighting ship at least 25% stronger by guns + hull ÷ 10 (S31 §6).
-  if (fl && pr.role !== "Trade" && strength({ gunsMax: pr.guns, hullMax: pr.hullMax }) >= 1.25 * strength(s.ship) && s.crew.count >= pr.crewMin + (s.ship.crewMin || 5) + 4) hull = "flagship";
-  else if (cp.sellHulls && hopts.some(function (o) { return o.id === "prize" && !o.lock; })) hull = "prize";
+  if (fl && pr.role !== "Trade" && strength({ gunsMax: PLAIN ? pr.guns : pr.gunsMax || pr.guns, hullMax: pr.hullMax }) >= 1.25 * strength(s.ship) && s.crew.count >= pr.crewMin + (s.ship.crewMin || 5) + (PLAIN ? 4 : 0)) hull = "flagship";
+  if (!PLAIN && hull === "release") hull = keepHull(s, pr, hopts) || hull;
+  if (hull === "release" && cp.sellHulls && hopts.some(function (o) { return o.id === "prize" && !o.lock; })) hull = "prize";
   var crew = cp.crew === "execute" && pr.execute && !pr.execute.lock ? "execute" : cp.crew === "release" ? "release" : pr.volunteers ? "recruit" : "release";
   var cf = pr.captainFate ? (pr.captainFate.kind === "bounty" ? "bring" : "prisoner") : null;
   try { PC.hunt.settlePrize(s, g, { hull: hull, crew: crew, captives: "free", captain: cf }); }
   catch (e) { PC.hunt.settlePrize(s, g, { hull: "release", crew: pr.volunteers ? "recruit" : "release", captives: "free", captain: cf }); }
-  if (hull === "flagship") STAT.swaps++;
+  if (hull === "flagship" || hull === "swap") STAT.swaps++;
+  var got = (s.fleet || [])[(s.fleet || []).length - 1];
+  // His old flagship, or a capture kept for the fleet: an officer gets her in port.
+  if (!PLAIN && got && got.kind === "prize" && (hull === "flagship" || (hull === "prize" && worthKeeping(s, pr.role, fighter(got)))) && !fleetShips(s).length) got.keep = true;
+}
+
+// Move to a better ship he can crew, or keep her for the fleet.
+function keepHull(s, pr, hopts) {
+  var open = function (id) { return hopts.some(function (o) { return o.id === id && !o.lock; }); };
+  var sh = fighter(pr); // her ports, not the guns left: the yard can fill them
+  if (pr.role !== "Trade" && strength(sh) >= 1.25 * strength(s.ship) && open("swap") && s.crew.count >= pr.crewMin) return "swap";
+  var has = fleetShips(s).length || (s.fleet || []).some(function (f) { return f.keep && !f.out; });
+  if (has || !worthKeeping(s, pr.role, sh) || s.crew.count < pr.crewMin + (s.ship.crewMin || 5) + 4) return null;
+  return open("prize") ? "prize" : null;
 }
 
 // Play a hunt (or a ship met at sea) to its end. Returns "ok" or how it ended.
@@ -187,8 +265,8 @@ function playHunt(s, g, encounter) {
     if (v.phase === "vote") { if (g.vote.step === "pre") PC.hunt.vote(s, g, null); else PC.hunt.voteReact(s, g, Object.keys(PC.hunt.VOTE_REACT)[1]); continue; }
     if (v.phase === "empty") { PC.hunt.next(s, g); continue; }
     if (v.phase === "scout") {
-      // A bounty target is taken at one band worse than his usual pirate odds.
-      var bounty = v.scout.ships.some(function (x) { return x.bounty || x.wanted; }) && cp.eng.Pirate != null && v.scout.ca >= cp.eng.Pirate - 1;
+      // A bounty target: even odds or better (with --plain, one band worse than his usual pirate odds).
+      var bounty = v.scout.ships.some(function (x) { return x.bounty || x.wanted; }) && cp.eng.Pirate != null && v.scout.ca >= (PLAIN ? cp.eng.Pirate - 1 : 0);
       var sound = s.ship.hull >= 0.7 * s.ship.hullMax; // a damaged ship lets her pass
       if (sound && (bounty || scoutOk(s, cp, v.scout))) { meetKind = "chosen"; fight = { kind: kindOf(v.scout.ships[0]), ca: v.scout.ca }; PC.hunt.engage(s, g); }
       else if (encounter) { PC.hunt.engage ? PC.hunt.letPass ? PC.hunt.letPass(s, g) : PC.hunt.next(s, g) : null; }
@@ -235,7 +313,7 @@ function sales(s) {
   var c0 = s.money.crew;
   try { PC.node.sellAll(s, "provisioner"); } catch (e) { /* refused */ }
   if (PC.node.fenceOpen(s)) { try { PC.node.sellAll(s, "fence"); } catch (e) { /* refused */ } }
-  (s.fleet || []).filter(function (f) { return f.kind === "prize" && !f.out; }).forEach(function (f) { try { PC.node.sellHull(s, f.id); } catch (e) { /* the yard won't */ } });
+  (s.fleet || []).filter(function (f) { return f.kind === "prize" && !f.out && !f.keep; }).forEach(function (f) { try { PC.node.sellHull(s, f.id); } catch (e) { /* the yard won't */ } });
   var got = Math.max(0, s.money.crew - c0);
   SEASON.sales += got;
 }
@@ -250,7 +328,10 @@ function refit(s, cp) {
   var miss = s.ship.hullMax - s.ship.hull, per = PC.node.repairPerHp(s);
   var fix = Math.min(miss, Math.floor(Math.max(0, s.money.crew - keep) / per));
   if (fix > 0 && (!PC.node.repairTakesAP(s, fix) || s.ap.left >= 2)) { try { PC.node.repair(s, fix); } catch (e) { /* no action left */ } }
-  // Hands: up to the berths, Able first, then Green.
+  if (!PLAIN) tendFleet(s, keep);
+  // Hands: up to the berths, Able first, then Green; the fleet ship's too.
+  var fleetWant = PLAIN ? 0 : fleetShips(s).reduce(function (n, f) { return n + Math.max(0, Math.round(0.75 * f.crewMax) - f.crew); }, 0);
+  if (fleetWant) manFleet(s);
   var want = Math.min(PC.crew.berths ? PC.crew.berths(s) : s.ship.crewMax, s.ship.crewMax) - s.crew.count;
   if (want > 0 && !PC.node.poolClosed(s)) {
     var pool = PC.node.poolAvailable(s);
@@ -260,6 +341,7 @@ function refit(s, cp) {
       if (n > 0) { try { var r = PC.node.recruit(s, t, n); if (!r || !r.failed) want -= n; } catch (e) { /* refused */ } }
     });
   }
+  if (!PLAIN && fleetShips(s).length) manFleet(s);
   var guns = Math.min(s.ship.gunsMax - s.ship.guns, Math.floor(Math.max(0, s.money.crew - keep) / PC.node.gunPrice(s)));
   if (guns > 0) { try { PC.node.buyGuns(s, guns); } catch (e) { /* refused */ } }
   ["hull", "guns", "rigging"].forEach(function (t) {
@@ -347,7 +429,7 @@ function setup(cp, seed) {
 function runOne(cp, seed) {
   CUR = cp;
   var s = setup(cp, seed);
-  var out = { end: null, endYear: null, salesY: [0, 0, 0], prizesY: [null, null, null], fortuneY: [null, null, null], heatY: [null, null, null], moraleY: [null, null, null], dreadY: [null, null, null], ship: null, splits: 0, mutinies: 0, mutinyLost: 0, swaps: 0, bounty: 0, dumped: 0 };
+  var out = { end: null, endYear: null, salesY: [0, 0, 0], prizesY: [null, null, null], fortuneY: [null, null, null], heatY: [null, null, null], moraleY: [null, null, null], dreadY: [null, null, null], ship: null, splits: 0, mutinies: 0, mutinyLost: 0, swaps: 0, fleet: 0, bounty: 0, dumped: 0 };
   STAT = out;
   for (var n = 0; n < SEASONS; n++) {
     var y = year(s) - 1;
@@ -362,6 +444,12 @@ function runOne(cp, seed) {
       calm(s, cp);
       if (s.ap.left < 1) break;
       refit(s, cp); food(s);
+      if (!PLAIN) {
+        muster(s);
+        if (s.ap.left < 1) break;
+        // Nobody left to hire this season: he waits for the next, once.
+        if (s.crew.count < (s.ship.crewMin || 5)) { out.idleRun = (out.idleRun || 0) + 1; if (out.idleRun >= 2) end = "short-handed"; break; }
+      }
       if (s.crew.count < (s.ship.crewMin || 5)) { end = "short-handed"; break; }
       if (PC.crew.food(s) < perAction(s)) {
         // Short of food money: the purse pays for a hunt's provisions.
@@ -377,6 +465,7 @@ function runOne(cp, seed) {
       var g = PC.hunt.start(s);
       if (!g) {
         if (s.mutiny) { var mr = playMutiny(s); if (mr !== "ok") { end = mr; break; } g = PC.minigames.current(s) || s.minigame; if (!g) continue; }
+        else if (!PLAIN) continue; // too many deserted as he cast off: he musters again
         else { end = "short-handed"; break; }
       }
       var c0 = s.crew.count, g0 = s.money.crew, l0 = (s.log || []).length;
@@ -447,6 +536,7 @@ list.forEach(function (cp) {
   res.forEach(function (r) { if (r.end) e[r.end] = (e[r.end] || 0) + 1; });
   EXTRA[cp.name] = { splits: res.reduce(function (a, r) { return a + (r.splits || 0); }, 0) / RUNS, mutinies: res.reduce(function (a, r) { return a + (r.mutinies || 0); }, 0) / RUNS,
     mutinyLost: res.reduce(function (a, r) { return a + (r.mutinyLost || 0); }, 0), swaps: res.reduce(function (a, r) { return a + (r.swaps || 0); }, 0) / RUNS,
+    fleet: res.reduce(function (a, r) { return a + (r.fleet || 0); }, 0) / RUNS,
     ships: res.filter(function (r) { return !r.end; }).reduce(function (a, r) { a[r.ship] = (a[r.ship] || 0) + 1; return a; }, {}) };
 });
 console.log("");
@@ -464,7 +554,7 @@ console.log("**Other measures** (a campaign): splits, mutinies (and ships lost t
 console.log("");
 Object.keys(EXTRA).forEach(function (n) {
   var x = EXTRA[n];
-  console.log("- " + n + ": splits " + x.splits.toFixed(1) + ", mutinies " + x.mutinies.toFixed(2) + " (" + x.mutinyLost + " lost the ship), swaps " + x.swaps.toFixed(1) + ", ships " + JSON.stringify(x.ships));
+  console.log("- " + n + ": splits " + x.splits.toFixed(1) + ", mutinies " + x.mutinies.toFixed(2) + " (" + x.mutinyLost + " lost the ship), swaps " + x.swaps.toFixed(1) + ", fleet ships kept " + x.fleet.toFixed(1) + ", ships " + JSON.stringify(x.ships));
 });
 console.log("");
 console.log("**Fights by kind and odds** (all captains): fights, flagship lost");
