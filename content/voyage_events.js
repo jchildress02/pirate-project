@@ -290,22 +290,23 @@
 
   // ---- Ships met at sea: the encounter's card (§44.4); the battle is the hunt's.
   var encounters = {
-    hunter: { reg: "VE-S02", name: "Pirate Hunter Closing", text: "A pirate hunter closes in on you, flying her colors and running out her guns." },
-    ship: { reg: "VE-S01", name: "Sail on the Horizon", text: "The lookout calls a sail on the horizon. Engage, or let her pass." },
-    pirate: { reg: "VE-S01", name: "Sail on the Horizon", text: "A pirate! She's seen you, and she likes her odds." },
+    // Sail on the Horizon (Records, Part 3): one opening at random, or a pirate who comes for him.
+    ship: { reg: "VE-S01", name: "Sail on the Horizon", openings: [
+      "\"Sail!\" The lookout points to a white speck on the horizon. By the time you've got your spyglass out, it has become a ship.",
+      "The sun comes up, and so does a set of sails, a few miles off your bow. She must have been sailing beside you all night.",
+      "There's a thin line of smoke on the horizon: somebody's galley fire. Beneath it is a ship, going about her business.",
+      "A lantern, low on the water and a long way off, then a second beside it. It’s a ship, and she hasn't seen you.",
+    ], pirate: "She turns toward you before the lookout has finished shouting. When she's close enough to make out, you see she flies a black flag.",
+      pass: "You let her go. The men watch her until she's out of sight." },
   };
 
   // ---- The registry: every approved event not written yet (§44.12). ----
   var approved = [
-    ph("ve_s03", "Navy Ship Bears Down", "S", "ships", 6, { minHeat: 50 }, "A navy warship turns toward you. Fight, flee, or run into a squall."),
     ph("ve_s04", "The Named Hunter", "M", "ships", 0, {}, "A famous hunter has come for you by name."),
     ph("ve_s05", "The Sicilians Come Looking", "M", "ships", 0, {}, "Sicilian ships hunt the captain who took one of theirs."),
-    ph("ve_s09", "Wolf Pack", "S", "ships", 0, {}, "Several pirate sloops shadow you, after your cargo. They'll attack if they like the odds."),
-    ph("ve_s10", "False Colors", "S", "ships", 3, {}, "A friendly-looking ship that isn't. Spot the trick before she's alongside."),
     ph("ve_s12", "The Captive", "M", "ships", 3, {}, "Another ship carries captives. What you do about it is up to you."),
     ph("ve_s15", "Deadman's Stragglers", "M", "ships", 4, { maxYear: 1755 }, "One of Deadman's French pirates, limping home alone."),
     ph("ve_s18", "The Rich Man's Yacht", "M", "ships", 3, {}, "A wealthy passenger's vessel. Ransom, charm or let pass."),
-    ph("ve_s21", "The French Treasure Fleet", "M", "ships", 1, { zone: "south" }, "The French treasure fleet passes, far too strong to touch."),
     ph("ve_c06", "A Thief in the Cabin", "M", "crew", 6, {}, "Something's been stolen from your cabin. Find the thief and decide his fate."),
     ph("ve_c07", "The Stowaway", "M", "crew", 4, {}, "A stowaway turns up in the hold. Who is he, and what do you do with him?"),
     ph("ve_c17", "The Captain's Fine Coat", "M", "crew", 0, {}, "The crew has opinions about the captain's expensive new clothes."),
@@ -324,7 +325,6 @@
     ph("ve_u10", "Tentacles", "M", "uncanny", 0, {}, "A huge arm slides over the rail in the dark."),
     ph("ve_u11", "Lights Under the Water", "M", "uncanny", 0, {}, "Lights glow beneath the sea, and nobody can explain them."),
     ph("ve_u12", "Lilyhook's Yarn", "M", "uncanny", 0, { near: "ocracoke" }, "A crew yarn about Lilyhook on a dark night."),
-    ph("ve_f06", "The Rendezvous", "M", "world", 0, {}, "A smugglers' meeting at sea that isn't going to plan."),
   ];
 
   // ---- Officer events (§25.15; the §25 appendix). Each fires only when

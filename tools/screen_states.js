@@ -38,6 +38,20 @@
     if (prep) prep(s);
     s.flags.devForceEvent = id; PC.world.sail(s, "norfolk"); return s;
   }
+  // The battle an event starts (with a partial, where there's a roll), and a battle won and settled.
+  function eventFight(id, i) {
+    var s = event(id, function (x) { x.ship.hull = x.ship.hullMax; }), real = PC.checks.resolve; s.fleet = [];
+    PC.checks.resolve = function (st, c, k, x) { return { assessment: PC.checks.assess(st, c, x), dice: [3, 4], total: 7, outcome: "partial", key: k }; };
+    try { PC.voyageEvents.choose(s, i); } finally { PC.checks.resolve = real; }
+    if (!s.minigame) PC.voyageEvents.next(s);
+    return s;
+  }
+  function won(s) {
+    var g = s.minigame, b = g.battle; g.pending = null;
+    b.enemies.forEach(function (e) { e.out = "captured"; }); b.over = "done"; b.step = "over"; b.captured = b.enemies.map(function (e) { return e.id; }); PC.hunt.checkBattleOver(s, g);
+    while (PC.hunt.currentPrize(s, g)) PC.hunt.settlePrize(s, g, { hull: "release", crew: "release", captives: "free" });
+    PC.hunt.carryOn(s, g); PC.minigames.leave(s);
+  }
   // A hurricane played with its rolls set: picks are the choices, and every roll fails
   // but the Endure at the end, when there is one.
   function hurricane(picks, n) {
@@ -289,6 +303,15 @@
     ["minor-prize", function () { return event("ve_t06"); }, ['[data-act="evchoose"]:has-text("let her sink")'], "Lost the"],
     ["minor-rob", function () { return event("ve_s11"); }, ['[data-act="evchoose"]:has-text("Rob her")'], "good barrels"],
     ["minor-ransom", function () { var s = event("ve_d04"); s.world.arrivals = [{ line: "The captain’s employers pay for him.", purse: 0, pot: 200 }]; PC.voyageEvents.choose(s, 3); PC.voyageEvents.next(s); return s; }, [], "Where does the 200 gold go"],
+
+    ["fight-hunter-card", function () { return event("ve_s02", function (s) { s.world.devOutlook = { stamp: PC.state.stamp(s), north: "Foul", south: "Foul" }; }); }, [], "storm clouds"],
+    ["fight-false-colors", function () { return eventFight("ve_s10", 1, 1); }, [], "Close"],
+    ["fight-rendezvous", function () { var s = eventFight("ve_f06", 0); s.minigame.pending = null; s.minigame.battle.step = "clash"; return s; }, [], "Fall back"],
+    ["fight-rendezvous-won", function () { var s = eventFight("ve_f06", 0); won(s); won(s); return s; }, [], "Confiscate"],
+    ["fight-rendezvous-settle", function () { var s = eventFight("ve_f06", 0); won(s); won(s); PC.voyageEvents.choose(s, 0); return s; }, [], "Crated muskets"],
+    ["fight-treasure-warning", function () { return event("ve_s21"); }, ['[data-act="evchoose"]:has-text("Full sails")'], "Attack the treasure fleet"],
+    ["fight-treasure-between", function () { var s = event("ve_s21"); PC.voyageEvents.choose(s, 0); won(s); return s; }, [], "Press on"],
+    ["fight-let-her-pass", function () { var V = PC.data.voyageEvents, a = V.SLOT_CHANCE, b = V.ENCOUNTER_CHANCE, c = V.STORM; V.SLOT_CHANCE = V.ENCOUNTER_CHANCE = 1; V.STORM = { Fair: 0, Unsettled: 0, Foul: 0, hurricaneFloor: 0, perExtraAp: 0 }; var s = base(); s.meters.heat.avalon = 0; PC.world.sail(s, "norfolk"); V.SLOT_CHANCE = a; V.ENCOUNTER_CHANCE = b; V.STORM = c; s.voyage.cur.first = null; return s; }, ['[data-act="evpass"]'], "You let her go"],
 
     ["hunt-scout", function () { return weather("Fair", { kind: "ship", flag: "Avalon", cls: "Barque" }); }, [], "No letter"],
     ["hunt-convoy", function () { return weather("Fair", { kind: "convoy" }); }, [], "in convoy"],

@@ -270,7 +270,7 @@
   // Won: the last word on the battle, then her prize screen (8f).
   function wonNow(g) {
     var b = g && g.battle, a = g && g.after;
-    return !!(b && a && g.phase === "after" && b.captured && b.captured.length && wonSeen !== fightKey(g) && !(a.names || []).length && a.queue.length + (a.current ? 1 : 0) === b.captured.length);
+    return !!(b && a && !b.gaveUp && g.phase === "after" && b.captured && b.captured.length && wonSeen !== fightKey(g) && !(a.names || []).length && a.queue.length + (a.current ? 1 : 0) === b.captured.length);
   }
   UI.seeWin = function (g) { wonSeen = fightKey(g); };
   UI.fighting = function () { var g = state && state.current && state.current.screen === "minigame" && state.minigame; return !!(g && g.kind === "hunt" && g.battle && (g.phase === "battle" || wonNow(g))); };
@@ -401,7 +401,7 @@
     // The way out (Twopenny's signal) is a page of its own, its buttons first
     // and what just happened under them, so nobody misses it (L-1).
     var card = !won && !v.pending && sg ? PC.seaScript.cardView(state, g) : null, wayOff = !!card && card.run.some(Boolean);
-    var html = '<div class="sctop" data-land="battle"><span class="scwhere">' + esc(deck ? (b.board.meBoarding ? "On her deck" : "On your deck") : sg ? (sg.rear ? "The Rearguard" : "Off Ocracoke") : titled(H.waters)) + '</span><span class="scchip"><span class="fwx" tabindex="0" role="button" data-tip="' + esc(fx || "") + '">' + UI.wxIcon(w, 16) + esc(w) + "</span>" + (deck ? " · Clash " + (b.board.clash + 1) + " of 3" : b.round ? " · Round " + b.round : "") + "</span></div>" +
+    var html = '<div class="sctop" data-land="battle"><span class="scwhere">' + esc(deck ? (b.board.meBoarding ? "On her deck" : "On your deck") : sg ? (sg.rear ? "The Rearguard" : "Off Ocracoke") : titled(H.waters)) + '</span><span class="scchip"><span class="fwx" tabindex="0" role="button" data-tip="' + esc(fx || "") + '">' + UI.wxIcon(w, 16) + esc(w) + "</span>" + (deck ? " · Clash " + (b.board.clash + 1) + (b.board.only ? "" : " of 3") : b.round ? " · Round " + b.round : "") + "</span></div>" +
       '<div class="scbody' + (play ? " fresh" : "") + (won ? " taken" : "") + '">';
     if (wayOff) return html + '<h2 class="sname1">' + esc(card.title) + '</h2></div><div class="scfoot waypage">' + scriptCard() + mgLatest(v.log, v) + "</div>";
     html += body + '</div><div class="scfoot">';
@@ -871,7 +871,7 @@
         guns: document.getElementById("pk-guns") ? val("pk-guns") : 0, replace: rp ? rp.value : null, oldFate: pick("h-oldfate", "release"), captain: pick("h-capt", null) });
     },
     "hlook": function (el) { keepDraft(); markLog(); PC.hunt.lookAt(state, state.minigame, el.dataset.id); },
-    "hcarry": function () { drafts = null; drawnPrize = null; markLog(); PC.hunt.carryOn(state, state.minigame); faceThem(); },
+    "hcarry": function () { drafts = null; drawnPrize = null; markLog(); PC.hunt.carryOn(state, state.minigame); if (state.minigame.event && state.minigame.over) PC.minigames.leave(state); else faceThem(); },
     "hmore": function () { markLog(); PC.hunt.anotherBatch(state, state.minigame); faceThem(); },
     "hhome": function () { PC.hunt.sailHome(state, state.minigame); PC.minigames.leave(state); },
     "sellhull": function (el) {

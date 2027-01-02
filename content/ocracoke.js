@@ -72,7 +72,7 @@
 
     // §17.2 The market and the provisioner's stock.
     market: {
-      demand: { "Molasses": "Wants", "Kill-devil rum": "Glutted" },
+      demand: { "Molasses": "Wants", "Crated muskets and pistols": "Wants", "Gunpowder": "Wants", "Kill-devil rum": "Glutted" },
       produces: { "Kill-devil rum": { min: 10, max: 20 } },
       bulk: { count: 3, min: 3, max: 8, weights: { "Rice": 30, "Tobacco": 25, "Sugar": 15, "Cotton": 10, "Mahogany and logwood": 10, "Furs and hides": 5, "Cocoa": 3, "Coffee": 2 } },
       // Spring 1754's stock is fixed so playtests compare (§17.2).

@@ -75,7 +75,8 @@
   //   flag / notFlag · type (an officer) · voice · trait or tag (the captain's, either
   //   list) · profession · mem / notMem (what this event remembers, cur.mem) · qm
   //   (the Quartermaster's warmth) · fleet · hidden (a hidden tag) · fromPort ·
-  //   flaw · letter (true, or whose) · standing ([faction, least]) · aloft ("prize" or
+  //   outlook (a list) · zoneHeat · stat ([stat, least]) · channel (the Bahama
+  //   Channel) · flaw · letter (true, or whose) · standing ([faction, least]) · aloft ("prize" or
   //   "battle": one this season) · stores (true, or "drink": a store he can open) ·
   //   cat · chaplain · greed (at least) · minAp · foodUnder (legs) · uncareened (seasons) · banks (the
   //   Hatteras Banks) · posture · wolves (a pirate St. Augustine) ·
@@ -99,6 +100,10 @@
         case "fleet": return !!company(state) === x;
         case "hidden": return (state.world.hiddenTags || []).indexOf(x) >= 0;
         case "fromPort": return !!v && (v.mode === "voyage" || v.mode === "leg" && v.dir === "out") && !PC.node.isOcean(v.from) === x;
+        case "outlook": return x.indexOf(outlookOf(state, v)) >= 0;
+        case "zoneHeat": return (state.meters.heat[factionOfZone(v.zone)] || 0) >= x;
+        case "stat": return (cap.stats[x[0]] || 0) >= x[1];
+        case "channel": return !!v && (v.mode === "leg" ? v.zone === "south" : v.from === "bahama" || v.to === "bahama") === x;
         case "flaw": return (cap.flaws || []).indexOf(x) >= 0;
         case "letter": var lt = PC.letters.letter(state); return x === true ? !!lt : !!lt && lt.faction === x;
         case "standing": return (state.meters.standing[x[0]] || 0) >= x[1];
@@ -348,7 +353,7 @@
     var f = v.zone === "south" ? "Frisia" : "Avalon";
     var ph = (ch[f] || 0) / 2;
     read.hunter = { chance: ph };
-    if (r() < ph) return { encounter: "hunter", flag: f };
+    if (r() < ph) return { id: "ve_s02", flag: f };
     read.ship = { chance: V().ENCOUNTER_CHANCE };
     if (r() < V().ENCOUNTER_CHANCE) return { encounter: "ship" };
     return null;
@@ -418,7 +423,7 @@
   }
 
   function openCard(state, v, card) {
-    if (card.encounter) { v.cur = { encounter: card.encounter, flag: card.flag, phase: "choose" }; return; }
+    if (card.encounter) { v.cur = { encounter: card.encounter, phase: "choose" }; sightShip(state, v); return; }
     var e = byId(card.id);
     if (!e) return;
     if (e.trigger) noteOfficerEvent(state);
@@ -429,7 +434,7 @@
       var o = (state.officers || []).filter(function (x) { return x.id === card.officer; })[0];
       if (o) { o.done = o.done || {}; o.done[e.trigger] = true; }
     }
-    v.cur = { id: e.id, officer: card.officer || null, phase: isWritten(e) ? "choose" : "placeholder" };
+    v.cur = { id: e.id, officer: card.officer || null, flag: card.flag || null, phase: isWritten(e) ? "choose" : "placeholder" };
     // One opening of several, among those that fit.
     if (e.openings) {
       var fit = e.openings.filter(function (o) { return test(state, v, o.when); });
@@ -445,6 +450,17 @@
       (state.world.stormSeen = state.world.stormSeen || {})[v.zone] = stamp(state);
     }
   }
+  // A ship met at sea: who she is, whether she comes for him, and the opening line.
+  function sightShip(state, v) {
+    var cur = v.cur, O = V().encounters.ship.openings;
+    cur.grp = PC.huntGen.sighting(state, v.waters, rnd(state, v, "encounter" + v.i));
+    cur.condition = conditionFor(state, v);
+    var first = PC.meters.attacksFirst(state, cur.grp, rnd(state, v, "attack-first" + v.i));
+    cur.first = first || (PC.hunt.comesFirst(state, cur.grp, cur.condition) ? "odds" : null);
+    cur.opening = Math.floor(rnd(state, v, "opening" + v.i)() * O.length);
+  }
+  function pirateComes(cur) { return cur.first === "odds" || cur.first === "pirate"; }
+  function conditionFor(state, v) { return PC.weather ? PC.weather.rollCondition(state, v.zone, [state.world.seed, stamp(state), v.key, "enc-cond"].join("|")) : "Fair"; }
   // Where he is in the event: its own page, or one of its steps.
   function page(cur) { var e = byId(cur.id); return cur.step ? e.steps[cur.step] : e; }
   function choicesOf(state, pg) {
@@ -588,7 +604,9 @@
     var out = { where: where, phase: cur.phase, mode: v.mode, slot: v.i, slots: v.slots };
     if (cur.encounter) {
       var E = V().encounters[cur.encounter];
-      out.title = E.name; out.reg = E.reg; out.text = E.text; out.encounter = cur.encounter;
+      out.title = E.name; out.reg = E.reg; out.encounter = cur.encounter; out.comes = pirateComes(cur);
+      out.text = tokens(state, v, out.comes ? E.pirate : E.openings[cur.opening || 0], {});
+      if (cur.phase === "result") out.result = cur.result;
       return out;
     }
     var e = byId(cur.id), ctx = ctxOf(state, v);
@@ -616,7 +634,7 @@
       if (c.cost && c.cost.crew && state.money.crew < c.cost.crew) lock = "Needs " + c.cost.crew + " crew gold";
       if (c.needsGuns && state.ship.guns < c.needsGuns) lock = "Needs " + plural(c.needsGuns, "gun");
       if (c.needsBerth && !PC.crew.berths(state)) lock = "No free berths";
-      return { index: i, label: tokens(state, v, textOf(state, v, label), ctx), check: checkOf(state, v, c), lock: lock, asked: asked(cur, i),
+      return { index: i, label: tokens(state, v, textOf(state, v, label), ctx), check: checkOf(state, v, c), lock: lock, asked: asked(cur, i), warn: c.warn || null,
         breach: breaches(state, c), meta: (breaches(state, c) ? "Breaks your Lenient Articles." : null), cost: c.cost && c.cost.purse ? c.cost.purse + " purse gold" : c.cost && c.cost.crew ? c.cost.crew + " crew gold" : null };
     }).filter(Boolean);
     return out;
@@ -692,6 +710,7 @@
       v.cur.phase = "result";
       v.cur.result = res;
     }
+    if (branch.fight) { res.fight = branch.fight; if (!res.text) { PC.state.addLog(state, "At sea: " + e.name + " — " + res.label + "."); launch(state, res.fight); return res; } }
     PC.state.addLog(state, "At sea: " + e.name + " — " + res.label + (outcome ? " (" + outcome + ")" : "") + ".");
     return res;
   }
@@ -744,6 +763,7 @@
     // Gold he can keep or share (one result, one answer): the crew's unless he says so.
     var won = v.cur && v.cur.result && v.cur.result.potGold;
     if (won) { state.money[pot === "purse" ? "purse" : "crew"] += won; v.cur.result.potGold = 0; }
+    if (v.cur && v.cur.result && v.cur.result.fight) { launch(state, v.cur.result.fight); return; }
     v.cur = null;
     if (v.ashore) { ashore(state, v); return; }
     if (state.gameOver) { v.slots = v.i; }
@@ -757,18 +777,73 @@
   function meet(state, pass) {
     var v = state.voyage, cur = v && v.cur;
     if (!cur || !cur.encounter) throw new Error("No ship to meet.");
-    if (pass) { v.cur = null; run(state, v); return null; }
-    var r = rnd(state, v, "encounter" + v.i);
-    var grp = cur.encounter === "hunter" ? PC.huntGen.sighting(state, v.waters, r, { kind: "hunter", flag: cur.flag }) : PC.huntGen.sighting(state, v.waters, r);
-    var condition = PC.weather ? PC.weather.rollCondition(state, v.zone, [state.world.seed, stamp(state), v.key, "enc-cond"].join("|")) : "Fair";
+    if (pass) {
+      if (pirateComes(cur)) throw new Error("She's coming for you.");
+      cur.phase = "result";
+      cur.result = { label: "Let her pass.", text: V().encounters.ship.pass, approval: ["Caution"], chips: [], outcome: "result" };
+      return null;
+    }
+    if (!cur.grp) sightShip(state, v); // a save from before build 0.17's PR 5
     v.cur = null;
-    return PC.hunt.startEncounter(state, grp, { voyage: v.key, waters: v.waters, condition: condition, home: v.from });
+    return PC.hunt.startEncounter(state, cur.grp, { voyage: v.key, waters: v.waters, condition: cur.condition, home: v.from, first: cur.first });
   }
-  function resume(state) {
+
+  // ---- Battles from an event (build 0.17, PR 5) ---------------------------------------
+  // A fight is plain data on a result (`fight`):
+  //   ships: [{ cls (or trade: true, a merchant's class by the year), role, flag
+  //     ("zone" for the waters' own), n, crew and guns (numbers, or a share of her
+  //     most), level (loot), hold (goods), contraband, neverRuns, warship }]
+  //   range · first (she fires first) · shaken · board (a boarding and nothing else) ·
+  //   hold (he decides about the ships afterwards) · storm · clear (never fog or a
+  //   storm) · hunter (a pirate hunter, on the ordinary page with Fight or Run) ·
+  //   settle (no fight: the ships held so far, or these, go to the prize screen) ·
+  //   then: { won, lost, fled }: a page's id, another fight ({ fight }), or { text, fx }.
+  function fleetOf(state, v, r, f) {
+    var zone = v.zone === "south" ? "Frisia" : "Avalon", out = [];
+    f.ships.forEach(function (d) {
+      var flag = d.flag === "zone" ? zone : d.flag;
+      if (d.warship) { out = out.concat(PC.huntGen.sighting(state, v.waters, r, { kind: "warship", flag: flag }).ships); return; }
+      for (var i = 0; i < (d.n || 1); i++) {
+        var cls = d.cls || PC.npcs.weighted(r, PC.data.hunt.TYPES.Trade[PC.huntGen.yearOf(state)]), s = PC.huntGen.makeShip(state, { cls: cls, role: d.role, flag: flag }, r);
+        var pick = function (x, max) { return Math.max(1, Math.round((x[0] + r() * (x[1] - x[0])) * (x[1] <= 1 ? max : 1))); };
+        if (d.crew) s.crew = s.startCrew = pick(d.crew, s.crewMax);
+        if (d.guns) s.guns = Math.min(s.gunsMax, pick(d.guns, s.gunsMax));
+        if (d.level != null) s.lootLevel = d.level;
+        ["hold", "contraband", "neverRuns", "lootRole"].forEach(function (k) { if (d[k]) s[k] = d[k]; });
+        out.push(s);
+      }
+    });
+    return { ships: out, shape: out.length > 1 ? "convoy" : "single", hunter: false };
+  }
+  function launch(state, f) {
+    var v = state.voyage, cur = v.cur, n = (v.fights = (v.fights || 0) + 1), r = rnd(state, v, "fight" + n);
+    var cond = f.storm ? "Storm" : conditionFor(state, v);
+    if (f.clear && (cond === "Fog" || cond === "Storm")) cond = "Fair";
+    var o = { voyage: v.key, waters: v.waters, condition: cond, home: v.from, range: f.range, first: f.first, shaken: f.shaken, board: f.board, hold: f.hold, surrender: !!f.settle };
+    v.fight = { cur: cur, then: f.then || {}, hunt: state.minigame || null }; // on a hunt's way out or home, the hunt waits
+    v.cur = null;
+    if (f.hunter) { delete o.first; return PC.hunt.startEncounter(state, PC.huntGen.sighting(state, v.waters, r, { kind: "hunter", flag: cur.flag || undefined }), Object.assign(o, { first: null })); }
+    var grp = f.settle === "held" ? { ships: cur.held || [], shape: "single", hunter: false } : fleetOf(state, v, r, f);
+    if (f.settle === "held") cur.held = [];
+    return PC.hunt.startEvent(state, grp, o);
+  }
+  // The battle is over: back to the event it came from, or on with the voyage.
+  function resume(state, game) {
     var v = state.voyage;
     if (!v) return;
     state.current = { screen: "event" };
-    run(state, v);
+    var F = v.fight, to = F && game ? F.then[game.outcome] || (game.outcome === "fled" ? F.then.lost : null) : null;
+    v.fight = null;
+    if (F && F.hunt) state.minigame = F.hunt;
+    if (!to) { run(state, v); return; }
+    var cur = (v.cur = F.cur);
+    cur.held = (cur.held || []).concat(game.held || []);
+    cur.said = null; cur.result = null;
+    if (to.fight) { launch(state, to.fight); return; }
+    if (typeof to === "string") { cur.step = to; cur.phase = "choose"; return; }
+    var res = { label: "", text: tokens(state, v, textOf(state, v, to.text), ctxOf(state, v)), approval: [], chips: [], outcome: "result" };
+    applyAll(state, v, to.fx || [], res, ctxOf(state, v));
+    cur.phase = "result"; cur.result = res;
   }
 
   // ---- Effects ----------------------------------------------------------------------------
@@ -922,6 +997,9 @@
     if (f.prizeShip) { var ps = (state.fleet || []).filter(function (x) { return x.kind === "prize" && !x.out; })[0];
       if (ps && f.prizeShip === "hull") { var ph = Math.min(ps.hull - 1, Math.round(ps.hullMax * f.pct)); ps.hull -= ph; chips.push({ icon: "hull", text: "The " + (ps.name || ps.cls) + ": hull −" + ph, ink: "bad" }); }
       else if (ps) PC.node.losePrize(state, ps, f.drown || 0).forEach(function (c) { chips.push(c); }); }
+    // The Revolution's strength: hidden until its questline starts (pin: Charleston).
+    if ("revolution" in f) state.world.revolution = (state.world.revolution || 0) + f.revolution;
+    if ("grudge" in f) { var gr = PC.huntGen.grudge(state); gr[f.grudge] = (gr[f.grudge] || 0) + f.n; }
     if ("item" in f) { state.captain.items.push(f.item); chips.push({ icon: "item", text: f.item, ink: "good" }); }
     if ("points" in f) { var o1 = target(); if (o1) { points(state, o1, f.points); chips.push({ icon: "person", text: oName(o1) + (f.points > 0 ? " approves" : " disapproves") }); } }
     if ("rung" in f) { var o2 = target(); if (o2) { rung(state, o2, f.rung); chips.push({ icon: "person", text: oName(o2) + (f.rung > 0 ? " thinks better of you" : " thinks less of you"), ink: f.rung > 0 ? "good" : "bad" }); } }
@@ -1046,7 +1124,7 @@
     afterEscape: afterEscape,
     byId: byId, all: all, isWritten: isWritten, voyage: voyage, huntLeg: huntLeg, run: run, view: view, choose: choose, next: next,
     _test: test, _textOf: textOf, loseShip: loseShip, conditionsOf: conditionsOf,
-    vote: vote, voteReact: voteReact, meet: meet, resume: resume, portLeave: portLeave,
+    vote: vote, voteReact: voteReact, launch: launch, _fleetOf: fleetOf, meet: meet, resume: resume, portLeave: portLeave,
     stormChance: stormChance, generalPool: generalPool, _grumbleWeight: grumbleWeight, triggered: triggered, passage: passage, points: points, finish: finish,
   };
 })();

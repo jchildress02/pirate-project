@@ -394,6 +394,11 @@
       chips.push(mchip("dread", "dread", H().SINK_DREAD.fight, "Dread {+n}", "bad"));
       meterChips(state, e, false).forEach(function (c) { chips.push(c); });
     });
+    // An event keeps them for its own choice (The Rendezvous).
+    if (game.event) {
+      game.outcome = b.over === "done" && b.enemies.some(function (e) { return /^(struck|captured|sunk)$/.test(e.out); }) ? "won" : b.over === "fled" ? "fled" : "lost";
+      if (game.event.hold && captured.length) { game.held = captured.map(function (e) { e.out = null; return e; }); captured = []; b.captured = []; }
+    }
     // Records: Prize Taker's ladder (3-24), Duelist at 3 duels won (§14.4).
     var rec = (state.records = state.records || { prizes: 0, duels: 0 });
     rec.duels += game.duelsWon || 0; game.duelsWon = 0;
@@ -497,6 +502,7 @@
   function rollPrize(state, game, id) {
       var e = game.battle.enemies.filter(function (x) { return x.id === id; })[0];
       var loot = G().rollLoot(state, e, M().rand(state, game, "loot"));
+      if (e.hold) { loot.goods = Object.assign({}, e.hold); loot.treasure = 0; loot.item = null; loot.captives = 0; } // a hold an event filled
       // A bounty target: Poor loot, and a 10% chance of an Uncommon item (§17.4.8).
       if (e.bounty) { var bn = PC.bounties.notice(state, e.bounty); loot.item = bn && bn.item ? PC.items.bountyItem(M().rand(state, game, "bountyitem")) : null; }
       if (e.wanted) loot.item = null; // his own item comes with the surrender scene (§3)
@@ -694,7 +700,7 @@
     if (loot.chest) chips.push(mchip("gold", "chest:" + pot, loot.chest, "Ship's chest: {n} gold to " + (pot === "purse" ? "your purse" : "crew gold"), "mid"));
     // Her cargo into the pooled hold: what the player picked (A7), or the
     // densest first when nothing was picked (the sim, §22.7).
-    var dirty = !PC.letters.legitimate(state, e.flag); // clean if a pirate or covered by your letter (§22.4)
+    var dirty = !!e.contraband || !PC.letters.legitimate(state, e.flag); // clean if a pirate or covered by your letter (§22.4)
     var taken = ch.cargo ? loadPicked(state, loot, dirty, ch.cargo) : loadCargo(state, loot, dirty);
     // Goods leave the chip list (they were picked on the screen); provisions stay (A10).
     taken.forEach(function (t) { if (t.prov) chips.push(mchip("prov", "prov", t.prov, "+{n} provisions")); });
@@ -980,6 +986,7 @@
     if (currentPrize(state, game)) throw new Error("Settle the prize first.");
     if (!game.after.treatDone) treat(state, game);
     // A scripted battle (1B) ends here: no more sightings, back to the scene.
+    if (game.event) { game.battle = null; game.after = null; game.sighting = null; game.phase = "encounterEnd"; game.over = true; return; } // the event goes on (js/voyage_events.js)
     if (game.script) { game.after = null; game.phase = "scripted"; game.over = true; return; }
     game.battle = null; game.after = null; game.sighting = null;
     reveal(state, game);
@@ -1023,7 +1030,7 @@
     }
     if (game.encounter) { // back to the voyage it interrupted (§44.4)
       state.minigame = null;
-      PC.voyageEvents.resume(state);
+      PC.voyageEvents.resume(state, game);
       return null;
     }
     if (game.sailOn) {
@@ -1366,13 +1373,37 @@
       prizesTaken: 0, prizeMorale: 0, captives: 0, force: null, home: o.home, encounter: o.voyage, condition: o.condition,
     };
     M().start(state, game, "node");
-    var first = PC.meters.attacksFirst(state, grp, M().rand(state, game, "attack-first"));
+    var first = o.first !== undefined ? o.first : PC.meters.attacksFirst(state, grp, M().rand(state, game, "attack-first"));
+    if (first === "odds") { game.phase = "hunter"; game.pirateFirst = true; M().say(state, game, L().blackFlag || "She runs up the black flag."); return game; }
     if (first) { game.phase = "hunter"; game.attackFirst = first; M().say(state, game, PC.data.meterRules.lines[first === "navy" ? "navyAttacks" : "pirateAttacks"]); return game; }
     if (!grp.hunter && grp.ships[0].flag === "Pirate") {
       var sv = scoutView(state, game);
-      if (sv && sv.ca <= 0) { game.phase = "hunter"; game.pirateFirst = true; M().say(state, game, "She's a pirate, and she likes her odds. She's coming for you."); return game; }
+      if (sv && sv.ca <= 0 && o.first !== "odds") { game.phase = "hunter"; game.pirateFirst = true; M().say(state, game, "She's a pirate, and she likes her odds. She's coming for you."); return game; }
     }
     M().say(state, game, grp.hunter ? L().hunter : L().sail);
+    return game;
+  }
+
+  // Does this pirate come for him before he's decided anything (§44.4)?
+  function comesFirst(state, grp, condition) {
+    if (grp.hunter || grp.ships[0].flag !== "Pirate") return false;
+    var sv = scoutView(state, { sighting: grp, condition: condition });
+    return !!sv && sv.ca <= 0;
+  }
+
+  // A battle an event starts, or ships that gave up to it (o.surrender): a hunt game
+  // with no batches; when it's over the event goes on (build 0.17, PR 5).
+  function startEvent(state, grp, o) {
+    var game = {
+      kind: "hunt", key: "enc-" + (state.rolls.hunt = (state.rolls.hunt || 0) + 1), waters: o.waters, zone: o.waters,
+      apUsed: H().MAX_AP, batch: null, phase: "battle", sighting: grp, battle: null, after: null,
+      prizesTaken: 0, prizeMorale: 0, captives: 0, force: null, home: o.home, encounter: o.voyage, condition: o.condition,
+      event: { hold: !!o.hold },
+    };
+    M().start(state, game, "node");
+    C().begin(state, game, grp, "hunter");
+    if (o.surrender) C().surrendered(state, game); else C().openEvent(state, game, o);
+    checkBattleOver(state, game);
     return game;
   }
 
@@ -1409,6 +1440,6 @@
     canReadAhead: canReadAhead, readAhead: readAhead, stormCheck: stormCheck, repairShares: repairShares,
     hullOptions: hullOptions, fleetCap: fleetCap, devFleetShip: devFleetShip, checkBattleOver: checkBattleOver,
     loadCargo: loadCargo, loadPicked: loadPicked, currentPrize: currentPrize, mergeChips: mergeChips,
-    afterLeg: afterLeg, provisionsLine: provisionsLine, startEncounter: startEncounter, promoteFleetShip: promoteFleetShip, asFlagship: asFlagship, canMakeFlagship: canMakeFlagship, makeFlagship: makeFlagship,
+    afterLeg: afterLeg, provisionsLine: provisionsLine, startEncounter: startEncounter, startEvent: startEvent, comesFirst: comesFirst, promoteFleetShip: promoteFleetShip, asFlagship: asFlagship, canMakeFlagship: canMakeFlagship, makeFlagship: makeFlagship,
   };
 })();
