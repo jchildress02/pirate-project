@@ -552,6 +552,8 @@
       state.ship.hull = state.ship.hullMax;
       if (state.ship.rigging === "frayed") { state.ship.rigging = "sound"; state.ship.speed = state.ship.speedMax; }
       var t = state.captain.tags;
+      state.world.careenedAt = state.time.year * 4 + state.time.season;
+      ["Fouled Hull", "Scraped Hull"].forEach(function (x) { if (t.indexOf(x) >= 0) t.splice(t.indexOf(x), 1); });
       if (t.indexOf("Careened") < 0) t.push("Careened");
       // +1 Outrun and Maneuver through Spring and Summer: the tag lapses at Summer's end.
       state.captain.tagsUntil = state.captain.tagsUntil || {};

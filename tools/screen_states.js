@@ -32,6 +32,12 @@
     return s;
   }
   function met(s) { [].slice.call(arguments, 1).forEach(function (id) { (s.npcs[id] = s.npcs[id] || {}).met = true; }); return s; }
+  // A voyage to Norfolk that meets one event, with a prize in company.
+  function event(id, prep) {
+    var s = base(); PC.hunt.devFleetShip(s, "Brig"); s.fleet.forEach(function (f) { f.kind = "prize"; });
+    if (prep) prep(s);
+    s.flags.devForceEvent = id; PC.world.sail(s, "norfolk"); return s;
+  }
   // A hurricane played with its rolls set: picks are the choices, and every roll fails
   // but the Endure at the end, when there is one.
   function hurricane(picks, n) {
@@ -275,6 +281,14 @@
     ["hurricane-wrecked", function () { return hurricane([1, 0], 2); }, [], "against the shoals"],
     ["hurricane-ashore", function () { var s = hurricane([1, 0], 2); PC.voyageEvents.next(s); return s; }, [], "You’re alive"],
     ["voyage-event", function () { var s = base(); s.flags.devForceEvent = "ve_w01_noreaster"; PC.world.sail(s, "norfolk"); return s; }, [], "Nor’easter"],
+
+    ["minor-omen", function () { return event("ve_c16"); }, [], "death coming"],
+    ["minor-fight", function () { return event("ve_w09"); }, ['[data-act="evchoose"]'], "burning sail"],
+    ["minor-articles", function () { return event("ve_c03"); }, ['[data-act="evchoose"]:has-text("Pick up a pen")'], "Which one"],
+    ["minor-lashes", function () { var s = event("ve_c02"); s.articles.terms.discipline = "lenient"; return s; }, ['[data-act="evchoose"]:has-text("Twelve lashes")'], "Break the Articles"],
+    ["minor-prize", function () { return event("ve_t06"); }, ['[data-act="evchoose"]:has-text("let her sink")'], "Lost the"],
+    ["minor-rob", function () { return event("ve_s11"); }, ['[data-act="evchoose"]:has-text("Rob her")'], "good barrels"],
+    ["minor-ransom", function () { var s = event("ve_d04"); s.world.arrivals = [{ line: "The captain’s employers pay for him.", purse: 0, pot: 200 }]; PC.voyageEvents.choose(s, 3); PC.voyageEvents.next(s); return s; }, [], "Where does the 200 gold go"],
 
     ["hunt-scout", function () { return weather("Fair", { kind: "ship", flag: "Avalon", cls: "Barque" }); }, [], "No letter"],
     ["hunt-convoy", function () { return weather("Fair", { kind: "convoy" }); }, [], "in convoy"],

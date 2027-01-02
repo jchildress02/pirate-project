@@ -1130,6 +1130,22 @@
     (r.jettisoned || []).forEach(function (x) { out.chips.push({ icon: "cargo", text: "Over the side: " + x.n + " " + x.what, ink: "bad" }); });
   }
 
+  // A prize ship lost at sea (The Prize Crew Signals Distress): her crew come back but
+  // for the share who drown, and the other ships keep what cargo they've room for.
+  // Returns chips.
+  function losePrize(state, f, drown) {
+    var out = [{ icon: "hull", text: "Lost the " + (f.name || f.cls), ink: "bad" }], n = Math.round((f.crew || 0) * drown), t = f.crewTiers || (f.crewTiers = { Green: f.crew || 0 });
+    if (n) { out.push({ icon: "officer", text: n + " hand" + (n === 1 ? "" : "s") + " drowned", ink: "bad" }); PC.crew.noteDead(state, n); }
+    E().TIER_ORDER.forEach(function (k) { var d = Math.min(n, t[k] || 0); t[k] = (t[k] || 0) - d; f.crew -= d; n -= d; });
+    state.fleet = state.fleet.filter(function (x) { return x !== f; });
+    var h = handsComeHome(state, f);
+    if (h.home) out.push({ icon: "officer", text: h.home + " hand" + (h.home === 1 ? "" : "s") + " back aboard", ink: "good" });
+    if (h.paid) out.push({ icon: "gold", text: h.paid + " with no berth paid off: −" + (h.paidOff.crew + h.paidOff.purse) + " gold", ink: "bad" });
+    (PC.crew.jettisonOverflow(state) || []).forEach(function (x) { out.push({ icon: "cargo", text: "Lost with her: " + x.n + " " + x.what, ink: "bad" }); });
+    PC.state.addLog(state, "The " + f.cls + (f.name ? " " + f.name : "") + " went down at sea.");
+    return out;
+  }
+
   // ---- Laying a ship up at anchor (§22.7, §20.4, §28.2; Milestone 8, PR 3) ----
   // Any ship but the flagship, from the Docks: 10% of hull value up front
   // and 3% a season; Wary or better with the port's faction (+20% at Wary);
@@ -1621,7 +1637,8 @@
     var hl = PC.holdings ? PC.holdings.collect(state, id) : null;
     if (hl) got.push(hl);
     // Whoever he brought in goes ashore (voyage events), with what they leave him.
-    (state.world.arrivals || []).forEach(function (a) { if (a.purse) state.money.purse += a.purse; got.push(a.line + (a.purse ? " (+" + a.purse + " gold, into your purse)" : "")); });
+    var potGold = 0; // gold he can keep or share (the arrival's own buttons)
+    (state.world.arrivals || []).forEach(function (a) { if (a.purse) state.money.purse += a.purse; potGold += a.pot || 0; got.push(a.line + (a.purse ? " (+" + a.purse + " gold, into your purse)" : "")); });
     state.world.arrivals = [];
     state.world.deadSincePort = 0;
     var c = state.crew;
@@ -1643,8 +1660,9 @@
       var back = 0;
       // The sick, and a leg set well, recover for certain (voyage events).
       var sure = Math.min(c.sure || 0, c.wounded);
-      for (var i = sure; i < c.wounded; i++) if (r() < rate) back++;
-      back += sure; c.sure = 0;
+      var gone = Math.min(c.maimed || 0, c.wounded - sure); // a leg that had to come off
+      for (var i = sure + gone; i < c.wounded; i++) if (r() < rate) back++;
+      back += sure; c.sure = 0; c.maimed = 0;
       var maimed = c.wounded - back;
       // Recovered hands rejoin at their own tier (the hunt tracks the
       // wounded by tier, §24.9); any untracked rejoin as Green.
@@ -1695,6 +1713,7 @@
         chips: PC.world.placeRead(all.map(function (l) { return { icon: "port", text: l }; }).concat(v ? v.chips : []), v),
         tell: all.filter(function (l) { return quiet.indexOf(l) < 0; }), extra: PC.world.voyageExtra(v), bill: bill };
       if (ok) p.ok = ok;
+      if (potGold) p.potGold = potGold;
       return (state.location.popup = p);
     };
     if (firstScene) {
@@ -1741,6 +1760,7 @@
   }
 
   PC.node = {
+    losePrize: losePrize,
     sellProvisions: sellProvisions,
     provisionsSellPrice: provisionsSellPrice,
     sellAll: sellAll, trackTown: trackTown, firstDay: firstDay, sunny: sunny, topUp: topUp,

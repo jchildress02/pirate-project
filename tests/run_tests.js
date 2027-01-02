@@ -8,7 +8,7 @@ var root = path.join(__dirname, "..");
 [
   "js/rng.js", "js/checks.js", "js/runlog.js", "js/meters.js", "js/letters.js", "js/state.js", "js/text.js", "js/npcs.js", "js/crew.js", "js/articles.js", "js/node.js", "js/scenes.js", "js/quests.js", "js/officers.js", "js/rumors.js", "js/validate.js", "js/creator.js", "js/minigames.js", "js/salvage.js", "js/drinking.js", "js/liarsdice.js", "js/hunt_gen.js", "js/combat.js", "js/hunt.js", "js/summary.js", "js/world.js", "js/weather.js", "js/voyage_events.js", "js/norfolk.js", "js/inspections.js", "js/forgery.js", "js/admiralty.js", "js/prison.js", "js/escape.js", "js/mutiny.js", "js/bounties.js", "js/wanted.js", "js/items.js", "js/shop.js", "js/holdings.js", "js/stash.js", "js/landbattle.js", "js/landgame.js", "js/scripted_sea.js", "js/setpiece.js", "js/ocracoke_after.js", "js/mood.js", "js/devtools.js",
   "content/art.js", "content/check_types.js", "content/modifiers.js", "content/items.js", "content/creator.js", "content/ships.js", "content/names.js", "content/economy.js", "content/articles.js",
-  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js", "content/ocracoke_after.js",
+  "content/test_captain.js", "content/test_scenes.js", "content/ocracoke.js", "content/ocracoke_scenes.js", "content/quests.js", "content/rumors.js", "content/officer_lines.js", "content/minigames.js", "content/hunt.js", "content/world.js", "content/weather.js", "content/norfolk.js", "content/voyage_events.js", "content/voyage_minor.js", "content/norfolk_scenes.js", "content/inspection_scenes.js", "content/admiralty_scenes.js", "content/prison.js", "content/mutiny.js", "content/bounties.js", "content/wanted_man.js", "content/holdings.js", "content/stash.js", "content/landbattle.js", "content/setpiece_sea.js", "content/setpiece_ocracoke_pirate.js", "content/setpiece_ocracoke_key.js", "content/ocracoke_after.js",
 ].forEach(function (f) { require(path.join(root, f)); });
 var PC = globalThis.PC;
 PC.voyageEvents.off = true; // the voyage-event tests (PR 4) turn them on themselves
@@ -2958,11 +2958,11 @@ test("the registry: written events have choices and results; every approved even
   V.written.concat([V.hurricane], V.approved, V.officerAtSea, V.officerInPort).forEach(function (e) {
     ok(!seen[e.id], "duplicate " + e.id); seen[e.id] = true;
     if (e.placeholder) return;
-    ok(e.setup, e.id + " has a setup");
+    ok(e.setup || e.openings, e.id + " has a setup");
     (e.choices || []).forEach(function (c) { ok(c.result || c.clean || c.bottle || c.founderSecond, e.id + ": " + c.label); });
   });
-  eq(V.written.length, 15);
-  ok(V.approved.length >= 45, "the placeholders");
+  eq(V.written.length, 44);
+  ok(V.approved.length >= 15, "the placeholders");
   ok(!V.approved.some(function (e) { return e.cat === "uncanny" && e.weight; }), "the unwritten spooky ones aren't drawn");
   ok(!/jolly boat/i.test(JSON.stringify(V)));
 });
@@ -3024,12 +3024,12 @@ test("a storm: running before the wind needs a 2-action voyage; clean gives an a
 
 test("a placeholder card plays its name and description, and changes nothing", function () {
   ve("ve5", function (s, V) {
-    quietSea(V); s.flags.devForceEvent = "ve_t02";
+    quietSea(V); s.flags.devForceEvent = "ve_u04";
     var before;
     PC.world.sail(s, "norfolk");
     before = JSON.stringify([s.crew, s.ship, s.provisions, s.money]);
     var v = PC.voyageEvents.view(s);
-    eq(v.phase, "placeholder"); ok(/^PLACEHOLDER \(Fouled Bottom\)/.test(v.text));
+    eq(v.phase, "placeholder"); ok(/^PLACEHOLDER \(The Whale Carcass\)/.test(v.text));
     s.ap.left = 7; var real = PC.node.arrive; PC.node.arrive = function () { return null; };
     try { PC.voyageEvents.next(s); } finally { PC.node.arrive = real; }
     eq(JSON.stringify([s.crew, s.ship, s.provisions, s.money]), before);
@@ -3067,7 +3067,7 @@ test("the leg home: a card waits before the arrival", function () {
   ve("ve8", function (s, V) {
     quietSea(V);
     var g = PC.hunt.start(s); g.phase = "batchEnd";
-    s.flags.devForceEvent = "ve_t02";
+    s.flags.devForceEvent = "ve_u04";
     PC.hunt.sailHome(s, g); PC.minigames.leave(s);
     eq(s.current.screen, "event");
     PC.voyageEvents.next(s);
@@ -7505,6 +7505,115 @@ test("the Gaming Tables: ten times the stake, and the whole of it on one game ma
   eq(PC.minigames.view(s).stakes, [25, 500]); PC.liarsdice.newGame(s, 495); ok(s.captain.tags.indexOf("High Roller") < 0); g.round = null; PC.liarsdice.newGame(s, 500); ok(s.captain.tags.indexOf("High Roller") >= 0);
   ok(PC.checks.assess(s, { type: "Cards & Dice", dr: 3 }).parts.some(function (p) { return p.label === "High Roller" && p.value === 1; }));
   var t = m7("p16c-12"); t.location = { node: "ocracoke", place: "tavern", queue: [] }; t.money.purse = 2000; PC.liarsdice.start(t); eq(PC.minigames.view(t).stakes, [25, 50], "an ordinary night is as it was");
+});
+
+// ---- Build 0.17, PR 4: the minor voyage events ----
+console.log("Build 0.17, PR 4: the minor voyage events (Records, Part 3)");
+// A save every condition fits: the officers, the letter, the cat, a prize in company, a full hold.
+function rich(s) {
+  s.provisions = 20; s.cargo.goods = { Rice: { clean: 8, dirty: 0 }, "Kill-devil rum": { clean: 8, dirty: 0 } }; s.cargo.treasure = { clean: 2, dirty: 0 };
+  s.ship.cargo = Math.max(s.ship.cargo, 120); s.ship.crewMax = 90; s.money.purse = 500; s.money.crew = 1000;
+  s.crew.tiers = { Green: 20, Able: 10, Seasoned: 5, Veteran: 0 }; s.crew.count = 35; s.crew.wounded = 0; s.crew.woundedTiers = {};
+  s.articles = s.articles || PC.articles.sign(s, PC.articles.defaults ? PC.articles.defaults() : {}).articles;
+  ["Surgeon", "Carpenter", "Gunner"].forEach(function (t, i) { var o = PC.officers.generate(s, "ocracoke", "rich|" + t, "rich_" + t); o.type = t; o.voice = i ? o.voice : "Superstitious"; o.secondary = i === 1 ? "Devout" : o.secondary; o.joined = { year: 1754, season: 0 }; s.officers.push(o); });
+  s.captain.items = s.captain.items.concat("Ginger Cat"); s.meters.standing.frisia = 25;
+  s.fleet = [{ id: "pz", kind: "prize", cls: "Sloop", name: "Lucky Star", hull: 30, hullMax: 42, guns: 6, gunsMax: 8, crew: 8, crewMin: 5, crewMax: 30, crewTiers: { Able: 8 }, cargo: 20, size: 2, speed: 4 }];
+  return s;
+}
+function playAll(list) { // every choice and every result of every event
+  var said = [];
+  list.forEach(function (e) {
+    var pages = [[null, e]].concat(Object.keys(e.steps || {}).map(function (k) { return [k, e.steps[k]]; }));
+    pages.forEach(function (pg) {
+      (pg[1].choices || []).forEach(function (c, i) {
+        (c.check ? ["clean", "partial", "setback"] : ["result"]).forEach(function (o) {
+          ve(["all", e.id, pg[0], i, o].join("|"), function (s, V) {
+            quietSea(V); rich(s);
+            if (/flaw/.test(JSON.stringify(c.shows || {})) && !/not/.test(JSON.stringify(c.shows))) s.captain.flaws = ["Gambler"];
+            s.flags.devForceEvent = e.id; PC.world.sail(s, "norfolk");
+            s.voyage.cur.step = pg[0] || undefined;
+            var w = PC.voyageEvents.view(s), x = w.choices.filter(function (y) { return y.index === i; })[0];
+            if (!x) { said.push(e.id + " hides " + i); return; }
+            ok(!x.lock, e.id + ": " + x.lock);
+            var r = withForced([o], function () { return PC.voyageEvents.choose(s, i); });
+            [w.text, r.label, r.text].forEach(function (t) { ok(!/undefined|\[[A-Za-z]|\{[a-zA-Z.:]+\}/.test(t), e.id + ": " + t); });
+            r.chips.forEach(function (ch) { ok(ch.text && !/undefined|NaN/.test(ch.text), e.id + " chip " + ch.text); });
+            ok(s.crew.count >= 0 && s.provisions >= 0 && s.ship.hull >= 1);
+            PC.state.deserialize(PC.state.serialize(s));
+            if (s.voyage.cur.phase === "result") { PC.voyageEvents.next(s); ok(s.current.screen !== "event" || s.voyage.cur, e.id + " goes on"); }
+          });
+        });
+      });
+    });
+  });
+  return said;
+}
+var MINORS = "w04 w06 w08 w09 w12 s07 s08 s11 c02 c03 c04 c12 c13 c15 c16 h02 h03 h05 t01 t02 t04 t05 t06 t08 d03 d04 d07 f01 f05".split(" ").map(function (k) { return "ve_" + k; });
+test("the 29 minor events: every choice and every result plays, in a save that can take them all", function () {
+  var V = PC.data.voyageEvents, list = MINORS.map(function (id) { var e = PC.voyageEvents.byId(id); ok(e && e.choices, id + " is written"); return e; });
+  ok(!V.approved.some(function (e) { return MINORS.indexOf(e.id) >= 0; }), "none is still a placeholder");
+  list.forEach(function (e) { e.choices.forEach(function (c) { if (c.check) PC.checks.checkTypeInfo ? PC.checks.checkTypeInfo(c.check.type) : ok(PC.data.checkTypes[c.check.type], e.id + " " + c.check.type); }); });
+  eq(playAll(list), []);
+});
+function one(seed, id, fn, prep) { ve(seed, function (s, V) { quietSea(V); rich(s); if (prep) prep(s); s.flags.devForceEvent = id; PC.world.sail(s, "norfolk"); fn(s, PC.voyageEvents); }); }
+var LEGZ = { zone: "north", ap: 1, from: "ocracoke", to: "norfolk", mode: "voyage" };
+function pool(s, v) { return PC.voyageEvents.generalPool(s, Object.assign({}, LEGZ, v)); }
+test("when they come up: the Banks, the letter, a prize this season, a hull four seasons dirty, the posture", function () {
+  var s = rich(m7("mi1")); s.fleet = []; s.officers = []; s.captain.flaws = []; s.crew.tiers = { Green: 5, Able: 30, Seasoned: 0, Veteran: 0 };
+  s.world.devOutlook = { stamp: PC.state.stamp(s), north: "Fair", south: "Fair" };
+  var p = pool(s); ["ve_w08", "ve_w09", "ve_c04", "ve_c13", "ve_c15", "ve_c16", "ve_t02", "ve_t06", "ve_f05", "ve_h03", "ve_s07"].forEach(function (k) { ok(!p[k], k); });
+  ok(pool(s, { mode: "leg" }).ve_w08, "a hunt on the Banks"); ok(!pool(s, { mode: "leg", zone: "south" }).ve_w08); ok(pool(s, { ap: 3 }).ve_h03, "a long voyage"); ok(pool(s, { ap: 1 }).ve_t08 && !pool(s, { ap: 2 }).ve_t08);
+  s.provisions = 3; ok(pool(s).ve_h03, "hardly anything to eat");
+  s.flags.prizeStamp = PC.state.stamp(s); ok(pool(s).ve_c04);
+  s.time.year = 1755; ok(pool(s).ve_t02); s.world.careenedAt = 1755 * 4; ok(!pool(s).ve_t02);
+  s.captain.flaws = ["Superstitious"]; ok(pool(s).ve_c16);
+  s.world.posture = "Distracted"; var w = pool(s, { zone: "south" }).ve_s07; s.world.posture = "Hunter"; eq(pool(s, { zone: "south" }).ve_s07, w * 2);
+});
+test("Burial at Sea goes ahead of the others once three hands have died, and a year apart", function () {
+  ve("mi2", function (s, V) {
+    V.SLOT_CHANCE = 1; s.world.deadSincePort = 3; s.crew.count = 20; PC.world.sail(s, "norfolk"); eq(s.voyage.cur.id, "ve_c13");
+    PC.voyageEvents.choose(s, 3); V.SLOT_CHANCE = 0; PC.voyageEvents.next(s); s.world.deadSincePort = 9; ok(!PC.voyageEvents._test(s, null, { dead: 30 }));
+    ok(s.world.veCooldown.ve_c13 != null);
+  });
+});
+test("the Articles: loosening one from the card is an amendment (+3), a broken promise costs 10, twelve lashes break Lenient terms (−20, Pressure +2)", function () {
+  one("mi3", "ve_c03", function (s, V) {
+    var g = s.articles.greed, mo = s.crew.morale; V.choose(s, 2); var v = V.view(s); ok(v.choices.length > 3);
+    V.choose(s, 0); ok(s.articles.greed < g); eq(s.crew.morale, mo + 3);
+  }, function (s) { s.crew.morale = 50; });
+  one("mi4", "ve_c03", function (s, V) {
+    withForced(["clean"], function () { V.choose(s, 1); }); eq(s.flags.promisedTerms, s.articles.greed);
+    var t = s.articles.terms, mo; V.next(s); s.articles = null; s.crew.morale = 60; withForced(["clean"], function () { PC.articles.sign(s, t); }); ok(s.crew.morale <= 50, "the same terms again: " + s.crew.morale); eq(s.flags.promisedTerms, undefined);
+  });
+  one("mi5", "ve_c02", function (s, V) {
+    var mo = s.crew.morale = 60, c = V.view(s).choices[1]; s.articles.terms.discipline = "lenient"; ok(V.view(s).choices[1].breach); s.crew.pressure = 0;
+    V.choose(s, 1); eq(s.crew.morale, mo - 23); eq(s.crew.pressure, 2);
+  });
+});
+test("the prize in company: lost, her hands come back and the hold keeps what fits; left to manage, half of them drown", function () {
+  one("mi6", "ve_t06", function (s, V) { var n = s.crew.count; V.choose(s, 2); eq(s.fleet.length, 0); eq(s.crew.count, n + 8); });
+  one("mi7", "ve_t06", function (s, V) { var n = s.crew.count; V.choose(s, 3); eq(s.crew.count, n + 4); eq(s.world.deadSincePort, 4); });
+  one("mi8", "ve_t06", function (s, V) { eq(V.view(s).choices[0].check.dr, 1, "a Carpenter aboard"); withForced(["partial"], function () { V.choose(s, 0); }); eq(s.fleet[0].hull, 19); });
+});
+test("a leg that had to come off is paid by the Articles at the next port; one set well always mends", function () {
+  one("mi9", "ve_c12", function (s, V) { V.choose(s, 2); eq(s.crew.maimed, 1); V.next(s); eq(s.crew.wounded, 0); eq(s.crew.maimed, 0); ok(s.location.popup.bill.owe.some(function (o) { return o.what === "maimed" && o.hands === 1; }), "on the bill"); });
+  one("mi10", "ve_c12", function (s, V) { V.choose(s, 1); var n = s.crew.count; V.next(s); eq(s.crew.count, n + 1); });
+});
+test("gold at the next port asks whose it is; a fee takes the purse, then the crew's; a chart is a curiosity", function () {
+  one("mi11", "ve_d04", function (s, V) { withForced(["clean"], function () { V.choose(s, 1); }); V.next(s); eq(s.location.popup.potGold, 200); });
+  one("mi12", "ve_s07", function (s, V) { withForced(["partial"], function () { V.choose(s, 1); }); eq(s.money.purse, 0); eq(s.money.crew, 970); }, function (s) { s.money.purse = 20; });
+  one("mi13", "ve_d07", function (s, V) { withForced(["clean"], function () { V.choose(s, 1); }); ok(s.captain.items.indexOf("Secret Chart") >= 0); ok(!PC.items.byName || PC.items.byName("Secret Chart")); });
+});
+test("the hull: scraped is +1 to outrun and maneuver until the season ends and counts as careened; fouled is −1 and a careening clears it", function () {
+  one("mi14", "ve_t02", function (s, V) {
+    var e = PC.checks.assess(s, { type: "Outrun", dr: 2 }, {}).edge; V.choose(s, 2); eq(PC.checks.assess(s, { type: "Outrun", dr: 2 }, {}).edge, e - 1);
+    V.next(s); PC.state.advanceSeason(s); ok(s.captain.tags.indexOf("Fouled Hull") < 0);
+  });
+  one("mi15", "ve_t02", function (s, V) { withForced(["clean"], function () { V.choose(s, 1); }); ok(s.captain.tags.indexOf("Scraped Hull") >= 0); ok(!PC.voyageEvents._test(s, null, { uncareened: 1 })); });
+});
+test("a store is opened drink first and cheapest first, and the offer goes when there's nothing to open", function () {
+  one("mi16", "ve_c13", function (s, V) { var r = s.cargo.goods["Kill-devil rum"].clean; V.choose(s, 2); ok(s.cargo.goods["Kill-devil rum"].clean < r); });
+  one("mi17", "ve_c13", function (s, V) { ok(!V.view(s).choices.some(function (c) { return /Drink to them/.test(c.label); })); }, function (s) { s.cargo.goods = { Tobacco: { clean: 5, dirty: 0 } }; });
 });
 
 test("every game file parses, the drawing ones too", function () {

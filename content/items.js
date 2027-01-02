@@ -154,6 +154,9 @@
     ["Inca Crown", "Very Rare", 11000, "display", "While displayed: Dread floor +5", { dreadFloor: 5 }, { curio: true }],
     ["Van Helsing Family Ring", "Very Rare", 10000, "trinket", "+1 Persuade [Underworld]; unlocks a scene with Morgana", { edge: P(["Persuade"], 1, W.under) }, { unique: true, cael: true }],
     ["A Special Little Box", "Rare", 2000, "inventory", "Opens with Lockpicks; contents seeded at purchase", {}, { unique: true, cael: true, inert: "opening it comes with Cael" }],
+    // An Uncharted Cay (VE-D07).
+    ["Secret Chart", "Uncommon", 200, "inventory", "None: an island on no other chart. Maelis buys it", {}, { curio: true, notSold: true }],
+    ["Rough Chart", "Uncommon", 60, "inventory", "None: an island, more or less. Maelis buys it", {}, { curio: true, notSold: true }],
     ["Forged Treasure Map", "Uncommon", 40, "inventory", "None: a beautiful fake. Maelis buys it", {}, { curio: true }],
     // ---- Relics (§35.4): Very Rare, never sold in shops ----
     ["Giant Tooth", "Very Rare", 9000, "display", "While displayed: Dread floor +10", { dreadFloor: 10 }, { relic: true, notSold: true }],

@@ -359,6 +359,8 @@
     var mloss = Math.floor(100 * killed / start / 2);
     if (mloss) { PC.crew.addMorale(state, -mloss); battleChips.push({ icon: "morale", text: "Morale −" + mloss + " for the dead", ink: "bad" }); chips.push(Object.assign(mchip("morale", "morale", -mloss, "Crew morale {+n}"), { why: "for the dead" })); }
     PC.crew.noteDead(state, killed);
+    if (fought) state.flags.foughtStamp = PC.state.stamp(state);
+    if (b.captured.length) state.flags.prizeStamp = PC.state.stamp(state);
     if (fought) delete state.flags.dampPowder; // damp powder lasts one battle (§44; build 0.17)
     if (killed) battleChips.push({ icon: "cond", text: plural(killed, "hand") + " killed", ink: "bad" });
     var w = Object.keys(b.woundedTiers).reduce(function (a, k) { return a + b.woundedTiers[k]; }, 0);

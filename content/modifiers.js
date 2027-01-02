@@ -124,6 +124,9 @@
   // Earned by the biggest stake at the Winter tables (ruled December 30; "Gambler" is a flaw's name already).
   add("High Roller", { edge: plus(["Cards & Dice"], 1) });
   add("Hangover", { edge: plus(["Keep Watch", "Notice Danger", "Read People"], -1) });
+  add("Scraped Hull", { edge: plus(["Outrun", "Maneuver"], 1) }); // Fouled Bottom (VE-T02); the names are placeholders
+  add("Fouled Hull", { edge: plus(["Outrun", "Maneuver"], -1) });
+  add("Chilled", { edge: plus(["Endure"], -1) }); // Winter Cold Snap (VE-W12)
   add("Waterlogged", { edge: plus(["Endure"], -1) }); // placeholder (§14.5)
   add("Card Sharp", { reroll: reroll(["Cards & Dice"]) });
   // Old ailments, rebalanced in the Creator chat (§12.4): one often-rolled

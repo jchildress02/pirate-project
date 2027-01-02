@@ -480,7 +480,11 @@
     "mutstand": function () { PC.mutiny.lastStand(state); },
     "mutcarry": function () { UI.mgMark = 0; PC.mutiny.carryOn(state); },
     "mutafter": function () { PC.mutiny.afterLoss(state); },
-    "evchoose": function (el) { PC.voyageEvents.choose(state, Number(el.dataset.i)); },
+    "evchoose": function (el) {
+      var i = Number(el.dataset.i), c = PC.voyageEvents.view(state).choices.filter(function (x) { return x.index === i; })[0];
+      if (c && c.breach && confirmFirst(el, "Break the Articles?", PC.data.voyageEvents.lines.breach, "Do it anyway")) return; // §26.7
+      PC.voyageEvents.choose(state, i);
+    },
     "evnext": function (el) { PC.voyageEvents.next(state, el.dataset.pot); },
     "evvote": function (el) { PC.voyageEvents.vote(state, el.dataset.forOfficer || null); },
     "evreact": function (el) { PC.voyageEvents.voteReact(state, el.dataset.react); },
