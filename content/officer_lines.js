@@ -126,6 +126,39 @@
     mentorFirstArticles: "“Well done, Captain. Remember, those Articles are binding. Breaking them is a serious betrayal of the crew.”",
   };
 
+  // An officer's death (§25.12; the S25 appendix, list 8): the scene, and his last
+  // words by voice. A Named officer has his own (`lastWords` on his record).
+  PC.data.officerDeath = {
+    scene: "You find [Name] slumped against the railing, pale as a sheet, blood gushing from his chest. You kneel beside him as he takes his final breaths. [Line] he says softly. As the light leaves his eyes, you reach out and gently close them for good.",
+    mentor: "“There’s nothing left to teach you, {captain.lad}. I know you’ll be just fine.”",
+    lastWords: {
+      "Jovial": "“Pour one out for me, Captain.”",
+      "Kindly": "“You were always good to me, Captain.”",
+      "Yarn-Spinner": "“That’s all for my story, then.”",
+      "Shanty-Singer": "“Write a song about me, would you?”",
+      "Eager": "“I just wanted to make you proud, Captain.”",
+      "Prankster": "“Bit of a poor joke, this one.”",
+      "Sot": "“Got any rum for a dying man?”",
+      "Gossip": "“I have something really important to tell you…”",
+      "Daredevil": "“No regrets.”",
+      "Old Salt": "“Guess this old sailor’s headed for the locker. It’s been an honor, Captain.”",
+      "Devout": "“Though I walk through the valley of the shadow of death, I will fear no evil…”",
+      "By-the-Book": "“But…I did everything right…”",
+      "Penny-Pincher": "“And I didn’t even get to spend all that gold.”",
+      "Ambitious": "“I had so much more to do…”",
+      "Proud": "“I die with my head held high.”",
+      "Superstitious": "“Just my luck.”",
+      "Godless": "“Darkness. It’s all just darkness.”",
+      "Paranoid": "“I knew I felt someone behind me…”",
+      "Secretive": "“Some secrets, I take to the grave.”",
+      "Frightening": "“I’ll be back.”",
+      "Bloodthirsty": "“Always did love the taste of blood.”",
+      "Schemer": "“All my plans…for nought…”",
+      "Lonesome": "“I’m glad to have you by my side, Captain. Always have been.”",
+      "Grudge-Keeper": "“You got that bastard back for this, right?”",
+    },
+  };
+
   // §25.5 The captain's leaning: each trait or flaw leans toward one tag.
   PC.data.officerLeaning = {
     "Compassionate": "Mercy", "Generous": "Generosity", "Bold": "Risk", "Patient": "Caution", "Wary": "Caution",
@@ -151,6 +184,7 @@
       drive: "Pleasure", fear: "The Uncanny", startRung: "Friendly",
       hiringIntro: "Davey sits by himself in the corner, peeling paint chips off the wall. His face brightens as he notices you walk up. \"Oh, it's you again! Want me to join your crew?\"",
       dismissal: "\"Oh... okay. The monkeys will keep me company.\"",
+      lastWords: "“I wish I could have made more friends.”",
     },
   };
 })();

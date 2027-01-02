@@ -37,13 +37,13 @@
   S("nor_lounge", {
     title: "The Admiralty House", where: "Norfolk, the Admiralty House lounge",
     setup: "The Admiralty House is a stately, well-appointed building in the center of town. As you enter through the heavy double doors, you're greeted by the smell of coffee blended with fine incense. You find yourself in a comfortable, wood-paneled lounge, filled with plush armchairs next to polished wooden end tables. Fine art and sprawling tapestries cover every wall as sunlight streams through the windows, bathing the room in a golden glow.\n\n" +
-      "On the far side of the lounge, an elegant wooden desk sits in front of an equally elegant mahogany door. A square-jawed young man in a gold naval uniform sits at the desk, deep in concentration as he writes with a red-plumed quill. His face brightens when he notices you walking through the doors.\n\n" +
+      "On the far side of the lounge, an elegant wooden desk sits in front of an equally elegant mahogany door. A square-jawed young man in a lieutenant's gold uniform sits at the desk, deep in concentration as he writes with a red-plumed quill. His face brightens when he notices you walking through the doors.\n\n" +
       "\"Ah, hello! My apologies, I almost didn't notice you,\" he says with a refined London accent, setting down the quill and rising to his feet. \"Welcome to the Admiralty House. I don't believe I've had the pleasure.\"",
     choices: [
       C("Are you Admiral Key?", [], R("The man laughs. \"Oh, goodness no. I'm Lieutenant Howe. The Admiral is my commanding officer.\"", [{ meet: "howe" }, { flag: "howe_named" }], "nor_lounge_2", ON())),
-      C("I saw the notice in the tavern. It said you're looking for captains.", [], R("\"Ah, excellent! I didn't think anyone would respond to that advertisement.\" He clears his throat. \"The Admiral will be delighted!\"", [{ meet: "howe" }], "nor_lounge_2", ON()),
+      C("I saw the notice in the tavern. It said you're looking for captains.", [], R("\"Ah, excellent! I didn't think anyone would respond to that advertisement.\" He clears his throat. \"The Admiral will be delighted!\"", [], "nor_lounge_2", ON()),
         { hiddenUnless: { flag: "saw_howe_advert" } }),
-      C("I'm looking to earn some coin.", [], R("\"Then you're in the right place, friend. Our holds are full of the King's gold, and we can make a loyal friend quite rich indeed.\"", [{ meet: "howe" }], "nor_lounge_2", ON())),
+      C("I'm looking to earn some coin.", [], R("\"Then you're in the right place, friend. Our holds are full of the King's gold, and we can make a loyal friend quite rich indeed.\"", [], "nor_lounge_2", ON())),
     ],
   });
 
@@ -84,9 +84,7 @@
       { when: { notFlag: "lounge_ledger" }, text: "The mahogany door swings open and the uniformed officer walks back out.\n\n" },
       { when: { flag: "lounge_sat" }, text: "\"Wasted no time in getting yourself comfortable, I see,\" he observes with a wry smile. \"Not that I blame you, I've snuck a nap in that chair plenty of times.\"\n\n" },
       { when: { flag: "lounge_tapestry" }, text: "\"Ah, I see you're admiring the Highland Tapestry of King Tristan. The Admiral insisted on bringing it all the way from Edinburgh. It's quite famous, apparently.\" He lowers his voice. \"They say the Admiral's the finest leader Scotland's had since, but don't tell him I said that.\"\n\n" },
-      // He gives his name if he hasn't yet (Playtest Pins 0.12, 2-20). PLACEHOLDER (Fill-In Sheet Part 5, slot 1C).
-      { when: { all: [{ notFlag: "howe_named" }, { notFlag: "howe_caught_ledger" }] }, text: "\"Forgive me, I never introduced myself. Lieutenant Howe, the Admiral's flag lieutenant.\" " },
-      { when: { all: [{ notFlag: "howe_named" }, { flag: "howe_caught_ledger" }] }, text: "\"Lieutenant Howe,\" he says stiffly. \"The Admiral's flag lieutenant.\" " },
+      // If he hasn't given his name, it comes from Key, over the coffee (ruled December 31, 2026).
       { when: { notFlag: "howe_caught_ledger" }, text: "\"The Admiral will see you now,\" he says." },
       { when: { flag: "howe_caught_ledger" }, text: "\"The Admiral will see you now,\" he says coldly." },
     ],
@@ -97,7 +95,7 @@
   S("nor_key_again", {
     kind: "beat", title: "The Admiralty House", where: "Norfolk, the Admiralty House lounge",
     firesWhen: { all: [{ flag: "lounge_seen" }, { notFlag: "key_met" }] },
-    setup: "Lieutenant Howe looks up from his ledger. \"Ah, Captain. The Admiral will see you now.\"",
+    setup: [{ when: { flag: "howe_named" }, text: "Lieutenant Howe" }, { when: { notFlag: "howe_named" }, text: "The Lieutenant" }, " looks up from his ledger. \"Ah, Captain. The Admiral will see you now.\""],
     choices: [C("Follow him.", [], R("", [], "sp1_key"))],
   });
 
@@ -120,7 +118,7 @@
 
   KS("sp1_key_2", {
     setup: "\"I'm glad you came to visit me,\" he says, walking over to the nearest window and pulling back the drapes to douse the room in sunshine and expose an unbroken view of the tremendous warships that slumber in the harbor. \"We'll take all the help we can get.\"\n\n" +
-      "You hear a light knock at the door, before Lieutenant Howe edges into the room carrying a fine silver platter with a gleaming coffee pot and two sets of expensive china. The Admiral perks up.\n\n\"Ah, perfect. Do you drink coffee?\" he asks.",
+      "You hear a light knock at the door, before the Lieutenant edges into the room carrying a fine silver platter with a gleaming coffee pot and two sets of expensive china. The Admiral perks up.\n\n\"Ah, perfect. Do you drink coffee?\" he asks.",
     choices: [
       C("As a matter of fact, I love coffee.", [], R("\"Excellent, then you'll love this. Arabica, from the Near East. Although I will warn you that it's rather robust.\"", [{ flag: "took_coffee" }, { flag: "coffee_love" }], "sp1_key_3", ON())),
       C("I'll confess that I've not had it much.", [], R("\"I'd encourage you to give it a try. This variety is a favorite of mine.\"", [{ flag: "took_coffee" }, { flag: "coffee_new" }], "sp1_key_3", ON())),
@@ -129,19 +127,21 @@
   });
 
   var noCoffee = { lockedUnless: { flag: "took_coffee" }, lockedReason: "You didn't take a cup" };
+  // Key names him: from here he's Lieutenant Howe everywhere.
+  var NAMED = [{ meet: "howe" }, { flag: "howe_named" }];
   KS("sp1_key_3", {
     setup: [
-      { when: { flag: "took_coffee" }, text: "He motions to the armchairs, and the two of you sit as Lieutenant Howe pours you each a cup of aromatic, piping hot coffee.\n\n" },
-      { when: { notFlag: "took_coffee" }, text: "He motions to the armchairs, and the two of you sit as Lieutenant Howe pours the Admiral a cup of aromatic, piping hot coffee.\n\n" },
-      "\"Thank you,\" the Admiral says, before he leans towards you and whispers in a conspiratorial tone, \"The lieutenant thinks I drink too much coffee. I say a man's allowed to have his small pleasures.\" He smiles slyly at Howe, who smirks, bows his head, and exits the room.\n\n" +
+      { when: { flag: "took_coffee" }, text: "He motions to the armchairs, and the two of you sit as the Lieutenant pours you each a cup of aromatic, piping hot coffee.\n\n" },
+      { when: { notFlag: "took_coffee" }, text: "He motions to the armchairs, and the two of you sit as the Lieutenant pours the Admiral a cup of aromatic, piping hot coffee.\n\n" },
+      "\"Thank you,\" the Admiral says, before he leans towards you and whispers in a conspiratorial tone, \"Lieutenant Howe thinks I drink too much coffee. I say a man's allowed to have his small pleasures.\" He smiles slyly at Howe, who smirks, bows his head, and exits the room.\n\n" +
       "The Admiral takes a careful sip from his cup. \"Mm, perfect.\" He stares at you silently for a long moment, the easy smile still on his lips.",
     ],
     choices: [
-      C("Drink the coffee eagerly.", [], R("It's bitter, but underneath are complex notes of cardamom and clove. The Admiral nods.", [], "sp1_key_4a", ON()), noCoffee),
-      C("Drink the coffee politely.", [], R("The Admiral nods approvingly.", [], "sp1_key_4a", ON()), noCoffee),
-      C("Tell him to get to the point.", [], R("This elicits a chuckle from the Admiral.", [], "sp1_key_4a", ON())),
+      C("Drink the coffee eagerly.", [], R("It's bitter, but underneath are complex notes of cardamom and clove. The Admiral nods.", NAMED, "sp1_key_4a", ON()), noCoffee),
+      C("Drink the coffee politely.", [], R("The Admiral nods approvingly.", NAMED, "sp1_key_4a", ON()), noCoffee),
+      C("Tell him to get to the point.", [], R("This elicits a chuckle from the Admiral.", NAMED, "sp1_key_4a", ON())),
       // Regard +1 (placeholder): he respects the fire (§39.8).
-      C("Stare back.", [], R("The two of you stare each other down for a long moment. Is that a hint of fire behind those placid blue eyes?", [{ hook: "key_regard", delta: 1 }], "sp1_key_4a", ON())),
+      C("Stare back.", [], R("The two of you stare each other down for a long moment. Is that a hint of fire behind those placid blue eyes?", NAMED.concat([{ hook: "key_regard", delta: 1 }]), "sp1_key_4a", ON())),
     ],
   });
 

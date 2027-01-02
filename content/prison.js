@@ -116,14 +116,16 @@
     lines: {
       // The ways in
       capturedSea: "Your ship is taken. They put you in irons with what's left of your crew.",
-      // The way to the cells after a capture at sea (1-51). PLACEHOLDER: the author writes these.
+      // The way to the cells after a capture at sea (1-51). The author's (Fill-In Sheet 5, 12A).
       arrive: [
-        "They throw you in the hold of the ship that beat you, in irons, with what's left of your crew. For two days there's nothing but the dark, the bilge, and the groan of the hull.",
-        "Then the hatch opens, and you're in Norfolk. Marines march you up from the wharf in chains while a crowd gathers to jeer. They take you down a stone stair beneath the Admiralty House, and a cell door slams shut behind you.",
+        "They throw you in the hold of the warship that defeated you, with what's left of your crew. For two days there's nothing but the dark, the bilge, and the groan of the hull.",
+        "Then the hatch opens, and you're in the naval town of Norfolk. Marines march you and your crew up from the wharf in chains while a crowd gathers to jeer. They take you down a stone staircase beneath the Admiralty House, and a cell door slams shut behind you.",
       ],
       arriveElsewhere: "Then the hatch opens. They march you up from the wharf in chains, and a cell door slams shut behind you.",
       capturedPort: "The soldiers march you off to the cells.",
-      marooned: "They row you to a spit of sand and leave you there with nothing but the clothes on your back.",
+      marooned: "They row you to a small island and leave you there with a pistol, some shot, a bottle of rum, and a jug of brackish water.",
+      // Freddy has his own way of doing it (Fill-In Sheet 5, 6B); it replaces the line above.
+      maroonedFreddy: "Freddy and his crew sail toward a small spit of sand before making you walk the plank at the tip of a sword. They laugh raucously as you tiptoe toward the edge. Finally, you step off and plunge into the water below, then swim the short distance to the island. You're left with nothing but the clothes on your back.",
       maroonedOfficers: "[Officers] wade ashore beside you.",
       // The charge (§43.4)
       charge: {
@@ -151,17 +153,17 @@
       outsideMorale: "Your crew wait for you in port. Morale −5.",
       crewScattered: "Your crew have given up on you and scattered along the waterfront.",
       crewSailed: "Your crew gave up waiting. The [Ship] has sailed without you.",
-      // Fill-In Sheet 5, 8D (PLACEHOLDER).
-      impounded: "The Admiralty has impounded the *[Ship]*, along with her cargo and provisions. Your crew kept their gold.",
-      impoundedFleet: "The Admiralty has impounded your ships, along with their cargo and provisions: [Ships]. Your crew kept their gold.",
+      // Fill-In Sheet 5, 8D.
+      impounded: "The local officials have impounded the *[Ship]*, along with her cargo and provisions. Your crew manage to sneak off with their gold.",
+      impoundedFleet: "The local officials have impounded your ships, along with their cargo and provisions: [Ships]. Your crew manage to sneak off with their gold.",
       // Release
       released: "The door swings open. You're free.",
       servedHeat: "Your debt to [Faction] is paid: Heat with them falls to 0.",
       fined: "Fined [gold] gold.",
-      // A fine he can't pay (2-15; Fill-In Sheet 5, 8C and 8E, PLACEHOLDER).
+      // A fine he can't pay (2-15; Fill-In Sheet 5, 8C and 8E).
       cantPay: "You can't pay the fine. The door swings shut again, and this time there's talk of a trial.",
-      acquittedCantPay: "The court lets you off with a fine, but you can't pay it. They'll take it out of you in time instead.",
-      forgiven: "The court lets you go. There's no sense in fining an empty purse.",
+      acquittedCantPay: "The magistrate lets you off with a fine, but you can't pay it. He assigns you instead to a work crew at the docks to pay off your fine in hard labor.",
+      forgiven: "The magistrate decides to let you go with a warning.",
       hanged: "The trapdoor opens.",
       // The stranded-rescue loop (§21.8)
       drift: "The days drag on. You watch the horizon for a sail.",
@@ -175,12 +177,12 @@
       stranded: "With too few hands left to work the sails, the [Ship] drifts helplessly for several days before spotting sails on the horizon.",
       tow: {
         again: "You drift on, watching the horizon for another sail.",
-        rescue: { clean: "They throw you a line and take you in tow, no questions asked.", partial: "They'll tow you in, for a price.", setback: "They take one look at you and sail on." },
+        rescue: { clean: "They throw you a line and tow you toward the nearest port, no questions asked.", partial: "They'll tow you into port, for a price.", setback: "They take one look at you and sail on." },
         towed: "They tow you as far as [Place] and cut you loose.",
       },
       // The shipless popup (§43.13)
       shipless: "You're free, but you've got no ship and very little else.",
-      // The crew who waited for him ashore (2-16; Fill-In Sheet 5, 8B, PLACEHOLDER).
+      // The crew who waited for him ashore (2-16; Fill-In Sheet 5, 8B).
       crewWaiting: "Your crew never left. They're waiting for you on the docks.",
       crewBack: "Your crew come aboard, glad to have a deck under them again.",
       boughtCutter: "You count out the gold, and a battered little cutter is yours.",

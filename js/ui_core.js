@@ -27,7 +27,7 @@
   UI.handle = function (more) { Object.keys(more).forEach(function (k) { UI.handlers[k] = more[k]; }); };
 
   UI.root = null;
-  var BUILD = "Build 0.16";
+  var BUILD = "Build 0.17";
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {

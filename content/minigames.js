@@ -84,7 +84,7 @@
       blackout: "Your vision grows black. You wake on the beach, coughing up seawater, with only half of what you grabbed.",
       // P11: with nothing grabbed there's no half to keep.
       blackoutEmpty: "Your vision grows black. You wake on the beach, coughing up seawater.",
-      // Fill-In Sheet 5, 8A (PLACEHOLDER).
+      // Fill-In Sheet 5, 8A (approved).
       blackoutMiranda: "Your vision grows black. You clutch the mermaid to your chest as you drift up toward the light.",
       snag: "Your shirt catches on a splintered plank, and it takes precious seconds to tear yourself free.",
       current: "A fast current rolls through the wreck and pushes you out. Getting back in there won't be easy.",
@@ -200,7 +200,7 @@
     // purse covers (B21 of the M5 playtest).
     STAKE_STEP: 5,            // the stake stepper moves in fives (B24)
     WINTER_STAKES: 10,        // the Gaming Tables' top stake, times the table's own (ruled December 30)
-    highRoller: "PLACEHOLDER: The tavern goes quiet as you push the whole stack to the middle of the table. Whatever happens now, they'll be telling this one for years. (+1 Cards & Dice: High Roller)",
+    highRoller: "The tavern goes quiet as you push the whole stack to the middle of the table. You've certainly made a statement. (+1 Cards & Dice: High Roller)",
     STAKES: { "Very poor": [25, 50], "Poor": [25, 100], "Modest": [50, 150], "Wealthy": [50, 200] },
     // Playtest Pins 0.12, 2-19: he never calls an opening bid of this many dice or fewer,
     // and pushes one die past his raise this often against a cup of PRESS_SHORT_CUP dice or fewer.

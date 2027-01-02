@@ -152,7 +152,7 @@
     PC.data.economy.TIER_ORDER.slice().reverse().forEach(function (t) { var k = Math.min(n, state.crew.tiers[t] || 0); if (k) { tiers[t] = k; n -= k; } });
     loseEverything(state);
     state.minigame = null; state.voyage = null;
-    if (!cap) return maroon(state, { officers: officers, by: flag });
+    if (!cap) return maroon(state, { officers: officers, by: flag, freddy: !!(b && b.enemies.some(function (e) { return e.wanted === "freddy"; })) });
     PC.state.addLog(state, "Captured at sea by " + (flag === "Avalon" ? "an Avalon ship" : "a Frisian ship") + ".");
     // A setpiece capture can set the charge (the Rearguard: always Condemned, §39.2).
     return enter(state, { node: cap.node, faction: cap.faction, how: "sea", charge: game.charge || undefined, cell: { officers: officers, tiers: tiers } });
@@ -560,8 +560,9 @@
 
   function maroon(state, o) {
     o = o || {};
+    if (o.freddy) state.flags.freddy_marooned = true; // he remembers, at Ocracoke
     var j = { kind: "marooned", stage: "drift", node: null, faction: "avalon", name: "Marooned", charge: null, served: 0,
-      cell: { officers: o.officers || [], tiers: {} }, items: [], outside: [], log: [L().marooned], tries: 0, since: stamp(state), ship: "lost" };
+      cell: { officers: o.officers || [], tiers: {} }, items: [], outside: [], log: [o.freddy ? L().maroonedFreddy : L().marooned], tries: 0, since: stamp(state), ship: "lost" };
     if (j.cell.officers.length) j.log.push(L().maroonedOfficers.replace("[Officers]", j.cell.officers.map(function (id) { var x = state.officers.filter(function (q) { return q.id === id; })[0]; return x ? x.first : id; }).join(" and ")));
     state.jail = j;
     state.shipless = true;

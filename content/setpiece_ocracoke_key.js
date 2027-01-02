@@ -11,7 +11,8 @@
  *   N3 Turning the Tide sp1_key_tide_end, sp1_key_island, sp1_key_rum, sp1_key_night
  *   N4                  Watching On and Let's Bolt (results of N2, into the storm)
  *   the storm           sp1_key_storm, sp1_key_storm_end
- *   Reporting to Key    sp1_key_report (D5: a PLACEHOLDER stand-in that pays)
+ *   the second night    sp1_key_davey (only with Davey aboard)
+ *   Reporting to Key    sp1_key_report…, sp1_key_report_lost…, sp1_key_snub
  */
 (function () {
   "use strict";
@@ -95,6 +96,8 @@
   // that follows is Hurricane 1754's strike (D10).
   var BOARD = [{ flag: "sp1_key_joined" }, { flag: "sp1_storm_struck" }];
   var SHAKE = "\n\nWith that, the Admiral shakes your hand and you join your crew aboard the [Ship Name].";
+  // Davey, if he's aboard, knocks on the second night.
+  var TO_SEA = [{ when: fn("sp1_daveyAboard"), to: "sp1_key_davey" }, "sp1_key_bombard"];
   S.sp1_key_wharf = KEY_SCENE("sp1_key_wharf", "Departure", "Norfolk, the military wharf", {
     cast: ["key"],
     setup: P("The military wharf is a hive of activity as the final supplies are loaded onto the ships of the assault squadron. And if the wharf is a hive, the Resolute is the queen, a majestic ship of the line with hundreds of sailors and marines already aboard. As you pass her, Admiral Key stops and shakes the Commodore’s hand. “Do your duty,” he commands, and the Commodore marches up the gangplank, followed by Captain Thompson of the marines.",
@@ -104,13 +107,47 @@
       "“If you do, I’ll see to it that you’re the richest privateer on this side of the world.”"),
     choices: [
       { id: "expect", label: "I’m certain I will live up to your expectations, sir.",
-        result: { text: "He smiles warmly. “You continue to surprise me, Captain. If only we had more like you.”" + SHAKE, effects: BOARD.concat([REGARD(1)]), exit: "sp1_key_bombard" } },
+        result: { text: "He smiles warmly. “You continue to surprise me, Captain. If only we had more like you.”" + SHAKE, effects: BOARD.concat([REGARD(1)]), exit: TO_SEA } },
       { id: "gold", label: "“Richest privateer” is the only part that interests me. I’ll do whatever you need as long as the gold keeps coming.",
-        result: { text: "He laughs. “I’d expect nothing less. But a financial bond is as strong as any, and the Crown pays its debts.”" + SHAKE, effects: BOARD, exit: "sp1_key_bombard" } },
+        result: { text: "He laughs. “I’d expect nothing less. But a financial bond is as strong as any, and the Crown pays its debts.”" + SHAKE, effects: BOARD, exit: TO_SEA } },
       { id: "fence", label: "In truth, I’m still on the fence myself. But I’ll back you for now.",
-        result: { text: "If he’s concerned, he doesn’t show it. “You’re making the right choice,” he assures you. “I know we can prove it to you.”" + SHAKE, effects: BOARD, exit: "sp1_key_bombard" } },
+        result: { text: "If he’s concerned, he doesn’t show it. “You’re making the right choice,” he assures you. “I know we can prove it to you.”" + SHAKE, effects: BOARD, exit: TO_SEA } },
       { id: "speeches", label: "Spare me the speeches. Just make sure you have my gold ready when we get back.",
-        result: { text: "He flashes a gentle smile. “Fine, no more speeches. Go on then, off to your ship.”" + SHAKE, effects: BOARD, exit: "sp1_key_bombard" } },
+        result: { text: "He flashes a gentle smile. “Fine, no more speeches. Go on then, off to your ship.”" + SHAKE, effects: BOARD, exit: TO_SEA } },
+    ],
+  });
+
+  // ==== The second night: Davey's doubts (Fill-In Sheet Part 5, slot 9A) ==============
+  var JOURNEY = "The journey to Ocracoke takes two days across the choppy waters of the Atlantic. You follow closely behind the warships in the [Ship Name] as the Commodore maintains a steady course aboard the Resolute. Your crew makes the journey in tense silence as they await the battle to come.";
+  var DAVEY = function (n) { return { hook: "sp1_davey", points: n }; }, TALKED = { flag: "sp1_davey_talked" };
+  function dk(text, fx) { return { text: text, effects: [TALKED].concat(fx || []), exit: "sp1_key_bombard" }; }
+  S.sp1_key_davey = KEY_SCENE("sp1_key_davey", "Departure", "At sea, on the way to Ocracoke", {
+    kind: "check", cast: ["davey"],
+    setup: P(JOURNEY,
+      "On the second night, you hear a knock on the door of your cabin. It’s Davey, who requests a word, lowering his head to get in under the doorframe.",
+      "“Captain, I’m beginning to have second thoughts about this. I know the navy is paying well, but destroying Ocracoke doesn’t sit right with me. I still have friends there. And where will the monkeys go?”"),
+    choices: [
+      // A captain who never took Key's letter isn't a privateer (default).
+      { id: "persuade", approval: ["Honor"], check: { type: "Persuade", dr: 2 },
+        label: [W(fn("sp1_keyLetter"), "We aren’t pirates anymore, we’re privateers in good standing. "), W({ not: fn("sp1_keyLetter") }, "We aren’t pirates anymore. "), "This is the price for not having to look over our shoulders at every port."],
+        outcomes: {
+          clean: dk("Davey nods. “I trust you, Captain. It does feel good to be a law-abiding citizen for a change.”", [DAVEY(2)]),
+          partial: dk("Davey nods, deep in thought. “I trust you, Captain. But I don’t trust the navy. As long as you remember to put the crew first, I’ll still follow you.”"),
+          setback: dk("Davey shakes his head. “It makes me sad, Captain. But I trust you. Just remember to put the crew first.” He walks out without another word.", [DAVEY(-2)]),
+        } },
+      { id: "intimidate", label: "You’ll do as I say. This is the way it has to be.", approval: ["Order"], check: { type: "Intimidate", dr: 2 },
+        outcomes: {
+          clean: dk("Davey nods and takes a step back. “Sorry, Captain, I didn’t mean to question you. I’ll go back to my post.”"),
+          partial: dk("Davey takes a step back. “Sorry, Captain. It’s just…it makes me sad, that’s all.” He leaves without another word.", [DAVEY(-2)]),
+          setback: dk("“I’m not the only one who thinks so, Captain. I just felt like I should tell you.” He leaves without another word.", [DAVEY(-3)]),
+        } },
+      // Generosity, his liked tag.
+      { id: "gold", label: "I understand, Davey. Would some gold ease your worries?", approval: ["Generosity"], cost: { gold: 50, pot: "purse" },
+        result: dk("He stuffs the pouch of gold in his shirt. “I suppose so. But I still don’t trust the navy. Remember to always put the crew first.”", [DAVEY(1)]) },
+      // Turning back (ruled January 1, 2027): both sides close, and the Admiralty takes Ocracoke without him.
+      { id: "leave", label: "You’re right, Davey. I’ve been having reservations myself. Tell the crew we’re leaving.", approval: ["Retreat"],
+        result: { text: P("He smiles wide. “I’m glad you agree, Captain. The men will be happy to hear it.”", "That night, you quietly slip away from the fleet and head for open water."),
+          effects: [TALKED, { hook: "sp1_desert" }, DAVEY(5), REGARD(-2), { standing: { faction: "avalon", delta: -5 } }, { hook: "sp1_to", node: "hatteras" }], exit: "hub" } },
     ],
   });
 
@@ -118,8 +155,8 @@
   S.sp1_key_bombard = KEY_SCENE("sp1_key_bombard", "The Bombardment", "Off Ocracoke", {
     auto: { type: "Keep Watch", dr: 2, flag: "sp1_kw", cleanIf: { profession: "Sailor" } },
     setup: [
-      P("The journey to Ocracoke takes two days across the choppy waters of the Atlantic. You follow closely behind the warships in the [Ship Name] as the Commodore maintains a steady course aboard the Resolute. Your crew makes the journey in tense silence as they await the battle to come.",
-        "You awake to a bell on the third day and find the sky black. A light rain is beginning to fall from the ominous clouds above, and your crew are taking measures to keep the powder dry. The bell from the Resolute signals the final approach to Ocracoke, and as you look off the bow, you spot the narrow, forested island, and the wrecks jutting out from the treacherous shoals.",
+      W(nf("sp1_davey_talked"), JOURNEY + "\n\n"),
+      P("You awake to a bell on the third day and find the sky black. A light rain is beginning to fall from the ominous clouds above, and your crew are taking measures to keep the powder dry. The bell from the Resolute signals the final approach to Ocracoke, and as you look off the bow, you spot the narrow, forested island, and the wrecks jutting out from the treacherous shoals.",
         "It wasn’t long ago that you were navigating through those shallows for the first time. It certainly feels different now, with a fleet of warships carrying soldiers with murderous intent blowing in alongside you. Through your spyglass, you see that the beach appears completely deserted. Did they know you were coming? Did they already run?",
         "The Commodore signals to each ship to form up into a column for the approach, with you at the tail end. As the front of the column, led by a large frigate, enters range of the beach and turns to starboard just outside the shallows, the opening salvo begins.",
         "The first shots are low, dropping harmlessly into the shallow water. The next volley sails high and crashes into the woods. But as the following ships in the column form up and pour in more fire, the smattering of inaccurate shots turns into a furious gale running up and down the length of the beach. In a matter of moments, the deafening broadsides obliterate every structure on the beach, creating a haze of sand and smoke. Your ears pop painfully as the Resolute opens up with a tremendous broadside that strikes the treeline like a bolt of lightning, shattering the large, leafy oak trees that run along the edge of the beach.",
@@ -292,14 +329,125 @@
       effects: [{ hook: "sp1_stranded", when: fn("sp1_shortHanded") }, { hook: "sp1_to", node: "hatteras", when: { not: fn("sp1_shortHanded") } }], exit: "hub" } }],
   });
 
-  // ==== Reporting to Key: the stand-in (D5) =============================================
-  // PLACEHOLDER until its own chat writes it. Its job is paying the rewards
-  // (1,500 on return, +500 on a win) and applying the regard Key hears of.
-  S.sp1_key_report = KEY_SCENE("sp1_key_report", "Reporting to Key", "Norfolk, the Admiralty House", {
-    cast: ["key"], firesWhen: { fn: "sp1_keyReport" },
-    setup: [W({ any: [fl("ocr_key_victory")] }, "PLACEHOLDER: Admiral Key meets you in the lounge, beaming. “Ocracoke is ours, Captain, and I know whose doing that was.” A clerk sets down a heavy chest."),
-      W({ not: fl("ocr_key_victory") }, "PLACEHOLDER: Admiral Key meets you in the lounge. He looks tired. “Not the day we hoped for, Captain. But you came when I asked.” A clerk sets down a chest.")],
-    choices: [{ id: "take", label: "Take the gold.", result: { text: "", effects: [{ hook: "sp1_key_report" }], exit: "hub" } }],
+  // ==== Reporting to Key (the author's final text, January 1, 2027) =====================
+  // It pays what the battle left owing (1,500, or 2,000 for a win) and applies the
+  // regard Key hears of, on the last page. Howe's report of the snooping happens
+  // offscreen and costs nothing (ruled).
+  //   victory              sp1_key_report, _desk, _2 to _5
+  //   defeat, watching on  sp1_key_report_lost, _2 to _4
+  //   Let's Bolt, or turned back with Davey   sp1_key_snub, once
+  var LOUNGE = "Norfolk, the Admiralty House lounge", OFFICE = "Norfolk, the Admiralty House: Key's office";
+  function report(id, where, o) { S[id] = KEY_SCENE(id, "Reporting to Key", where, Object.assign({ cast: ["key"] }, o)); }
+  function go(id, label, text, to, approval) { return { id: id, label: label, approval: approval || [], result: { text: text, exit: to } }; }
+  function next(to) { return [go("on", "Continue.", "", to)]; }
+  function take(text) { return [{ id: "take", label: "Take the gold.", result: { text: text, effects: [{ hook: "sp1_key_report" }], exit: "hub" } }]; }
+
+  report("sp1_key_report", LOUNGE, {
+    cast: ["howe"], firesWhen: { all: [{ fn: "sp1_keyReport" }, fl("ocr_key_victory")] },
+    setup: "You walk into the Admiralty House to find Lieutenant Howe asleep in one of the big, plush armchairs in the lounge. His youthful face appears positively blissful, fixed in a soft smile as he dreams.",
+    choices: [
+      { id: "clear", label: "Clear your throat.", info: true, result: { text: "He mumbles something incomprehensible but remains asleep.", exit: "sp1_key_report" } },
+      go("poke", "Poke him.", "He startles awake. “Oh, Captain {captain.last}!” he exclaims, straightening himself up. “Admiral Key has been expecting you. Come with me.” He hurries away up the stairs, casting a sheepish look over his shoulder to see if you’re following.", "sp1_key_report_2"),
+      go("desk", "Search his desk.", "", "sp1_key_report_desk", ["Deceit"]),
+      go("pass", "Leave him alone and head up to the Admiral’s office yourself.", "You walk straight past the sleeping Lieutenant and head up the stairs.", "sp1_key_report_2"),
+    ],
+  });
+  // The woman in the locket is Elizabeth Clarke (Lore Ledger); nothing says so yet.
+  report("sp1_key_report_desk", LOUNGE, {
+    cast: ["howe"], auto: { type: "Read People", dr: 2, flag: "howe_locket" },
+    setup: [
+      P("Ledgers and office supplies, mostly. But you do find, in the top drawer, a silver locket sitting atop a small pile of opened, sweet-scented letters. Inside the locket is a painted portrait of a young, freckled blonde woman in an elegant light blue dress.",
+        "“Hey, put that back!”",
+        "Lieutenant Howe has woken up, and he does not look pleased as he storms over. He grabs the locket and stows it in his breast pocket. “You should know better than to go through other people’s things."),
+      W(fl("howe_caught_ledger"), " This is now the second time I’ve caught you snooping around. I’ll have to report this to the Admiral."),
+      "”\n\n“Regardless, Admiral Key is waiting to see you,” he huffs. “Come with me.”",
+      W(fl("howe_locket_clean"), "\n\nHe’s a little *too* embarrassed for a man who keeps his sweetheart’s locket in a drawer. Whoever the woman in the locket is, he clearly doesn’t want it to be public knowledge."),
+      W(fl("howe_locket_partial"), "\n\nHis red face betrays his embarrassment. It appears that the Lieutenant has a special someone."),
+    ],
+    choices: [go("on", "Follow him.", "", "sp1_key_report_2")],
+  });
+  report("sp1_key_report_2", OFFICE, {
+    setup: P("Admiral Key is in his office, hunched over his charts, and he narrows his eyes as you walk in, grabbing a letter from the edge of the table.",
+      "“I’ve read the Commodore’s report on the battle,” he says as he opens it.",
+      "“Ahem. *‘Captain {captain.last} disobeyed a direct order, recklessly embarking {captain.his} crew and rowing onto the beach behind the marines. This action threatened not only the integrity of the operation but the very reputation of the Scottish navy. I recommend that {captain.he} be reprimanded in the strictest possible terms.’*”",
+      "The Admiral pauses for a moment as you digest the report.",
+      "“However, I have received very different reports from the other captains in the squadron. Those reports say that, in spite of the bloody disaster unfolding on the beach, you and your men saved the day.”",
+      "Finally, he cracks a smile. “I’m inclined to believe them.”"),
+    choices: next("sp1_key_report_3"),
+  });
+  report("sp1_key_report_3", OFFICE, {
+    setup: "Over coffee, you recount your version of events to Admiral Key as he listens intently.",
+    choices: [
+      go("factual", "Give a factual account of the battle.", "He nods along as you give your report in clear, unambiguous terms.", "sp1_key_report_4", ["Honor"]),
+      go("heroism", "Focus on your personal heroism.", "He smiles through your account, seemingly impressed.", "sp1_key_report_4", ["Glory"]),
+      go("marines", "Express sadness for the lost marines.", "He has a far-off look in his eyes as you speak.", "sp1_key_report_4", ["Mercy"]),
+      go("blame", "Blame the Commodore.", "He makes no indication of his feelings as you castigate the Commodore for his inaction.", "sp1_key_report_4", ["Defiance"]),
+    ],
+  });
+  report("sp1_key_report_4", OFFICE, {
+    setup: P("“The pirates put up more of a fight than we had any right to expect,” he admits as you finish. “I underestimated them, and many good men paid the price. But if it weren’t for your quick thinking, it would have been far worse.”",
+      "The Admiral places a heavy wooden chest atop his desk and opens it in front of you. It’s filled to the brim with gleaming gold coins, stamped with the lion rampant of Scotland.",
+      "“The Crown is grateful for your service,” he says."),
+    choices: next("sp1_key_report_5"),
+  });
+  report("sp1_key_report_5", OFFICE, {
+    setup: "“I’ve got more plans to draw up,” he says. “Some very interesting intelligence has just arrived, but we’re not quite ready to act yet. Come back soon if you’re keen to earn more gold.”",
+    choices: take("You grab the chest of gold off the table and haul it back to your ship."),
+  });
+
+  // Defeat, or watching on.
+  var LANDED = nf("ocr_key_watched");
+  report("sp1_key_report_lost", LOUNGE, {
+    cast: ["howe"], firesWhen: { all: [{ fn: "sp1_keyReport" }, nf("ocr_key_victory")] },
+    setup: P("You arrive at the Admiralty House in the late evening. The lounge is lit by dim candlelight, casting long shadows across the room. Lieutenant Howe’s desk sits empty. Behind it, the door is cracked open, and you hear voices carrying through it from upstairs.",
+      "You ascend the winding stairs, and as you reach the top, you bump into Lieutenant Howe. The young officer has dark bags under his eyes.",
+      "“Ah! Apologies, I didn’t see you there.” Once he realizes that it’s you, he looks back over his shoulder down the hallway.",
+      "“The Admiral’s expecting you,” he says in a hushed voice, before rushing off down the stairs."),
+    choices: next("sp1_key_report_lost_2"),
+  });
+  report("sp1_key_report_lost_2", OFFICE, {
+    setup: P("You approach the door to the Admiral’s office carefully. Peering inside, you see that he’s facing away from the door, staring out the window, wearing his simple white shirt. The office seems even more cluttered than you remember.",
+      "“Come in,” he says.",
+      "The Admiral turns to face you as you enter, and he looks about ten years older than when you last saw him. But the hard lines on his face suddenly soften as he recognizes you.",
+      "“Oh, Captain {captain.last}. I wasn’t sure we’d be seeing you again.”"),
+    choices: [
+      go("okay", "Are you okay?", "“Never been better,” he says sarcastically.", "sp1_key_report_lost_3", ["Mercy"]),
+      go("heard", "I suppose you heard what happened?", "“I have,” he says tersely.", "sp1_key_report_lost_3"),
+      go("disaster", "That was a disaster! What were you thinking?", "He doesn’t respond, instead staring off into the distance.", "sp1_key_report_lost_3", ["Defiance"]),
+      go("gold", "Where’s my gold?", "He purses his lips. “Ah, yes. Your gold.”", "sp1_key_report_lost_3", ["Plunder"]),
+    ],
+  });
+  report("sp1_key_report_lost_3", OFFICE, {
+    setup: [
+      W(LANDED, "“I’ve read the reports,” he says softly. “By almost every account, you were one of the few bright spots on a dark day.”"),
+      W(fl("ocr_key_watched"), "“You did what was asked of you. I’m sorry you had to witness that…spectacle.”"),
+      "\n\nHe places a heavy wooden chest atop his desk.\n\n“Your payment.”",
+    ],
+    choices: [
+      Object.assign(go("almost", "*Almost* every account?", "“All the accounts that matter. Commodore Finch has been relieved of command.”", "sp1_key_report_lost_4"), { hiddenUnless: LANDED }),
+      go("sorry", "I’m sorry I couldn’t do more.", "“No. The fault lies with me.”", "sp1_key_report_lost_4", ["Honor"]),
+      go("paid", "Win or lose, it never hurts to get paid.", "“I wish I could have your attitude. Unfortunately, gold is the least of my concerns.”", "sp1_key_report_lost_4", ["Plunder"]),
+      go("thanks", "A “thank you” would be nice.", "“That’s what the money is for,” the Admiral replies coldly.", "sp1_key_report_lost_4", ["Defiance"]),
+      go("silent", "Stay silent.", "", "sp1_key_report_lost_4", ["Caution"]),
+    ],
+  });
+  report("sp1_key_report_lost_4", OFFICE, {
+    setup: [
+      "“The pirates put up more of a fight than I expected,” he admits. “I underestimated them, and many good men paid the price.", W(LANDED, " But if it weren’t for your quick thinking, it would have been far worse."),
+      "”\n\n",
+      P("“Your service to the Crown is deeply appreciated,” he continues. “I’m afraid we will have need of it again before long. I am prepared to pay very well for it, given all that has transpired.”",
+        "The Admiral sighs heavily and returns to looking out the window.",
+        "“Rough waters to begin our journey,” he muses aloud. “But we didn’t lose a single ship. Our work has only just begun.”"),
+    ],
+    choices: take("Without another word, you take your chest of gold and haul it down to your ship."),
+  });
+
+  // Let's Bolt, or turned back with Davey: turned away, once.
+  report("sp1_key_snub", LOUNGE, {
+    cast: ["howe"], firesWhen: { any: [fl("ocr_key_bolted"), fl("sp1_key_deserted")] },
+    setup: ["Lieutenant Howe seems surprised to see you. He quickly informs you that Admiral Key is indisposed, before directing your attention to the notice board.\n\nEvidently, he’s in no mood to see you after your decision to ",
+      W(fl("ocr_key_bolted"), "flee the battle."), W(nf("ocr_key_bolted"), "abandon the fleet.")],
+    choices: [go("on", "Continue.", "", "hub")],
   });
 
   Object.keys(S).forEach(function (k) { PC.data.scenes[k] = S[k]; });
@@ -307,6 +455,6 @@
   // The Admiralty House fires Key's side (and the report-back) ahead of its other scenes.
   if (PC.data.nodes && PC.data.nodes.norfolk) {
     var FE = (PC.data.nodes.norfolk.firstEntry = PC.data.nodes.norfolk.firstEntry || {});
-    FE.admiralty = ["sp1_key_departure", "sp1_key_report"].concat(FE.admiralty || []);
+    FE.admiralty = ["sp1_key_departure", "sp1_key_report", "sp1_key_report_lost", "sp1_key_snub"].concat(FE.admiralty || []);
   }
 })();

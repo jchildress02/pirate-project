@@ -232,13 +232,13 @@
       "The Admiral smiles and rises to his feet, prompting you and the Commodore to do the same.",
       { when: { all: [{ not: { flag: "wm_paid" } }, HOWE_BACK] }, text: "\n\nAt that moment, Lieutenant Howe reappears with a hefty pouch of gold. \"Your reward for the bounty,\" he says. You accept it quickly." },
       { when: { all: [{ not: { flag: "wm_paid" } }, { not: HOWE_BACK }] }, text: "\n\nAt that moment, Lieutenant Howe steps forward with a hefty pouch of gold. \"Your reward for the bounty,\" he says. You accept it quickly." },
-      // Howe asks instead of handing it over (Playtest Pins 0.12, 2-32). PLACEHOLDER (Fill-In Sheet Part 5, slot 2A).
-      { when: NO_LETTER, text: "\n\nThe Lieutenant also holds out a sealed envelope. \"The Admiral's letter of marque, Captain. Will you take it?\"" },
+      // Howe asks instead of handing it over (Playtest Pins 0.12, 2-32). The author's (Fill-In Sheet Part 5, slot 2A).
+      { when: NO_LETTER, text: "\n\nThe Lieutenant also holds out a sealed envelope. \"The Admiral's letter of marque, if you've had a change of heart.\"" },
     ],
     choices: [
-      // Key's offer is always free (2-26). PLACEHOLDER reply (slot 2B).
+      // Key's offer is always free (2-26). His reply is approved (slot 2B).
       C("Yes, thank you.", [], R(["\"Splendid. Welcome to His Majesty's service.\"\n\n", FAREWELL], CLOSE_FX.concat([{ hook: "key_letter" }, { flag: "key_letter_accepted" }])), { hiddenUnless: NO_LETTER }),
-      // The offer stays open with Howe; joining Key's attack doesn't need it. PLACEHOLDER reply (slot 2C).
+      // The offer stays open with Howe; joining Key's attack doesn't need it. His reply is approved (slot 2C).
       C("I'm still thinking.", [], R(["\"Of course. The offer stands whenever you're ready.\"\n\n", FAREWELL], CLOSE_FX.concat([{ flag: "key_letter_pending" }])), { hiddenUnless: NO_LETTER }),
       C("Continue.", [], R(FAREWELL, CLOSE_FX), { hiddenUnless: { flag: "key_letter_accepted" } }),
     ],

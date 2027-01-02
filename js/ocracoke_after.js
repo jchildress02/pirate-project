@@ -117,7 +117,7 @@
       out.push(state.flags.ocr_key_victory ? L().admFirstHelped : L().admFirst);
       // Finch's glance only for a captain who agreed to join Key's attack and
       // never came (Playtest Pins 0.12, 2-46).
-      if (state.flags.ocracoke_invited && !state.flags.sp1_key_joined) out.push(L().finch);
+      if (state.flags.ocracoke_invited && (!state.flags.sp1_key_joined || state.flags.sp1_key_deserted)) out.push(L().finch);
     } else out.push(L().admLater);
     return out;
   }
@@ -133,9 +133,11 @@
   // ---- The default (1.1) ---------------------------------------------------------------
   // The end of Hurricane 1754 with no battle fought: the Admiralty takes it.
   function seasonEnd(state, out) {
-    if (PC.state.seasonName(state) !== "Hurricane" || state.time.year !== 1754 || rec(state)) return;
-    state.flags.ocr_default = true;
-    settle(state, "admiralty", "default");
+    if (PC.state.seasonName(state) !== "Hurricane" || state.time.year !== 1754) return;
+    // He turned back from the attack (Davey's scene): it's settled, but the news is still to come.
+    var turned = state.flags.sp1_key_deserted && rec(state) && !(state.seen || {}).ocr_adm_first;
+    if (rec(state) && !turned) return;
+    if (!turned) { state.flags.ocr_default = true; settle(state, "admiralty", "default"); }
     out.lines.push(L().defaultNews);
     if (out.chips) out.chips.push({ icon: "port", text: "Ocracoke falls to the Admiralty", ink: "bad" });
   }

@@ -79,6 +79,11 @@
         at(120, 850, 1.3, path("M-40 0L-8 -60H8L40 0H26L0 -44L-26 0Z", "#5a3a1e") + '<circle cx="0" cy="-104" r="48" fill="#6fa8b4"/>' + path("M-30 -130C-10 -146 6 -136 2 -122C-6 -110 -22 -112 -26 -98C-36 -104 -38 -120 -30 -130ZM10 -106C26 -112 42 -100 38 -86C28 -74 16 -84 12 -92Z", "#c9b06a") + path("M-54 -104A54 54 0 0 0 54 -104", "none", ' stroke="#7a5426" stroke-width="6"')) + at(250, 856, 1, [0, 1, 2, 3, 4].map(function (i) { return rect(-44 + (i % 2) * 8, -22 * (i + 1), 88, 20, ["#8a3a2e", "#3f6f7a", "#7a5a2e", "#5a4a72", "#8a3a2e"][i]) + rect(38 + (i % 2) * 8, -22 * (i + 1) + 3, 5, 14, "#f7efda"); }).join("")) +
         at(1300, 866, 1.25, path("M-90 0V-90Q-90 -120 -66 -118V-180Q0 -230 66 -180V-118Q90 -120 90 -90V0H72V-14H-72V0Z", "#3f7f8f") + path("M-60 -56H60V-24H-60Z", "#59a0b0") + path("M-58 -72V-170Q0 -212 58 -170V-72Z", "#4c90a0"));
     },
+    // Key's office late in the evening (Reporting to Key after a defeat): the same room by candlelight.
+    office_night: function () {
+      return WIDE.office().replace(/#a8d8e8/g, "#0b1d2e").replace(/#5aa6bf/g, "#0f2b3d").replace(/#fff6d8/g, "#1a0d05") + rect(0, 0, 1440, 900, "#1a0d05", ' opacity=".62"') +
+        [[250, 740], [1180, 760]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + (p[1] - 50) + '" r="300" fill="url(#scWarm)" class="glow"/>' + at(p[0], p[1], 1.1, path("M-10 0H10V-34H-10Z", "#e6d8b8") + '<g class="flames"><ellipse cx="0" cy="-44" rx="5" ry="11" fill="#ffc760"/></g>'); }).join("");
+    },
     grave: function () {
       var mast = function (x, y, h, r) { return '<g transform="translate(' + x + " " + y + ") rotate(" + r + ')">' + rect(-5, -h, 10, h, "#0a0614") + rect(-60, -h * 0.8, 120, 6, "#0a0614", ' transform="rotate(8)"') + rect(-42, -h * 0.55, 84, 5, "#0a0614", ' transform="rotate(-6)"') + path("M4 " + -h * 0.78 + "l54 12l-10 70l-18 -26l-8 40l-18 -50Z", "#2b1f42", ' class="sway"') + "</g>"; };
       return wideSky("bdGrv", [[0, "#06030f"], [0.42, "#1f0f38"], [0.64, "#4b2a70"]]) + wideStars(50, 21, 340) + K.moon(1200, 170, 44, "#efe2fb") + rect(0, 556, 1440, 350, "#1a0f30") + at(1200, 0, 1, g(K.glitter(0, 566, 720, "#e6cff6", 0.7))) + mast(90, 640, 400, -9) + mast(230, 610, 290, 11) + mast(330, 600, 170, -16) + mast(1130, 604, 220, 14) + mast(1250, 630, 320, -7) + mast(1380, 650, 430, 9) + path("M0 660C60 620 200 616 300 650L280 690H20Z", "#0a0614") + path("M1150 664C1240 620 1380 624 1440 650V700H1180Z", "#0a0614") + wide(672, "#241640", 0.92, "surf slow", 8) + wide(752, "#160c2a", 0.95, "surf", 11) + path("M0 836C260 806 560 818 780 834S1240 846 1440 828V900H0Z", "#3a2c4a") + scatter(16, 13, function (a, b, i) { return '<circle class="fly" style="--d:-' + (i * 0.7).toFixed(1) + 's" cx="' + Math.round(a < 0.5 ? a * 660 : 1100 + (a - 0.5) * 660) + '" cy="' + Math.round(560 + b * 260) + '" r="2.8" fill="#f4d27a"/>'; }) + at(1180, 868, 1.1, lantern()) + g('<ellipse cx="300" cy="640" rx="620" ry="34"/><ellipse cx="1140" cy="700" rx="560" ry="30"/>', 'fill="#c9b6e6" opacity=".10" class="fog"');
@@ -237,7 +242,7 @@
       var id = c.sceneId || "", plate = PC.data.art.scenePlate(id), meta = PC.scenes.sceneMeta(id) || {};
       if (plate) return { kind: "picture", html: picture(plate.key, plate.wet) };
       var where = (PC.scenes.sceneById(id) || {}).where || "";
-      k = meta.place ? spotKey(node, meta.place) : /tavern/i.test(where) && !/outside/i.test(where) ? "tavern" : /Admiralty House/.test(where) ? "office" : /^At sea|^Off /.test(where) ? "sea" : spotKey(node, null);
+      k = meta.place ? spotKey(node, meta.place) : /tavern/i.test(where) && !/outside/i.test(where) ? "tavern" : /Admiralty House/.test(where) ? (/^sp1_key_report_lost/.test(id) ? "office_night" : "office") : /^At sea|^Off /.test(where) ? "sea" : spotKey(node, null);
       if (/Outside/.test(meta.heading || "")) k = spotKey(node, null);
     }
     return { kind: "backdrop", html: backdrop(k, k === "storm" || (/^(beach|ruin|harbor|sea|grave)$/.test(k) && foul())) + strip(k, node, c.screen === "scene" && (PC.scenes.sceneMeta(c.sceneId || "") || {}).place) };
@@ -246,7 +251,7 @@
   // On a phone or in a narrow window the backdrop gives way to a thin strip of
   // the place across the top: the town's own picture where there is one, the
   // sea or the storm, or a slice of the backdrop.
-  var SLICE = { cell: "960 350 480 96", deck: "0 600 480 96", chest: "0 670 480 96", isle: "960 680 480 96" };
+  var SLICE = { office_night: "0 655 480 96", cell: "960 350 480 96", deck: "0 600 480 96", chest: "0 670 480 96", isle: "960 680 480 96" };
   function strip(k, node, place) {
     var html = k === "storm" ? picture("storm", true) : k === "sea" ? UI.scenery("hatteras", null) : k === "ruin" ? UI.scenery("ocracoke", null) :
       SLICE[k] ? '<div class="scenery slice"' + clock() + '<svg viewBox="' + SLICE[k] + '" preserveAspectRatio="xMidYMid slice">' + K.LIGHTS + WIDE[k]() + "</svg></div>" :

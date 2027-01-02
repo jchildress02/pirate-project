@@ -49,6 +49,8 @@
     return isHurricane1754(state) && !!F.a_wanted_man_done && !F.key_side_locked_ocracoke && !F.key_side_abandoned && !triggered(state);
   }
 
+  function davey(state) { return PC.officers.aboard(state).filter(function (o) { return o.id === "davey" && (o.aboard || "flagship") === "flagship"; })[0] || null; }
+
   var CONDS = {
     sp1_freddyPresent: freddyPresent,
     sp1_freddyMet: function (state) { return !!state.flags.wanted_spared; },
@@ -68,6 +70,9 @@
     sp1_lbFlag: function (state, f) { var lb = state.world.lastLandBattle; return !!(lb && lb.flags && lb.flags[f]); },
     sp1_keyReady: function (state) { return keyReady(state); },
     sp1_keyReport: function (state) { var k = state.world.sp1Key; return !!(k && !k.paid); },
+    sp1_daveyAboard: function (state) { return !!davey(state); },
+    // He holds Key's letter now: a privateer in good standing.
+    sp1_keyLetter: function (state) { var l = PC.letters && PC.letters.letter(state); return !!(l && l.issuer === "key"); },
     sp1_admHeld: function (state) { return !!(PC.ocrAfter && PC.ocrAfter.admiralty(state)); },
     sp1_atAdmOcracoke: function (state) { return !!(PC.ocrAfter && PC.ocrAfter.admiralty(state) && state.location && state.location.node === "ocracoke"); },
   };
@@ -80,6 +85,8 @@
   function placeLock(state, node, place) {
     if (node !== "norfolk" || place !== "admiralty" || !isHurricane1754(state)) return null;
     if (state.world.sp1Key && !state.world.sp1Key.paid) return null;
+    // A captain who sailed with the fleet is back before Key's door closes: paid, or turned away.
+    if (state.flags.sp1_key_joined && state.flags.sp1_settled) return null;
     if (keyReady(state)) return state.ap.left >= 1 ? null : "Joining the attack needs 1 action";
     return "Admiral Key is away with the fleet this season";
   }
@@ -221,7 +228,22 @@
       },
       chip: function (state, e) { return e.pay ? { icon: "gold", text: e.pay + " gold owed at the Admiralty", ink: "good" } : null; },
     });
-    // The report-back stand-in (D5): the pay into the purse, the regard applied.
+    // Davey's approval points on the second night (5 move him a rung).
+    F_.addHook("sp1_davey", {
+      apply: function (state, e) { PC.voyageEvents.points(state, davey(state), e.points); return null; },
+      chip: function (state, e) { return { icon: "person", text: "Davey " + (e.points > 0 ? "warms to you" : "cools toward you"), ink: e.points > 0 ? "good" : "bad" }; },
+    });
+    // Turning back with him (ruled January 1, 2027): the Admiralty takes the island
+    // without the captain, and he didn't ride out the battle's storm, so Hurricane's
+    // own strike still comes at the season's end.
+    F_.addHook("sp1_desert", {
+      apply: function (state) {
+        state.flags.sp1_key_deserted = true; state.flags.sp1_storm_struck = false;
+        if (PC.ocrAfter) PC.ocrAfter.settle(state, "admiralty", "key_deserted");
+        return null;
+      },
+    });
+    // The report-back: the pay into the purse, the regard applied.
     F_.addHook("sp1_key_report", {
       apply: function (state) {
         var k = state.world.sp1Key;
